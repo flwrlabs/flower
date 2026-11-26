@@ -498,6 +498,15 @@ def _log_kfd_diagnostics() -> None:
                 "accessible one, fixing Ray's `amdsmi` enumeration alone "
                 "will not make that `ClientApp`'s device usable."
             )
+        # A denied/inconclusive node of undetermined vendor is a live
+        # counter-lead too: on a multi-GPU host, `ROCR_VISIBLE_DEVICES`/
+        # `HIP_VISIBLE_DEVICES` could assign a `ClientApp` to this node
+        # rather than the accessible AMD one, and if it turns out to be
+        # AMD-backed, the `amdsmi` fix above would not make it usable.
+        if buckets.unknown_vendor_denied or buckets.unknown_vendor_inconclusive:
+            message += " " + _unknown_vendor_access_notes(
+                buckets.unknown_vendor_denied, buckets.unknown_vendor_inconclusive
+            )
         log(WARNING, message)
         return
 
@@ -533,6 +542,15 @@ def _log_kfd_diagnostics() -> None:
     if amd_text:
         if accessible_unknown_text:
             amd_text += " " + accessible_unknown_text
+        elif buckets.unknown_vendor_denied or buckets.unknown_vendor_inconclusive:
+            # No accessible unknown-vendor node to carry these notes (that
+            # branch embeds them itself), but a denied/inconclusive one is
+            # still a live counter-lead: it could be the AMD GPU hiding
+            # behind the confirmed-AMD failure already in `amd_text`, so
+            # surface it instead of silently dropping it.
+            amd_text += " " + _unknown_vendor_access_notes(
+                buckets.unknown_vendor_denied, buckets.unknown_vendor_inconclusive
+            )
         log(WARNING, amd_text)
     elif accessible_unknown_text:
         log(WARNING, accessible_unknown_text)

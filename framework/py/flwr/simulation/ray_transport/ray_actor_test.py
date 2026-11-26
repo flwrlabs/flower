@@ -574,6 +574,111 @@ def test_kfd_mixed_unknown_vendor_denied_and_inconclusive_reports_both(
     assert "opens successfully" not in output
 
 
+def test_kfd_accessible_amd_node_with_denied_unknown_vendor_sibling_reports_both(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test that an accessible AMD node does not hide a denied sibling whose
+    vendor could not be determined.
+
+    `ROCR_VISIBLE_DEVICES`/`HIP_VISIBLE_DEVICES` can assign a `ClientApp` to a
+    node with unreadable sysfs that happens to be the AMD device, while a
+    *different* AMD node opens fine. Pointing only at `amdsmi` because some
+    AMD node opened would leave that allocated device's own failure -- and
+    the fact that it might be AMD's -- unreported.
+    """
+    client_resources: dict[str, int | float] = {"num_cpus": 2, "num_gpus": 0.25}
+
+    def _can_open(path: str) -> bool | None:
+        if path == "/dev/kfd":
+            return True
+        return path == "/dev/dri/renderD128"  # accessible; renderD129 is denied
+
+    with (
+        patch(
+            "flwr.simulation.ray_transport.ray_actor.ray.nodes",
+            return_value=[{"Resources": {"CPU": 8}}],  # CPUs aplenty, no GPU
+        ),
+        patch(
+            "flwr.simulation.ray_transport.ray_actor.os.path.exists",
+            return_value=True,
+        ),
+        patch(
+            "flwr.simulation.ray_transport.ray_actor._can_open_device",
+            side_effect=_can_open,
+        ),
+        patch(
+            "flwr.simulation.ray_transport.ray_actor.glob.glob",
+            return_value=["/dev/dri/renderD128", "/dev/dri/renderD129"],
+        ),
+        patch(
+            "flwr.simulation.ray_transport.ray_actor._is_amd_render_node",
+            # renderD128 is confirmed AMD; renderD129's vendor is undetermined.
+            side_effect=lambda path: True if path.endswith("128") else None,
+        ),
+    ):
+        with caplog.at_level(logging.WARNING, logger="flwr"):
+            with pytest.raises(ValueError):
+                pool_size_from_resources(client_resources)
+
+    output = caplog.text
+    assert "python -c 'import amdsmi'" in output
+    assert "renderD129" in output
+    assert "this process cannot open (/dev/dri/renderD129)" in output
+
+
+def test_kfd_denied_amd_node_with_denied_unknown_vendor_sibling_reports_both(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test that a confirmed-AMD access failure does not hide a sibling node
+    of undetermined vendor that also fails to open.
+
+    With no accessible node of any kind, a denied confirmed-AMD node alone
+    would normally win the warning. But a denied node whose vendor could not
+    be determined is a live counter-lead -- it could be the actual AMD GPU
+    hiding behind the confirmed one -- and must not be silently dropped just
+    because there is no accessible unknown-vendor node to carry it.
+    """
+    client_resources: dict[str, int | float] = {"num_cpus": 2, "num_gpus": 0.25}
+
+    def _can_open(path: str) -> bool | None:
+        if path == "/dev/kfd":
+            return True
+        return False  # both render nodes are denied
+
+    with (
+        patch(
+            "flwr.simulation.ray_transport.ray_actor.ray.nodes",
+            return_value=[{"Resources": {"CPU": 8}}],  # CPUs aplenty, no GPU
+        ),
+        patch(
+            "flwr.simulation.ray_transport.ray_actor.os.path.exists",
+            return_value=True,
+        ),
+        patch(
+            "flwr.simulation.ray_transport.ray_actor._can_open_device",
+            side_effect=_can_open,
+        ),
+        patch(
+            "flwr.simulation.ray_transport.ray_actor.glob.glob",
+            return_value=["/dev/dri/renderD128", "/dev/dri/renderD129"],
+        ),
+        patch(
+            "flwr.simulation.ray_transport.ray_actor._is_amd_render_node",
+            # renderD128 is confirmed AMD; renderD129's vendor is undetermined.
+            side_effect=lambda path: True if path.endswith("128") else None,
+        ),
+    ):
+        with caplog.at_level(logging.WARNING, logger="flwr"):
+            with pytest.raises(ValueError):
+                pool_size_from_resources(client_resources)
+
+    output = caplog.text
+    assert "renderD128" in output
+    assert "permission-denied" in output
+    assert "renderD129" in output
+    assert "this process cannot open (/dev/dri/renderD129)" in output
+
+
 def test_multi_node_cluster_skips_driver_host_diagnostics(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
