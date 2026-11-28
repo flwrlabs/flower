@@ -66,13 +66,14 @@ def _schema(media_type: str) -> httpx.Response:
     )
 
 
-@pytest.mark.parametrize("selector", ["demo", "@team_dev/demo"])
+@pytest.mark.parametrize("selector", ["demo", "@team_dev/demo", "@team_dev/café"])
 def test_create_federation_sends_selected_namespace(
     selector: str, capfd: pytest.CaptureFixture[str]
 ) -> None:
     """Only explicit selectors require discovery and populate the request handle."""
     explicit = selector.startswith("@")
-    expected = "@team_dev/demo" if explicit else "@account/demo"
+    short_name = selector.rsplit("/", 1)[-1]
+    expected = selector if explicit else f"@account/{short_name}"
     calls = []
 
     def handle(request: httpx.Request) -> httpx.Response:
@@ -81,7 +82,7 @@ def test_create_federation_sends_selected_namespace(
             return _schema(CREATE_FEDERATION_NAMESPACE_MEDIA_TYPE)
         proto = CreateFederationRequest.FromString(request.content)
         assert proto == CreateFederationRequest(
-            federation_name="demo",
+            federation_name=short_name,
             handle="team_dev" if explicit else None,
             description="test federation",
             simulation=True,
@@ -125,6 +126,7 @@ def test_create_federation_sends_selected_namespace(
         "@team/2demo",
         "@team/demo_name",
         "@team /demo",
+        "@téam/demo",
     ],
 )
 def test_create_federation_rejects_invalid_selector(selector: str) -> None:

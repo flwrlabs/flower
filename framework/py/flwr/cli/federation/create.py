@@ -15,6 +15,7 @@
 """Flower command line interface `federation create` command."""
 
 
+import re
 from typing import Annotated, Literal
 
 import click
@@ -28,7 +29,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     CreateFederationResponse,
 )
 from flwr.supercore.control import ControlHttpClient
-from flwr.supercore.utils import check_federation_format
 
 from ..utils import (
     cli_output_handler,
@@ -81,8 +81,13 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
 
         handle = None
         if federation_name.startswith("@") or "/" in federation_name:
-            check_federation_format(federation_name)
-            handle, federation_name = federation_name[1:].split("/", 1)
+            # Namespaces are ASCII. The server also accepts Unicode federation names.
+            selector = re.fullmatch(r"@([A-Za-z0-9_-]+)/([^/]+)", federation_name)
+            if selector is None:
+                raise click.ClickException(
+                    "Invalid federation selector. Expected '@namespace/name'."
+                )
+            handle, federation_name = selector.groups()
             valid, error = validate_federation_name(federation_name)
             if not valid:
                 raise click.ClickException(f"Invalid federation name. {error}")
@@ -111,6 +116,7 @@ def _create_federation(
     stub: ControlHttpClient, request: CreateFederationRequest, is_json: bool
 ) -> None:
     """Create a federation."""
+    # A bare name uses the server's personal default and needs no capability check.
     explicit_namespace = request.HasField("handle")
     with flwr_cli_exc_handler():
         response: CreateFederationResponse = stub.CreateFederation(
@@ -121,6 +127,7 @@ def _create_federation(
     if not fed_id:
         raise click.ClickException("Federation couldn't be created.")
     if explicit_namespace:
+        # Report success only for the namespace the caller selected.
         expected_id = f"@{request.handle}/{request.federation_name}"
         if fed_id != expected_id:
             raise click.ClickException(

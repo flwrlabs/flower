@@ -17,6 +17,7 @@
 
 PROTOBUF_MEDIA_TYPE = "application/protobuf"
 PROTOBUF_STREAM_MEDIA_TYPE = "application/flower-protobuf-stream"
+# Older servers reject this type before creating a federation in the wrong namespace.
 CREATE_FEDERATION_NAMESPACE_MEDIA_TYPE = (
     "application/flower-federation-namespace-protobuf"
 )

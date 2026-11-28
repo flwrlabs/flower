@@ -544,6 +544,7 @@ class ControlHttpClient(ProtobufClient):  # pylint: disable=too-many-public-meth
                 content_type=content_type,
             )
         except httpx.HTTPStatusError as exc:
+            # Explain an older server's 415 as missing namespace support.
             if (
                 require_namespace_support
                 and exc.response.status_code == httpx.codes.UNSUPPORTED_MEDIA_TYPE
@@ -552,6 +553,7 @@ class ControlHttpClient(ProtobufClient):  # pylint: disable=too-many-public-meth
             raise
 
     def _supports_create_federation_namespace(self) -> bool:
+        """Look for the create operation's media type before sending a scoped POST."""
         response = self._client.get(f"{self._base_url}/openapi.json")
         if not response.is_success:
             return False

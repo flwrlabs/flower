@@ -597,6 +597,7 @@ def set_federation_icon(
     return control_handlers.set_federation_icon(request, account, linkstate)
 
 
+# Clients check this operation for namespace support before submitting an explicit name.
 @router.post(
     "/create-federation",
     openapi_extra={

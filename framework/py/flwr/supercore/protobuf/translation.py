@@ -302,6 +302,7 @@ class ProtobufTranslationMiddleware(BaseHTTPMiddleware):
     ) -> None:
         content_type = request.headers.get("content-type", "")
         media_type = content_type.partition(";")[0].strip().lower()
+        # The scoped media type is valid only on the federation creation endpoint.
         if media_type == PROTOBUF_MEDIA_TYPE or (
             request_type is CreateFederationRequest
             and media_type == CREATE_FEDERATION_NAMESPACE_MEDIA_TYPE
