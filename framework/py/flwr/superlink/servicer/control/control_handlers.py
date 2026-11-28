@@ -163,14 +163,10 @@ from flwr.proto.space_pb2 import (  # pylint: disable=E0611
     CreateSpaceResponse,
     GetSpaceItemsRequest,
     GetSpaceItemsResponse,
-    GetSpaceMessagesRequest,
-    GetSpaceMessagesResponse,
     ListSpacesRequest,
     ListSpacesResponse,
     SendSpaceItemRequest,
     SendSpaceItemResponse,
-    SendSpaceMessageRequest,
-    SendSpaceMessageResponse,
     SpaceParticipant,
 )
 from flwr.server.superlink.linkstate import LinkState
@@ -1150,6 +1146,14 @@ def start_automation(  # pylint: disable=too-many-branches,too-many-locals
     state: LinkState,
 ) -> StartAutomationResponse:
     """Create automation."""
+    request.title = request.title.strip()
+    if not request.title:
+        raise FlowerError(
+            ApiErrorCode.INVALID_AUTOMATION_REQUEST,
+            "Automation title must be nonempty.",
+            public_details="The automation title must be nonempty.",
+        )
+
     # Validate the run series shared by all runs in this automation.
     start_run_request = request.start_run_request
     if not start_run_request.HasField("series_id"):
@@ -1245,6 +1249,7 @@ def start_automation(  # pylint: disable=too-many-branches,too-many-locals
     # Persist the unresolved run request so dispatch uses the StartRun workflow.
     try:
         automation = state.store_automation(
+            title=request.title,
             federation_id=federation_id,
             flwr_aid=flwr_aid,
             start_run_request=stored_start_run_request,
@@ -1316,7 +1321,7 @@ def process_pending_agent_runs(
     """Resolve eligible AgentApps and attempt to open execution windows."""
     created = 0
     # Scan eligible agents; limit successful admissions rather than candidates.
-    for space_id, agent in state.get_agent_run_candidates():
+    for space_id, agent, trigger_item_id in state.get_agent_run_candidates():
         if created >= limit:
             break
         try:
@@ -1345,8 +1350,7 @@ def process_pending_agent_runs(
                 primary_task_type=TaskType.AGENT_APP,
                 space_id=space_id,
                 agent_id=agent.id,
-                # SpaceMessages have no SpaceItem ID until they enter the item stream.
-                trigger_item_id=None,
+                trigger_item_id=trigger_item_id,
             )
             if run_id:
                 created += 1
@@ -1375,17 +1379,33 @@ def process_due_automations(
     )
 
     for automation in due_automations:
-        next_run_at = (
-            datetime.fromisoformat(automation.next_run_at)
-            + timedelta(seconds=automation.fixed_interval)
-        ).isoformat()
+        try:
+            if automation.HasField("remaining_runs") and automation.remaining_runs == 1:
+                next_run_at = None
+            else:
+                next_run_at = (
+                    datetime.fromisoformat(automation.next_run_at)
+                    + timedelta(seconds=automation.fixed_interval)
+                ).isoformat()
 
-        dispatch_automation(
-            state,
-            automation.automation_id,
-            previous_next_run_at=automation.next_run_at,
-            next_run_at=next_run_at,
-        )
+            if automation.HasField("agent_id"):
+                state.claim_agent_automation(
+                    automation.automation_id,
+                    previous_next_run_at=automation.next_run_at,
+                    next_run_at=next_run_at,
+                )
+            else:
+                dispatch_automation(
+                    state,
+                    automation.automation_id,
+                    previous_next_run_at=automation.next_run_at,
+                    next_run_at=next_run_at,
+                )
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            log(ERROR, "Failing automation %d: %s", automation.automation_id, exc)
+            state.finish_automation(
+                automation.automation_id, status=AutomationStatus.FAILED
+            )
 
 
 def list_automations(
@@ -1393,6 +1413,20 @@ def list_automations(
 ) -> ListAutomationsResponse:
     """List automations."""
     flwr_aid = account.user_id
+    if request.HasField("agent_id"):
+        if request.federation:
+            reason = "Specify either an agent or a federation."
+            raise FlowerError(
+                ApiErrorCode.INVALID_AUTOMATION_REQUEST, reason, public_details=reason
+            )
+        if state.get_agent(flwr_aid, request.agent_id) is None:
+            raise FlowerError(ApiErrorCode.AGENT_NOT_FOUND, "Agent not found.")
+        return ListAutomationsResponse(
+            automations=state.list_automations(
+                agent_ids=[request.agent_id], order_by="updated_at"
+            )
+        )
+
     if request.federation:
         _validate_federation_membership_in_request(state, flwr_aid, request.federation)
         federations = [request.federation]
@@ -1419,9 +1453,14 @@ def stop_automation(
         order_by="updated_at",
     )
     if automations:
-        _validate_federation_membership_in_request(
-            state, account.user_id, automations[0].federation
-        )
+        automation = automations[0]
+        if automation.HasField("agent_id"):
+            if automation.flwr_aid != account.user_id:
+                raise FlowerError(ApiErrorCode.AGENT_NOT_FOUND, "Agent not found.")
+        else:
+            _validate_federation_membership_in_request(
+                state, account.user_id, automation.federation
+            )
 
     state.stop_automation(request.automation_id)
     return StopAutomationResponse()
@@ -1533,31 +1572,6 @@ def list_spaces(
     return ListSpacesResponse(spaces=state.get_spaces(account.user_id))
 
 
-def get_space_messages(
-    request: GetSpaceMessagesRequest, account: AuthenticatedUser, state: LinkState
-) -> GetSpaceMessagesResponse:
-    """Read a participating user's message history with an exclusive ID cursor."""
-    limit = request.limit if request.HasField("limit") else 50
-    if limit > MAX_SPACE_PAGE_SIZE:
-        raise InvalidSpaceRequestError(f"limit must be at most {MAX_SPACE_PAGE_SIZE}.")
-    try:
-        messages = state.get_space_messages(
-            UUID(request.space_id),
-            SpaceParticipant(flwr_aid=account.user_id),
-            limit=limit,
-            before_id=request.before_id if request.HasField("before_id") else None,
-            unread_only=request.unread_only,
-        )
-    except ValueError as exc:
-        raise InvalidSpaceRequestError(str(exc)) from exc
-    if messages is None:
-        raise FlowerError(
-            ApiErrorCode.SPACE_NOT_FOUND,
-            "Space not found or account is not a participant.",
-        )
-    return GetSpaceMessagesResponse(messages=messages)
-
-
 def get_space_items(
     request: GetSpaceItemsRequest, account: AuthenticatedUser, state: LinkState
 ) -> GetSpaceItemsResponse:
@@ -1581,26 +1595,6 @@ def get_space_items(
             "Space not found or account is not a participant.",
         )
     return GetSpaceItemsResponse(items=items)
-
-
-def send_space_message(
-    request: SendSpaceMessageRequest, account: AuthenticatedUser, state: LinkState
-) -> SendSpaceMessageResponse:
-    """Persist a message authored by the authenticated account."""
-    try:
-        message = state.create_space_message(
-            UUID(request.space_id),
-            SpaceParticipant(flwr_aid=account.user_id),
-            request.content,
-        )
-    except ValueError as exc:
-        raise InvalidSpaceRequestError(str(exc)) from exc
-    if message is None:
-        raise FlowerError(
-            ApiErrorCode.SPACE_NOT_FOUND,
-            "Space not found or account is not a participant.",
-        )
-    return SendSpaceMessageResponse(message=message)
 
 
 def send_space_item(
@@ -1798,6 +1792,7 @@ def get_login_details(
         interval=details.interval,
         verification_uri=details.verification_uri,
         user_code=details.user_code,
+        supports_cli_signup=details.supports_cli_signup,
     )
 
 

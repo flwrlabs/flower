@@ -334,9 +334,11 @@ class StartAutomationRequest(google.protobuf.message.Message):
     START_AT_FIELD_NUMBER: builtins.int
     FIXED_INTERVAL_FIELD_NUMBER: builtins.int
     MAX_RUNS_FIELD_NUMBER: builtins.int
+    TITLE_FIELD_NUMBER: builtins.int
     start_at: builtins.str
     fixed_interval: builtins.int
     max_runs: builtins.int
+    title: builtins.str
     @property
     def start_run_request(self) -> global___StartRunRequest: ...
     def __init__(
@@ -346,9 +348,10 @@ class StartAutomationRequest(google.protobuf.message.Message):
         start_at: builtins.str | None = ...,
         fixed_interval: builtins.int | None = ...,
         max_runs: builtins.int | None = ...,
+        title: builtins.str = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["_fixed_interval", b"_fixed_interval", "_max_runs", b"_max_runs", "_start_at", b"_start_at", "fixed_interval", b"fixed_interval", "max_runs", b"max_runs", "start_at", b"start_at", "start_run_request", b"start_run_request"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["_fixed_interval", b"_fixed_interval", "_max_runs", b"_max_runs", "_start_at", b"_start_at", "fixed_interval", b"fixed_interval", "max_runs", b"max_runs", "start_at", b"start_at", "start_run_request", b"start_run_request"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["_fixed_interval", b"_fixed_interval", "_max_runs", b"_max_runs", "_start_at", b"_start_at", "fixed_interval", b"fixed_interval", "max_runs", b"max_runs", "start_at", b"start_at", "start_run_request", b"start_run_request", "title", b"title"]) -> None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_fixed_interval", b"_fixed_interval"]) -> typing.Literal["fixed_interval"] | None: ...
     @typing.overload
@@ -395,6 +398,7 @@ class Automation(google.protobuf.message.Message):
     REMAINING_RUNS_FIELD_NUMBER: builtins.int
     STOPPED_AT_FIELD_NUMBER: builtins.int
     AGENT_ID_FIELD_NUMBER: builtins.int
+    TITLE_FIELD_NUMBER: builtins.int
     automation_id: builtins.int
     status: builtins.str
     federation: builtins.str
@@ -407,6 +411,7 @@ class Automation(google.protobuf.message.Message):
     remaining_runs: builtins.int
     stopped_at: builtins.str
     agent_id: builtins.int
+    title: builtins.str
     def __init__(
         self,
         *,
@@ -422,9 +427,10 @@ class Automation(google.protobuf.message.Message):
         remaining_runs: builtins.int | None = ...,
         stopped_at: builtins.str | None = ...,
         agent_id: builtins.int | None = ...,
+        title: builtins.str = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "_fixed_interval", b"_fixed_interval", "_remaining_runs", b"_remaining_runs", "_stopped_at", b"_stopped_at", "agent_id", b"agent_id", "fixed_interval", b"fixed_interval", "remaining_runs", b"remaining_runs", "stopped_at", b"stopped_at"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "_fixed_interval", b"_fixed_interval", "_remaining_runs", b"_remaining_runs", "_stopped_at", b"_stopped_at", "agent_id", b"agent_id", "automation_id", b"automation_id", "created_at", b"created_at", "federation", b"federation", "fixed_interval", b"fixed_interval", "flwr_aid", b"flwr_aid", "next_run_at", b"next_run_at", "remaining_runs", b"remaining_runs", "series_id", b"series_id", "status", b"status", "stopped_at", b"stopped_at", "updated_at", b"updated_at"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "_fixed_interval", b"_fixed_interval", "_remaining_runs", b"_remaining_runs", "_stopped_at", b"_stopped_at", "agent_id", b"agent_id", "automation_id", b"automation_id", "created_at", b"created_at", "federation", b"federation", "fixed_interval", b"fixed_interval", "flwr_aid", b"flwr_aid", "next_run_at", b"next_run_at", "remaining_runs", b"remaining_runs", "series_id", b"series_id", "status", b"status", "stopped_at", b"stopped_at", "title", b"title", "updated_at", b"updated_at"]) -> None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_agent_id", b"_agent_id"]) -> typing.Literal["agent_id"] | None: ...
     @typing.overload
@@ -441,13 +447,21 @@ class ListAutomationsRequest(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     FEDERATION_FIELD_NUMBER: builtins.int
+    AGENT_ID_FIELD_NUMBER: builtins.int
     federation: builtins.str
+    agent_id: builtins.int
+    """When set, list this owned Agent's automations instead of federation
+    automations.
+    """
     def __init__(
         self,
         *,
         federation: builtins.str = ...,
+        agent_id: builtins.int | None = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["federation", b"federation"]) -> None: ...
+    def HasField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "agent_id", b"agent_id"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "agent_id", b"agent_id", "federation", b"federation"]) -> None: ...
+    def WhichOneof(self, oneof_group: typing.Literal["_agent_id", b"_agent_id"]) -> typing.Literal["agent_id"] | None: ...
 
 global___ListAutomationsRequest = ListAutomationsRequest
 
@@ -596,8 +610,8 @@ global___ListRunsResponse = ListRunsResponse
 
 @typing.final
 class BootstrapRequest(google.protobuf.message.Message):
-    """Agents, Spaces and active runs. Message history is fetched through
-    GetSpaceMessages.
+    """Agents, Spaces and active runs. Item history is fetched through
+    GetSpaceItems.
     """
 
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
@@ -853,6 +867,7 @@ class GetLoginDetailsResponse(google.protobuf.message.Message):
     INTERVAL_FIELD_NUMBER: builtins.int
     VERIFICATION_URI_FIELD_NUMBER: builtins.int
     USER_CODE_FIELD_NUMBER: builtins.int
+    SUPPORTS_CLI_SIGNUP_FIELD_NUMBER: builtins.int
     authn_type: builtins.str
     device_code: builtins.str
     verification_uri_complete: builtins.str
@@ -861,6 +876,8 @@ class GetLoginDetailsResponse(google.protobuf.message.Message):
     verification_uri: builtins.str
     """Used with user_code when the provider omits verification_uri_complete."""
     user_code: builtins.str
+    supports_cli_signup: builtins.bool
+    """The SuperLink supports completing account signup in the CLI."""
     def __init__(
         self,
         *,
@@ -871,8 +888,9 @@ class GetLoginDetailsResponse(google.protobuf.message.Message):
         interval: builtins.int = ...,
         verification_uri: builtins.str = ...,
         user_code: builtins.str = ...,
+        supports_cli_signup: builtins.bool = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["authn_type", b"authn_type", "device_code", b"device_code", "expires_in", b"expires_in", "interval", b"interval", "user_code", b"user_code", "verification_uri", b"verification_uri", "verification_uri_complete", b"verification_uri_complete"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["authn_type", b"authn_type", "device_code", b"device_code", "expires_in", b"expires_in", "interval", b"interval", "supports_cli_signup", b"supports_cli_signup", "user_code", b"user_code", "verification_uri", b"verification_uri", "verification_uri_complete", b"verification_uri_complete"]) -> None: ...
 
 global___GetLoginDetailsResponse = GetLoginDetailsResponse
 

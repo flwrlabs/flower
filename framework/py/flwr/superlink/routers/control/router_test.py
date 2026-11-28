@@ -84,17 +84,10 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
 from flwr.proto.federation_pb2 import Federation  # pylint: disable=E0611
 from flwr.proto.space_pb2 import (  # pylint: disable=E0611
     CreateSpaceRequest,
-    CreateSpaceResponse,
     GetSpaceItemsRequest,
     GetSpaceItemsResponse,
-    GetSpaceMessagesRequest,
-    GetSpaceMessagesResponse,
-    ListSpacesRequest,
-    ListSpacesResponse,
     SendSpaceItemRequest,
     SendSpaceItemResponse,
-    SendSpaceMessageRequest,
-    SendSpaceMessageResponse,
     SpaceItem,
     SpaceParticipant,
 )
@@ -109,6 +102,7 @@ from flwr.supercore.constant import (
     FLWR_IN_MEMORY_DB_NAME,
     NOOP_FEDERATION_ID,
     DeviceAuthorizationError,
+    SpaceItemType,
 )
 from flwr.supercore.error import ApiErrorCode, FlowerError, http_error_translator
 from flwr.supercore.object_store import ObjectStoreFactory
@@ -157,59 +151,6 @@ def space_client_fixture() -> tuple[TestClient, LinkState]:
         ),
         state,
     )
-
-
-def test_space_routes(
-    space_client: tuple[TestClient, LinkState],
-) -> None:
-    """Create, list, send, and read with authenticated caller membership."""
-    client, state = space_client
-    agent = state.create_agent(
-        flwr_aid=_ACCOUNT.user_id,
-        config=AgentConfig(name="Research", app_spec="@flower/research"),
-    )
-    assert agent is not None
-    personal = state.get_spaces(_ACCOUNT.user_id)[0]
-    caller = SpaceParticipant(flwr_aid=_ACCOUNT.user_id)
-    agent_participant = SpaceParticipant(agent_id=agent.id)
-    response = client.post(
-        "/v1/control/create-space",
-        content=CreateSpaceRequest(
-            participants=[agent_participant]
-        ).SerializeToString(),
-    )
-    assert response.status_code == 200
-    space = CreateSpaceResponse.FromString(response.content).space
-    assert list(space.participants) == [caller, agent_participant]
-    response = client.post(
-        "/v1/control/send-space-message",
-        content=SendSpaceMessageRequest(
-            space_id=space.id, content="Hello"
-        ).SerializeToString(),
-    )
-    assert response.status_code == 200
-    message = SendSpaceMessageResponse.FromString(response.content).message
-    assert message.author == caller and message.content == "Hello"
-    space.latest_user_message = message.content
-    listed = client.post(
-        "/v1/control/list-spaces",
-        content=ListSpacesRequest().SerializeToString(),
-    )
-    assert listed.status_code == 200
-    assert list(ListSpacesResponse.FromString(listed.content).spaces) == [
-        space,
-        personal,
-    ]
-    history = client.post(
-        "/v1/control/get-space-messages",
-        content=GetSpaceMessagesRequest(space_id=space.id).SerializeToString(),
-    )
-    assert history.status_code == 200
-    assert list(GetSpaceMessagesResponse.FromString(history.content).messages) == [
-        message
-    ]
-    assert state.get_space_messages(UUID(space.id), caller, unread_only=True) == []
-    assert not state.get_run_series() and not state.get_tasks()
 
 
 def test_space_item_routes(space_client: tuple[TestClient, LinkState]) -> None:
@@ -267,7 +208,6 @@ def test_space_item_routes(space_client: tuple[TestClient, LinkState]) -> None:
     )
     assert response.status_code == 200
     assert list(GetSpaceItemsResponse.FromString(response.content).items) == [new_item]
-    assert state.get_space_messages(UUID(space_id), caller) == []
 
 
 def test_send_space_item_wire_format() -> None:
@@ -333,35 +273,9 @@ def test_create_space_rejects_other_users_agent(
     assert not state.get_spaces(_ACCOUNT.user_id)
 
 
-@pytest.mark.parametrize("unread_only,expected_index", [(False, 1), (True, 0)])
-def test_space_history_pagination(
-    space_client: tuple[TestClient, LinkState], unread_only: bool, expected_index: int
-) -> None:
-    """Apply the HTTP request's cursor, page size, and unread filter."""
-    client, state = space_client
-    space = state.create_space(
-        participants=[SpaceParticipant(flwr_aid=_ACCOUNT.user_id)]
-    )
-    space_id = UUID(space.id)
-    author = SpaceParticipant(flwr_aid=_ACCOUNT.user_id)
-    messages = [state.create_space_message(space_id, author, str(i)) for i in range(3)]
-    last = messages[-1]
-    assert last is not None
-    response = client.post(
-        "/v1/control/get-space-messages",
-        content=GetSpaceMessagesRequest(
-            space_id=space.id, before_id=last.id, limit=1, unread_only=unread_only
-        ).SerializeToString(),
-    )
-    assert response.status_code == 200
-    assert list(GetSpaceMessagesResponse.FromString(response.content).messages) == [
-        messages[expected_index]
-    ]
-
-
 @pytest.mark.parametrize(
     "endpoint",
-    ["get-space-messages", "send-space-message", "get-space-items", "send-space-item"],
+    ["get-space-items", "send-space-item"],
 )
 def test_space_unavailable_to_nonparticipants(
     space_client: tuple[TestClient, LinkState], endpoint: str
@@ -371,10 +285,6 @@ def test_space_unavailable_to_nonparticipants(
     private = state.create_space(participants=[SpaceParticipant(flwr_aid="alice")])
     for space_id in [private.id, str(uuid4())]:
         request = {
-            "get-space-messages": GetSpaceMessagesRequest(space_id=space_id),
-            "send-space-message": SendSpaceMessageRequest(
-                space_id=space_id, content="No access"
-            ),
             "get-space-items": GetSpaceItemsRequest(space_id=space_id),
             "send-space-item": SendSpaceItemRequest(
                 space_id=space_id, content="No access"
@@ -390,14 +300,6 @@ def test_space_unavailable_to_nonparticipants(
 @pytest.mark.parametrize(
     "endpoint,fields",
     [
-        ("send-space-message", {"content": " \n"}),
-        (
-            "send-space-message",
-            {"content": "Hello", "space_id": "bad-uuid"},
-        ),
-        ("get-space-messages", {"space_id": "bad-uuid"}),
-        ("get-space-messages", {"limit": 0}),
-        ("get-space-messages", {"limit": 101}),
         ("send-space-item", {"content": " \n"}),
         ("send-space-item", {"content": "Hello", "space_id": "bad-uuid"}),
         ("get-space-items", {"space_id": "bad-uuid"}),
@@ -413,8 +315,6 @@ def test_invalid_space_request(
     """Reject malformed IDs, empty text, and unsupported page sizes."""
     client, _ = space_client
     request_type = {
-        "send-space-message": SendSpaceMessageRequest,
-        "get-space-messages": GetSpaceMessagesRequest,
         "send-space-item": SendSpaceItemRequest,
         "get-space-items": GetSpaceItemsRequest,
     }[endpoint]
@@ -903,14 +803,14 @@ def test_control_routes_reject_invalid_access_tokens_without_refresh(
 
 
 @pytest.mark.parametrize(
-    ("complete_uri", "verification_uri", "user_code"),
+    ("complete_uri", "verification_uri", "user_code", "supports_cli_signup"),
     [
-        ("https://example.test/verify", "", ""),
-        ("", "https://example.test/verify-code", "ABCD-EFGH"),
+        ("https://example.test/verify", "", "", False),
+        ("", "https://example.test/verify-code", "ABCD-EFGH", True),
     ],
 )
 def test_get_login_details_does_not_require_bearer_authentication(
-    complete_uri: str, verification_uri: str, user_code: str
+    complete_uri: str, verification_uri: str, user_code: str, supports_cli_signup: bool
 ) -> None:
     """Return login details without validating an access token."""
     authn_plugin = Mock(spec=ControlAuthnPlugin)
@@ -923,6 +823,7 @@ def test_get_login_details_does_not_require_bearer_authentication(
         interval=5,
         verification_uri=verification_uri,
         user_code=user_code,
+        supports_cli_signup=supports_cli_signup,
     )
 
     response = TestClient(_create_app(authn_plugin)).post(
@@ -942,6 +843,7 @@ def test_get_login_details_does_not_require_bearer_authentication(
             interval=5,
             verification_uri=verification_uri,
             user_code=user_code,
+            supports_cli_signup=supports_cli_signup,
         )
     )
     authn_plugin.validate_tokens_in_metadata.assert_not_called()
@@ -1596,8 +1498,11 @@ def test_bootstrap_uses_authenticated_account(
     state.create_agent(_ACCOUNT.user_id, config)
     state.create_agent("other-account", config)
     space = state.get_spaces(_ACCOUNT.user_id)[0]
-    state.create_space_message(
-        UUID(space.id), SpaceParticipant(flwr_aid=_ACCOUNT.user_id), "Latest prompt"
+    state.store_space_item(
+        UUID(space.id),
+        SpaceItemType.MESSAGE,
+        "Latest prompt",
+        SpaceParticipant(flwr_aid=_ACCOUNT.user_id),
     )
     response = client.post(
         "/v1/control/bootstrap",
@@ -1608,7 +1513,7 @@ def test_bootstrap_uses_authenticated_account(
     snapshot = BootstrapResponse.FromString(response.content)
     assert snapshot == state.get_bootstrap(_ACCOUNT.user_id)
     assert len(snapshot.agents) == len(snapshot.spaces) == 1
-    assert snapshot.spaces[0].latest_user_message == "Latest prompt"
+    assert snapshot.spaces[0].latest_message == "Latest prompt"
     assert snapshot.cursor == 3
 
 

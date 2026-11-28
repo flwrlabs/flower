@@ -84,6 +84,7 @@ message StartAutomationRequest {
   optional string start_at = 2;
   optional uint64 fixed_interval = 3;
   optional uint32 max_runs = 4;
+  string title = 5;
 }
 message StartAutomationResponse {
   uint64 automation_id = 1;
@@ -103,8 +104,14 @@ message Automation {
   optional uint32 remaining_runs = 10;
   optional string stopped_at = 11;
   optional uint64 agent_id = 12;
+  string title = 13;
 }
-message ListAutomationsRequest { string federation = 1; }
+message ListAutomationsRequest {
+  string federation = 1;
+  // When set, list this owned Agent's automations instead of federation
+  // automations.
+  optional uint64 agent_id = 2;
+}
 message ListAutomationsResponse { repeated Automation automations = 1; }
 message StopAutomationRequest { uint64 automation_id = 1; }
 message StopAutomationResponse {}
@@ -128,8 +135,8 @@ message ListRunsResponse {
   string now = 2;
 }
 
-// Agents, Spaces and active runs. Message history is fetched through
-// GetSpaceMessages.
+// Agents, Spaces and active runs. Item history is fetched through
+// GetSpaceItems.
 message BootstrapRequest {}
 message BootstrapResponse {
   repeated Agent agents = 1;
@@ -189,6 +196,8 @@ message GetLoginDetailsResponse {
   // Used with user_code when the provider omits verification_uri_complete.
   string verification_uri = 6;
   string user_code = 7;
+  // The SuperLink supports completing account signup in the CLI.
+  bool supports_cli_signup = 8;
 }
 
 message GetAuthTokensRequest { string device_code = 1; }

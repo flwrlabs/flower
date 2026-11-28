@@ -81,7 +81,6 @@ from flwr.proto.runseries_pb2 import (  # pylint: disable=E0611
 from flwr.proto.space_pb2 import (  # pylint: disable=E0611
     Space,
     SpaceItem,
-    SpaceMessage,
     SpaceParticipant,
 )
 from flwr.proto.task_pb2 import (  # pylint: disable=E0611
@@ -142,9 +141,6 @@ from flwr.supercore.state.schema.corestate_models import (
 from flwr.supercore.state.schema.corestate_models import SeriesRuns as SeriesRunsModel
 from flwr.supercore.state.schema.corestate_models import Space as SpaceModel
 from flwr.supercore.state.schema.corestate_models import SpaceItem as SpaceItemModel
-from flwr.supercore.state.schema.corestate_models import (
-    SpaceMessage as SpaceMessageModel,
-)
 from flwr.supercore.state.schema.corestate_models import SpaceParticipantTable
 from flwr.supercore.state.schema.corestate_models import Task as TaskModel
 from flwr.supercore.state.schema.corestate_models import TaskEvent as TaskEventModel
@@ -967,7 +963,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
     def store_event(
         self,
         event_type: str,
-        payload: Agent | Space | SpaceMessage | ProtoRun | Task,
+        payload: Agent | Space | SpaceItem | ProtoRun | Task,
         recipients: Sequence[str] | None = None,
         space_id: UUID | None = None,
     ) -> UUID:
@@ -1600,15 +1596,16 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             raise ValueError("Invalid space participants") from exc
 
     def get_spaces(self, flwr_aid: str) -> Sequence[Space]:
-        """Return participating spaces with their latest user message, newest first."""
+        """List participating spaces newest first, including their latest message."""
         viewer = SpaceParticipantTable.alias("viewer")
-        latest_user_message = (
-            select(SpaceMessageModel.content)
+        # Summarize the same message items shown in the chat, regardless of author.
+        latest_message = (
+            select(SpaceItemModel.content)
             .where(
-                SpaceMessageModel.space_id == SpaceModel.id,
-                SpaceMessageModel.flwr_aid.is_not(None),
+                SpaceItemModel.space_id == SpaceModel.id,
+                SpaceItemModel.type == SpaceItemType.MESSAGE.value,
             )
-            .order_by(SpaceMessageModel.id.desc())
+            .order_by(SpaceItemModel.id.desc())
             .limit(1)
             .correlate(SpaceModel)
             .scalar_subquery()
@@ -1616,7 +1613,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         query = (
             select(
                 SpaceModel,
-                latest_user_message,
+                latest_message,
                 SpaceParticipantTable.c.flwr_aid,
                 SpaceParticipantTable.c.agent_id,
             )
@@ -1637,59 +1634,18 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         )
         with self.session() as session:
             spaces: dict[UUID, Space] = {}
-            for model, prompt, member_flwr_aid, member_agent_id in session.execute(
+            for model, message, member_flwr_aid, member_agent_id in session.execute(
                 query
             ):
                 if model.id not in spaces:
                     spaces[model.id] = _space_from_model(model)
-                    spaces[model.id].latest_user_message = prompt or ""
+                    spaces[model.id].latest_message = message or ""
                 space = spaces[model.id]
                 if member_flwr_aid is not None:
                     space.participants.add(flwr_aid=member_flwr_aid)
                 else:
                     space.participants.add(agent_id=member_agent_id)
             return list(spaces.values())
-
-    def create_space_message(
-        self, space_id: UUID, author: SpaceParticipant, content: str
-    ) -> SpaceMessage | None:
-        """Authorize membership in the message insert itself."""
-        if not content.strip():
-            raise ValueError("Message content must be nonempty")
-        if not (author.flwr_aid or author.agent_id):
-            return None
-        field = "flwr_aid" if author.HasField("flwr_aid") else "agent_id"
-        identity = author.flwr_aid or author.agent_id
-        source = select(
-            SpaceParticipantTable.c.space_id,
-            SpaceParticipantTable.c.flwr_aid,
-            SpaceParticipantTable.c.agent_id,
-            literal(now(), type_=UTCDateTime()),
-            literal(content),
-        ).where(
-            SpaceParticipantTable.c.space_id == space_id,
-            SpaceParticipantTable.c[field] == identity,
-        )
-        with self.session() as session:
-            model = session.scalars(
-                insert(SpaceMessageModel)
-                .from_select(
-                    [
-                        "space_id",
-                        "flwr_aid",
-                        "agent_id",
-                        "created_at",
-                        "content",
-                    ],
-                    source,
-                )
-                .returning(SpaceMessageModel)
-            ).one_or_none()
-            if model is None:
-                return None
-            message = _space_message_from_model(model)
-            self.store_event(EventType.MESSAGE_CREATED, message, space_id=space_id)
-            return message
 
     def store_space_item(
         self,
@@ -1737,7 +1693,11 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                     )
                     .returning(SpaceItemModel)
                 ).one_or_none()
-                return _space_item_from_model(model) if model is not None else None
+                if model is None:
+                    return None
+                item = _space_item_from_model(model)
+                self.store_event(EventType.ITEM_CREATED, item, space_id=space_id)
+                return item
         except IntegrityError as exc:
             raise ValueError("Invalid SpaceItem") from exc
 
@@ -1801,78 +1761,6 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                     .values(read_through_item_id=read_through)
                 )
             return items if unread_only or after_id is not None else items[::-1]
-
-    def get_space_messages(  # pylint: disable=too-many-arguments
-        self,
-        space_id: UUID,
-        participant: SpaceParticipant,
-        *,
-        limit: int = 50,
-        before_id: int | None = None,
-        after_id: int | None = None,
-        unread_only: bool = False,
-    ) -> Sequence[SpaceMessage] | None:
-        """Read messages and advance the participant's read cursor."""
-        if limit <= 0:
-            raise ValueError("limit must be positive")
-        if before_id is not None and after_id is not None and after_id >= before_id:
-            raise ValueError("after_id must be less than before_id")
-        if not (participant.flwr_aid or participant.agent_id):
-            return None
-        field = "flwr_aid" if participant.HasField("flwr_aid") else "agent_id"
-        identity = participant.flwr_aid or participant.agent_id
-        message_conditions = [
-            SpaceMessageModel.space_id == SpaceParticipantTable.c.space_id
-        ]
-        if unread_only:
-            message_conditions.append(
-                SpaceMessageModel.id > SpaceParticipantTable.c.read_through_message_id
-            )
-        # Larger protobuf uint64 bounds include every supported BIGINT message ID.
-        if before_id is not None and before_id <= 2**63 - 1:
-            message_conditions.append(SpaceMessageModel.id < before_id)
-        if after_id is not None:
-            message_conditions.append(SpaceMessageModel.id > min(after_id, 2**63 - 1))
-        query = (
-            select(SpaceMessageModel)
-            .select_from(SpaceParticipantTable)
-            .outerjoin(SpaceMessageModel, and_(*message_conditions))
-            .where(
-                SpaceParticipantTable.c.space_id == space_id,
-                SpaceParticipantTable.c[field] == identity,
-            )
-            .order_by(
-                SpaceMessageModel.id.asc()
-                if unread_only or after_id is not None
-                else SpaceMessageModel.id.desc()
-            )
-            .limit(limit)
-        )
-        with self.session() as session:
-            models = list(session.scalars(query))
-            if not models:
-                return None
-            messages = [
-                _space_message_from_model(model)
-                for model in models
-                if model is not None
-            ]
-            if messages:
-                read_through = max(message.id for message in messages)
-                session.execute(
-                    update(SpaceParticipantTable)
-                    .where(
-                        SpaceParticipantTable.c.space_id == space_id,
-                        SpaceParticipantTable.c[field] == identity,
-                        SpaceParticipantTable.c.read_through_message_id < read_through,
-                    )
-                    .values(read_through_message_id=read_through)
-                )
-            return (
-                messages
-                if unread_only or after_id is not None
-                else list(reversed(messages))
-            )
 
     def get_run_series(  # pylint: disable=R0913,R0914
         self,
@@ -2103,6 +1991,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         fixed_interval: int | None = None,
         max_runs: int | None = None,
         agent_id: int | None = None,
+        title: str,
     ) -> Automation:
         """Store an automation and return its metadata."""
         if not (
@@ -2112,10 +2001,13 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             )
         ):
             raise ValueError("Provide agent_id or both federation_id and series_id.")
+        if agent_id is not None and not start_run_request.user_prompt.strip():
+            raise ValueError("Agent automation prompt must be nonempty")
         current = now()
         stmt = (
             insert(AutomationModel)
             .values(
+                title=title,
                 federation_id=federation_id,
                 status=AutomationStatus.ACTIVE,
                 series_id=series_id,
@@ -2189,10 +2081,62 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             request.ParseFromString(start_run_request)
             return request, flwr_aid
 
+    def claim_agent_automation(
+        self,
+        automation_id: int,
+        *,
+        previous_next_run_at: str,
+        next_run_at: str | None,
+    ) -> SpaceItem | None:
+        """Claim an occurrence and insert its item in one transaction."""
+        with self.session() as session:
+            row = session.execute(
+                select(
+                    AutomationModel.start_run_request,
+                    AutomationModel.remaining_runs,
+                    AgentModel.default_space_id,
+                )
+                .join(AgentModel, AgentModel.agent_id == AutomationModel.agent_id)
+                .where(
+                    AutomationModel.automation_id == automation_id,
+                    AutomationModel.status == AutomationStatus.ACTIVE,
+                    AutomationModel.next_run_at
+                    == datetime.fromisoformat(previous_next_run_at),
+                    AutomationModel.start_run_request.is_not(None),
+                    or_(
+                        AutomationModel.remaining_runs.is_(None),
+                        AutomationModel.remaining_runs > 0,
+                    ),
+                    AgentModel.deleted_at.is_(None),
+                )
+            ).one_or_none()
+            if row is None:
+                return None
+            start_run_request, remaining_runs, space_id = row
+            request = StartRunRequest()
+            request.ParseFromString(start_run_request)
+            if not request.user_prompt.strip():
+                raise ValueError("Agent automation prompt must be nonempty")
+            if not self.advance_automation(
+                automation_id,
+                previous_next_run_at=previous_next_run_at,
+                next_run_at=next_run_at,
+            ):
+                return None
+            item = self.store_space_item(
+                space_id, SpaceItemType.AUTOMATION, request.user_prompt
+            )
+            if item is None:
+                raise ValueError("Agent default Space not found")
+            if remaining_runs == 1:
+                self.finish_automation(automation_id, status=AutomationStatus.COMPLETED)
+            return item
+
     def list_automations(  # pylint: disable=too-many-arguments,too-many-locals,too-many-boolean-expressions
         self,
         *,
         automation_ids: Sequence[int] | None = None,
+        agent_ids: Sequence[int] | None = None,
         federations: Sequence[str] | None = None,
         statuses: Sequence[str] | None = None,
         due_before: datetime | None = None,
@@ -2205,6 +2149,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         if (
             limit == 0
             or (automation_ids is not None and not automation_ids)
+            or (agent_ids is not None and not agent_ids)
             or (federations is not None and not federations)
             or (statuses is not None and not statuses)
         ):
@@ -2213,6 +2158,8 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         query = select(AutomationModel)
         if automation_ids is not None:
             query = query.where(AutomationModel.automation_id.in_(automation_ids))
+        if agent_ids is not None:
+            query = query.where(AutomationModel.agent_id.in_(agent_ids))
         if federations is not None:
             query = query.where(AutomationModel.federation_id.in_(federations))
         if statuses is not None:
@@ -3155,24 +3102,6 @@ def _space_from_model(model: SpaceModel) -> Space:
     )
 
 
-def _space_message_from_model(
-    model: SpaceMessageModel,
-) -> SpaceMessage:
-    """Convert a persisted user or agent message to its API representation."""
-    author = SpaceParticipant()
-    if model.flwr_aid is not None:
-        author.flwr_aid = model.flwr_aid
-    else:
-        author.agent_id = cast(int, model.agent_id)
-    return SpaceMessage(
-        id=model.id,
-        space_id=str(model.space_id),
-        author=author,
-        created_at=model.created_at.isoformat(),
-        content=model.content,
-    )
-
-
 def _space_item_from_model(model: SpaceItemModel) -> SpaceItem:
     """Convert a persisted SpaceItem to its API representation."""
     item = SpaceItem(
@@ -3239,6 +3168,7 @@ def _automation_from_model(model: AutomationModel) -> Automation:
     """Convert an automation model to its proto representation."""
     return Automation(
         automation_id=model.automation_id,
+        title=model.title,
         status=model.status,
         federation=model.federation_id or "",
         series_id=model.series_id or 0,

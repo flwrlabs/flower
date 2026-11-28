@@ -107,7 +107,7 @@ def test_create_agent_creates_space(state: CoreState) -> None:
         assert SpaceParticipant(flwr_aid="alice") in space.participants
         assert space.title == ""
         assert (
-            state.get_space_messages(UUID(space.id), SpaceParticipant(flwr_aid="alice"))
+            state.get_space_items(UUID(space.id), SpaceParticipant(flwr_aid="alice"))
             == []
         )
     assert state.get_spaces("bob") == []
@@ -213,8 +213,9 @@ def test_delete_agent_stops_activity(
     automation = state.store_automation(
         flwr_aid="alice",
         agent_id=agent.id,
-        start_run_request=StartRunRequest(),
+        start_run_request=StartRunRequest(user_prompt="Do work"),
         next_run_at=now().isoformat(),
+        title="Daily summary",
     )
     create_run = partial(
         state.create_run,
