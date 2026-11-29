@@ -79,14 +79,9 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
         # Migrate legacy usage if any
         migrate(superlink, args=ctx.args)
 
+        # Separate the namespace so the same rule can validate the short name.
         handle = None
-        if federation_name.startswith("@") or "/" in federation_name:
-            # Separate the namespace so the name rule applies to the short name.
-            selector = re.fullmatch(r"@([A-Za-z0-9_-]+)/([^/]+)", federation_name)
-            if selector is None:
-                raise click.ClickException(
-                    "Invalid federation selector. Expected '@namespace/name'."
-                )
+        if selector := re.fullmatch(r"@([A-Za-z0-9_-]+)/([^/]+)", federation_name):
             handle, federation_name = selector.groups()
 
         # Apply the same name rule as SuperLink before contacting a server.
