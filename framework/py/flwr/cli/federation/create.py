@@ -81,16 +81,18 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
 
         handle = None
         if federation_name.startswith("@") or "/" in federation_name:
-            # Namespaces are ASCII. The server also accepts Unicode federation names.
+            # Separate the namespace so the name rule applies to the short name.
             selector = re.fullmatch(r"@([A-Za-z0-9_-]+)/([^/]+)", federation_name)
             if selector is None:
                 raise click.ClickException(
                     "Invalid federation selector. Expected '@namespace/name'."
                 )
             handle, federation_name = selector.groups()
-            valid, error = validate_federation_name(federation_name)
-            if not valid:
-                raise click.ClickException(f"Invalid federation name. {error}")
+
+        # Apply the same name rule as SuperLink before contacting a server.
+        valid, error = validate_federation_name(federation_name)
+        if not valid:
+            raise click.ClickException(f"Invalid federation name. {error}")
 
         # Read superlink connection configuration
         superlink_connection = read_superlink_connection(superlink)

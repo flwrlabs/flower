@@ -66,7 +66,7 @@ def _schema(media_type: str) -> httpx.Response:
     )
 
 
-@pytest.mark.parametrize("selector", ["demo", "@team_dev/demo", "@team_dev/café"])
+@pytest.mark.parametrize("selector", ["demo", "@team_dev/demo", "@team_dev/Cafe-2"])
 def test_create_federation_sends_selected_namespace(
     selector: str, capfd: pytest.CaptureFixture[str]
 ) -> None:
@@ -127,6 +127,7 @@ def test_create_federation_sends_selected_namespace(
         "@team/demo_name",
         "@team /demo",
         "@téam/demo",
+        "@team_dev/café",
     ],
 )
 def test_create_federation_rejects_invalid_selector(selector: str) -> None:

@@ -598,6 +598,7 @@ def test_filter_paths_for_publish_empty() -> None:
             "Can only contain letters, digits, and hyphens.",
         ),  # contains_space
         ("Testfederation", True, ""),  # uppercase allowed
+        ("fed２", False, "Can only contain ASCII letters, digits, and hyphens."),
         (
             "test_federation",
             False,

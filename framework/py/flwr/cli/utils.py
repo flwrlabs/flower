@@ -613,7 +613,7 @@ def filter_paths_for_publish(
 def validate_federation_name(name: str) -> tuple[bool, str]:
     """Validate a federation name based on specific security and formatting rules.
 
-    The same validation rules as project names are applied.
+    Federation names use the project-name syntax and must be ASCII.
 
     Parameters
     ----------
@@ -626,4 +626,7 @@ def validate_federation_name(name: str) -> tuple[bool, str]:
                - A boolean indicating if the name is valid (True/False).
                - A string containing a success message or a detailed error message.
     """
+    # Use characters that work directly in URL paths and in CLI federation IDs.
+    if not name.isascii():
+        return False, "Can only contain ASCII letters, digits, and hyphens."
     return is_valid_name(name)
