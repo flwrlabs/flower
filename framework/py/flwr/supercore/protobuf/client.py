@@ -163,9 +163,8 @@ class ProtobufClient:
         request: Message,
         response_type: type[ResponseT],
         timeout: float | None = None,
-        content_type: str = PROTOBUF_MEDIA_TYPE,
     ) -> ResponseT:
-        """Send the selected request media type and read a unary protobuf response."""
+        """Send a unary request and parse its unary protobuf response."""
         path = path if path.startswith("/") else f"/{path}"
         content = request.SerializeToString(deterministic=True)
 
@@ -175,7 +174,7 @@ class ProtobufClient:
                 url=f"{self._base_url}{path}",
                 content=content,
                 headers={
-                    "content-type": content_type,
+                    "content-type": PROTOBUF_MEDIA_TYPE,
                     "accept": PROTOBUF_MEDIA_TYPE,
                 },
                 timeout=self._client.timeout if timeout is None else timeout,

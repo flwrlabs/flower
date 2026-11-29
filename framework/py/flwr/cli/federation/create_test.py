@@ -14,13 +14,10 @@
 # ==============================================================================
 """Tests for the Flower CLI federation create command."""
 
-import json
-from collections.abc import Callable
-from unittest.mock import patch
+from collections.abc import Iterator
+from unittest.mock import Mock, patch
 
-import httpx
 import pytest
-from click.testing import Result
 from typer.testing import CliRunner
 
 from flwr.cli.app import app
@@ -30,90 +27,52 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
 )
 from flwr.proto.federation_pb2 import Federation  # pylint: disable=E0611
 from flwr.supercore.control import ControlHttpClient
-from flwr.supercore.protobuf.constants import (
-    CREATE_FEDERATION_NAMESPACE_MEDIA_TYPE,
-    PROTOBUF_MEDIA_TYPE,
-)
 
-_CREATE_PATH = "/v1/control/create-federation"
 _CREATE_MODULE = "flwr.cli.federation.create"
 
 
-def _invoke(
-    args: list[str], handler: Callable[[httpx.Request], httpx.Response]
-) -> Result:
+@pytest.fixture(name="client")
+def _client() -> Iterator[Mock]:
+    """Use a mocked Control client from the CLI entry point."""
+    control_client = Mock(spec=ControlHttpClient)
     with (
-        ControlHttpClient("https://superlink.example") as client,
-        httpx.Client(transport=httpx.MockTransport(handler)) as http_client,
-        patch.object(client, "_client", http_client),
         patch(f"{_CREATE_MODULE}.migrate"),
         patch(f"{_CREATE_MODULE}.read_superlink_connection"),
         patch(
-            f"{_CREATE_MODULE}.init_http_client_from_connection", return_value=client
+            f"{_CREATE_MODULE}.init_http_client_from_connection",
+            return_value=control_client,
         ),
     ):
-        return CliRunner().invoke(app, ["federation", "create", *args])
+        yield control_client
 
 
-def _schema(media_type: str) -> httpx.Response:
-    return httpx.Response(
-        200,
-        json={
-            "paths": {
-                _CREATE_PATH: {"post": {"requestBody": {"content": {media_type: {}}}}}
-            }
-        },
-    )
-
-
-@pytest.mark.parametrize("selector", ["demo", "@team_dev/demo", "@team_dev/Cafe-2"])
+@pytest.mark.parametrize(
+    ("selector", "namespace", "short_name", "returned_id"),
+    [
+        ("demo", None, "demo", "@account/demo"),
+        ("@team_dev/Cafe-2", "team_dev", "Cafe-2", "@team_dev/Cafe-2"),
+        ("@team_dev/demo", "team_dev", "demo", "@account/demo"),
+    ],
+)
 def test_create_federation_sends_selected_namespace(
-    selector: str, capfd: pytest.CaptureFixture[str]
+    selector: str,
+    namespace: str | None,
+    short_name: str,
+    returned_id: str,
+    client: Mock,
 ) -> None:
-    """Only explicit selectors require discovery and populate the request handle."""
-    explicit = selector.startswith("@")
-    short_name = selector.rsplit("/", 1)[-1]
-    expected = selector if explicit else f"@account/{short_name}"
-    calls = []
-
-    def handle(request: httpx.Request) -> httpx.Response:
-        calls.append((request.method, request.url.path))
-        if request.method == "GET":
-            return _schema(CREATE_FEDERATION_NAMESPACE_MEDIA_TYPE)
-        proto = CreateFederationRequest.FromString(request.content)
-        assert proto == CreateFederationRequest(
-            federation_name=short_name,
-            handle="team_dev" if explicit else None,
-            description="test federation",
-            simulation=True,
-        )
-        assert proto.HasField("handle") is explicit
-        assert request.headers["content-type"] == (
-            CREATE_FEDERATION_NAMESPACE_MEDIA_TYPE if explicit else PROTOBUF_MEDIA_TYPE
-        )
-        response = CreateFederationResponse(federation=Federation(name=expected))
-        return httpx.Response(200, content=response.SerializeToString())
-
-    result = _invoke(
-        [
-            selector,
-            "--simulation",
-            "--description",
-            "test federation",
-            "--format",
-            "json",
-        ],
-        handle,
+    """Send the optional handle and print the ID returned by the server."""
+    client.CreateFederation.return_value = CreateFederationResponse(
+        federation=Federation(name=returned_id)
     )
+
+    result = CliRunner().invoke(app, ["federation", "create", selector])
 
     assert result.exit_code == 0, result.output
-    assert json.loads(capfd.readouterr().out) == {
-        "success": True,
-        "federation-id": expected,
-    }
-    assert calls == ([("GET", "/openapi.json")] if explicit else []) + [
-        ("POST", _CREATE_PATH)
-    ]
+    assert f"Federation '{returned_id}' created successfully." in result.output
+    client.CreateFederation.assert_called_once_with(
+        CreateFederationRequest(federation_name=short_name, handle=namespace)
+    )
 
 
 @pytest.mark.parametrize(
@@ -130,65 +89,12 @@ def test_create_federation_sends_selected_namespace(
         "@team_dev/café",
     ],
 )
-def test_create_federation_rejects_invalid_selector(selector: str) -> None:
+def test_create_federation_rejects_invalid_selector(
+    selector: str, client: Mock
+) -> None:
     """Reject a malformed explicit selector before contacting the SuperLink."""
-
-    def handle(_request: httpx.Request) -> httpx.Response:
-        pytest.fail("Invalid selectors must not contact the SuperLink.")
-
-    result = _invoke([selector], handle)
+    result = CliRunner().invoke(app, ["federation", "create", selector])
 
     assert result.exit_code != 0
     assert "Invalid federation" in result.output
-
-
-@pytest.mark.parametrize("discovery", ["unsupported", "unavailable", "invalid"])
-def test_create_federation_rejects_unconfirmed_support(discovery: str) -> None:
-    """Unconfirmed namespace support prevents a create request."""
-
-    def handle(request: httpx.Request) -> httpx.Response:
-        assert (request.method, request.url.path) == ("GET", "/openapi.json")
-        if discovery == "unsupported":
-            return _schema(PROTOBUF_MEDIA_TYPE)
-        if discovery == "unavailable":
-            return httpx.Response(404)
-        return httpx.Response(200, text="<html>SuperLink</html>")
-
-    result = _invoke(["@team/demo"], handle)
-
-    assert result.exit_code != 0
-    assert "did not confirm support for explicit federation namespaces" in result.output
-
-
-def test_create_federation_never_retries_with_legacy_media_type() -> None:
-    """Mixed-version SuperLinks can reject the guarded create during an upgrade."""
-    calls = []
-
-    def handle(request: httpx.Request) -> httpx.Response:
-        calls.append((request.method, request.url.path))
-        if request.method == "GET":
-            return _schema(CREATE_FEDERATION_NAMESPACE_MEDIA_TYPE)
-        assert request.headers["content-type"] == CREATE_FEDERATION_NAMESPACE_MEDIA_TYPE
-        return httpx.Response(415)
-
-    result = _invoke(["@team/demo"], handle)
-
-    assert result.exit_code != 0
-    assert "did not confirm support for explicit federation namespaces" in result.output
-    assert calls == [("GET", "/openapi.json"), ("POST", _CREATE_PATH)]
-
-
-@pytest.mark.parametrize("returned_id", ["@personal/demo", "@team/different", ""])
-def test_create_federation_rejects_unexpected_result(returned_id: str) -> None:
-    """Only the requested federation ID can be reported as an explicit success."""
-
-    def handle(request: httpx.Request) -> httpx.Response:
-        if request.method == "GET":
-            return _schema(CREATE_FEDERATION_NAMESPACE_MEDIA_TYPE)
-        response = CreateFederationResponse(federation=Federation(name=returned_id))
-        return httpx.Response(200, content=response.SerializeToString())
-
-    result = _invoke(["@team/demo"], handle)
-
-    assert result.exit_code != 0
-    assert "created successfully" not in result.output
+    client.CreateFederation.assert_not_called()

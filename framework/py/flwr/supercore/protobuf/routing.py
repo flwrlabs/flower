@@ -41,12 +41,10 @@ def _configure_openapi(
 ) -> None:
     """Add the common protobuf wire contract to OpenAPI metadata."""
     openapi_extra = dict(kwargs.get("openapi_extra") or {})
-    # Keep any operation-specific request types alongside ordinary protobuf.
     openapi_extra["requestBody"] = {
         "required": True,
         "content": {
             PROTOBUF_MEDIA_TYPE: {"schema": _BINARY_SCHEMA},
-            **openapi_extra.get("requestBody", {}).get("content", {}),
         },
     }
     kwargs["openapi_extra"] = openapi_extra

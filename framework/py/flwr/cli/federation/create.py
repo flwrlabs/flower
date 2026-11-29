@@ -114,29 +114,17 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
                 control_client.close()
 
 
-def _create_federation(
+def _create_federation(  # pylint: disable=W0613
     stub: ControlHttpClient, request: CreateFederationRequest, is_json: bool
 ) -> None:
     """Create a federation."""
-    # A bare name uses the server's personal default and needs no capability check.
-    explicit_namespace = request.HasField("handle")
     with flwr_cli_exc_handler():
-        response: CreateFederationResponse = stub.CreateFederation(
-            request, require_namespace_support=explicit_namespace
-        )
+        response: CreateFederationResponse = stub.CreateFederation(request)
 
-    fed_id = response.federation.name
-    if not fed_id:
-        raise click.ClickException("Federation couldn't be created.")
-    if explicit_namespace:
-        # Report success only for the namespace the caller selected.
-        expected_id = f"@{request.handle}/{request.federation_name}"
-        if fed_id != expected_id:
-            raise click.ClickException(
-                f"SuperLink returned federation '{fed_id}' instead of '{expected_id}'."
-            )
-
-    if is_json:
-        print_json_to_stdout({"success": True, "federation-id": fed_id})
+    if fed_id := response.federation.name:
+        if is_json:
+            print_json_to_stdout({"success": True, "federation-id": fed_id})
+        else:
+            click.echo(f"✅ Federation '{fed_id}' created successfully.")
     else:
-        click.echo(f"✅ Federation '{fed_id}' created successfully.")
+        raise click.ClickException("Federation couldn't be created.")
