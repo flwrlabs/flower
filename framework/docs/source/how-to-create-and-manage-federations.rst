@@ -185,8 +185,9 @@ Create federations:
 
 With a federation name alone, the SuperLink uses your personal namespace. To select a
 namespace explicitly, use ``flwr federation create @<namespace>/<federation-name>
-supergrid``. Older SuperLinks may ignore the requested namespace and create the federation
-in your personal namespace. Check the federation ID reported by the CLI.
+supergrid``. If SuperLink returns a different federation ID, the CLI reports it as an
+error. Older SuperLinks may already have created the federation in your personal
+namespace by then.
 
 List federations and show federation details:
 
