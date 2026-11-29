@@ -69,6 +69,16 @@ def test_new_command() -> None:
     assert "new" in result.output
 
 
+def test_federation_create_rejects_unicode_before_connecting() -> None:
+    """Report the name rule before looking up a SuperLink."""
+    with patch("flwr.cli.federation.create.read_superlink_connection") as connection:
+        result = _invoke_flwr(["federation", "create", "café"])
+
+    assert result.exit_code != 0
+    assert "ASCII" in result.output
+    connection.assert_not_called()
+
+
 def test_run_command() -> None:
     """Add appropriate assertions for the run command."""
     result = _invoke_flwr(["run", "--help"])
