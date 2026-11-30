@@ -25,12 +25,15 @@ def make_start_automation_tool() -> JSONObject:
         "type": "function",
         "name": START_AUTOMATION_TOOL_NAME,
         "description": (
-            "Create one automation per explicitly requested future or recurring "
-            "schedule. For recurring work, use start_at for the first run and "
-            "fixed_interval for later runs, and set max_runs only for a requested "
-            "limit; do not create separate one-time automations. Ask if the start "
-            "time or timezone for a local clock time is unknown, or if recurring "
-            "work lacks an interval. Do not retry if the creation outcome is unknown."
+            "Create one automation per explicitly requested future execution or "
+            "recurrence at a fixed elapsed interval. For recurrence, use start_at "
+            "for the first run and fixed_interval for later runs; do not create "
+            "separate one-time automations. Set max_runs only for a requested limit. "
+            "Calendar patterns such as every weekday or every month are "
+            "unsupported; ask whether a fixed elapsed interval is acceptable. "
+            "Ask for a missing start time, a timezone for a local clock time, or "
+            "an interval for fixed elapsed recurrence. Do not retry if the creation "
+            "outcome is unknown."
         ),
         "parameters": {
             "type": "object",
