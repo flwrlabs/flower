@@ -34,6 +34,7 @@ from ..utils import (
     flwr_cli_exc_handler,
     init_http_client_from_connection,
     print_json_to_stdout,
+    validate_federation_name,
 )
 
 
@@ -76,6 +77,11 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
     with cli_output_handler(output_format=output_format) as is_json:
         # Migrate legacy usage if any
         migrate(superlink, args=ctx.args)
+
+        # Apply the same name rule as SuperLink before contacting a server.
+        valid, error = validate_federation_name(federation_name)
+        if not valid:
+            raise click.ClickException(f"Invalid federation name. {error}")
 
         # Read superlink connection configuration
         superlink_connection = read_superlink_connection(superlink)

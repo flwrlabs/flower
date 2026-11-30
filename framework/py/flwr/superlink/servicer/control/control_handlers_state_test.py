@@ -1251,7 +1251,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         [
             (handle, name)
             for handle in [None, NOOP_ACCOUNT_NAME]
-            for name in ["test-federation", "café"]
+            for name in ["test-federation", "Cafe-2"]
         ]
     )  # type: ignore[untyped-decorator]
     def test_create_federation_success(self, handle: str | None, name: str) -> None:
@@ -1462,15 +1462,14 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         manager.ensure_default_federations_exist.assert_not_called()
         manager.create_federation.assert_not_called()
 
-    def test_create_federation_raises_on_invalid_name(self) -> None:
+    @parameterized.expand(["Invalid Federation Name!", "café"])  # type: ignore[untyped-decorator]
+    def test_create_federation_raises_on_invalid_name(self, name: str) -> None:
         """Test CreateFederation raises when federation name is invalid."""
         request = CreateFederationRequest(
-            federation_name="Invalid Federation Name!",
+            federation_name=name,
             description="A test federation with invalid name",
             simulation=False,
         )
-        Mock()
-
         with self.assertRaises(FlowerError) as cm:
             control_handlers.create_federation(
                 request, get_current_account_info(), self.state

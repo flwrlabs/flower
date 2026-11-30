@@ -39,6 +39,9 @@ Open SuperGrid and go to `the Federations page <https://flower.ai/federations/>`
 Choose whether you want to create a simulation federation or a deployment federation,
 then provide the federation name and the required configuration.
 
+Use a name of 1 to 32 characters. Start with an ASCII letter (``A-Z`` or ``a-z``). The
+remaining characters can be ASCII letters, digits (``0-9``), or hyphens (``-``).
+
 .. note::
 
     There is no limit on the number of federations you can create.
