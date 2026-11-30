@@ -24,6 +24,11 @@ from unittest.mock import patch
 import pytest
 from typer.testing import CliRunner
 
+from flwr.proto.control_pb2 import (  # pylint: disable=E0611
+    CreateFederationRequest,
+    CreateFederationResponse,
+)
+from flwr.proto.federation_pb2 import Federation  # pylint: disable=E0611
 from flwr.supercore.version import package_version
 
 from . import app as app_module
@@ -69,14 +74,59 @@ def test_new_command() -> None:
     assert "new" in result.output
 
 
-def test_federation_create_rejects_unicode_before_connecting() -> None:
-    """Report the name rule before looking up a SuperLink."""
+@pytest.mark.parametrize(
+    ("name", "error"),
+    [
+        ("café", "ASCII"),
+        ("@team/café", "ASCII"),
+        ("@téam/demo", "ASCII"),
+        ("@team", "Must start with a letter"),
+        ("team/demo", "Can only contain letters"),
+        ("@/demo", "Must start with a letter"),
+        ("@team/demo/name", "Must start with a letter"),
+        ("@team/2demo", "Must start with a letter"),
+        ("@team/demo_name", "Can only contain letters"),
+        ("@team /demo", "Must start with a letter"),
+    ],
+)
+def test_federation_create_rejects_invalid_name_before_connecting(
+    name: str, error: str
+) -> None:
+    """Report invalid names and selectors before looking up a SuperLink."""
     with patch("flwr.cli.federation.create.read_superlink_connection") as connection:
-        result = _invoke_flwr(["federation", "create", "café"])
+        result = _invoke_flwr(["federation", "create", name])
 
     assert result.exit_code != 0
-    assert "ASCII" in result.output
+    assert error in result.output
     connection.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("name", "handle", "returned_id"),
+    [
+        ("Demo-2", None, "@personal/Demo-2"),
+        ("@team_dev/Demo-2", "team_dev", "@team_dev/Demo-2"),
+    ],
+)
+def test_federation_create_sends_selected_namespace(
+    name: str, handle: str | None, returned_id: str
+) -> None:
+    """Send the handle only when the caller selects a namespace."""
+    with (
+        patch("flwr.cli.federation.create.read_superlink_connection"),
+        patch("flwr.cli.federation.create.init_http_client_from_connection") as init,
+    ):
+        create = init.return_value.CreateFederation
+        create.return_value = CreateFederationResponse(
+            federation=Federation(name=returned_id)
+        )
+        result = _invoke_flwr(["federation", "create", name])
+
+    create.assert_called_once_with(
+        CreateFederationRequest(federation_name="Demo-2", handle=handle)
+    )
+    assert result.exit_code == 0, result.output
+    assert f"Federation '{returned_id}' created successfully." in result.output
 
 
 def test_run_command() -> None:
