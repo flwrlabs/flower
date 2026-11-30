@@ -306,10 +306,21 @@ def create_agent(
     return CreateAgentResponse(agent=agent)
 
 
+def _validate_agent_id(agent_id: str) -> None:
+    """Require a canonical UUID before querying either state backend."""
+    try:
+        if str(UUID(agent_id)) == agent_id:
+            return
+    except ValueError:
+        pass
+    raise FlowerError(ApiErrorCode.AGENT_NOT_FOUND, "Agent not found.")
+
+
 def update_agent(
     request: UpdateAgentRequest, account: AuthenticatedUser, state: LinkState
 ) -> UpdateAgentResponse:
     """Publish an owned agent's replacement configuration with a version check."""
+    _validate_agent_id(request.agent_id)
     try:
         agent = state.update_agent(
             flwr_aid=account.user_id,
@@ -328,6 +339,7 @@ def delete_agent(
     request: DeleteAgentRequest, account: AuthenticatedUser, state: LinkState
 ) -> DeleteAgentResponse:
     """Delete an owned agent, including repeated deletion requests."""
+    _validate_agent_id(request.agent_id)
     if not state.delete_agent(account.user_id, request.agent_id):
         raise FlowerError(
             ApiErrorCode.AGENT_NOT_FOUND,
@@ -367,7 +379,7 @@ def _validate_connector_owner(
     state: LinkState,
     flwr_aid: str,
     federation_id: str | None,
-    agent_id: int | None,
+    agent_id: str | None,
 ) -> None:
     """Authorize exactly one connector owner for the authenticated account."""
     if (federation_id is None) == (agent_id is None):
@@ -375,6 +387,7 @@ def _validate_connector_owner(
             "exactly one of federation or agent_id is required"
         )
     if agent_id is not None:
+        _validate_agent_id(agent_id)
         if state.get_agent(flwr_aid, agent_id) is None:
             raise InvalidConnectorRequestError("agent does not belong to this account")
     elif federation_id is not None:
@@ -1419,6 +1432,7 @@ def list_automations(
             raise FlowerError(
                 ApiErrorCode.INVALID_AUTOMATION_REQUEST, reason, public_details=reason
             )
+        _validate_agent_id(request.agent_id)
         if state.get_agent(flwr_aid, request.agent_id) is None:
             raise FlowerError(ApiErrorCode.AGENT_NOT_FOUND, "Agent not found.")
         return ListAutomationsResponse(

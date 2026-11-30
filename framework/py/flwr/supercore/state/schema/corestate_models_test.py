@@ -123,16 +123,16 @@ def test_connector_uses_incrementing_id_and_allows_multiple_provider_accounts() 
     ("federation_id", "agent_id", "error"),
     [
         ("@user/fed", None, None),
-        (None, 1, None),
+        (None, str(UUID(int=1)), None),
         (None, None, "CHECK constraint failed"),
-        ("@user/fed", 1, "CHECK constraint failed"),
-        (None, 2, "FOREIGN KEY constraint failed"),
+        ("@user/fed", str(UUID(int=1)), "CHECK constraint failed"),
+        (None, str(UUID(int=2)), "FOREIGN KEY constraint failed"),
     ],
 )
 def test_connector_requires_exactly_one_existing_owner(
     table_name: str,
     federation_id: str | None,
-    agent_id: int | None,
+    agent_id: str | None,
     error: str | None,
 ) -> None:
     """Accept one owner and require agent owners to reference an existing agent."""
@@ -170,7 +170,7 @@ def test_connector_requires_exactly_one_existing_owner(
         )
         conn.execute(
             agent_table.insert().values(
-                agent_id=1,
+                agent_id=str(UUID(int=1)),
                 flwr_aid="user",
                 app_spec="@user/app",
                 config_version=1,
@@ -181,7 +181,7 @@ def test_connector_requires_exactly_one_existing_owner(
         )
         conn.execute(
             config_table.insert().values(
-                agent_id=1,
+                agent_id=str(UUID(int=1)),
                 version=1,
                 name="Agent",
                 created_at=timestamp,
@@ -202,11 +202,16 @@ def test_task_logs_table_remains_unmapped_without_unique_identity_key() -> None:
 
 @pytest.mark.parametrize(
     ("flwr_aid", "agent_id", "valid"),
-    [("user", None, True), (None, 1, True), (None, None, False), ("user", 1, False)],
+    [
+        ("user", None, True),
+        (None, str(UUID(int=1)), True),
+        (None, None, False),
+        ("user", str(UUID(int=1)), False),
+    ],
 )
 def test_space_requires_exactly_one_identity(
     flwr_aid: str | None,
-    agent_id: int | None,
+    agent_id: str | None,
     valid: bool,
 ) -> None:
     """Accept either identity and reject both or neither for participants."""
@@ -230,9 +235,9 @@ def test_space_requires_exactly_one_identity(
     ("item_type", "flwr_aid", "agent_id", "valid"),
     [
         (SpaceItemType.MESSAGE, "user", None, True),
-        (SpaceItemType.MESSAGE, None, 1, True),
+        (SpaceItemType.MESSAGE, None, str(UUID(int=1)), True),
         (SpaceItemType.MESSAGE, None, None, False),
-        (SpaceItemType.MESSAGE, "user", 1, False),
+        (SpaceItemType.MESSAGE, "user", str(UUID(int=1)), False),
         (SpaceItemType.AUTOMATION, None, None, True),
         (SpaceItemType.AUTOMATION, "user", None, False),
     ],
@@ -240,7 +245,7 @@ def test_space_requires_exactly_one_identity(
 def test_space_item_requires_author_only_for_messages(
     item_type: SpaceItemType,
     flwr_aid: str | None,
-    agent_id: int | None,
+    agent_id: str | None,
     valid: bool,
 ) -> None:
     """Keep message authors while allowing system-created automation items."""

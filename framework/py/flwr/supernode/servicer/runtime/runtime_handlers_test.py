@@ -72,7 +72,7 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
         self.state.get_run.return_value = [Run.create_empty(run_id=123)]
         self.state.get_run.return_value[0].series_id = 456
         self.state.get_run.return_value[0].space_id = UUID(int=1)
-        self.state.get_run.return_value[0].agent_id = 789
+        self.state.get_run.return_value[0].agent_id = str(UUID(int=789))
         self.state.get_run.return_value[0].primary_task_id = 1
         self.state.get_compacted_contexts.return_value = []
         task = Task(task_id=1, run_id=123, type=TaskType.AGENT_APP)
@@ -82,7 +82,7 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
         )
 
         self.state.get_compacted_contexts.assert_called_once_with(
-            789, limit=1, before_context_id=None
+            str(UUID(int=789)), limit=1, before_context_id=None
         )
 
     def test_put_compacted_context_uses_authenticated_agent(self) -> None:
@@ -90,7 +90,7 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
         self.state.get_run.return_value = [Run.create_empty(run_id=123)]
         self.state.get_run.return_value[0].series_id = 456
         self.state.get_run.return_value[0].space_id = UUID(int=1)
-        self.state.get_run.return_value[0].agent_id = 789
+        self.state.get_run.return_value[0].agent_id = str(UUID(int=789))
         self.state.get_run.return_value[0].primary_task_id = 1
         request = PutCompactedContextRequest(
             context=CompactedContext(
@@ -105,7 +105,7 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
         )
 
         self.state.store_compacted_context.assert_called_once_with(
-            789, 9, "Summary", 123
+            str(UUID(int=789)), 9, "Summary", 123
         )
 
     def test_compacted_contexts_require_agent_id(self) -> None:

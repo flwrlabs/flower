@@ -17,7 +17,7 @@
 from functools import partial
 from pathlib import Path
 from unittest.mock import patch
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from google.protobuf.json_format import MessageToDict
@@ -78,7 +78,8 @@ def test_create_and_list_agents(state: CoreState) -> None:
     second = state.create_agent(flwr_aid="alice", config=config)
 
     assert first is not None and other is not None and second is not None
-    assert 0 < first.id < other.id < second.id
+    assert len({first.id, other.id, second.id}) == 3
+    assert all(UUID(agent.id).version == 4 for agent in (first, other, second))
     assert first.config == config
     assert first.config_version == other.config_version == second.config_version == 1
     assert other.config == minimal_config
@@ -128,7 +129,7 @@ def test_get_default_space_is_owner_scoped(state: CoreState) -> None:
 
     assert state.get_default_space("alice", agent.id) == default_space_id
     assert state.get_default_space("bob", agent.id) is None
-    assert state.get_default_space("alice", agent.id + 1) is None
+    assert state.get_default_space("alice", str(uuid4())) is None
 
 
 @pytest.mark.parametrize(
@@ -174,7 +175,7 @@ def test_delete_agent(state: CoreState, agent: Agent) -> None:
     """Archive only owned agents, emit one event, and roll back event failures."""
     cursor = state.get_bootstrap("alice").cursor
     assert not state.delete_agent("bob", agent.id)
-    assert not state.delete_agent("alice", agent.id + 1)
+    assert not state.delete_agent("alice", str(uuid4()))
     with patch.object(state, "store_event", side_effect=RuntimeError("event failed")):
         with pytest.raises(RuntimeError, match="event failed"):
             state.delete_agent("alice", agent.id)
@@ -306,7 +307,7 @@ def test_update_agent_rejects_invalid_writes(state: CoreState, agent: Agent) -> 
     """Reject foreign agents, missing agents, blank names, and AgentApp changes."""
     cursor = state.get_bootstrap("alice").cursor
     assert state.update_agent("bob", agent.id, 2, agent.config) is None
-    assert state.update_agent("alice", agent.id + 1, 1, agent.config) is None
+    assert state.update_agent("alice", str(uuid4()), 1, agent.config) is None
     for config in (
         AgentConfig(name=" \t", app_spec="@test/app"),
         AgentConfig(name="Updated", app_spec="@other/app"),

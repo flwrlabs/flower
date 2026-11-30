@@ -69,7 +69,7 @@ from . import runtime_handlers
 def file_state_fixture() -> Mock:
     """Bind the file tests' Run to its agent."""
     state = Mock(spec=CoreState)
-    state.get_run.return_value = [Mock(agent_id=456)]
+    state.get_run.return_value = [Mock(agent_id=str(UUID(int=456)))]
     return state
 
 
@@ -94,7 +94,7 @@ def test_put_file(state: Mock, expected_revision: int | None, key: str) -> None:
 
     assert response.revision == 8
     state.put_file.assert_called_once_with(
-        scope="agent-456",
+        scope=f"agent-{UUID(int=456)}",
         key=key,
         data=b"",
         expected_revision=expected_revision,
@@ -111,7 +111,7 @@ def test_get_file(state: Mock, file: File | None) -> None:
         GetFileRequest(key="file"), state, Task(run_id=123)
     )
 
-    state.get_file.assert_called_once_with(scope="agent-456", key="file")
+    state.get_file.assert_called_once_with(scope=f"agent-{UUID(int=456)}", key="file")
     assert response.HasField("file") == (file is not None)
     if file is not None:
         assert response.file == file
@@ -148,7 +148,7 @@ def test_list_files(
     )
 
     state.list_files.assert_called_once_with(
-        scope="agent-456",
+        scope=f"agent-{UUID(int=456)}",
         prefix="prefix/",
         start_after="previous",
         limit=limit + 1 if limit else limit,
@@ -167,7 +167,7 @@ def test_delete_file(state: Mock) -> None:
     )
 
     state.delete_file.assert_called_once_with(
-        scope="agent-456", key="file", expected_revision=7
+        scope=f"agent-{UUID(int=456)}", key="file", expected_revision=7
     )
     assert not response.ListFields()
 
@@ -193,13 +193,13 @@ def test_file_revision_conflict(state: Mock, operation: str) -> None:
 @pytest.mark.parametrize(
     "task,agent_id",
     [
-        (Task(task_id=1, run_id=123, type=TaskType.CONNECTOR), 42),
-        (Task(task_id=2, run_id=123, type=TaskType.AGENT_APP), 42),
+        (Task(task_id=1, run_id=123, type=TaskType.CONNECTOR), str(UUID(int=42))),
+        (Task(task_id=2, run_id=123, type=TaskType.AGENT_APP), str(UUID(int=42))),
         (Task(task_id=1, run_id=123, type=TaskType.AGENT_APP), None),
     ],
 )
 def test_space_access_requires_bound_primary_agent(
-    task: Task, agent_id: int | None, read: bool
+    task: Task, agent_id: str | None, read: bool
 ) -> None:
     """Space reads and writes require the Run's bound primary AgentApp task."""
     state = Mock(spec=CoreState)
@@ -232,7 +232,7 @@ class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
     def _primary_space_agent_task(self) -> Task:
         """Set up the authenticated task used by compacted contexts."""
         self.state.get_run.return_value = [
-            Mock(space_id=UUID(int=1), agent_id=42, primary_task_id=1)
+            Mock(space_id=UUID(int=1), agent_id=str(UUID(int=42)), primary_task_id=1)
         ]
         return Task(task_id=1, run_id=123, type=TaskType.AGENT_APP)
 
@@ -240,7 +240,7 @@ class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
         """Apply the default limit and reject zero."""
         task = self._primary_space_agent_task()
         context = CompactedContext(
-            id=1, agent_id=42, through_event_id=9, text="Summary"
+            id=1, agent_id=str(UUID(int=42)), through_event_id=9, text="Summary"
         )
         self.state.get_compacted_contexts.return_value = [context]
 
@@ -249,7 +249,7 @@ class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
         )
         self.assertEqual(list(got.contexts), [context])
         self.state.get_compacted_contexts.assert_called_once_with(
-            42, limit=1, before_context_id=None
+            str(UUID(int=42)), limit=1, before_context_id=None
         )
 
         with self.assertRaises(FlowerError) as error:
@@ -266,7 +266,10 @@ class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
         task = self._primary_space_agent_task()
         request = PutCompactedContextRequest(
             context=CompactedContext(
-                agent_id=42, through_event_id=9, text="Summary", token_count=123
+                agent_id=str(UUID(int=42)),
+                through_event_id=9,
+                text="Summary",
+                token_count=123,
             )
         )
 
@@ -274,10 +277,10 @@ class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
 
         self.assertFalse(response.ListFields())
         self.state.store_compacted_context.assert_called_once_with(
-            42, 9, "Summary", 123
+            str(UUID(int=42)), 9, "Summary", 123
         )
 
-        request.context.agent_id = 43
+        request.context.agent_id = str(UUID(int=43))
         with self.assertRaises(FlowerError) as error:
             runtime_handlers.put_compacted_context(request, self.state, task)
         self.assertEqual(

@@ -740,6 +740,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             session.add(space_model)
             session.flush()
             model = AgentModel(
+                agent_id=str(uuid4()),
                 app_spec=config.app_spec,
                 flwr_aid=flwr_aid,
                 config_version=1,
@@ -791,7 +792,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
     def update_agent(
         self,
         flwr_aid: str,
-        agent_id: int,
+        agent_id: str,
         expected_config_version: int,
         config: AgentConfig,
     ) -> Agent | None:
@@ -837,7 +838,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             self.store_event(EventType.AGENT_UPDATED, agent, [flwr_aid])
             return agent
 
-    def delete_agent(self, flwr_aid: str, agent_id: int) -> bool:
+    def delete_agent(self, flwr_aid: str, agent_id: str) -> bool:
         """Archive an agent and clean up its activity and connectors atomically."""
         deleted_at = now()
         with self.session() as session:
@@ -886,7 +887,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 self.delete_connector(None, connector.connector_id, agent_id=agent_id)
             return True
 
-    def get_agent(self, flwr_aid: str, agent_id: int) -> Agent | None:
+    def get_agent(self, flwr_aid: str, agent_id: str) -> Agent | None:
         """Return an owned active agent, or None if unavailable."""
         with self.session() as session:
             row = session.execute(
@@ -905,7 +906,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             ).one_or_none()
             return _agent_from_model(*row) if row is not None else None
 
-    def get_default_space(self, flwr_aid: str, agent_id: int) -> UUID | None:
+    def get_default_space(self, flwr_aid: str, agent_id: str) -> UUID | None:
         """Return the default Space ID of an owned active agent."""
         with self.session() as session:
             return session.scalar(
@@ -917,7 +918,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             )
 
     def list_agents(self, flwr_aid: str) -> Sequence[Agent]:
-        """List an account's agents in ascending agent ID order."""
+        """List an account's agents in creation order."""
         if not flwr_aid:
             return []
         stmt = (
@@ -931,7 +932,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 AgentModel.flwr_aid == flwr_aid,
                 AgentModel.deleted_at.is_(None),
             )
-            .order_by(AgentModel.agent_id)
+            .order_by(AgentModel.created_at, AgentModel.agent_id)
         )
         with self.session() as session:
             return [_agent_from_model(*row) for row in session.execute(stmt)]
@@ -1296,7 +1297,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         credentials_json: str,
         config_json: str,
         created_by: str,
-        agent_id: int | None = None,
+        agent_id: str | None = None,
     ) -> int | None:
         """Create a connector owned by a federation or an existing agent."""
         if not connector_ref or not created_by:
@@ -1304,7 +1305,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         if (
             (federation_id is None) == (agent_id is None)
             or federation_id == ""
-            or (agent_id is not None and agent_id <= 0)
+            or agent_id == ""
         ):
             return None
         stmt = (
@@ -1362,9 +1363,9 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 return None
             return _connector_from_model(row)
 
-    def get_agent_connectors(self, agent_id: int) -> Sequence[ConnectorRecord]:
+    def get_agent_connectors(self, agent_id: str) -> Sequence[ConnectorRecord]:
         """List an agent's connectors in ascending connector ID order."""
-        if agent_id <= 0:
+        if not agent_id:
             return []
         stmt = select(ConnectorModel).where(ConnectorModel.agent_id == agent_id)
         stmt = stmt.execution_options(populate_existing=True)
@@ -1403,13 +1404,13 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         self,
         federation_id: str | None,
         connector_id: int,
-        agent_id: int | None = None,
+        agent_id: str | None = None,
     ) -> bool:
         """Delete a connector belonging to the specified federation or agent."""
         if (
             (federation_id is None) == (agent_id is None)
             or federation_id == ""
-            or (agent_id is not None and agent_id <= 0)
+            or agent_id == ""
             or connector_id <= 0
         ):
             return False
@@ -1461,7 +1462,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         redirect_uri: str,
         pkce_verifier: str | None,
         expires_at: datetime,
-        agent_id: int | None = None,
+        agent_id: str | None = None,
     ) -> ConnectorOAuthSessionRecord | None:
         """Create and return a connector OAuth session."""
         if (
@@ -1474,7 +1475,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         if (
             (federation_id is None) == (agent_id is None)
             or federation_id == ""
-            or (agent_id is not None and agent_id <= 0)
+            or agent_id == ""
         ):
             return None
         expires_at = expires_at.astimezone(UTC)
@@ -1663,7 +1664,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             SpaceModel.id,
             literal(item_type.value),
             literal(flwr_aid),
-            literal(agent_id),
+            literal(agent_id, type_=SpaceItemModel.agent_id.type),
             literal(now(), type_=UTCDateTime()),
             literal(content),
         ).where(SpaceModel.id == space_id)
@@ -1852,7 +1853,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             return context_from_bytes(row.context)
 
     def get_compacted_contexts(
-        self, agent_id: int, limit: int = 1, before_context_id: int | None = None
+        self, agent_id: str, limit: int = 1, before_context_id: int | None = None
     ) -> Sequence[CompactedContext]:
         """Return an agent's summaries newest first, before an optional ID."""
         if limit <= 0:
@@ -1871,7 +1872,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
 
     def store_compacted_context(
         self,
-        agent_id: int,
+        agent_id: str,
         through_event_id: int,
         text: str,
         token_count: int,
@@ -1990,7 +1991,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         next_run_at: str,
         fixed_interval: int | None = None,
         max_runs: int | None = None,
-        agent_id: int | None = None,
+        agent_id: str | None = None,
         title: str,
     ) -> Automation:
         """Store an automation and return its metadata."""
@@ -2136,7 +2137,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         self,
         *,
         automation_ids: Sequence[int] | None = None,
-        agent_ids: Sequence[int] | None = None,
+        agent_ids: Sequence[str] | None = None,
         federations: Sequence[str] | None = None,
         statuses: Sequence[str] | None = None,
         due_before: datetime | None = None,

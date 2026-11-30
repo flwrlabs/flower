@@ -78,28 +78,29 @@ global___AgentConfig = AgentConfig
 class Agent(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
-    ID_FIELD_NUMBER: builtins.int
     CONFIG_FIELD_NUMBER: builtins.int
     CREATED_AT_FIELD_NUMBER: builtins.int
     UPDATED_AT_FIELD_NUMBER: builtins.int
     DEFAULT_SPACE_ID_FIELD_NUMBER: builtins.int
     CONFIG_VERSION_FIELD_NUMBER: builtins.int
-    id: builtins.int
+    ID_FIELD_NUMBER: builtins.int
     created_at: builtins.str
     updated_at: builtins.str
     default_space_id: builtins.str
     config_version: builtins.int
+    id: builtins.str
+    """Canonical UUID assigned when the Agent is created."""
     @property
     def config(self) -> global___AgentConfig: ...
     def __init__(
         self,
         *,
-        id: builtins.int = ...,
         config: global___AgentConfig | None = ...,
         created_at: builtins.str = ...,
         updated_at: builtins.str = ...,
         default_space_id: builtins.str = ...,
         config_version: builtins.int = ...,
+        id: builtins.str = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["config", b"config"]) -> builtins.bool: ...
     def ClearField(self, field_name: typing.Literal["config", b"config", "config_version", b"config_version", "created_at", b"created_at", "default_space_id", b"default_space_id", "id", b"id", "updated_at", b"updated_at"]) -> None: ...
@@ -170,19 +171,19 @@ global___ListAgentsResponse = ListAgentsResponse
 class UpdateAgentRequest(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
-    AGENT_ID_FIELD_NUMBER: builtins.int
     EXPECTED_CONFIG_VERSION_FIELD_NUMBER: builtins.int
     CONFIG_FIELD_NUMBER: builtins.int
-    agent_id: builtins.int
+    AGENT_ID_FIELD_NUMBER: builtins.int
     expected_config_version: builtins.int
+    agent_id: builtins.str
     @property
     def config(self) -> global___AgentConfig: ...
     def __init__(
         self,
         *,
-        agent_id: builtins.int = ...,
         expected_config_version: builtins.int = ...,
         config: global___AgentConfig | None = ...,
+        agent_id: builtins.str = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["config", b"config"]) -> builtins.bool: ...
     def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "config", b"config", "expected_config_version", b"expected_config_version"]) -> None: ...
@@ -211,11 +212,11 @@ class DeleteAgentRequest(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     AGENT_ID_FIELD_NUMBER: builtins.int
-    agent_id: builtins.int
+    agent_id: builtins.str
     def __init__(
         self,
         *,
-        agent_id: builtins.int = ...,
+        agent_id: builtins.str = ...,
     ) -> None: ...
     def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id"]) -> None: ...
 
@@ -397,8 +398,8 @@ class Automation(google.protobuf.message.Message):
     FIXED_INTERVAL_FIELD_NUMBER: builtins.int
     REMAINING_RUNS_FIELD_NUMBER: builtins.int
     STOPPED_AT_FIELD_NUMBER: builtins.int
-    AGENT_ID_FIELD_NUMBER: builtins.int
     TITLE_FIELD_NUMBER: builtins.int
+    AGENT_ID_FIELD_NUMBER: builtins.int
     automation_id: builtins.int
     status: builtins.str
     federation: builtins.str
@@ -410,8 +411,8 @@ class Automation(google.protobuf.message.Message):
     fixed_interval: builtins.int
     remaining_runs: builtins.int
     stopped_at: builtins.str
-    agent_id: builtins.int
     title: builtins.str
+    agent_id: builtins.str
     def __init__(
         self,
         *,
@@ -426,8 +427,8 @@ class Automation(google.protobuf.message.Message):
         fixed_interval: builtins.int | None = ...,
         remaining_runs: builtins.int | None = ...,
         stopped_at: builtins.str | None = ...,
-        agent_id: builtins.int | None = ...,
         title: builtins.str = ...,
+        agent_id: builtins.str | None = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "_fixed_interval", b"_fixed_interval", "_remaining_runs", b"_remaining_runs", "_stopped_at", b"_stopped_at", "agent_id", b"agent_id", "fixed_interval", b"fixed_interval", "remaining_runs", b"remaining_runs", "stopped_at", b"stopped_at"]) -> builtins.bool: ...
     def ClearField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "_fixed_interval", b"_fixed_interval", "_remaining_runs", b"_remaining_runs", "_stopped_at", b"_stopped_at", "agent_id", b"agent_id", "automation_id", b"automation_id", "created_at", b"created_at", "federation", b"federation", "fixed_interval", b"fixed_interval", "flwr_aid", b"flwr_aid", "next_run_at", b"next_run_at", "remaining_runs", b"remaining_runs", "series_id", b"series_id", "status", b"status", "stopped_at", b"stopped_at", "title", b"title", "updated_at", b"updated_at"]) -> None: ...
@@ -449,7 +450,7 @@ class ListAutomationsRequest(google.protobuf.message.Message):
     FEDERATION_FIELD_NUMBER: builtins.int
     AGENT_ID_FIELD_NUMBER: builtins.int
     federation: builtins.str
-    agent_id: builtins.int
+    agent_id: builtins.str
     """When set, list this owned Agent's automations instead of federation
     automations.
     """
@@ -457,7 +458,7 @@ class ListAutomationsRequest(google.protobuf.message.Message):
         self,
         *,
         federation: builtins.str = ...,
-        agent_id: builtins.int | None = ...,
+        agent_id: builtins.str | None = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "agent_id", b"agent_id"]) -> builtins.bool: ...
     def ClearField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "agent_id", b"agent_id", "federation", b"federation"]) -> None: ...
@@ -971,13 +972,13 @@ class ListConnectorsRequest(google.protobuf.message.Message):
     FEDERATION_FIELD_NUMBER: builtins.int
     AGENT_ID_FIELD_NUMBER: builtins.int
     federation: builtins.str
-    agent_id: builtins.int
-    """Select an agent instead of a federation; 0 leaves the agent unset."""
+    agent_id: builtins.str
+    """Set the Agent owner by UUID. Leave empty for federation ownership."""
     def __init__(
         self,
         *,
         federation: builtins.str = ...,
-        agent_id: builtins.int = ...,
+        agent_id: builtins.str = ...,
     ) -> None: ...
     def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "federation", b"federation"]) -> None: ...
 
@@ -1037,15 +1038,15 @@ class DisconnectConnectorRequest(google.protobuf.message.Message):
     connector_ref: builtins.str
     connector_id: builtins.int
     federation: builtins.str
-    agent_id: builtins.int
-    """Select an agent instead of a federation; 0 leaves the agent unset."""
+    agent_id: builtins.str
+    """Set the Agent owner by UUID. Leave empty for federation ownership."""
     def __init__(
         self,
         *,
         connector_ref: builtins.str = ...,
         connector_id: builtins.int = ...,
         federation: builtins.str = ...,
-        agent_id: builtins.int = ...,
+        agent_id: builtins.str = ...,
     ) -> None: ...
     def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "connector_id", b"connector_id", "connector_ref", b"connector_ref", "federation", b"federation"]) -> None: ...
 
@@ -1072,15 +1073,15 @@ class BeginConnectorOAuthRequest(google.protobuf.message.Message):
     connector_ref: builtins.str
     redirect_uri: builtins.str
     federation: builtins.str
-    agent_id: builtins.int
-    """Select an agent instead of a federation; 0 leaves the agent unset."""
+    agent_id: builtins.str
+    """Set the Agent owner by UUID. Leave empty for federation ownership."""
     def __init__(
         self,
         *,
         connector_ref: builtins.str = ...,
         redirect_uri: builtins.str = ...,
         federation: builtins.str = ...,
-        agent_id: builtins.int = ...,
+        agent_id: builtins.str = ...,
     ) -> None: ...
     def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "connector_ref", b"connector_ref", "federation", b"federation", "redirect_uri", b"redirect_uri"]) -> None: ...
 

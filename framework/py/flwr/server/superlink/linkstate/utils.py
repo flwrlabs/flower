@@ -43,7 +43,7 @@ def validate_run_scope(  # pylint: disable=too-many-arguments
     series_description: str | None,
     connector_ids: Sequence[int],
     primary_task_type: str,
-    agent_id: int | None = None,
+    agent_id: str | None = None,
 ) -> None:
     """Require either a federation run or a Space AgentApp run."""
     if agent_id is not None:

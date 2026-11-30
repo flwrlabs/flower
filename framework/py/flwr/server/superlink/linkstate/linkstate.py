@@ -274,7 +274,7 @@ class LinkState(CoreState):  # pylint: disable=R0904
         initial_task_event: TaskEvent | None = None,
         user_prompt: str | None = None,
         space_id: UUID | None = None,
-        agent_id: int | None = None,
+        agent_id: str | None = None,
         trigger_item_id: int | None = None,
     ) -> int:
         """Create a new run.
@@ -316,7 +316,7 @@ class LinkState(CoreState):  # pylint: disable=R0904
         space_id : UUID | None (default: None)
             Space for an AgentApp run with a fresh context. Cannot be combined
             with federation configuration, a series, or federation connectors.
-        agent_id : int | None (default: None)
+        agent_id : str | None (default: None)
             Executing agent assigned by the server for a Space run. Creation
             returns 0 unless the agent participates, has no open Run, and its
             app matches the resolved FAB. The FAB must already be stored.

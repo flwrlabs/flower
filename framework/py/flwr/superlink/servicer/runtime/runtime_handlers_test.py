@@ -456,7 +456,12 @@ def test_get_compacted_contexts_uses_authenticated_agent() -> None:
     """Summary requests use the authenticated task's agent."""
     state = Mock(spec=LinkState)
     state.get_run.return_value = [
-        Mock(series_id=456, agent_id=789, space_id=UUID(int=1), primary_task_id=1)
+        Mock(
+            series_id=456,
+            agent_id=str(UUID(int=789)),
+            space_id=UUID(int=1),
+            primary_task_id=1,
+        )
     ]
     state.get_compacted_contexts.return_value = []
     task = Task(task_id=1, run_id=123, type=TaskType.AGENT_APP)
@@ -466,7 +471,7 @@ def test_get_compacted_contexts_uses_authenticated_agent() -> None:
     )
 
     state.get_compacted_contexts.assert_called_once_with(
-        789, limit=1, before_context_id=None
+        str(UUID(int=789)), limit=1, before_context_id=None
     )
 
 
@@ -474,7 +479,12 @@ def test_put_compacted_context_uses_authenticated_agent() -> None:
     """Summary writes use the authenticated task's agent."""
     state = Mock(spec=LinkState)
     state.get_run.return_value = [
-        Mock(series_id=456, agent_id=789, space_id=UUID(int=1), primary_task_id=1)
+        Mock(
+            series_id=456,
+            agent_id=str(UUID(int=789)),
+            space_id=UUID(int=1),
+            primary_task_id=1,
+        )
     ]
     request = PutCompactedContextRequest(
         context=CompactedContext(through_event_id=9, text="Summary", token_count=123)
@@ -484,13 +494,15 @@ def test_put_compacted_context_uses_authenticated_agent() -> None:
         request, state, Task(task_id=1, run_id=123, type=TaskType.AGENT_APP)
     )
 
-    state.store_compacted_context.assert_called_once_with(789, 9, "Summary", 123)
+    state.store_compacted_context.assert_called_once_with(
+        str(UUID(int=789)), 9, "Summary", 123
+    )
 
 
 @pytest.mark.parametrize("operation", ["get", "put"])
-@pytest.mark.parametrize("agent_id,task_id", [(None, 1), (789, 2)])
+@pytest.mark.parametrize("agent_id,task_id", [(None, 1), (str(UUID(int=789)), 2)])
 def test_compacted_contexts_require_primary_agent(
-    operation: str, agent_id: int | None, task_id: int
+    operation: str, agent_id: str | None, task_id: int
 ) -> None:
     """Only the bound primary AgentApp task can access compacted contexts."""
     state = Mock(spec=LinkState)

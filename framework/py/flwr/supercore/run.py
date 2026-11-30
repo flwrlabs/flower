@@ -55,7 +55,7 @@ class Run:  # pylint: disable=too-many-instance-attributes
     series_id: int = 0
     account_name: str = ""
     space_id: UUID | None = None
-    agent_id: int | None = None
+    agent_id: str | None = None
     trigger_item_id: int | None = None
 
     @classmethod

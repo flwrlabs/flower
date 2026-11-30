@@ -24,7 +24,7 @@ from operator import attrgetter
 from threading import Event as ThreadEvent
 from typing import Any, cast
 from unittest.mock import call, patch
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from parameterized import parameterized
 from sqlalchemy import delete
@@ -1602,7 +1602,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             state.list_automations(agent_ids=[], order_by="updated_at"), []
         )
         self.assertEqual(
-            state.list_automations(agent_ids=[agent.id + 1], order_by="updated_at"),
+            state.list_automations(agent_ids=[str(uuid4())], order_by="updated_at"),
             [],
         )
 
@@ -1705,9 +1705,9 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             (None, None, None),
             ("@me/fed-a", None, None),
             (None, 123, None),
-            ("@me/fed-a", None, 456),
-            (None, 123, 456),
-            ("@me/fed-a", 123, 456),
+            ("@me/fed-a", None, str(UUID(int=456))),
+            (None, 123, str(UUID(int=456))),
+            ("@me/fed-a", 123, str(UUID(int=456))),
         ]
         for federation_id, series_id, agent_id in invalid_owners:
             with self.subTest(
@@ -3017,7 +3017,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
     def test_user_event_replay(self) -> None:
         """Assign event metadata and replay immutable payloads in feed order."""
         state = self.state_factory()
-        payload = Agent(id=2**64 - 1)
+        payload = Agent(id=str(uuid4()))
         created_at = now()
         with self._patch_message_time(created_at):
             event_id = state.store_event(
@@ -3036,10 +3036,10 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertNotEqual(first.event_id, second.event_id)
         self.assertTrue(second.HasField("payload"))
         page = state.get_user_events("alice", limit=1)
-        self.assertEqual(page[0].event.payload["id"], str(2**64 - 1))
+        self.assertEqual(page[0].event.payload["id"], payload.id)
         self.assertEqual(state.get_user_events("alice", page[0].seq)[0].event, second)
         self.assertEqual(state.get_user_events("alice", 2), [])
-        payload.id = 1
+        payload.id = str(uuid4())
         first.type = "changed"
         self.assertEqual(state.get_user_events("alice", limit=1), page)
 

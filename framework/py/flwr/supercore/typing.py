@@ -36,7 +36,7 @@ class ConnectorRecord:
     connector_ref: str
     credentials_json: str
     config_json: str
-    agent_id: int | None = None
+    agent_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -53,7 +53,7 @@ class ConnectorOAuthSessionRecord:  # pylint: disable=too-many-instance-attribut
     created_at: str
     expires_at: str
     completed_at: str | None
-    agent_id: int | None = None
+    agent_id: str | None = None
 
 
 @dataclass(frozen=True)

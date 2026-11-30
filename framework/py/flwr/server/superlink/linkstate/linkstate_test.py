@@ -1033,8 +1033,8 @@ class StateTest(CoreStateTest):
             ({"space_ids": []}, set()),
             ({"agent_ids": []}, set()),
             ({"agent_ids": [agent.id]}, {space_run_id}),
-            ({"agent_ids": [agent.id + 1]}, set()),
-            ({"agent_ids": [agent.id + 1, agent.id]}, {space_run_id}),
+            ({"agent_ids": [str(uuid4())]}, set()),
+            ({"agent_ids": [str(uuid4()), agent.id]}, {space_run_id}),
             ({"agent_ids": [agent.id], "statuses": [Status.FINISHED]}, set()),
             ({"agent_ids": [agent.id], "run_ids": [federation_run_id]}, set()),
             (
@@ -2145,28 +2145,43 @@ class InMemoryStateTest(StateTest):
         state.compacted_context_store = {
             context.id: context
             for context in (
-                CompactedContext(id=1, agent_id=42, through_event_id=10, text="First"),
-                CompactedContext(id=2, agent_id=42, through_event_id=20, text="Second"),
-                CompactedContext(id=3, agent_id=43, through_event_id=30, text="Other"),
+                CompactedContext(
+                    id=1, agent_id=str(UUID(int=42)), through_event_id=10, text="First"
+                ),
+                CompactedContext(
+                    id=2, agent_id=str(UUID(int=42)), through_event_id=20, text="Second"
+                ),
+                CompactedContext(
+                    id=3, agent_id=str(UUID(int=43)), through_event_id=30, text="Other"
+                ),
             )
         }
 
         self.assertEqual(
-            [context.text for context in state.get_compacted_contexts(42, limit=2)],
+            [
+                context.text
+                for context in state.get_compacted_contexts(str(UUID(int=42)), limit=2)
+            ],
             ["Second", "First"],
         )
         self.assertEqual(
-            [context.id for context in state.get_compacted_contexts(42)], [2]
+            [context.id for context in state.get_compacted_contexts(str(UUID(int=42)))],
+            [2],
         )
         self.assertEqual(
             [
                 context.id
-                for context in state.get_compacted_contexts(42, before_context_id=2)
+                for context in state.get_compacted_contexts(
+                    str(UUID(int=42)), before_context_id=2
+                )
             ],
             [1],
         )
         self.assertEqual(
-            [context.text for context in state.get_compacted_contexts(43)],
+            [
+                context.text
+                for context in state.get_compacted_contexts(str(UUID(int=43)))
+            ],
             ["Other"],
         )
 

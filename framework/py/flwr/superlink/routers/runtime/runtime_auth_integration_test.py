@@ -86,7 +86,7 @@ def fixture_client(state: LinkState) -> TestClient:
 
 
 @pytest.fixture(name="agent")
-def fixture_agent(state: LinkState) -> tuple[int, str, str]:
+def fixture_agent(state: LinkState) -> tuple[str, str, str]:
     """Create the shared Space agent and return its IDs and task token."""
     agent = state.create_agent("alice", AgentConfig(name="Agent", app_spec="@flwr/app"))
     assert agent is not None
@@ -119,7 +119,7 @@ def _create_running_task(
     primary_task_type: str = TaskType.SERVER_APP,
     *,
     space_id: UUID | None = None,
-    agent_id: int | None = None,
+    agent_id: str | None = None,
 ) -> str:
     """Create and activate a primary task, returning its token."""
     run_id = state.create_run(
@@ -271,7 +271,7 @@ def test_get_space_events_reads_only_authenticated_space(
 
 def test_space_item_endpoints_use_authenticated_run(
     client: TestClient,
-    agent: tuple[int, str, str],
+    agent: tuple[str, str, str],
 ) -> None:
     """Read and publish items using the task's Space and agent identity."""
     agent_id, space_id, token = agent
@@ -325,7 +325,7 @@ def test_space_item_endpoints_use_authenticated_run(
 
 
 def test_agent_connector_discovery_and_credentials(
-    client: TestClient, state: LinkState, agent: tuple[int, str, str]
+    client: TestClient, state: LinkState, agent: tuple[str, str, str]
 ) -> None:
     """List agent connections and use the selected connector task's credentials."""
     agent_id, space_id, token = agent
@@ -358,7 +358,7 @@ def test_agent_connector_discovery_and_credentials(
 
 
 def test_agent_connector_rejects_foreign_connection(
-    client: TestClient, state: LinkState, agent: tuple[int, str, str]
+    client: TestClient, state: LinkState, agent: tuple[str, str, str]
 ) -> None:
     """Hide another agent's connection and deny its use."""
     _, _, token = agent

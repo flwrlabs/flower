@@ -22,6 +22,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import MagicMock, patch
+from uuid import UUID
 
 from alembic import command
 from alembic.autogenerate import compare_metadata
@@ -193,6 +194,45 @@ class TestAlembicRun(unittest.TestCase):
             return timestamp.split(".", maxsplit=1)[0]
 
         self.assertEqual(normalize(actual), normalize(expected))
+
+    def test_agent_uuid_backfill(self) -> None:
+        """Keep the current config and replayed Agent identity in sync."""
+        engine = self.create_engine()
+        self.addCleanup(engine.dispose)
+        self.upgrade_to_revision(engine, "28579cfada87")
+        config = build_alembic_config(engine)
+        with engine.connect() as conn:
+            config.attributes["connection"] = conn
+            conn.exec_driver_sql("PRAGMA foreign_keys = ON")
+            conn.exec_driver_sql(
+                "INSERT INTO space (id, created_at, title) "
+                "VALUES ('00000000000000000000000000000001', CURRENT_TIMESTAMP, '')"
+            )
+            conn.exec_driver_sql(
+                "INSERT INTO agent (agent_id, default_space_id, flwr_aid, app_spec, "
+                "config_version, created_at, updated_at) SELECT 7, id, 'alice', "
+                "'app', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM space"
+            )
+            conn.exec_driver_sql(
+                "INSERT INTO agent_config (agent_id, version, name, created_at) "
+                "VALUES (7, 1, 'Agent', CURRENT_TIMESTAMP)"
+            )
+            conn.exec_driver_sql(
+                "INSERT INTO events (event_id, type, payload, created_at) "
+                "VALUES (?, 'agent.created', ?, CURRENT_TIMESTAMP)",
+                (UUID(int=2).hex, '{"id":"7"}'),
+            )
+            conn.commit()
+
+            command.upgrade(config, "9c38efe5e28f")
+            agent_id = conn.scalar(text("SELECT agent_id FROM agent_config"))
+            self.assertEqual(UUID(agent_id).version, 4)
+            self.assertEqual(conn.scalar(text("SELECT agent_id FROM agent")), agent_id)
+            self.assertEqual(
+                conn.scalar(text("SELECT json_extract(payload, '$.id') FROM events")),
+                str(UUID(agent_id)),
+            )
+            self.assertEqual(conn.exec_driver_sql("PRAGMA foreign_key_check").all(), [])
 
     def test_require_agent_default_space_id(self) -> None:
         """Remove only agents missing a default Space and their foreign-key rows."""

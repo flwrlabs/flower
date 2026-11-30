@@ -359,7 +359,7 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
         initial_task_event: TaskEvent | None = None,
         user_prompt: str | None = None,
         space_id: UUID | None = None,
-        agent_id: int | None = None,
+        agent_id: str | None = None,
         trigger_item_id: int | None = None,
     ) -> int:
         """Create a new run."""
@@ -508,7 +508,7 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                 )
             return run_id
 
-    def _agent_has_open_run(self, space_id: UUID, agent_id: int) -> bool:
+    def _agent_has_open_run(self, space_id: UUID, agent_id: str) -> bool:
         """Check for an unfinished primary Task while state locks are held."""
         return any(
             record.space_id == space_id
@@ -545,7 +545,7 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                     ):
                         continue
                     cursor = self.space_participant_item_cursors.get(
-                        (space_id, member.agent_id), 0
+                        (space_id, member.flwr_aid, member.agent_id), 0
                     )
                     trigger_item_id = next(
                         (
@@ -569,7 +569,7 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
         *,
         run_ids: Sequence[int] | None = None,
         space_ids: Sequence[UUID] | None = None,
-        agent_ids: Sequence[int] | None = None,
+        agent_ids: Sequence[str] | None = None,
         statuses: Sequence[str] | None = None,
         flwr_aids: Sequence[str] | None = None,
         federation_ids: Sequence[str | None] | None = None,

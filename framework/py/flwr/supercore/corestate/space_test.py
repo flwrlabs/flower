@@ -130,7 +130,7 @@ def test_latest_message(state: CoreState) -> None:
 
 
 @pytest.mark.parametrize(
-    "participant", [SpaceParticipant(), SpaceParticipant(agent_id=9999)]
+    "participant", [SpaceParticipant(), SpaceParticipant(agent_id=str(UUID(int=9999)))]
 )
 def test_invalid_initial_participants(
     state: CoreState, participant: SpaceParticipant
