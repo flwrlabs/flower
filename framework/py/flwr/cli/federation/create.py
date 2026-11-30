@@ -28,13 +28,13 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     CreateFederationResponse,
 )
 from flwr.supercore.control import ControlHttpClient
+from flwr.supercore.utils import validate_federation_name
 
 from ..utils import (
     cli_output_handler,
     flwr_cli_exc_handler,
     init_http_client_from_connection,
     print_json_to_stdout,
-    validate_federation_name,
 )
 
 
