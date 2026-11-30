@@ -116,20 +116,7 @@ def _create_federation(  # pylint: disable=W0613
     with flwr_cli_exc_handler():
         response: CreateFederationResponse = stub.CreateFederation(request)
 
-    fed_id = response.federation.name
-    # Older SuperLinks may ignore the handle and create in the personal namespace.
-    if request.HasField("handle"):
-        expected_id = f"@{request.handle}/{request.federation_name}"
-        if fed_id != expected_id:
-            # The output handler includes stderr in JSON errors and preserves Exit.
-            click.echo(
-                f"Expected federation '{expected_id}', "
-                f"but SuperLink returned '{fed_id}'.",
-                err=True,
-            )
-            raise typer.Exit(code=1)
-
-    if fed_id:
+    if fed_id := response.federation.name:
         if is_json:
             print_json_to_stdout({"success": True, "federation-id": fed_id})
         else:

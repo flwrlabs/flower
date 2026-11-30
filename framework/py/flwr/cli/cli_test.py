@@ -17,7 +17,6 @@
 
 import importlib
 import inspect
-import json
 from types import SimpleNamespace
 from typing import Annotated, Any, get_args, get_origin
 from unittest.mock import patch
@@ -103,22 +102,16 @@ def test_federation_create_rejects_invalid_name_before_connecting(
 
 
 @pytest.mark.parametrize(
-    ("name", "handle", "returned_id", "output_format"),
+    ("name", "handle", "returned_id"),
     [
-        ("Demo-2", None, "@personal/Demo-2", "default"),
-        ("@team_dev/Demo-2", "team_dev", "@team_dev/Demo-2", "default"),
-        ("@team_dev/Demo-2", "team_dev", "@personal/Demo-2", "default"),
-        ("@team_dev/Demo-2", "team_dev", "@personal/Demo-2", "json"),
+        ("Demo-2", None, "@personal/Demo-2"),
+        ("@team_dev/Demo-2", "team_dev", "@team_dev/Demo-2"),
     ],
 )
-def test_federation_create_checks_returned_id(
-    name: str,
-    handle: str | None,
-    returned_id: str,
-    output_format: str,
-    capfd: pytest.CaptureFixture[str],
+def test_federation_create_sends_selected_namespace(
+    name: str, handle: str | None, returned_id: str
 ) -> None:
-    """Reject a response with a different ID when the namespace was explicit."""
+    """Send the handle only when the caller selects a namespace."""
     with (
         patch("flwr.cli.federation.create.read_superlink_connection"),
         patch("flwr.cli.federation.create.init_http_client_from_connection") as init,
@@ -127,23 +120,13 @@ def test_federation_create_checks_returned_id(
         create.return_value = CreateFederationResponse(
             federation=Federation(name=returned_id)
         )
-        result = _invoke_flwr(["federation", "create", name, "--format", output_format])
+        result = _invoke_flwr(["federation", "create", name])
 
     create.assert_called_once_with(
         CreateFederationRequest(federation_name="Demo-2", handle=handle)
     )
-    if handle is None or returned_id == name:
-        assert result.exit_code == 0, result.output
-        assert f"Federation '{returned_id}' created successfully." in result.output
-    else:
-        assert result.exit_code == 1, result.output
-        output = result.output
-        if output_format == "json":
-            response = json.loads(capfd.readouterr().out)
-            assert response["success"] is False
-            output = response["error-message"]
-        assert f"Expected federation '{name}'" in output
-        assert f"SuperLink returned '{returned_id}'" in output
+    assert result.exit_code == 0, result.output
+    assert f"Federation '{returned_id}' created successfully." in result.output
 
 
 def test_run_command() -> None:
