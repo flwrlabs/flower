@@ -14,16 +14,18 @@
 # ==============================================================================
 """Space persistence tests."""
 
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     AgentConfig,
-    SpaceParticipant,
+    BootstrapResponse,
 )
+from flwr.proto.space_pb2 import SpaceParticipant  # pylint: disable=E0611
 from flwr.server.superlink.linkstate.in_memory_linkstate import InMemoryLinkState
 from flwr.server.superlink.linkstate.sql_linkstate import SqlLinkState
+from flwr.supercore.constant import SpaceItemType
 from flwr.supercore.object_store import ObjectStoreFactory
 from flwr.superlink.federation import NoOpFederationManager
 
@@ -75,52 +77,56 @@ def test_create_and_list_spaces(state: CoreState) -> None:
     )
 
 
-def test_participation_controls_message_access(state: CoreState) -> None:
-    """Only initial participants can read and publish space messages."""
-    bob = SpaceParticipant(flwr_aid="bob")
-    space = state.create_space(participants=[SpaceParticipant(flwr_aid="alice"), bob])
-    space_id = UUID(space.id)
-    outsider = SpaceParticipant(flwr_aid="charlie")
-    assert state.get_space_messages(space_id, "charlie") is None
-    assert state.create_space_message(space_id, outsider, "No access") is None
-    message = state.create_space_message(space_id, bob, "Hello")
-    assert message is not None and message.author == bob
-    assert state.get_space_messages(space_id, "bob") == [message]
-    assert state.get_space_messages(space_id, "alice") == [message]
-    assert state.get_space_messages(space_id, "charlie") is None
-
-
-def test_message_history_and_pagination(state: CoreState) -> None:
-    """Keep messages ordered, preserve text, and isolate space history."""
-    author = SpaceParticipant(flwr_aid="alice")
-    space_id = UUID(state.create_space(participants=[author]).id)
-    other_id = UUID(state.create_space(participants=[author]).id)
-    first = state.create_space_message(space_id, author, "Hello, €100.\nNext.")
-    other = state.create_space_message(other_id, author, "Other space")
-    second = state.create_space_message(space_id, author, "Second")
-    third = state.create_space_message(space_id, author, "Third")
-    assert (
-        first is not None
-        and second is not None
-        and third is not None
-        and other is not None
+def test_latest_message(state: CoreState) -> None:
+    """Summarize each space's newest message item without consuming history."""
+    agent = state.create_agent(
+        "alice", AgentConfig(name="Agent", app_spec="@flower/research")
     )
-    assert first.content == "Hello, €100.\nNext."
-    assert state.get_space_messages(space_id, "alice", limit=2) == [
-        second,
-        third,
+    assert agent is not None
+    personal = state.get_spaces("alice")[0]
+    assert personal.latest_message == ""
+    alice = SpaceParticipant(flwr_aid="alice")
+    bob = SpaceParticipant(flwr_aid="bob")
+    author = SpaceParticipant(agent_id=agent.id)
+    state.store_space_item(
+        UUID(personal.id), SpaceItemType.MESSAGE, "Agent-only space", author
+    )
+    space_id = UUID(state.create_space(participants=[alice, bob, author]).id)
+    assert state.get_spaces("bob")[0].latest_message == ""
+    first = state.store_space_item(
+        space_id, SpaceItemType.MESSAGE, "First prompt", alice
+    )
+    previous = state.get_spaces("bob")[0]
+    prompt = "  Follow up: €100.\nNext line.  "
+    latest = state.store_space_item(space_id, SpaceItemType.MESSAGE, prompt, bob)
+    reply = state.store_space_item(
+        space_id, SpaceItemType.MESSAGE, "Agent reply", author
+    )
+    assert state.get_spaces("bob")[0].latest_message == "Agent reply"
+    automation = state.store_space_item(space_id, SpaceItemType.AUTOMATION, "Scheduled")
+    assert state.get_spaces("bob")[0].latest_message == "Agent reply"
+    follow_up = state.store_space_item(space_id, SpaceItemType.MESSAGE, prompt, bob)
+    assert (
+        BootstrapResponse.FromString(state.get_bootstrap("bob").SerializeToString())
+        .spaces[0]
+        .latest_message
+        == prompt
+    )
+    other = state.create_space(participants=[alice])
+    state.store_space_item(UUID(other.id), SpaceItemType.MESSAGE, "Other space", alice)
+    assert {space.id: space.latest_message for space in state.get_spaces("alice")} == {
+        personal.id: "Agent-only space",
+        str(space_id): prompt,
+        other.id: "Other space",
+    }
+    assert previous.latest_message == "First prompt"
+    assert state.get_space_items(space_id, alice, unread_only=True) == [
+        first,
+        latest,
+        reply,
+        automation,
+        follow_up,
     ]
-    assert state.get_space_messages(space_id, "alice", before_id=second.id) == [first]
-    assert state.get_space_messages(space_id, "alice", before_id=first.id) == []
-    assert state.get_space_messages(other_id, "alice") == [other]
-    assert state.get_space_messages(space_id, "alice", after_id=first.id, limit=1) == [
-        second
-    ]
-    assert state.get_space_messages(
-        space_id, "alice", after_id=first.id, before_id=third.id
-    ) == [second]
-    assert state.get_space_messages(space_id, "alice", after_id=0, limit=1) == [first]
-    assert state.get_space_messages(space_id, "alice", after_id=2**64 - 1) == []
 
 
 @pytest.mark.parametrize(
@@ -136,33 +142,3 @@ def test_invalid_initial_participants(
         )
     assert not state.get_spaces("alice")
     assert not state.get_spaces("bob")
-
-
-def test_empty_message(state: CoreState) -> None:
-    """Reject blank content without appending history."""
-    space_id = UUID(
-        state.create_space(participants=[SpaceParticipant(flwr_aid="alice")]).id
-    )
-    with pytest.raises(ValueError, match="content"):
-        state.create_space_message(space_id, SpaceParticipant(flwr_aid="alice"), " \n")
-    assert state.get_space_messages(space_id, "alice") == []
-
-
-def test_unknown_space(state: CoreState) -> None:
-    """Missing spaces cannot accumulate messages."""
-    space_id = uuid4()
-    author = SpaceParticipant(flwr_aid="alice")
-    assert state.create_space_message(space_id, author, "Hello") is None
-    assert state.get_space_messages(space_id, "alice") is None
-
-
-@pytest.mark.parametrize("before_id,after_id", [(1, 1), (1, 2)])
-def test_invalid_message_range(state: CoreState, before_id: int, after_id: int) -> None:
-    """Reject equal or reversed exclusive message bounds."""
-    space_id = UUID(
-        state.create_space(participants=[SpaceParticipant(flwr_aid="alice")]).id
-    )
-    with pytest.raises(ValueError, match="after_id"):
-        state.get_space_messages(
-            space_id, "alice", before_id=before_id, after_id=after_id
-        )

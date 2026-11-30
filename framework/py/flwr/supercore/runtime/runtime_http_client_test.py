@@ -43,10 +43,14 @@ _UNARY_UNARY_PATHS = (
     "push-task-message",
     "push-task-events",
     "get-run-series-events",
+    "get-space-events",
+    "get-space-items",
+    "send-space-item",
     "get-compacted-contexts",
     "put-compacted-context",
     "pull-task-message",
     "record-task-usage",
+    "list-agent-connectors",
     "get-connector",
 )
 _RESPONSE_NAME_OVERRIDES = {

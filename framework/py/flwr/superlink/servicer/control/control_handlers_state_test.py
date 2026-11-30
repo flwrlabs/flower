@@ -21,6 +21,7 @@ import json
 import os
 import unittest
 from contextvars import ContextVar
+from dataclasses import replace
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, cast
@@ -79,7 +80,7 @@ from flwr.proto.federation_pb2 import Account, Member  # pylint: disable=E0611
 from flwr.proto.runseries_pb2 import RunSeries  # pylint: disable=E0611
 from flwr.proto.task_pb2 import TaskEvent  # pylint: disable=E0611
 from flwr.server.superlink.linkstate import LinkStateFactory
-from flwr.supercore.auth.typing import AccountInfo
+from flwr.supercore.auth.typing import AuthenticatedUser
 from flwr.supercore.constant import (
     DEFAULT_FEDERATION_SIMULATION,
     FLWR_IN_MEMORY_DB_NAME,
@@ -101,7 +102,6 @@ from flwr.supercore.typing import (
     RegisterSupernodeContext,
     StartRunContext,
 )
-from flwr.superlink.auth_plugin import NoOpControlAuthnPlugin
 from flwr.superlink.extensions import (
     RESULT_DELIVERY_CHANNEL_CHAT,
     RESULT_DELIVERY_CHANNEL_LOGS,
@@ -163,10 +163,10 @@ class _OAuthFlow:
         return {"access_token": "access-secret"}, {"workspace": "flower"}
 
 
-shared_account_info: ContextVar[AccountInfo] = ContextVar("test_account_info")
+shared_account_info: ContextVar[AuthenticatedUser] = ContextVar("test_account_info")
 
 
-def get_current_account_info() -> AccountInfo:
+def get_current_account_info() -> AuthenticatedUser:
     """Return the account used by this handler integration test."""
     return shared_account_info.get()
 
@@ -198,11 +198,11 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         self.state_factory = LinkStateFactory(
             FLWR_IN_MEMORY_DB_NAME, federation_manager, objectstore_factory
         )
-        authn_plugin = NoOpControlAuthnPlugin()
-        account_info = authn_plugin.validate_tokens_in_metadata([])[1]
-        assert account_info is not None
+        account_info = AuthenticatedUser(
+            user_id=NOOP_FLWR_AID, handle=NOOP_ACCOUNT_NAME
+        )
         self.account_info = account_info
-        self.aid: str = account_info.flwr_aid
+        self.aid: str = account_info.user_id
         shared_account_info.set(account_info)
         self.state = self.state_factory.state()
         noop_federation_manager.linkstate = self.state
@@ -562,11 +562,12 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
             )
 
         self.assertEqual(error.exception.code, expected_code)
-        self.assertEqual(list(self.state.get_run_info()), [])
+        self.assertEqual(list(self.state.get_run()), [])
 
     def test_start_run_defaults_to_account_simulation_federation(self) -> None:
         """Test StartRun uses the account default simulation federation."""
-        self.account_info.account_name = "test_account"
+        self.account_info = replace(self.account_info, handle="test_account")
+        shared_account_info.set(self.account_info)
         expected_federation_id = f"@test_account/{DEFAULT_FEDERATION_SIMULATION}"
         federation_manager = Mock(exists=Mock(side_effect=RuntimeError))
         self.state_factory.federation_manager = federation_manager
@@ -587,7 +588,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         """Test StartRun links the run to an existing run series."""
         fab_content = b"test FAB content with series ID"
         initial_run_id = self._create_dummy_run(self.aid)
-        series_id = self.state.get_run_info(run_ids=[initial_run_id])[0].series_id
+        series_id = self.state.get_run(run_ids=[initial_run_id])[0].series_id
         shared_state = RecordDict({"shared": ConfigRecord({"value": "kept"})})
         initial_context = Context(
             run_id=initial_run_id,
@@ -619,7 +620,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
                 source="unknown",
             )
 
-        run = self.state.get_run_info(run_ids=[response.run_id])[0]
+        run = self.state.get_run(run_ids=[response.run_id])[0]
         run_context = self.state.get_run_series_context(series_id)
 
         self.assertEqual(response.series_id, series_id)
@@ -666,7 +667,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
                 source="unknown",
             )
 
-        runs = self.state.get_run_info(run_ids=[response.run_id])
+        runs = self.state.get_run(run_ids=[response.run_id])
         tasks = self.state.get_tasks()
         apps = self.state.list_apps(NOOP_FEDERATION_ID)
 
@@ -789,7 +790,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
                 self.state,
                 source="unknown",
             )
-        runs = self.state.get_run_info(run_ids=[response.run_id])
+        runs = self.state.get_run(run_ids=[response.run_id])
         run_info = runs[0] if runs else None
 
         # Assert
@@ -1166,7 +1167,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         # Execute
         with patch(
             f"{__name__}.get_current_account_info",
-            return_value=SimpleNamespace(flwr_aid=flwr_aid_retrieving),
+            return_value=AuthenticatedUser(user_id=flwr_aid_retrieving),
         ):
             res: ListNodesResponse = control_handlers.list_nodes(
                 ListNodesRequest(), get_current_account_info(), self.state
@@ -1246,11 +1247,17 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         self.assertFalse(response.federations[0].can_invite_members)
         self.assertFalse(response.federations[0].can_add_supernodes)
 
-    def test_create_federation_success(self) -> None:
+    @parameterized.expand(
+        [
+            (handle, name)
+            for handle in [None, NOOP_ACCOUNT_NAME]
+            for name in ["test-federation", "Cafe-2"]
+        ]
+    )  # type: ignore[untyped-decorator]
+    def test_create_federation_success(self, handle: str | None, name: str) -> None:
         """Test CreateFederation succeeds when federation_manager.create_federation
         works."""
         # Prepare
-        name = "test-federation"
         description = "A test federation"
         expected_fed_id = f"@{NOOP_ACCOUNT_NAME}/{name}"
         request = CreateFederationRequest(
@@ -1258,6 +1265,10 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
             description=description,
             simulation=True,
         )
+        if handle is not None:
+            request.handle = handle
+        request = CreateFederationRequest.FromString(request.SerializeToString())
+        self.assertEqual(request.HasField("handle"), handle is not None)
         mock_members = [
             Member(account=Account(id=self.aid), role="owner"),
         ]
@@ -1374,15 +1385,91 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         )
         self.assertEqual(cm.exception.entitlement_code, 103)
 
-    def test_create_federation_raises_on_invalid_name(self) -> None:
+    @parameterized.expand(  # type: ignore[untyped-decorator]
+        ["team", "Team_01-test", "t" * 100]
+    )
+    def test_create_federation_dispatches_namespace_policy(self, handle: str) -> None:
+        """Custom managers receive the actor and selected namespace together."""
+        manager = cast(Mock, self.state.federation_manager)
+        federation = SimpleNamespace(
+            id=f"@{handle}/demo",
+            description="Team federation",
+            members=[],
+            member_count=0,
+            simulation=True,
+            can_invite_members=True,
+            can_add_supernodes=True,
+        )
+        request = CreateFederationRequest(
+            federation_name="demo",
+            description="Team federation",
+            simulation=True,
+            handle=handle,
+        )
+        request = CreateFederationRequest.FromString(request.SerializeToString())
+        self.assertTrue(request.HasField("handle"))
+        with patch.object(
+            manager, "create_federation", return_value=federation
+        ) as create:
+            response = control_handlers.create_federation(
+                request,
+                get_current_account_info(),
+                self.state,
+            )
+
+        create.assert_called_once_with(
+            flwr_aid=self.aid,
+            federation_id=f"@{handle}/demo",
+            description="Team federation",
+            simulation=True,
+        )
+        manager.can_execute.assert_called_once_with(
+            self.aid,
+            ActionType.CREATE_FEDERATION,
+            CreateFederationContext(
+                federation_id=f"@{handle}/demo",
+                runtime=RunTime.SIMULATION,
+                visibility="private",
+            ),
+        )
+        self.assertEqual(response.federation.name, f"@{handle}/demo")
+
+    @parameterized.expand(
+        [
+            "",
+            "@owner",
+            "owner/name",
+            "two words",
+            "x\n",
+            "x\x00",
+            "x\u200b",
+            "team.name",
+            "team:name",
+            "téam",
+        ]
+    )  # type: ignore[untyped-decorator]
+    def test_create_federation_rejects_malformed_handle(self, handle: str) -> None:
+        """Reject malformed selectors before initializing or creating federations."""
+        with self.assertRaises(FlowerError) as error:
+            control_handlers.create_federation(
+                CreateFederationRequest(federation_name="demo", handle=handle),
+                get_current_account_info(),
+                self.state,
+            )
+
+        self.assertEqual(error.exception.code, ApiErrorCode.INVALID_FEDERATION_NAME)
+        manager = cast(Mock, self.state.federation_manager)
+        manager.ensure_default_federations_exist.assert_not_called()
+        manager.create_federation.assert_not_called()
+
+    @parameterized.expand(["Invalid Federation Name!", "café"])  # type: ignore[untyped-decorator]
+    def test_create_federation_raises_on_invalid_name(self, name: str) -> None:
         """Test CreateFederation raises when federation name is invalid."""
         request = CreateFederationRequest(
-            federation_name="Invalid Federation Name!",
+            federation_name=name,
             description="A test federation with invalid name",
             simulation=False,
         )
-        Mock()
-
         with self.assertRaises(FlowerError) as cm:
             control_handlers.create_federation(
                 request, get_current_account_info(), self.state
@@ -1430,7 +1517,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
             )
 
         # Archiving should reuse the same stop-run cleanup path as StopRun.
-        run = self.state.get_run_info(run_ids=[run_id])[0]
+        run = self.state.get_run(run_ids=[run_id])[0]
         self.assertEqual(run.status, RunStatus(Status.FINISHED, SubStatus.STOPPED, ""))
         self.store.delete_objects_in_run.assert_called_once_with(run_id)
         self.assertIsInstance(response, ArchiveFederationResponse)
@@ -1462,7 +1549,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
                 request, get_current_account_info(), self.state
             )
 
-        run = self.state.get_run_info(run_ids=[run_id])[0]
+        run = self.state.get_run(run_ids=[run_id])[0]
         self.assertEqual(run.status, RunStatus(Status.FINISHED, SubStatus.STOPPED, ""))
         self.store.delete_objects_in_run.assert_called_once_with(run_id)
         self.assertIsInstance(response, RemoveAccountFromFederationResponse)
@@ -1479,8 +1566,8 @@ class TestControlHandlersInvitations(unittest.TestCase):
         self.state.federation_manager = Mock()
         self.get_current_account_info_patcher = patch(
             f"{__name__}.get_current_account_info",
-            return_value=SimpleNamespace(
-                flwr_aid=self.flwr_aid, account_name=self.account_name
+            return_value=AuthenticatedUser(
+                user_id=self.flwr_aid, handle=self.account_name
             ),
         )
         self.get_current_account_info_patcher.start()
@@ -1629,7 +1716,7 @@ class TestControlHandlersAuth(unittest.TestCase):
         with (
             patch(
                 f"{__name__}.get_current_account_info",
-                return_value=SimpleNamespace(flwr_aid="user-123"),
+                return_value=AuthenticatedUser(user_id="user-123"),
             ),
             patch.object(
                 self.state.federation_manager, "has_member", return_value=False
@@ -1647,25 +1734,25 @@ class TestControlHandlersAuth(unittest.TestCase):
         request = StreamLogsRequest(run_id=run_id, after_timestamp=0)
         ctx = self.make_context()
         ctx.is_active.return_value = True
-        mock_get_run_info = Mock()
+        mock_get_run = Mock()
         mock_run = Mock(
             federation_id=NOOP_FEDERATION_ID,
             primary_task_id=456,
             status=RunStatus(Status.FINISHED, SubStatus.COMPLETED, ""),
         )
-        mock_get_run_info.return_value = [mock_run]
+        mock_get_run.return_value = [mock_run]
         mock_get_task_log = Mock(return_value=("log1", 1.0))
 
         # Execute & Assert
         with (
             patch.object(self.state, "get_task_log", new=mock_get_task_log),
-            patch.object(self.state, "get_run_info", new=mock_get_run_info),
+            patch.object(self.state, "get_run", new=mock_get_run),
             patch.object(
                 self.state.federation_manager, "has_member", return_value=True
             ),
             patch(
                 f"{__name__}.get_current_account_info",
-                return_value=SimpleNamespace(flwr_aid="user-123"),
+                return_value=AuthenticatedUser(user_id="user-123"),
             ),
             patch(
                 "flwr.superlink.servicer.control.control_handlers"
@@ -1676,7 +1763,7 @@ class TestControlHandlersAuth(unittest.TestCase):
                 request, get_current_account_info(), self.state, ctx.is_active
             )
             msgs = list(gen)
-            mock_get_run_info.assert_called_with(run_ids=[run_id])
+            mock_get_run.assert_called_with(run_ids=[run_id])
             mock_get_task_log.assert_called_once_with(456, 1e-06)
             notify_result_delivered.assert_called_once_with(
                 mock_run, "user-123", RESULT_DELIVERY_CHANNEL_LOGS
@@ -1698,13 +1785,13 @@ class TestControlHandlersAuth(unittest.TestCase):
         )
 
         with (
-            patch.object(self.state, "get_run_info", return_value=[mock_run]),
+            patch.object(self.state, "get_run", return_value=[mock_run]),
             patch.object(
                 self.state.federation_manager, "has_member", return_value=True
             ),
             patch(
                 f"{__name__}.get_current_account_info",
-                return_value=SimpleNamespace(flwr_aid="user-123"),
+                return_value=AuthenticatedUser(user_id="user-123"),
             ),
         ):
             msgs = list(
@@ -1740,14 +1827,14 @@ class TestControlHandlersAuth(unittest.TestCase):
 
         # Execute
         with (
-            patch.object(self.state, "get_run_info", return_value=[mock_run]),
+            patch.object(self.state, "get_run", return_value=[mock_run]),
             patch.object(self.state, "get_task_events", new=mock_get_task_events),
             patch.object(
                 self.state.federation_manager, "has_member", return_value=True
             ),
             patch(
                 f"{__name__}.get_current_account_info",
-                return_value=SimpleNamespace(flwr_aid="user-123"),
+                return_value=AuthenticatedUser(user_id="user-123"),
             ),
             patch(
                 "flwr.superlink.servicer.control.control_handlers"
@@ -1786,13 +1873,13 @@ class TestControlHandlersAuth(unittest.TestCase):
         )
 
         with (
-            patch.object(self.state, "get_run_info", return_value=[mock_run]),
+            patch.object(self.state, "get_run", return_value=[mock_run]),
             patch.object(
                 self.state.federation_manager, "has_member", return_value=True
             ),
             patch(
                 f"{__name__}.get_current_account_info",
-                return_value=SimpleNamespace(flwr_aid="user-123"),
+                return_value=AuthenticatedUser(user_id="user-123"),
             ),
         ):
             msgs = list(
@@ -1812,7 +1899,7 @@ class TestControlHandlersAuth(unittest.TestCase):
         with (
             patch(
                 f"{__name__}.get_current_account_info",
-                return_value=SimpleNamespace(flwr_aid="user-123"),
+                return_value=AuthenticatedUser(user_id="user-123"),
             ),
             patch.object(
                 self.state.federation_manager, "has_member", return_value=False
@@ -1832,7 +1919,7 @@ class TestControlHandlersAuth(unittest.TestCase):
         with (
             patch(
                 f"{__name__}.get_current_account_info",
-                return_value=SimpleNamespace(flwr_aid="user-123"),
+                return_value=AuthenticatedUser(user_id="user-123"),
             ),
             patch.object(
                 self.state.federation_manager, "has_member", return_value=True
@@ -1842,7 +1929,7 @@ class TestControlHandlersAuth(unittest.TestCase):
                 request, get_current_account_info(), self.state
             )
             self.assertTrue(response.success)
-            runs = self.state.get_run_info(run_ids=[run_id])
+            runs = self.state.get_run(run_ids=[run_id])
             run = runs[0] if runs else None
             self.assertEqual(cast(Run, run).status.status, Status.FINISHED)
             self.assertEqual(cast(Run, run).status.sub_status, SubStatus.STOPPED)
@@ -1855,8 +1942,8 @@ class TestControlHandlersAuth(unittest.TestCase):
         with (
             patch(
                 f"{__name__}.get_current_account_info",
-                return_value=SimpleNamespace(
-                    flwr_aid="user-123", account_name="test-account"
+                return_value=AuthenticatedUser(
+                    user_id="user-123", handle="test-account"
                 ),
             ),
             patch.object(
@@ -1877,8 +1964,8 @@ class TestControlHandlersAuth(unittest.TestCase):
         with (
             patch(
                 f"{__name__}.get_current_account_info",
-                return_value=SimpleNamespace(
-                    flwr_aid="user-123", account_name="test-account"
+                return_value=AuthenticatedUser(
+                    user_id="user-123", handle="test-account"
                 ),
             ),
             patch.object(
@@ -1905,10 +1992,10 @@ class TestValidateFederationAndNodesInRequest(unittest.TestCase):
         self.state_factory = LinkStateFactory(
             FLWR_IN_MEMORY_DB_NAME, NoOpFederationManager(), objectstore_factory
         )
-        authn_plugin = NoOpControlAuthnPlugin()
-        account_info = authn_plugin.validate_tokens_in_metadata([])[1]
-        assert account_info is not None
-        self.aid: str = account_info.flwr_aid
+        account_info = AuthenticatedUser(
+            user_id=NOOP_FLWR_AID, handle=NOOP_ACCOUNT_NAME
+        )
+        self.aid: str = account_info.user_id
         shared_account_info.set(account_info)
         self.state = self.state_factory.state()
 
@@ -2049,7 +2136,7 @@ def test_stream_run_events_poll_interval(
         monkeypatch.setenv("FLWR_RUN_EVENTS_STREAM_INTERVAL", value)
     run = Mock(primary_task_id=123, status=RunStatus(Status.RUNNING, "", ""))
     state = Mock()
-    state.get_run_info.return_value = [run]
+    state.get_run.return_value = [run]
     state.get_task_events.return_value = []
     with patch(
         "flwr.superlink.servicer.control.control_handlers.time.sleep",
@@ -2077,7 +2164,7 @@ def test_stream_run_events_rejects_invalid_poll_interval(
     """Reject invalid intervals before returning the event generator."""
     monkeypatch.setenv("FLWR_RUN_EVENTS_STREAM_INTERVAL", value)
     state = Mock()
-    state.get_run_info.return_value = [Mock()]
+    state.get_run.return_value = [Mock()]
     with pytest.raises(ValueError, match="FLWR_RUN_EVENTS_STREAM_INTERVAL"):
         control_handlers.stream_run_events(
             StreamRunEventsRequest(run_id=789), Mock(), state

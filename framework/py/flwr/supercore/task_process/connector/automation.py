@@ -25,36 +25,58 @@ def make_start_automation_tool() -> JSONObject:
         "type": "function",
         "name": START_AUTOMATION_TOOL_NAME,
         "description": (
-            "Schedule work only when the user explicitly asks for future or "
-            "recurring execution."
+            "Create one automation per explicitly requested future execution or "
+            "recurrence at a fixed elapsed interval. For recurrence, use start_at "
+            "for the first run and fixed_interval for later runs; do not create "
+            "separate one-time automations. Set max_runs only for a requested limit. "
+            "Calendar patterns such as every weekday or every month are "
+            "unsupported; ask whether a fixed elapsed interval is acceptable. "
+            "Ask for a missing start time, a timezone for a local clock time, or "
+            "an interval for fixed elapsed recurrence. Do not retry if the creation "
+            "outcome is unknown."
         ),
         "parameters": {
             "type": "object",
             "properties": {
+                "title": {
+                    "type": "string",
+                    "description": "A short, descriptive title for the automation.",
+                },
                 "input": {
                     "type": "string",
-                    "description": "The input for each automated run.",
+                    "description": (
+                        "Work to perform on each run, without scheduling "
+                        "instructions or requests to create another automation."
+                    ),
                 },
                 "start_at": {
                     "type": "string",
                     "description": (
-                        "When to start, for example 2026-07-28T12:00:00+00:00."
+                        "First future run as an ISO 8601 timestamp with a UTC "
+                        "offset. Resolve local times using the user's timezone."
                     ),
                 },
                 "fixed_interval": {
                     "type": "integer",
                     "minimum": 1,
-                    "description": "Seconds between runs. Omit for one execution.",
+                    "description": (
+                        "Elapsed seconds between runs (600 = 10 minutes). Omit "
+                        "for one run. Fixed intervals may shift local clock time "
+                        "across daylight saving changes."
+                    ),
                 },
                 "max_runs": {
                     "type": "integer",
                     "minimum": 1,
                     "description": (
-                        "Maximum executions. Valid only with fixed_interval."
+                        "Total run limit, including the first run. Omit if no run "
+                        "count or end condition was requested; do not ask for a "
+                        "limit. A value of 1 means only one run, even with "
+                        "fixed_interval."
                     ),
                 },
             },
-            "required": ["input", "start_at"],
+            "required": ["title", "input", "start_at"],
             "additionalProperties": False,
         },
     }

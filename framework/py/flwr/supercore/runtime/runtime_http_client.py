@@ -47,6 +47,10 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     GetNodesResponse,
     GetRunSeriesEventsRequest,
     GetRunSeriesEventsResponse,
+    GetSpaceEventsRequest,
+    GetSpaceEventsResponse,
+    ListAgentConnectorsRequest,
+    ListAgentConnectorsResponse,
     ListFilesRequest,
     ListFilesResponse,
     PullAppMessagesRequest,
@@ -71,6 +75,12 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     RecordTaskUsageResponse,
     SendTaskHeartbeatRequest,
     SendTaskHeartbeatResponse,
+)
+from flwr.proto.space_pb2 import (  # pylint: disable=E0611
+    GetSpaceItemsRequest,
+    GetSpaceItemsResponse,
+    SendSpaceItemRequest,
+    SendSpaceItemResponse,
 )
 from flwr.supercore.protobuf.client import ProtobufClient
 
@@ -234,6 +244,33 @@ class RuntimeHttpClient(ProtobufClient):  # pylint: disable=too-many-public-meth
             response_type=GetRunSeriesEventsResponse,
         )
 
+    def GetSpaceEvents(self, request: GetSpaceEventsRequest) -> GetSpaceEventsResponse:
+        """Get events from the authenticated AgentApp task's Space."""
+        return self._unary_unary(
+            path="/v1/runtime/get-space-events",
+            rpc_method="/flwr.proto.Runtime/GetSpaceEvents",
+            request=request,
+            response_type=GetSpaceEventsResponse,
+        )
+
+    def GetSpaceItems(self, request: GetSpaceItemsRequest) -> GetSpaceItemsResponse:
+        """Read items from the authenticated task's Space."""
+        return self._unary_unary(
+            path="/v1/runtime/get-space-items",
+            rpc_method="/flwr.proto.Runtime/GetSpaceItems",
+            request=request,
+            response_type=GetSpaceItemsResponse,
+        )
+
+    def SendSpaceItem(self, request: SendSpaceItemRequest) -> SendSpaceItemResponse:
+        """Publish a message item as the task's agent participant."""
+        return self._unary_unary(
+            path="/v1/runtime/send-space-item",
+            rpc_method="/flwr.proto.Runtime/SendSpaceItem",
+            request=request,
+            response_type=SendSpaceItemResponse,
+        )
+
     def GetCompactedContexts(
         self, request: GetCompactedContextsRequest
     ) -> GetCompactedContextsResponse:
@@ -276,6 +313,17 @@ class RuntimeHttpClient(ProtobufClient):  # pylint: disable=too-many-public-meth
             rpc_method="/flwr.proto.Runtime/RecordTaskUsage",
             request=request,
             response_type=RecordTaskUsageResponse,
+        )
+
+    def ListAgentConnectors(
+        self, request: ListAgentConnectorsRequest
+    ) -> ListAgentConnectorsResponse:
+        """List connections owned by the authenticated task's agent."""
+        return self._unary_unary(
+            path="/v1/runtime/list-agent-connectors",
+            rpc_method="/flwr.proto.Runtime/ListAgentConnectors",
+            request=request,
+            response_type=ListAgentConnectorsResponse,
         )
 
     def GetConnector(self, request: GetConnectorRequest) -> GetConnectorResponse:
