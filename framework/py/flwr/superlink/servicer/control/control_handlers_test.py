@@ -127,10 +127,11 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         """Resolve an AgentApp and create one Run for an unread user item."""
         agent = self.state.create_agent(
             self.account.user_id,
+            "owner",
             AgentConfig(name="Agent", app_spec="@publisher/app"),
         )
         assert agent is not None
-        space_id = UUID(self.state.get_spaces(self.account.user_id)[0].id)
+        space_id = self.state.get_spaces(self.account.user_id)[0].id
         item = self.state.store_space_item(
             space_id,
             SpaceItemType.MESSAGE,
@@ -185,7 +186,7 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
     def test_list_runs_filters_membership_and_retains_owned_space_runs(self) -> None:
         """Filter federation access before paging while retaining owned Space runs."""
         federation_run_id = self._create_dummy_run()
-        space_id = UUID(self.state.create_space(participants=[]).id)
+        space_id = self.state.create_space(space_id="@alice/shared", participants=[]).id
         space_run_ids = [
             self.state.create_run(
                 "flwr/demo",
@@ -1107,10 +1108,12 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
     def test_list_agent_automations(self) -> None:
         """List owned agent automations without changing legacy list results."""
         agent = self.state.create_agent(
-            self.account.user_id, AgentConfig(name="Agent", app_spec="@publisher/app")
+            self.account.user_id,
+            "owner",
+            AgentConfig(name="Agent", app_spec="@publisher/app"),
         )
         other_agent = self.state.create_agent(
-            "other", AgentConfig(name="Other", app_spec="@publisher/app")
+            "other", "other", AgentConfig(name="Other", app_spec="@publisher/app")
         )
         assert agent is not None and other_agent is not None
         agent_automation = self.state.store_automation(
@@ -1197,10 +1200,12 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
     def test_stop_agent_automation_checks_owner(self) -> None:
         """Allow the owner to stop an agent automation and reject other accounts."""
         agent = self.state.create_agent(
-            self.account.user_id, AgentConfig(name="Agent", app_spec="@publisher/app")
+            self.account.user_id,
+            "owner",
+            AgentConfig(name="Agent", app_spec="@publisher/app"),
         )
         other_agent = self.state.create_agent(
-            "other", AgentConfig(name="Other", app_spec="@publisher/app")
+            "other", "other", AgentConfig(name="Other", app_spec="@publisher/app")
         )
         assert agent is not None and other_agent is not None
         owned = self.state.store_automation(

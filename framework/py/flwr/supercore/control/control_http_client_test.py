@@ -34,7 +34,6 @@ _UNARY_UNARY_ENDPOINTS = (
     "stop-automation",
     "list-runs",
     "list-run-series",
-    "create-space",
     "list-spaces",
     "get-space-items",
     "send-space-item",

@@ -80,7 +80,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     UpdateAgentResponse,
 )
 from flwr.proto.space_pb2 import (  # pylint: disable=E0611
-    CreateSpaceRequest,
     GetSpaceItemsRequest,
     GetSpaceItemsResponse,
     SendSpaceItemRequest,
@@ -153,7 +152,7 @@ def test_space_item_routes(space_client: tuple[TestClient, LinkState]) -> None:
     """Store message items and read pages without changing legacy messages."""
     client, state = space_client
     caller = SpaceParticipant(flwr_aid=_ACCOUNT.user_id)
-    space_id = state.create_space(participants=[caller]).id
+    space_id = state.create_space(space_id="@alice/shared", participants=[caller]).id
     items = []
     for content in ("First", "Second"):
         response = client.post(
@@ -232,41 +231,12 @@ def test_get_space_items_response_keeps_multiple_items() -> None:
     ] == ["First", "Second"]
 
 
-def test_create_space_rejects_invalid_participants(
+def test_standalone_space_creation_is_unavailable(
     space_client: tuple[TestClient, LinkState],
 ) -> None:
-    """Reject invalid initial participants without creating a space."""
-    client, state = space_client
-    response = client.post(
-        "/v1/control/create-space",
-        content=CreateSpaceRequest(
-            participants=[SpaceParticipant()]
-        ).SerializeToString(),
-    )
-    assert response.status_code == 400
-    assert response.json()["code"] == ApiErrorCode.INVALID_SPACE_REQUEST
-    assert not state.get_spaces(_ACCOUNT.user_id)
-
-
-def test_create_space_rejects_other_users_agent(
-    space_client: tuple[TestClient, LinkState],
-) -> None:
-    """An account cannot attach another account's private agent."""
-    client, state = space_client
-    agent = state.create_agent(
-        flwr_aid="other-user",
-        config=AgentConfig(name="Research", app_spec="@flower/research"),
-    )
-    assert agent is not None
-    response = client.post(
-        "/v1/control/create-space",
-        content=CreateSpaceRequest(
-            participants=[SpaceParticipant(agent_id=agent.id)]
-        ).SerializeToString(),
-    )
-    assert response.status_code == 400
-    assert response.json()["code"] == ApiErrorCode.INVALID_SPACE_REQUEST
-    assert not state.get_spaces(_ACCOUNT.user_id)
+    """Only Agent creation provisions a Space."""
+    client, _ = space_client
+    assert client.post("/v1/control/create-space").status_code == 404
 
 
 @pytest.mark.parametrize(
@@ -278,8 +248,10 @@ def test_space_unavailable_to_nonparticipants(
 ) -> None:
     """Missing and inaccessible spaces produce the same 404 response."""
     client, state = space_client
-    private = state.create_space(participants=[SpaceParticipant(flwr_aid="alice")])
-    for space_id in [private.id, str(uuid4())]:
+    private = state.create_space(
+        space_id="@alice/private", participants=[SpaceParticipant(flwr_aid="alice")]
+    )
+    for space_id in [private.id, "@alice/missing"]:
         request = {
             "get-space-items": GetSpaceItemsRequest(space_id=space_id),
             "send-space-item": SendSpaceItemRequest(
@@ -297,8 +269,8 @@ def test_space_unavailable_to_nonparticipants(
     "endpoint,fields",
     [
         ("send-space-item", {"content": " \n"}),
-        ("send-space-item", {"content": "Hello", "space_id": "bad-uuid"}),
-        ("get-space-items", {"space_id": "bad-uuid"}),
+        ("send-space-item", {"content": "Hello", "space_id": "missing-owner"}),
+        ("get-space-items", {"space_id": "@alice/"}),
         ("get-space-items", {"limit": 0}),
         ("get-space-items", {"limit": 101}),
     ],
@@ -314,7 +286,7 @@ def test_invalid_space_request(
         "send-space-item": SendSpaceItemRequest,
         "get-space-items": GetSpaceItemsRequest,
     }[endpoint]
-    request = ParseDict({"space_id": str(uuid4()), **fields}, request_type())
+    request = ParseDict({"space_id": "@alice/space", **fields}, request_type())
     response = client.post(
         f"/v1/control/{endpoint}", content=request.SerializeToString()
     )
@@ -399,7 +371,9 @@ def test_agent_routes_create_update_list_and_delete_owned_agents(database: str) 
         avatar="robot",
         color="sky",
     )
-    other = state.create_agent(flwr_aid="other-account", config=config)
+    other = state.create_agent(
+        flwr_aid="other-account", owner_handle="other-account", config=config
+    )
     assert other is not None
     app = _create_app()
     app.dependency_overrides[get_linkstate] = lambda: state
@@ -1460,11 +1434,11 @@ def test_bootstrap_uses_authenticated_account(
     """Return the caller's Agents, Space summaries, and cursor."""
     client, state = space_client
     config = AgentConfig(name="Agent", app_spec="@test/app")
-    state.create_agent(_ACCOUNT.user_id, config)
-    state.create_agent("other-account", config)
+    state.create_agent(_ACCOUNT.user_id, "owner", config)
+    state.create_agent("other-account", "other-account", config)
     space = state.get_spaces(_ACCOUNT.user_id)[0]
     state.store_space_item(
-        UUID(space.id),
+        space.id,
         SpaceItemType.MESSAGE,
         "Latest prompt",
         SpaceParticipant(flwr_aid=_ACCOUNT.user_id),

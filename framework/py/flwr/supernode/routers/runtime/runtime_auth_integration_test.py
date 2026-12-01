@@ -15,7 +15,6 @@
 """SuperNode Runtime HTTP authentication integration tests."""
 
 from typing import cast
-from uuid import UUID
 
 import pytest
 from fastapi import FastAPI
@@ -259,7 +258,7 @@ def test_space_events_return_only_local_events_in_authenticated_space(
     run = Run.create_empty(run_id=99)
     other_run = Run.create_empty(run_id=100)
     for current_run in (run, other_run):
-        current_run.space_id = UUID(state.create_space(participants=[]).id)
+        current_run.space_id = f"@alice/space-{current_run.run_id}"
         state.store_run(current_run)
         task_id = state.create_task(
             task_type=TaskType.AGENT_APP,

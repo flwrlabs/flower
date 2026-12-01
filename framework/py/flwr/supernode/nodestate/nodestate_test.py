@@ -36,7 +36,7 @@ from flwr.supercore.run import Run
 
 from . import InMemoryNodeState, NodeState
 
-_FILTER_SPACE_ID = uuid4()
+_FILTER_SPACE_ID = "@alice/space"
 _FILTER_AGENT_ID = uuid4()
 
 
@@ -160,8 +160,8 @@ class StateTest(CoreStateTest):  # pylint: disable=R0904
 
     def test_get_task_events_filters_by_local_space(self) -> None:
         """Read only local events from runs assigned to the requested Space."""
-        space_id = uuid4()
-        other_space_id = uuid4()
+        space_id = "@alice/space"
+        other_space_id = "@bob/space"
         for run_id, assigned_space_id in (
             (1, space_id),
             (2, other_space_id),
@@ -180,7 +180,7 @@ class StateTest(CoreStateTest):  # pylint: disable=R0904
         events = self.state.get_task_events(space_id=space_id)
         self.assertEqual([event.run_id for event in events], [1, 3])
         self.assertEqual(self.state.get_task_events(space_id=space_id, run_ids=[2]), [])
-        self.assertEqual(self.state.get_task_events(space_id=uuid4()), [])
+        self.assertEqual(self.state.get_task_events(space_id="@alice/missing"), [])
 
     def test_store_and_get_fab(self) -> None:
         """Test storing and retrieving a FAB."""
