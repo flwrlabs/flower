@@ -121,6 +121,16 @@ Start a new local Codex task and select **Endeavor** in the model selector. Send
 prompt to begin. Repeat this launch command each time you start the desktop app. Opening
 it from the Dock may not supply the key.
 
+Session headers in Codex CLI
+============================
+
+Codex CLI 0.166.0 sent the same ``thread-id`` when a chat was resumed. In a
+separate chat, a user turn and an explicit compaction also shared a thread ID.
+The outgoing ``x-codex-turn-metadata`` identified the two operations as ``turn``
+and ``compaction``. Flower returned HTTP 200 and an ``X-Request-ID`` for all
+four requests. These observations were made at the client. If you need help
+tracing a request, include the response's ``X-Request-ID``.
+
 **********
  Get help
 **********

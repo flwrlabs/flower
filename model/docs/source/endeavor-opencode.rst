@@ -104,6 +104,19 @@ Open a local project, start a new session, and select **Endeavor** from **Flower
 in the model selector. Send a prompt to begin. Repeat this launch command each time you
 start OpenCode Desktop. Opening it from the Dock may not supply the key.
 
+Session headers in OpenCode CLI
+===============================
+
+OpenCode CLI 2.2.5 sent the same ``x-opencode-session-id`` on both calls made
+when opening a chat and on the call made when resuming it. The configuration
+above supplied no header that distinguished user turns from background work.
+
+In a separate test, a ``model.request`` hook added ``x-flwr-request-kind``. It
+marked the two opening calls as ``auxiliary`` and ``primary``, and the resumed
+call as ``primary``. Flower returned HTTP 200 and an ``X-Request-ID`` for all
+six requests across both tests. These observations describe outgoing headers.
+If you need help tracing a request, include the response's ``X-Request-ID``.
+
 **********
  Get help
 **********
