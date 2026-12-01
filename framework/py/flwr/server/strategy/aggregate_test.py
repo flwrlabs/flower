@@ -18,11 +18,14 @@
 import numpy as np
 import pytest
 
+from flwr.common import Code, FitRes, NDArrays, Status, ndarrays_to_parameters
+
 from .aggregate import (
     _aggregate_n_closest_weights,
     _check_weights_equality,
     _find_reference_weights,
     aggregate,
+    aggregate_inplace,
     aggregate_trimmed_avg,
     weighted_loss_avg,
 )
@@ -155,3 +158,30 @@ def test_aggregate_n_closest_weights_mean() -> None:
             )
         )
     )
+
+
+def test_aggregate_inplace_preserves_integer_and_float32_state() -> None:
+    """Test aggregate_inplace preserves integer values and float32 dtype."""
+    model_state: NDArrays = [
+        np.array([1.0, 2.0], dtype=np.float32),
+        np.array(7, dtype=np.int64),
+    ]
+    results = [
+        (
+            None,
+            FitRes(
+                Status(Code.OK, ""),
+                ndarrays_to_parameters(model_state),
+                1,
+                {},
+            ),
+        )
+        for _ in range(2)
+    ]
+
+    aggregated = aggregate_inplace(results)  # type: ignore[arg-type]
+
+    assert aggregated[0].dtype == np.float32
+    np.testing.assert_array_equal(aggregated[0], model_state[0])
+    assert aggregated[1].item() == 7
+
