@@ -17,7 +17,7 @@
 from functools import partial
 from pathlib import Path
 from unittest.mock import patch
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from google.protobuf.json_format import MessageToDict
@@ -78,16 +78,17 @@ def test_create_and_list_agents(state: CoreState) -> None:
     second = state.create_agent(flwr_aid="alice", config=config)
 
     assert first is not None and other is not None and second is not None
-    assert 0 < int(first.id) < int(other.id) < int(second.id)
+    assert len({first.id, other.id, second.id}) == 3
+    assert all(UUID(agent.id).version == 4 for agent in (first, other, second))
     assert first.config == config
     assert first.config_version == other.config_version == second.config_version == 1
     assert other.config == minimal_config
     assert first.created_at and first.updated_at == first.created_at
     assert state.list_agents("alice") == [first, second]
     assert state.list_agents("bob") == [other]
-    assert state.get_agent("alice", int(first.id)) == first
-    assert state.get_agent("bob", int(first.id)) is None
-    assert state.get_agent("alice", int(other.id)) is None
+    assert state.get_agent("alice", UUID(first.id)) == first
+    assert state.get_agent("bob", UUID(first.id)) is None
+    assert state.get_agent("alice", UUID(other.id)) is None
     assert state.list_agents("unknown") == []
     assert state.list_agents("") == []
 
@@ -126,9 +127,9 @@ def test_get_default_space_is_owner_scoped(state: CoreState) -> None:
         ]
     )
 
-    assert state.get_default_space("alice", int(agent.id)) == default_space_id
-    assert state.get_default_space("bob", int(agent.id)) is None
-    assert state.get_default_space("alice", int(agent.id) + 1) is None
+    assert state.get_default_space("alice", UUID(agent.id)) == default_space_id
+    assert state.get_default_space("bob", UUID(agent.id)) is None
+    assert state.get_default_space("alice", uuid4()) is None
 
 
 @pytest.mark.parametrize(
@@ -172,10 +173,10 @@ def agent_fixture(state: CoreState) -> Agent:
 
 def test_delete_agent(state: CoreState, agent: Agent) -> None:
     """Archive only owned agents, emit one event, and roll back event failures."""
-    agent_id = int(agent.id)
+    agent_id = UUID(agent.id)
     cursor = state.get_bootstrap("alice").cursor
     assert not state.delete_agent("bob", agent_id)
-    assert not state.delete_agent("alice", agent_id + 1)
+    assert not state.delete_agent("alice", uuid4())
     with patch.object(state, "store_event", side_effect=RuntimeError("event failed")):
         with pytest.raises(RuntimeError, match="event failed"):
             state.delete_agent("alice", agent_id)
@@ -205,13 +206,13 @@ def test_delete_agent_stops_activity(
     state: CoreState, agent: Agent, running: bool
 ) -> None:
     """Stop queued or running work and schedules, removing only owned connectors."""
-    agent_id = int(agent.id)
+    agent_id = UUID(agent.id)
     assert isinstance(state, (InMemoryLinkState, SqlLinkState))
     other = state.create_agent("bob", agent.config)
     assert other is not None
     connector_id = state.create_connector(None, "slack", "{}", "{}", "alice", agent_id)
     other_connector = state.create_connector(
-        None, "slack", "{}", "{}", "bob", int(other.id)
+        None, "slack", "{}", "{}", "bob", UUID(other.id)
     )
     assert connector_id is not None and other_connector is not None
     automation = state.store_automation(
@@ -263,7 +264,7 @@ def test_delete_agent_stops_activity(
 
 def test_update_agent(state: CoreState, agent: Agent) -> None:
     """Publish current metadata and an event while retaining identity and snapshots."""
-    agent_id = int(agent.id)
+    agent_id = UUID(agent.id)
     cursor = state.get_bootstrap("alice").cursor
     config = AgentConfig(
         name="Reviewer",
@@ -309,10 +310,10 @@ def test_update_agent(state: CoreState, agent: Agent) -> None:
 
 def test_update_agent_rejects_invalid_writes(state: CoreState, agent: Agent) -> None:
     """Reject foreign agents, missing agents, blank names, and AgentApp changes."""
-    agent_id = int(agent.id)
+    agent_id = UUID(agent.id)
     cursor = state.get_bootstrap("alice").cursor
     assert state.update_agent("bob", agent_id, 2, agent.config) is None
-    assert state.update_agent("alice", agent_id + 1, 1, agent.config) is None
+    assert state.update_agent("alice", uuid4(), 1, agent.config) is None
     for config in (
         AgentConfig(name=" \t", app_spec="@test/app"),
         AgentConfig(name="Updated", app_spec="@other/app"),
@@ -328,7 +329,7 @@ def test_update_agent_rolls_back_when_event_fails(
     state: CoreState, agent: Agent
 ) -> None:
     """Keep the prior head and discard the new snapshot if the event cannot be saved."""
-    agent_id = int(agent.id)
+    agent_id = UUID(agent.id)
     cursor = state.get_bootstrap("alice").cursor
     with patch.object(state, "store_event", side_effect=RuntimeError("event failed")):
         with pytest.raises(RuntimeError, match="event failed"):

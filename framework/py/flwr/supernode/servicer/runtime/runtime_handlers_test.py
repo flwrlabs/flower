@@ -16,7 +16,7 @@
 
 import unittest
 from unittest.mock import Mock
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from parameterized import parameterized
 
@@ -70,9 +70,10 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
     def test_get_compacted_contexts_uses_authenticated_agent(self) -> None:
         """Summary requests derive the agent from the authenticated run."""
         self.state.get_run.return_value = [Run.create_empty(run_id=123)]
+        agent_id = uuid4()
         self.state.get_run.return_value[0].series_id = 456
-        self.state.get_run.return_value[0].space_id = UUID(int=1)
-        self.state.get_run.return_value[0].agent_id = 789
+        self.state.get_run.return_value[0].space_id = uuid4()
+        self.state.get_run.return_value[0].agent_id = agent_id
         self.state.get_run.return_value[0].primary_task_id = 1
         self.state.get_compacted_contexts.return_value = []
         task = Task(task_id=1, run_id=123, type=TaskType.AGENT_APP)
@@ -82,15 +83,16 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
         )
 
         self.state.get_compacted_contexts.assert_called_once_with(
-            789, limit=1, before_context_id=None
+            agent_id, limit=1, before_context_id=None
         )
 
     def test_put_compacted_context_uses_authenticated_agent(self) -> None:
         """Summary writes derive the agent from the authenticated run."""
         self.state.get_run.return_value = [Run.create_empty(run_id=123)]
+        agent_id = uuid4()
         self.state.get_run.return_value[0].series_id = 456
-        self.state.get_run.return_value[0].space_id = UUID(int=1)
-        self.state.get_run.return_value[0].agent_id = 789
+        self.state.get_run.return_value[0].space_id = uuid4()
+        self.state.get_run.return_value[0].agent_id = agent_id
         self.state.get_run.return_value[0].primary_task_id = 1
         request = PutCompactedContextRequest(
             context=CompactedContext(
@@ -105,13 +107,13 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
         )
 
         self.state.store_compacted_context.assert_called_once_with(
-            789, 9, "Summary", 123
+            agent_id, 9, "Summary", 123
         )
 
     def test_compacted_contexts_require_agent_id(self) -> None:
         """A run without an agent cannot access compacted contexts."""
         self.state.get_run.return_value = [Run.create_empty(run_id=123)]
-        self.state.get_run.return_value[0].space_id = UUID(int=1)
+        self.state.get_run.return_value[0].space_id = uuid4()
         self.state.get_run.return_value[0].primary_task_id = 1
         task = Task(task_id=1, run_id=123, type=TaskType.AGENT_APP)
 

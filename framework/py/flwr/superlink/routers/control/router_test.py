@@ -417,7 +417,7 @@ def test_agent_routes_create_update_list_and_delete_owned_agents(database: str) 
     assert response.status_code == 200
     assert response.headers["content-type"] == PROTOBUF_MEDIA_TYPE
     agent = CreateAgentResponse.FromString(response.content).agent
-    assert int(agent.id) > 0
+    assert UUID(agent.id).version == 4
     assert agent.config == config
     assert agent.created_at and agent.updated_at == agent.created_at
     assert state.list_agents(_ACCOUNT.user_id) == [agent]
@@ -451,9 +451,8 @@ def test_agent_routes_create_update_list_and_delete_owned_agents(database: str) 
     assert ListAgentsResponse.FromString(response.content).agents == [updated]
 
     for agent_id, expected_status in (
-        ("0", 404),
         (other.id, 404),
-        (str(int(agent.id) + 1), 404),
+        (str(uuid4()), 404),
         (agent.id, 200),
         (agent.id, 200),
     ):
@@ -471,7 +470,7 @@ def test_agent_routes_create_update_list_and_delete_owned_agents(database: str) 
         else:
             assert response.json()["code"] == ApiErrorCode.AGENT_NOT_FOUND
     assert not state.list_agents(_ACCOUNT.user_id)
-    assert state.get_agent("other-account", int(other.id)) == other
+    assert state.get_agent("other-account", UUID(other.id)) == other
 
 
 @pytest.mark.parametrize(
@@ -490,7 +489,7 @@ def test_agent_update_translates_state_errors(
     """Translate missing agents, invalid updates, and conflicts to HTTP errors."""
     client, state = space_client
     request = UpdateAgentRequest(
-        agent_id="1",
+        agent_id=str(uuid4()),
         expected_config_version=1,
         config=AgentConfig(name="Agent", app_spec="@test/app"),
     )
@@ -582,14 +581,14 @@ def test_agent_creation_rejects_invalid_requests(
         ),
         (
             "/v1/control/list-connectors",
-            ListConnectorsRequest(agent_id="1"),
+            ListConnectorsRequest(agent_id=str(uuid4())),
             ListConnectorsResponse.FromString,
             ListConnectorsResponse(),
             "list_connectors",
         ),
         (
             "/v1/control/disconnect-connector",
-            DisconnectConnectorRequest(agent_id="1", connector_id=7),
+            DisconnectConnectorRequest(agent_id=str(uuid4()), connector_id=7),
             DisconnectConnectorResponse.FromString,
             DisconnectConnectorResponse(),
             "disconnect_connector",
@@ -597,7 +596,9 @@ def test_agent_creation_rejects_invalid_requests(
         (
             "/v1/control/begin-connector-oauth",
             BeginConnectorOAuthRequest(
-                agent_id="1", connector_ref="slack", redirect_uri="https://example.test"
+                agent_id=str(uuid4()),
+                connector_ref="slack",
+                redirect_uri="https://example.test",
             ),
             BeginConnectorOAuthResponse.FromString,
             BeginConnectorOAuthResponse(oauth_session_id="agent-session"),
@@ -710,7 +711,11 @@ def test_connector_route_returns_existing_structured_error() -> None:
     [
         ("/v1/control/create-agent", CreateAgentRequest(), "create_agent"),
         ("/v1/control/update-agent", UpdateAgentRequest(), "update_agent"),
-        ("/v1/control/delete-agent", DeleteAgentRequest(agent_id="1"), "delete_agent"),
+        (
+            "/v1/control/delete-agent",
+            DeleteAgentRequest(agent_id=str(uuid4())),
+            "delete_agent",
+        ),
         ("/v1/control/list-agents", ListAgentsRequest(), "list_agents"),
         (
             "/v1/control/list-connectors",

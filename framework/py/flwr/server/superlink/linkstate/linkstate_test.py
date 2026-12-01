@@ -585,7 +585,7 @@ class StateTest(CoreStateTest):
             None,
             TaskType.AGENT_APP,
             space_id=space_id,
-            agent_id=int(agent.id),
+            agent_id=UUID(agent.id),
         )
         snapshot = state.get_bootstrap("alice")
         assert BootstrapResponse.FromString(snapshot.SerializeToString()) == snapshot
@@ -1016,7 +1016,7 @@ class StateTest(CoreStateTest):
             "account",
             TaskType.AGENT_APP,
             space_id=space_id,
-            agent_id=int(agent.id),
+            agent_id=UUID(agent.id),
             user_prompt="Hello",
         )
 
@@ -1032,11 +1032,11 @@ class StateTest(CoreStateTest):
             ({"space_ids": [space_id]}, {space_run_id}),
             ({"space_ids": []}, set()),
             ({"agent_ids": []}, set()),
-            ({"agent_ids": [int(agent.id)]}, {space_run_id}),
-            ({"agent_ids": [int(agent.id) + 1]}, set()),
-            ({"agent_ids": [int(agent.id) + 1, int(agent.id)]}, {space_run_id}),
-            ({"agent_ids": [int(agent.id)], "statuses": [Status.FINISHED]}, set()),
-            ({"agent_ids": [int(agent.id)], "run_ids": [federation_run_id]}, set()),
+            ({"agent_ids": [UUID(agent.id)]}, {space_run_id}),
+            ({"agent_ids": [uuid4()]}, set()),
+            ({"agent_ids": [uuid4(), UUID(agent.id)]}, {space_run_id}),
+            ({"agent_ids": [UUID(agent.id)], "statuses": [Status.FINISHED]}, set()),
+            ({"agent_ids": [UUID(agent.id)], "run_ids": [federation_run_id]}, set()),
             (
                 {"space_ids": [space_id], "federation_ids": [NOOP_FEDERATION_ID]},
                 set(),
@@ -2142,37 +2142,47 @@ class InMemoryStateTest(StateTest):
     def test_get_compacted_contexts(self) -> None:
         """Read one agent newest first with an exclusive cursor."""
         state = self.state_factory()
+        agent_id = uuid4()
+        other_agent_id = uuid4()
         state.compacted_context_store = {
             context.id: context
             for context in (
                 CompactedContext(
-                    id=1, agent_id="42", through_event_id=10, text="First"
+                    id=1, agent_id=str(agent_id), through_event_id=10, text="First"
                 ),
                 CompactedContext(
-                    id=2, agent_id="42", through_event_id=20, text="Second"
+                    id=2, agent_id=str(agent_id), through_event_id=20, text="Second"
                 ),
                 CompactedContext(
-                    id=3, agent_id="43", through_event_id=30, text="Other"
+                    id=3,
+                    agent_id=str(other_agent_id),
+                    through_event_id=30,
+                    text="Other",
                 ),
             )
         }
 
         self.assertEqual(
-            [context.text for context in state.get_compacted_contexts(42, limit=2)],
+            [
+                context.text
+                for context in state.get_compacted_contexts(agent_id, limit=2)
+            ],
             ["Second", "First"],
         )
         self.assertEqual(
-            [context.id for context in state.get_compacted_contexts(42)], [2]
+            [context.id for context in state.get_compacted_contexts(agent_id)], [2]
         )
         self.assertEqual(
             [
                 context.id
-                for context in state.get_compacted_contexts(42, before_context_id=2)
+                for context in state.get_compacted_contexts(
+                    agent_id, before_context_id=2
+                )
             ],
             [1],
         )
         self.assertEqual(
-            [context.text for context in state.get_compacted_contexts(43)],
+            [context.text for context in state.get_compacted_contexts(other_agent_id)],
             ["Other"],
         )
 
@@ -2224,9 +2234,9 @@ class SqlInMemoryStateTest(StateTest, unittest.TestCase):
                     created_at=now(),
                 )
                 for agent_id, event_id, text in (
-                    (int(agent.id), 10, "First"),
-                    (int(agent.id), 20, "Second"),
-                    (int(other.id), 30, "Other"),
+                    (UUID(agent.id), 10, "First"),
+                    (UUID(agent.id), 20, "Second"),
+                    (UUID(other.id), 30, "Other"),
                 )
             ]
             session.add_all(rows)
@@ -2236,25 +2246,25 @@ class SqlInMemoryStateTest(StateTest, unittest.TestCase):
         self.assertEqual(
             [
                 context.text
-                for context in state.get_compacted_contexts(int(agent.id), limit=2)
+                for context in state.get_compacted_contexts(UUID(agent.id), limit=2)
             ],
             ["Second", "First"],
         )
         self.assertEqual(
-            [context.id for context in state.get_compacted_contexts(int(agent.id))],
+            [context.id for context in state.get_compacted_contexts(UUID(agent.id))],
             [second_id],
         )
         self.assertEqual(
             [
                 context.id
                 for context in state.get_compacted_contexts(
-                    int(agent.id), before_context_id=second_id
+                    UUID(agent.id), before_context_id=second_id
                 )
             ],
             [first_id],
         )
         self.assertEqual(
-            [context.text for context in state.get_compacted_contexts(int(other.id))],
+            [context.text for context in state.get_compacted_contexts(UUID(other.id))],
             ["Other"],
         )
 
@@ -2661,7 +2671,7 @@ class SqlFileBasedTest(SqlInMemoryStateTest):
                     flwr_aid=None,
                     primary_task_type=TaskType.AGENT_APP,
                     space_id=space_id,
-                    agent_id=int(agent.id),
+                    agent_id=UUID(agent.id),
                     trigger_item_id=item.id,
                 )
 
@@ -2686,7 +2696,7 @@ class SqlFileBasedTest(SqlInMemoryStateTest):
                 start_run_request=StartRunRequest(user_prompt="Do work"),
                 next_run_at=due_at,
                 max_runs=1,
-                agent_id=int(agent.id),
+                agent_id=UUID(agent.id),
                 title="Daily summary",
             )
             barrier = Barrier(2)
@@ -2722,7 +2732,7 @@ class SqlFileBasedTest(SqlInMemoryStateTest):
             start_run_request=StartRunRequest(user_prompt="Do work"),
             next_run_at=due_at,
             max_runs=1,
-            agent_id=int(agent.id),
+            agent_id=UUID(agent.id),
             title="Daily summary",
         )
         with patch.object(
