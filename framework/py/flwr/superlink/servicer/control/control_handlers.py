@@ -32,7 +32,6 @@ from uuid import UUID
 
 import requests
 
-from flwr.cli.utils import validate_federation_name
 from flwr.common.config import (
     flatten_dict,
     fuse_dicts,
@@ -209,6 +208,7 @@ from flwr.supercore.utils import (
     request_download_link,
     resolve_account_ids,
     strict_json_dumps,
+    validate_federation_name,
     validate_node_location,
 )
 from flwr.superlink import extensions
