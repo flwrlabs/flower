@@ -232,7 +232,7 @@ def list_agent_connectors(
     """Return connection metadata for the primary Space AgentApp."""
     _, participant = core_runtime_handlers.authenticate_space_agent(state, task)
     connectors = []
-    for connector in state.get_agent_connectors(participant.agent_id):
+    for connector in state.get_agent_connectors(int(participant.agent_id)):
         flow = connector_registry.OAUTH_FLOWS.get(connector.connector_ref)
         connectors.append(
             Connector(
