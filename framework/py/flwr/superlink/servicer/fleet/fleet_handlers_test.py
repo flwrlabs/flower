@@ -451,3 +451,13 @@ def test_confirm_message_received_releases_objects(state: LinkState) -> None:
         state,
     )
     assert len(state.object_store) == 0
+
+
+def test_push_messages_empty_messages_list(state: LinkState) -> None:
+    """Test push_messages returns a no-op response for an empty messages_list."""
+    response = push_messages(
+        request=PushMessagesRequest(messages_list=[], message_object_trees=[]),
+        state=state,
+    )
+    assert response.reconnect.reconnect == 5
+    assert list(response.objects_to_push) == []
