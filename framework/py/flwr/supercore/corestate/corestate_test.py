@@ -1714,7 +1714,9 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         ]
         for federation_id, series_id, agent_id in invalid_owners:
             with self.subTest(
-                federation_id=federation_id, series_id=series_id, agent_id=agent_id
+                federation_id=federation_id,
+                series_id=series_id,
+                has_agent=agent_id is not None,
             ):
                 with self.assertRaisesRegex(ValueError, "Provide agent_id"):
                     state.store_automation(
