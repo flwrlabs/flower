@@ -169,6 +169,20 @@ erDiagram
     FLOAT expires_at
   }
 
+  notifications {
+    CHAR(32) id PK
+    TIMESTAMP archived_at "nullable"
+    CHAR(32) author_id
+    VARCHAR author_type
+    TEXT body
+    TIMESTAMP created_at
+    JSON data
+    TIMESTAMP read_at "nullable"
+    VARCHAR recipient_user_id
+    TEXT title
+    TEXT type
+  }
+
   object_children {
     VARCHAR child_id PK,FK
     VARCHAR parent_id PK,FK

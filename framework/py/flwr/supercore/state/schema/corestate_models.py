@@ -96,6 +96,37 @@ class UserEvent(FlwrBase):
     )
 
 
+class Notification(FlwrBase):
+    """Store shared delivery content and a recipient's independent inbox state."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        CheckConstraint(
+            "author_type IN ('agent', 'user')", name="ck_notifications_author_type"
+        ),
+        Index("idx_notifications_recipient_user_id", "recipient_user_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    # Polymorphic authors have no table-specific foreign key.
+    author_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    author_type: Mapped[str] = mapped_column(String, nullable=False)
+    # Match the external account identity used by UserEventFeed.user_id.
+    recipient_user_id: Mapped[str] = mapped_column(String, nullable=False)
+    type: Mapped[str] = mapped_column(Text, nullable=False)
+    # All delivery channels share the heading/email subject and message body.
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    # Producers validate type-specific target IDs and display data before storage.
+    data: Mapped[dict[str, JSONValue]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    # Clearing these timestamps marks an item unread or restores it to the inbox.
+    read_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    archived_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
 class NonceStore(FlwrBase):
     """Represent stored nonces for replay protection."""
 

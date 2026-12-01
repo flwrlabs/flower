@@ -26,6 +26,7 @@ from flwr.supercore.constant import SpaceItemType
 from flwr.supercore.state.schema.corestate_models import (
     Event,
     FlwrBase,
+    Notification,
     Task,
     TaskLogsTable,
 )
@@ -48,6 +49,7 @@ CORESTATE_TABLE_NAMES = {
     "events",
     "user_events",
     "user_event_feeds",
+    "notifications",
     "run_series",
     "compacted_contexts",
     "series_context",
@@ -106,6 +108,92 @@ def test_event_payload_round_trips_nested_json() -> None:
         event = session.get(Event, event_id)
         assert event is not None
         assert event.payload == payload
+
+
+@pytest.mark.parametrize("author_type", ["agent", "user"])
+def test_notification_round_trips_content_and_inbox_state(author_type: str) -> None:
+    """Preserve shared content while changing read and archive state independently."""
+    engine = create_engine("sqlite:///:memory:")
+    FlwrBase.metadata.tables["notifications"].create(engine)
+    timestamp = datetime.now(UTC)
+    author_id = UUID(int=1)
+    data: JSONObject = {
+        "target": {"invitation_id": "invitation", "federation_id": "@user/fed"},
+        "display": {"name": "Research", "values": [None, True, 42, 1.5]},
+    }
+
+    with Session(engine) as session:
+        notification = Notification(
+            author_id=author_id,
+            author_type=author_type,
+            recipient_user_id="account|recipient",
+            type="invitation_received",
+            title="Invitation to Research",
+            body="You have been invited to join Research.",
+            data=data,
+            created_at=timestamp,
+        )
+        session.add(notification)
+        session.commit()
+        notification_id = notification.id
+        assert isinstance(notification_id, UUID)
+
+    with Session(engine) as session:
+        stored = session.get(Notification, notification_id)
+        assert stored is not None
+        assert stored.author_id == author_id
+        assert stored.author_type == author_type
+        assert stored.recipient_user_id == "account|recipient"
+        assert stored.type == "invitation_received"
+        assert stored.title == "Invitation to Research"
+        assert stored.body == "You have been invited to join Research."
+        assert stored.data == data
+        assert stored.created_at == timestamp
+        assert stored.created_at.tzinfo is UTC
+        assert stored.read_at is None
+        assert stored.archived_at is None
+
+    for read_at, archived_at in [
+        (timestamp, None),
+        (timestamp, timestamp),
+        (None, timestamp),
+        (None, None),
+    ]:
+        with Session(engine) as session:
+            stored = session.get(Notification, notification_id)
+            assert stored is not None
+            stored.read_at = read_at
+            stored.archived_at = archived_at
+            session.commit()
+
+        with Session(engine) as session:
+            stored = session.get(Notification, notification_id)
+            assert stored is not None
+            assert stored.read_at == read_at
+            assert stored.archived_at == archived_at
+
+
+@pytest.mark.parametrize("author_type", ["system", ""])
+def test_notification_rejects_unsupported_author_type(author_type: str) -> None:
+    """Only agent and user identities can author notifications."""
+    engine = create_engine("sqlite:///:memory:")
+    table = FlwrBase.metadata.tables["notifications"]
+    table.create(engine)
+
+    with engine.begin() as conn:
+        with pytest.raises(IntegrityError, match="ck_notifications_author_type"):
+            conn.execute(
+                table.insert().values(
+                    author_id=UUID(int=1),
+                    author_type=author_type,
+                    recipient_user_id="account|recipient",
+                    type="invitation_received",
+                    title="Invitation",
+                    body="You have been invited.",
+                    data={},
+                    created_at=datetime.now(UTC),
+                )
+            )
 
 
 def test_connector_uses_incrementing_id_and_allows_multiple_provider_accounts() -> None:
