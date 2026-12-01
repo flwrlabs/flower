@@ -40,14 +40,13 @@ message AgentConfig {
   string color = 6;
 }
 message Agent {
-  reserved 1; // Former uint64 id.
+  // Opaque Agent ID. The server currently emits a decimal string.
+  string id = 1;
   AgentConfig config = 2;
   string created_at = 3;
   string updated_at = 4;
   string default_space_id = 5;
   uint64 config_version = 6;
-  // Opaque Agent ID. The server currently emits a decimal string.
-  string id = 7;
 }
 message CreateAgentRequest { AgentConfig config = 1; }
 message CreateAgentResponse { Agent agent = 1; }
@@ -55,16 +54,12 @@ message ListAgentsRequest {}
 message ListAgentsResponse { repeated Agent agents = 1; }
 
 message UpdateAgentRequest {
-  reserved 1; // Former uint64 agent_id.
+  string agent_id = 1;
   uint64 expected_config_version = 2;
   AgentConfig config = 3;
-  string agent_id = 4;
 }
 message UpdateAgentResponse { Agent agent = 1; }
-message DeleteAgentRequest {
-  reserved 1; // Former uint64 agent_id.
-  string agent_id = 2;
-}
+message DeleteAgentRequest { string agent_id = 1; }
 message DeleteAgentResponse {}
 
 message StartRunRequest {
@@ -98,7 +93,6 @@ message StartAutomationResponse {
   string next_run_at = 3;
 }
 message Automation {
-  reserved 12; // Former uint64 agent_id.
   uint64 automation_id = 1;
   string status = 2;
   string federation = 3;
@@ -110,15 +104,14 @@ message Automation {
   optional uint64 fixed_interval = 9;
   optional uint32 remaining_runs = 10;
   optional string stopped_at = 11;
+  optional string agent_id = 12;
   string title = 13;
-  optional string agent_id = 14;
 }
 message ListAutomationsRequest {
-  reserved 2; // Former uint64 agent_id.
   string federation = 1;
   // When set, list this owned Agent's automations instead of federation
   // automations.
-  optional string agent_id = 3;
+  optional string agent_id = 2;
 }
 message ListAutomationsResponse { repeated Automation automations = 1; }
 message StopAutomationRequest { uint64 automation_id = 1; }
@@ -223,10 +216,9 @@ message RefreshAuthTokensResponse {
 }
 
 message ListConnectorsRequest {
-  reserved 2; // Former uint64 agent_id.
   string federation = 1;
   // Set the Agent owner by ID. Leave empty for federation ownership.
-  string agent_id = 3;
+  string agent_id = 2;
 }
 message Connector {
   string connector_ref = 1;
@@ -238,22 +230,20 @@ message Connector {
 message ListConnectorsResponse { repeated Connector connectors = 1; }
 
 message DisconnectConnectorRequest {
-  reserved 4; // Former uint64 agent_id.
   string connector_ref = 1;
   uint64 connector_id = 2;
   string federation = 3;
   // Set the Agent owner by ID. Leave empty for federation ownership.
-  string agent_id = 5;
+  string agent_id = 4;
 }
 message DisconnectConnectorResponse {}
 
 message BeginConnectorOAuthRequest {
-  reserved 4; // Former uint64 agent_id.
   string connector_ref = 1;
   string redirect_uri = 2;
   string federation = 3;
   // Set the Agent owner by ID. Leave empty for federation ownership.
-  string agent_id = 5;
+  string agent_id = 4;
 }
 message BeginConnectorOAuthResponse {
   string oauth_session_id = 1;

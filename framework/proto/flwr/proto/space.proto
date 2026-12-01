@@ -18,10 +18,9 @@ syntax = "proto3";
 package flwr.proto;
 
 message SpaceParticipant {
-  reserved 2; // Former uint64 agent_id.
   oneof participant {
     string flwr_aid = 1;
-    string agent_id = 3;
+    string agent_id = 2;
   }
 }
 

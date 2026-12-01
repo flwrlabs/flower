@@ -30,11 +30,10 @@ message RunSeries {
 }
 
 message CompactedContext {
-  reserved 2; // Former uint64 agent_id.
   uint64 id = 1;
+  string agent_id = 2;
   uint64 through_event_id = 3;
   string text = 4;
   string created_at = 5;
   uint64 token_count = 6;
-  string agent_id = 7;
 }

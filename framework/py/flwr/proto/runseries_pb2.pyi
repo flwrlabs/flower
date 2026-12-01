@@ -68,26 +68,26 @@ class CompactedContext(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     ID_FIELD_NUMBER: builtins.int
+    AGENT_ID_FIELD_NUMBER: builtins.int
     THROUGH_EVENT_ID_FIELD_NUMBER: builtins.int
     TEXT_FIELD_NUMBER: builtins.int
     CREATED_AT_FIELD_NUMBER: builtins.int
     TOKEN_COUNT_FIELD_NUMBER: builtins.int
-    AGENT_ID_FIELD_NUMBER: builtins.int
     id: builtins.int
+    agent_id: builtins.str
     through_event_id: builtins.int
     text: builtins.str
     created_at: builtins.str
     token_count: builtins.int
-    agent_id: builtins.str
     def __init__(
         self,
         *,
         id: builtins.int = ...,
+        agent_id: builtins.str = ...,
         through_event_id: builtins.int = ...,
         text: builtins.str = ...,
         created_at: builtins.str = ...,
         token_count: builtins.int = ...,
-        agent_id: builtins.str = ...,
     ) -> None: ...
     def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "created_at", b"created_at", "id", b"id", "text", b"text", "through_event_id", b"through_event_id", "token_count", b"token_count"]) -> None: ...
 
