@@ -392,7 +392,8 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                 space = self.space_store[space_id]
                 if (
                     agent_id in self.deleted_agent_store
-                    or SpaceParticipant(agent_id=agent_id) not in space.participants
+                    or SpaceParticipant(agent_id=str(agent_id))
+                    not in space.participants
                     or self._agent_has_open_run(space_id, agent_id)
                 ):
                     return 0
@@ -534,18 +535,18 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
             agents = {
                 agent.id: agent
                 for owned in self.agent_store.values()
-                for agent in owned.values()
-                if agent.id not in self.deleted_agent_store
+                for agent_id, agent in owned.items()
+                if agent_id not in self.deleted_agent_store
             }
             candidates = []
             for space_id, space in self.space_store.items():
                 for member in space.participants:
                     if member.agent_id not in agents or self._agent_has_open_run(
-                        space_id, member.agent_id
+                        space_id, int(member.agent_id)
                     ):
                         continue
                     cursor = self.space_participant_item_cursors.get(
-                        (space_id, member.agent_id), 0
+                        (space_id, int(member.agent_id)), 0
                     )
                     trigger_item_id = next(
                         (

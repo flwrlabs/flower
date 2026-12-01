@@ -243,13 +243,13 @@ def test_agent_task_input_includes_latest_identity(
         None,
         TaskType.AGENT_APP,
         space_id=space_id,
-        agent_id=agent.id,
+        agent_id=int(agent.id),
     )
     assert run_id
     assert state.get_run(run_ids=[run_id])[0].flwr_aid == "alice"
     agent = state.update_agent(
         "alice",
-        agent.id,
+        int(agent.id),
         agent.config_version,
         AgentConfig(
             name="Updated Research",
@@ -266,7 +266,7 @@ def test_agent_task_input_includes_latest_identity(
     )
     assert acquired.task.run_id == run_id
     if delete_at == "before_input":
-        assert state.delete_agent("alice", agent.id)
+        assert state.delete_agent("alice", int(agent.id))
         with pytest.raises(FlowerError) as error:
             runtime_handlers.pull_task_input(
                 PullTaskInputRequest(), state, acquired.task
@@ -280,8 +280,8 @@ def test_agent_task_input_includes_latest_identity(
     assert response.agent == agent
     assert response.run.fab_hash == fab_hash
     if delete_at == "running":
-        assert state.delete_agent("alice", agent.id)
-        assert state.get_agent("alice", agent.id) is None
+        assert state.delete_agent("alice", int(agent.id))
+        assert state.get_agent("alice", int(agent.id)) is None
         task = state.get_tasks(task_ids=[acquired.task.task_id])[0]
         assert task.status.sub_status == SubStatus.STOPPED
         assert not state.finish_task(acquired.task.task_id, SubStatus.COMPLETED, "")
@@ -752,7 +752,7 @@ def test_start_agent_automation_from_space_run(backend: str, tmp_path: Path) -> 
         None,
         TaskType.AGENT_APP,
         space_id=UUID(agent.default_space_id),
-        agent_id=agent.id,
+        agent_id=int(agent.id),
     )
     assert run_id
     task = Task(run_id=run_id, type=TaskType.AGENT_APP)
@@ -938,7 +938,7 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
             start_run_request=StartRunRequest(user_prompt="Summarize today"),
             next_run_at=datetime.now(tz=UTC).isoformat(),
             max_runs=1,
-            agent_id=agent.id,
+            agent_id=int(agent.id),
             title="Daily summary",
         )
         with patch.object(runtime_handlers, "process_pending_agent_runs"):
@@ -968,7 +968,7 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
             next_run_at=due_at,
             fixed_interval=10**12,
             max_runs=2,
-            agent_id=agent.id,
+            agent_id=int(agent.id),
             title="Daily summary",
         )
         final = self.state.store_automation(
@@ -977,7 +977,7 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
             next_run_at=due_at,
             fixed_interval=10**12,
             max_runs=1,
-            agent_id=agent.id,
+            agent_id=int(agent.id),
             title="Daily summary",
         )
 
@@ -1010,7 +1010,7 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
             start_run_request=StartRunRequest(user_prompt="Do work"),
             next_run_at=datetime.now(tz=UTC).isoformat(),
             max_runs=1,
-            agent_id=agent.id,
+            agent_id=int(agent.id),
             title="Daily summary",
         )
 
