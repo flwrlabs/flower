@@ -339,6 +339,7 @@ def fixture_task_identity() -> Iterator[None]:
 
 
 def _make_setup_configs(threshold: int) -> dict[str, ConfigRecordValues]:
+    """Return setup stage configs that use the given reconstruction threshold."""
     return {
         Key.SAMPLE_NUMBER: 3,
         Key.SHARE_NUMBER: 3,
