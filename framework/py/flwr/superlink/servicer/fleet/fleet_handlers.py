@@ -248,6 +248,11 @@ def push_messages(
     state: LinkState,
 ) -> PushMessagesResponse:
     """Push Messages handler."""
+    # Empty batches are valid no-ops and intentionally return a reconnect
+    # interval without starting an upload session or indexing messages_list[0].
+    if not request.messages_list:
+        return PushMessagesResponse(reconnect=Reconnect(reconnect=5))
+
     # Assume only one message is sent per request for now,
     # before we support multi-tenancy SuperNode.
     msg = message_from_proto(request.messages_list[0])
