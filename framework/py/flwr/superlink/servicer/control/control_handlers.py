@@ -306,16 +306,6 @@ def create_agent(
     return CreateAgentResponse(agent=agent)
 
 
-def _parse_agent_id(value: str) -> int:
-    """Resolve a canonical decimal wire ID to the current database key."""
-    # shortcut: remove decimal parsing when Agent primary keys become UUIDs.
-    if value.isascii() and value.isdecimal() and len(value) <= 19:
-        agent_id = int(value)
-        if 0 < agent_id <= INT64_MAX_VALUE and str(agent_id) == value:
-            return agent_id
-    raise FlowerError(ApiErrorCode.AGENT_NOT_FOUND, "Agent not found.")
-
-
 def update_agent(
     request: UpdateAgentRequest, account: AuthenticatedUser, state: LinkState
 ) -> UpdateAgentResponse:
@@ -323,7 +313,7 @@ def update_agent(
     try:
         agent = state.update_agent(
             flwr_aid=account.user_id,
-            agent_id=_parse_agent_id(request.agent_id),
+            agent_id=int(request.agent_id),
             expected_config_version=request.expected_config_version,
             config=request.config,
         )
@@ -338,7 +328,7 @@ def delete_agent(
     request: DeleteAgentRequest, account: AuthenticatedUser, state: LinkState
 ) -> DeleteAgentResponse:
     """Delete an owned agent, including repeated deletion requests."""
-    if not state.delete_agent(account.user_id, _parse_agent_id(request.agent_id)):
+    if not state.delete_agent(account.user_id, int(request.agent_id)):
         raise FlowerError(
             ApiErrorCode.AGENT_NOT_FOUND,
             "Agent not found or account is not the owner.",
@@ -399,7 +389,7 @@ def list_connectors(
 ) -> ListConnectorsResponse:
     """List OAuth connectors available to the requested federation or agent."""
     federation_id = request.federation.strip() or None
-    agent_id = _parse_agent_id(request.agent_id) if request.agent_id else None
+    agent_id = int(request.agent_id) if request.agent_id else None
     if federation_id is None and agent_id is None:
         return ListConnectorsResponse()
 
@@ -454,7 +444,7 @@ def disconnect_connector(
     """Delete one connector belonging to the requested federation or agent."""
     connector_id = request.connector_id
     federation_id = request.federation.strip() or None
-    agent_id = _parse_agent_id(request.agent_id) if request.agent_id else None
+    agent_id = int(request.agent_id) if request.agent_id else None
     _validate_connector_owner(state, account.user_id, federation_id, agent_id)
     # SQLite INTEGER cannot represent the full protobuf uint64 range.
     if connector_id > INT64_MAX_VALUE:
@@ -481,7 +471,7 @@ def begin_connector_oauth(  # pylint: disable=too-many-locals
     """Create an OAuth session for the requested federation or agent."""
     connector_ref = request.connector_ref.strip().lower()
     federation_id = request.federation.strip() or None
-    agent_id = _parse_agent_id(request.agent_id) if request.agent_id else None
+    agent_id = int(request.agent_id) if request.agent_id else None
     _validate_connector_owner(state, account.user_id, federation_id, agent_id)
     if not connector_ref:
         raise InvalidConnectorRequestError("connector_ref is required")
@@ -1429,7 +1419,7 @@ def list_automations(
             raise FlowerError(
                 ApiErrorCode.INVALID_AUTOMATION_REQUEST, reason, public_details=reason
             )
-        agent_id = _parse_agent_id(request.agent_id)
+        agent_id = int(request.agent_id)
         if state.get_agent(flwr_aid, agent_id) is None:
             raise FlowerError(ApiErrorCode.AGENT_NOT_FOUND, "Agent not found.")
         return ListAutomationsResponse(

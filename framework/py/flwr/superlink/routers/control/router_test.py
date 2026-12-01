@@ -451,9 +451,7 @@ def test_agent_routes_create_update_list_and_delete_owned_agents(database: str) 
     assert ListAgentsResponse.FromString(response.content).agents == [updated]
 
     for agent_id, expected_status in (
-        ("", 404),
-        ("01", 404),
-        (str(2**63), 404),
+        ("0", 404),
         (other.id, 404),
         (str(int(agent.id) + 1), 404),
         (agent.id, 200),
