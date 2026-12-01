@@ -608,22 +608,3 @@ def filter_paths_for_publish(
             raise AppPathDepthError(rel_pth, MAX_DIR_DEPTH)
         ret_files[rel_pth] = files[rel_pth]
     return ret_files
-
-
-def validate_federation_name(name: str) -> tuple[bool, str]:
-    """Validate a federation name based on specific security and formatting rules.
-
-    The same validation rules as project names are applied.
-
-    Parameters
-    ----------
-    name : str
-        The federation name to validate.
-
-    Returns
-    -------
-        tuple: (bool, str)
-               - A boolean indicating if the name is valid (True/False).
-               - A string containing a success message or a detailed error message.
-    """
-    return is_valid_name(name)
