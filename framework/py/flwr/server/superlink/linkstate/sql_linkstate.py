@@ -409,7 +409,7 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
         initial_task_event: TaskEvent | None = None,
         user_prompt: str | None = None,
         space_id: UUID | None = None,
-        agent_id: int | None = None,
+        agent_id: UUID | None = None,
         trigger_item_id: int | None = None,
     ) -> int:
         """Create a new run."""
@@ -597,7 +597,7 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
         *,
         run_ids: Sequence[int] | None = None,
         space_ids: Sequence[UUID] | None = None,
-        agent_ids: Sequence[int] | None = None,
+        agent_ids: Sequence[UUID] | None = None,
         statuses: Sequence[str] | None = None,
         flwr_aids: Sequence[str] | None = None,
         federation_ids: Sequence[str | None] | None = None,
