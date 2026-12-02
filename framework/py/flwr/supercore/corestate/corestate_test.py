@@ -26,6 +26,7 @@ from typing import Any, cast
 from unittest.mock import call, patch
 from uuid import UUID
 
+from google.protobuf.json_format import MessageToDict
 from parameterized import parameterized
 from sqlalchemy import delete
 
@@ -1571,12 +1572,13 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertFalse(automation.HasField("agent_id"))
 
     def test_store_automation_persists_agent_id(self) -> None:
-        """Store the agent ID in both state implementations."""
+        """Store Agent metadata and expose it through bootstrap and owner events."""
         state = self.state_factory()
         agent = state.create_agent(
             "aid-a", AgentConfig(name="Agent", app_spec="@publisher/app")
         )
         assert agent is not None
+        cursor = state.get_bootstrap("aid-a").cursor
 
         automation = state.store_automation(
             title="Daily summary",
@@ -1590,6 +1592,16 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             automation_ids=[automation.automation_id], order_by="updated_at"
         )[0]
 
+        self.assertEqual(list(state.get_bootstrap("aid-a").automations), [stored])
+        self.assertEqual(list(state.get_bootstrap("other").automations), [])
+        events = state.get_user_events("aid-a", cursor)
+        self.assertEqual([e.event.type for e in events], [EventType.AUTOMATION_CREATED])
+        self.assertEqual(
+            dict(events[0].event.payload),
+            MessageToDict(stored, preserving_proto_field_name=True),
+        )
+        self.assertFalse(events[0].event.HasField("space_id"))
+        self.assertEqual(state.get_user_events("other"), [])
         self.assertEqual(automation.agent_id, agent.id)
         self.assertEqual(stored.agent_id, agent.id)
         self.assertEqual(stored.title, "Daily summary")
@@ -1681,6 +1693,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         )[0]
         self.assertEqual(stored.status, AutomationStatus.COMPLETED)
         self.assertEqual(stored.remaining_runs, 0)
+        self.assertEqual(list(state.get_bootstrap("alice").automations), [stored])
         events = state.get_user_events("alice", cursor)
         self.assertEqual(
             [entry.event.type for entry in events],
@@ -1693,7 +1706,10 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             ],
         )
         self.assertEqual(events[0].event.payload["next_run_at"], second_due)
-        self.assertEqual(events[-1].event.payload["status"], AutomationStatus.COMPLETED)
+        self.assertEqual(
+            dict(events[-1].event.payload),
+            MessageToDict(stored, preserving_proto_field_name=True),
+        )
         self.assertEqual(
             [
                 entry.event.payload["id"]

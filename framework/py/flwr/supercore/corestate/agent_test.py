@@ -14,10 +14,8 @@
 # ==============================================================================
 """Tests for account-owned agents across CoreState implementations."""
 
-from collections.abc import Callable
 from functools import partial
 from pathlib import Path
-from typing import Literal
 from unittest.mock import patch
 from uuid import UUID
 
@@ -29,7 +27,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Agent,
     AgentConfig,
     Automation,
-    BootstrapResponse,
     StartRunRequest,
 )
 from flwr.proto.space_pb2 import SpaceParticipant  # pylint: disable=E0611
@@ -351,156 +348,3 @@ def test_update_agent_rolls_back_when_event_fails(
     assert not state.get_user_events("alice", cursor)
     updated = state.update_agent("alice", agent_id, 1, agent.config)
     assert updated is not None and updated.config_version == 2
-
-
-def test_bootstrap_agent_automations(state: CoreState, agent: Agent) -> None:
-    """Include every schedule status for owned active Agents, excluding shared ones."""
-    other = state.create_agent("bob", agent.config)
-    second = state.create_agent("alice", agent.config)
-    assert other is not None and second is not None
-    state.create_space(
-        participants=[
-            SpaceParticipant(flwr_aid="alice"),
-            SpaceParticipant(flwr_aid="bob"),
-            SpaceParticipant(agent_id=agent.id),
-        ]
-    )
-    store = partial(
-        state.store_automation,
-        start_run_request=StartRunRequest(user_prompt="Do work"),
-        next_run_at=now().isoformat(),
-        title="Daily summary",
-    )
-    active = store(flwr_aid="alice", agent_id=int(agent.id))
-    stopped = store(flwr_aid="alice", agent_id=int(agent.id))
-    failed = store(flwr_aid="alice", agent_id=int(second.id))
-    assert state.stop_automation(stopped.automation_id)
-    assert state.finish_automation(failed.automation_id, status=AutomationStatus.FAILED)
-    other_schedule = store(flwr_aid="bob", agent_id=int(other.id))
-    federation = store(flwr_aid="alice", federation_id="test", series_id=123)
-    assert state.stop_automation(federation.automation_id)
-
-    snapshot = BootstrapResponse.FromString(
-        state.get_bootstrap("alice").SerializeToString()
-    )
-    assert {a.automation_id for a in snapshot.automations} == {
-        active.automation_id,
-        stopped.automation_id,
-        failed.automation_id,
-    }
-    assert list(snapshot.automations) == list(
-        state.list_automations(
-            agent_ids=[int(agent.id), int(second.id)], order_by="updated_at"
-        )
-    )
-    assert list(state.get_bootstrap("bob").automations) == [other_schedule]
-    assert not state.get_bootstrap("unknown").automations
-    events = state.get_user_events("alice")
-    assert all(
-        e.event.payload["automation_id"] != str(federation.automation_id)
-        for e in events
-        if e.event.type.startswith("automation.")
-    )
-    assert not state.get_user_events("alice", snapshot.cursor)
-
-
-@pytest.mark.parametrize(
-    "terminal",
-    [AutomationStatus.COMPLETED, AutomationStatus.FAILED, AutomationStatus.STOPPED],
-)
-def test_agent_automation_events(
-    state: CoreState,
-    agent: Agent,
-    terminal: Literal[
-        AutomationStatus.COMPLETED, AutomationStatus.FAILED, AutomationStatus.STOPPED
-    ],
-) -> None:
-    """Replay full creation, claim and terminal metadata only to the owner."""
-    cursor = state.get_bootstrap("alice").cursor
-    automation = state.store_automation(
-        flwr_aid="alice",
-        agent_id=int(agent.id),
-        start_run_request=StartRunRequest(user_prompt="Do work"),
-        next_run_at=now().isoformat(),
-        max_runs=1,
-        title="Daily summary",
-    )
-    created = Automation()
-    created.CopyFrom(automation)
-    assert not state.finish_automation(
-        automation.automation_id, status=AutomationStatus.COMPLETED
-    )
-    assert state.advance_automation(
-        automation.automation_id,
-        previous_next_run_at=created.next_run_at,
-        next_run_at=None,
-    )
-    claimed = state.list_automations(
-        automation_ids=[automation.automation_id], order_by="updated_at"
-    )[0]
-    assert claimed.remaining_runs == 0
-    if terminal == AutomationStatus.STOPPED:
-        assert state.stop_automation(automation.automation_id)
-    else:
-        assert state.finish_automation(automation.automation_id, status=terminal)
-        assert not state.finish_automation(automation.automation_id, status=terminal)
-    assert not state.stop_automation(automation.automation_id)
-    assert not state.advance_automation(
-        automation.automation_id,
-        previous_next_run_at=created.next_run_at,
-        next_run_at=None,
-    )
-    finished = state.get_bootstrap("alice").automations[0]
-    events = state.get_user_events("alice", cursor)
-    assert [e.event.type for e in events] == [
-        EventType.AUTOMATION_CREATED,
-        EventType.AUTOMATION_UPDATED,
-        EventType.AUTOMATION_UPDATED,
-    ]
-    assert [ParseDict(dict(e.event.payload), Automation()) for e in events] == [
-        created,
-        claimed,
-        finished,
-    ]
-    assert finished.status == terminal
-    assert [e.seq for e in events] == [cursor + 1, cursor + 2, cursor + 3]
-    assert all(not e.event.HasField("space_id") for e in events)
-    assert not state.get_user_events("bob")
-
-
-@pytest.mark.parametrize("operation", ["create", "advance", "stop", "finish"])
-def test_agent_automation_event_failure(
-    state: CoreState, agent: Agent, operation: str
-) -> None:
-    """Keep the stored schedule and cursor unchanged if its event cannot be saved."""
-    store = partial(
-        state.store_automation,
-        flwr_aid="alice",
-        agent_id=int(agent.id),
-        start_run_request=StartRunRequest(user_prompt="Do work"),
-        next_run_at=now().isoformat(),
-        max_runs=1,
-        title="Daily summary",
-    )
-    automation = store()
-    before = state.get_bootstrap("alice")
-    mutations: dict[str, Callable[[], object]] = {
-        "create": store,
-        "advance": partial(
-            state.advance_automation,
-            automation.automation_id,
-            previous_next_run_at=automation.next_run_at,
-            next_run_at=None,
-        ),
-        "stop": partial(state.stop_automation, automation.automation_id),
-        "finish": partial(
-            state.finish_automation,
-            automation.automation_id,
-            status=AutomationStatus.FAILED,
-        ),
-    }
-    with patch.object(state, "store_event", side_effect=RuntimeError("event failed")):
-        with pytest.raises(RuntimeError, match="event failed"):
-            mutations[operation]()
-    assert state.get_bootstrap("alice") == before
-    assert not state.get_user_events("alice", before.cursor)
