@@ -1032,6 +1032,65 @@ class ListConnectorsResponse(google.protobuf.message.Message):
 global___ListConnectorsResponse = ListConnectorsResponse
 
 @typing.final
+class ListConnectorToolsRequest(google.protobuf.message.Message):
+    """List the discovered actions of one configured connector."""
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    CONNECTOR_ID_FIELD_NUMBER: builtins.int
+    connector_id: builtins.int
+    def __init__(
+        self,
+        *,
+        connector_id: builtins.int = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["connector_id", b"connector_id"]) -> None: ...
+
+global___ListConnectorToolsRequest = ListConnectorToolsRequest
+
+@typing.final
+class ConnectorTool(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    NAME_FIELD_NUMBER: builtins.int
+    DESCRIPTION_FIELD_NUMBER: builtins.int
+    ACCESS_FIELD_NUMBER: builtins.int
+    ENABLED_FIELD_NUMBER: builtins.int
+    name: builtins.str
+    """Use the adapter-normalized action name as the connection-scoped grant key."""
+    description: builtins.str
+    access: builtins.str
+    """Classification is "read" or "write"."""
+    enabled: builtins.bool
+    def __init__(
+        self,
+        *,
+        name: builtins.str = ...,
+        description: builtins.str = ...,
+        access: builtins.str = ...,
+        enabled: builtins.bool = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["access", b"access", "description", b"description", "enabled", b"enabled", "name", b"name"]) -> None: ...
+
+global___ConnectorTool = ConnectorTool
+
+@typing.final
+class ListConnectorToolsResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    TOOLS_FIELD_NUMBER: builtins.int
+    @property
+    def tools(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___ConnectorTool]: ...
+    def __init__(
+        self,
+        *,
+        tools: collections.abc.Iterable[global___ConnectorTool] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["tools", b"tools"]) -> None: ...
+
+global___ListConnectorToolsResponse = ListConnectorToolsResponse
+
+@typing.final
 class DisconnectConnectorRequest(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
