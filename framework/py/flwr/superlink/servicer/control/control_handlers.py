@@ -28,7 +28,7 @@ from datetime import UTC, datetime, timedelta
 from logging import ERROR, WARNING
 from threading import Thread
 from typing import Any, cast
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import requests
 
@@ -158,6 +158,8 @@ from flwr.proto.federation_pb2 import Federation  # pylint: disable=E0611
 from flwr.proto.node_pb2 import NodeInfo  # pylint: disable=E0611
 from flwr.proto.runseries_pb2 import RunSeries  # pylint: disable=E0611
 from flwr.proto.space_pb2 import (  # pylint: disable=E0611
+    CreateSpaceRequest,
+    CreateSpaceResponse,
     GetSpaceItemsRequest,
     GetSpaceItemsResponse,
     ListSpacesRequest,
@@ -1538,6 +1540,35 @@ class InvalidSpaceRequestError(FlowerError):
         super().__init__(
             ApiErrorCode.INVALID_SPACE_REQUEST, reason, public_details=reason
         )
+
+
+def create_space(
+    request: CreateSpaceRequest, account: AuthenticatedUser, state: LinkState
+) -> CreateSpaceResponse:
+    """Create an untitled space and enroll the authenticated account."""
+    agent_ids = {
+        participant.agent_id
+        for participant in request.participants
+        if participant.agent_id
+    }
+    if agent_ids and not agent_ids.issubset(
+        {agent.id for agent in state.list_agents(account.user_id)}
+    ):
+        raise InvalidSpaceRequestError(
+            "Agent participants must belong to your account."
+        )
+    try:
+        # Generate a slug in the creator's namespace for a standalone Space.
+        space = state.create_space(
+            space_id=f"@{_require_user_handle(account)}/{uuid4()}",
+            participants=[
+                SpaceParticipant(flwr_aid=account.user_id),
+                *request.participants,
+            ],
+        )
+    except ValueError as exc:
+        raise InvalidSpaceRequestError(str(exc)) from exc
+    return CreateSpaceResponse(space=space)
 
 
 def _require_space_id(space_id: str) -> str:

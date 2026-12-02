@@ -80,6 +80,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     UpdateAgentResponse,
 )
 from flwr.proto.space_pb2 import (  # pylint: disable=E0611
+    CreateSpaceRequest,
     GetSpaceItemsRequest,
     GetSpaceItemsResponse,
     SendSpaceItemRequest,
@@ -231,12 +232,42 @@ def test_get_space_items_response_keeps_multiple_items() -> None:
     ] == ["First", "Second"]
 
 
-def test_standalone_space_creation_is_unavailable(
+def test_create_space_rejects_invalid_participants(
     space_client: tuple[TestClient, LinkState],
 ) -> None:
-    """Only Agent creation provisions a Space."""
-    client, _ = space_client
-    assert client.post("/v1/control/create-space").status_code == 404
+    """Reject invalid initial participants without creating a space."""
+    client, state = space_client
+    response = client.post(
+        "/v1/control/create-space",
+        content=CreateSpaceRequest(
+            participants=[SpaceParticipant()]
+        ).SerializeToString(),
+    )
+    assert response.status_code == 400
+    assert response.json()["code"] == ApiErrorCode.INVALID_SPACE_REQUEST
+    assert not state.get_spaces(_ACCOUNT.user_id)
+
+
+def test_create_space_rejects_other_users_agent(
+    space_client: tuple[TestClient, LinkState],
+) -> None:
+    """An account cannot attach another account's private agent."""
+    client, state = space_client
+    agent = state.create_agent(
+        flwr_aid="other-user",
+        owner_handle="other-user",
+        config=AgentConfig(name="Research", app_spec="@flower/research"),
+    )
+    assert agent is not None
+    response = client.post(
+        "/v1/control/create-space",
+        content=CreateSpaceRequest(
+            participants=[SpaceParticipant(agent_id=agent.id)]
+        ).SerializeToString(),
+    )
+    assert response.status_code == 400
+    assert response.json()["code"] == ApiErrorCode.INVALID_SPACE_REQUEST
+    assert not state.get_spaces(_ACCOUNT.user_id)
 
 
 @pytest.mark.parametrize(
