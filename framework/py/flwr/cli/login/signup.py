@@ -182,8 +182,7 @@ def wait_for_web_signup(
             deadline = time.monotonic() + _SIGNUP_TIMEOUT
             while (remaining := deadline - time.monotonic()) > 0:
                 time.sleep(min(_SIGNUP_POLL_INTERVAL, remaining))
-                if time.monotonic() >= deadline:
-                    break
+                # Signup may finish during the last (shortened) polling interval.
                 if signup_complete():
                     return
     except httpx.RequestError:

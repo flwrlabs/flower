@@ -234,7 +234,8 @@ def test_login_completes_advertised_signup(
         ([True], 300, "Login successful"),
         ([False, 401, True], 300, "Login successful"),
         ([False, 401, None], 300, "Stopped waiting for signup"),
-        ([False], 0, "Timed out waiting for signup"),
+        ([False, False, True], 4, "Login successful"),
+        ([False, False, False], 4, "Timed out waiting for signup"),
         ([307], 300, "HTTP 307"),
         (["false"], 300, "invalid signup response"),
     ],
@@ -256,7 +257,6 @@ def test_login_waits_for_advertised_browser_signup(
     )
     auth_plugin = Mock()
     auth_plugin.login.return_value = credentials
-    remaining_replies = iter(replies)
     scanned: list[bool | int | str | None] = []
 
     def send(request: httpx.Request) -> httpx.Response:
@@ -265,7 +265,7 @@ def test_login_waits_for_advertised_browser_signup(
         expected = refreshed if 401 in scanned else credentials
         assert auth_plugin.store_tokens.call_args == call(expected)
         assert request.headers["Authorization"] == f"Bearer {expected.access_token}"
-        reply = next(remaining_replies)
+        reply = replies[len(scanned)]
         scanned.append(reply)
         if reply is None:
             raise KeyboardInterrupt
@@ -294,9 +294,12 @@ def test_login_waits_for_advertised_browser_signup(
             side_effect=partial(httpx.Client, transport=httpx.MockTransport(send)),
         ),
         patch("flwr.cli.login.signup.webbrowser.open", return_value=False) as open_url,
-        patch("flwr.cli.login.signup.time.sleep"),
+        patch("flwr.cli.login.signup.time") as clock,
         patch("flwr.cli.login.signup._SIGNUP_TIMEOUT", timeout),
     ):
+        clock.monotonic.side_effect = lambda: sum(
+            c.args[0] for c in clock.sleep.call_args_list
+        )
         result = CliRunner().invoke(app, ["login", "remote"])
 
     assert scanned == replies
