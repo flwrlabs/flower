@@ -33,12 +33,12 @@ class SpaceParticipant(google.protobuf.message.Message):
     FLWR_AID_FIELD_NUMBER: builtins.int
     AGENT_ID_FIELD_NUMBER: builtins.int
     flwr_aid: builtins.str
-    agent_id: builtins.int
+    agent_id: builtins.str
     def __init__(
         self,
         *,
         flwr_aid: builtins.str = ...,
-        agent_id: builtins.int = ...,
+        agent_id: builtins.str = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["agent_id", b"agent_id", "flwr_aid", b"flwr_aid", "participant", b"participant"]) -> builtins.bool: ...
     def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "flwr_aid", b"flwr_aid", "participant", b"participant"]) -> None: ...

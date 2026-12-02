@@ -625,7 +625,7 @@ class InMemoryCoreState(
                 self.space_store[space_id] = space
                 self.space_item_store[space_id] = []
                 agent = Agent(
-                    id=agent_id,
+                    id=str(agent_id),
                     config=config,
                     created_at=created_at,
                     updated_at=created_at,
@@ -637,7 +637,7 @@ class InMemoryCoreState(
                 space.participants.extend(
                     [
                         SpaceParticipant(flwr_aid=flwr_aid),
-                        SpaceParticipant(agent_id=agent_id),
+                        SpaceParticipant(agent_id=str(agent_id)),
                     ]
                 )
                 # Emit events after membership is complete, preserving their order.
@@ -716,7 +716,7 @@ class InMemoryCoreState(
             self.deleted_agent_store[agent_id] = deleted_at
             self.agent_store[flwr_aid][agent_id] = agent
             for automation_id, record in self.automation_store.items():
-                if record.automation.agent_id == agent_id:
+                if record.automation.agent_id == str(agent_id):
                     self.stop_automation(automation_id)
             for run in self.get_run(
                 agent_ids=[agent_id],
@@ -755,14 +755,13 @@ class InMemoryCoreState(
         if not flwr_aid:
             return []
         with self.lock_agent_store:
-            return sorted(
-                (
-                    agent
-                    for agent in self.agent_store.get(flwr_aid, {}).values()
-                    if agent.id not in self.deleted_agent_store
-                ),
-                key=lambda agent: agent.id,
-            )
+            # The store keys retain numeric ordering across decimal digit boundaries.
+            agents = self.agent_store.get(flwr_aid, {})
+            return [
+                agents[agent_id]
+                for agent_id in sorted(agents)
+                if agent_id not in self.deleted_agent_store
+            ]
 
     def get_bootstrap(self, flwr_aid: str) -> BootstrapResponse:
         """Read the feed cursor before fetching visible state."""
@@ -1249,7 +1248,7 @@ class InMemoryCoreState(
                 members.append(participant)
         with self.lock_space_store, self.lock_agent_store:
             known_agent_ids = {
-                agent_id
+                str(agent_id)
                 for agents in self.agent_store.values()
                 for agent_id in agents
                 if agent_id not in self.deleted_agent_store
@@ -1289,8 +1288,8 @@ class InMemoryCoreState(
             hidden_spaces = {
                 agent.default_space_id
                 for agents in self.agent_store.values()
-                for agent in agents.values()
-                if agent.id in self.deleted_agent_store
+                for agent_id, agent in agents.items()
+                if agent_id in self.deleted_agent_store
             }
             spaces = []
             for space_id, space in self.space_store.items():
@@ -1358,7 +1357,7 @@ class InMemoryCoreState(
             space = self.space_store.get(space_id)
             if space is None or participant not in space.participants:
                 return None
-            key = (space_id, participant.flwr_aid or participant.agent_id)
+            key = (space_id, participant.flwr_aid or int(participant.agent_id))
             cursor = self.space_participant_item_cursors.get(key, 0)
             if unread_only:
                 after_id = max(cursor, after_id or 0)
@@ -1444,7 +1443,7 @@ class InMemoryCoreState(
             contexts = [
                 context
                 for context in self.compacted_context_store.values()
-                if context.agent_id == agent_id
+                if context.agent_id == str(agent_id)
                 and (before_context_id is None or context.id < before_context_id)
             ]
             return sorted(contexts, key=lambda context: context.id, reverse=True)[
@@ -1461,7 +1460,7 @@ class InMemoryCoreState(
         """Store a new summary."""
         with self.lock_compacted_context_store:
             if any(
-                context.agent_id == agent_id
+                context.agent_id == str(agent_id)
                 and context.through_event_id == through_event_id
                 for context in self.compacted_context_store.values()
             ):
@@ -1469,7 +1468,7 @@ class InMemoryCoreState(
 
             context = CompactedContext(
                 id=self._next_compacted_context_id,
-                agent_id=agent_id,
+                agent_id=str(agent_id),
                 through_event_id=through_event_id,
                 text=text,
                 token_count=token_count,
@@ -1579,7 +1578,7 @@ class InMemoryCoreState(
                 next_run_at=next_run_at,
                 fixed_interval=fixed_interval,
                 remaining_runs=max_runs,
-                agent_id=agent_id,
+                agent_id=str(agent_id) if agent_id is not None else None,
             )
 
             stored_request = StartRunRequest()
@@ -1626,7 +1625,7 @@ class InMemoryCoreState(
             if record is None or not record.automation.HasField("agent_id"):
                 return None
             agent = self.get_agent(
-                record.automation.flwr_aid, record.automation.agent_id
+                record.automation.flwr_aid, int(record.automation.agent_id)
             )
             if agent is None:
                 return None
@@ -1684,23 +1683,28 @@ class InMemoryCoreState(
 
         status_set = set(statuses) if statuses is not None else None
         federation_set = set(federations) if federations is not None else None
+        agent_id_set = (
+            {str(value) for value in agent_ids} if agent_ids is not None else None
+        )
         cutoff = due_before.isoformat() if due_before is not None else None
         with self.lock_automation_store:
             if automation_ids is None:
-                records = list(self.automation_store.values())
+                candidates = [
+                    record.automation for record in self.automation_store.values()
+                ]
             else:
-                records = [
-                    self.automation_store[automation_id]
+                candidates = [
+                    self.automation_store[automation_id].automation
                     for automation_id in dict.fromkeys(automation_ids)
                     if automation_id in self.automation_store
                 ]
 
             automations: list[Automation] = []
-            for record in records:
-                automation = record.automation
-
+            for automation in candidates:
                 # Apply agent and federation filters.
-                if (agent_ids is not None and automation.agent_id not in agent_ids) or (
+                if (
+                    agent_id_set is not None and automation.agent_id not in agent_id_set
+                ) or (
                     federation_set is not None
                     and automation.federation not in federation_set
                 ):

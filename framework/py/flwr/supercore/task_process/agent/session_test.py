@@ -136,7 +136,7 @@ def test_runtime_agent_session_exposes_prompt() -> None:
 def test_space_session_exposes_agent_identity() -> None:
     """Expose the full agent identity supplied with the task input."""
     identity = Agent(
-        id=42,
+        id="42",
         config=AgentConfig(
             name="Research", app_spec="@flower/research", description="Cite sources."
         ),
@@ -270,7 +270,7 @@ def test_space_session_sends_item() -> None:
         item=SpaceItem(
             id=7,
             type="message",
-            author=SpaceParticipant(agent_id=42),
+            author=SpaceParticipant(agent_id="42"),
             content="Hello",
         )
     )
@@ -294,7 +294,7 @@ def test_space_session_model_tool_sends_item(arguments: JSONObject | str) -> Non
         item=SpaceItem(
             id=7,
             type="message",
-            author=SpaceParticipant(agent_id=42),
+            author=SpaceParticipant(agent_id="42"),
             content="Hello",
         )
     )
@@ -470,7 +470,7 @@ def test_get_compacted_contexts_returns_without_emitting() -> None:
         contexts=[
             CompactedContext(
                 id=12,
-                agent_id=42,
+                agent_id="42",
                 through_event_id=9,
                 text="Private summary",
                 created_at="2026-10-16T12:00:00+00:00",

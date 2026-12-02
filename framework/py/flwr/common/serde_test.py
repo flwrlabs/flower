@@ -126,7 +126,7 @@ def test_agent_messages_proto_roundtrip() -> None:
     )
     request = CreateAgentRequest(config=config)
     agent = ProtoAgent(
-        id=42,
+        id="42",
         config=config,
         created_at="2026-10-29T08:00:00Z",
         updated_at="2026-10-29T09:00:00Z",
@@ -563,7 +563,7 @@ def test_run_serialization_deserialization() -> None:
     # Assert
     assert isinstance(proto, ProtoRun)
     assert proto.space_id == str(original.space_id)
-    assert proto.agent_id == original.agent_id
+    assert proto.agent_id == str(original.agent_id)
     assert proto.trigger_item_id == original.trigger_item_id
     assert original == deserialized
     assert not run_to_proto(Run.create_empty(2)).HasField("space_id")
