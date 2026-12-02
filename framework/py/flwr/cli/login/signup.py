@@ -134,32 +134,38 @@ def wait_for_web_signup(
     connection : SuperLinkConnection
         The configured SuperLink connection used to check signup status.
     credentials : AccountAuthCredentials
-        The already saved credentials from device authentication.
+        The credentials issued by device authentication.
     control_client : ControlHttpClient
         The Control client used to refresh expired credentials.
     web_signup_url : str
         The browser signup URL advertised by SuperLink.
     store_tokens : Callable[[AccountAuthCredentials], None]
-        Callback for saving refreshed credentials immediately.
+        Save the verified session and any tokens refreshed while polling.
     """
     try:
         with _signup_client(connection) as client:
 
-            def signup_complete() -> bool:
+            def signup_complete(
+                on_refresh: Callable[[AccountAuthCredentials], None] | None = None,
+            ) -> bool:
                 nonlocal credentials
                 response, credentials = _send_with_refresh(
                     client,
                     client.build_request("GET", "/v1/user/signup/status"),
                     credentials,
                     control_client,
-                    store_tokens,
+                    on_refresh,
                 )
                 complete = _read_signup_response(response).get("complete")
                 if not isinstance(complete, bool):
                     raise click.ClickException(_INVALID_RESPONSE)
                 return complete
 
-            if signup_complete():
+            # Preserve the previous login until SuperLink confirms this account's
+            # status. Save before opening the browser so signup can outlive the CLI.
+            complete = signup_complete()
+            store_tokens(credentials)
+            if complete:
                 return
 
             if not _valid_web_signup_url(web_signup_url):
@@ -174,28 +180,34 @@ def wait_for_web_signup(
                 "Waiting for signup to complete. Press Ctrl+C to stop waiting."
             )
             try:
-                webbrowser.open(web_signup_url)
-            except (OSError, webbrowser.Error):
-                # The URL above also works when a browser cannot be opened here.
-                pass
+                try:
+                    webbrowser.open(web_signup_url)
+                except (OSError, webbrowser.Error):
+                    # The URL above also works when a browser cannot be opened here.
+                    pass
 
-            deadline = time.monotonic() + _SIGNUP_TIMEOUT
-            while (remaining := deadline - time.monotonic()) > 0:
-                time.sleep(min(_SIGNUP_POLL_INTERVAL, remaining))
-                # Signup may finish during the last (shortened) polling interval.
-                if signup_complete():
-                    return
+                deadline = time.monotonic() + _SIGNUP_TIMEOUT
+                while (remaining := deadline - time.monotonic()) > 0:
+                    time.sleep(min(_SIGNUP_POLL_INTERVAL, remaining))
+                    # Signup may finish during the last (shortened) polling interval.
+                    if signup_complete(store_tokens):
+                        return
+            except KeyboardInterrupt:
+                raise click.ClickException(
+                    f"Stopped waiting for signup. {_RESUME_SIGNUP}"
+                ) from None
     except httpx.RequestError:
         raise click.ClickException(_CONNECTION_ERROR) from None
-    except KeyboardInterrupt:
-        raise click.ClickException(
-            f"Stopped waiting for signup. {_RESUME_SIGNUP}"
-        ) from None
 
     raise click.ClickException(f"Timed out waiting for signup. {_RESUME_SIGNUP}")
 
 
 def _valid_web_signup_url(url: str) -> bool:
+    """Check a server-supplied URL before displaying and opening it.
+
+    Require HTTPS for remote signup and allow HTTP for local loopback deployments.
+    Reject embedded credentials to avoid displaying them in the terminal or browser.
+    """
     if not url.isprintable() or " " in url or "\\" in url:
         return False
     try:

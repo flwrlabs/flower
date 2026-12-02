@@ -102,11 +102,11 @@ it and authenticate directly against the OIDC provider.
     ✅ Login successful.
 
 If SuperLink requires you to finish signing up in a browser, ``flwr login`` saves your
-credentials after you approve the device and displays a second URL. Use the same account
-to finish signup. If the browser does not open, copy the URL into a browser. The CLI
-waits for SuperLink to confirm signup. If you press Ctrl+C or the wait times out, you
-can finish signup in the browser and retry your Flower command with the saved
-credentials. Run ``flwr login`` again to reopen signup.
+credentials once SuperLink confirms your signup status and displays a second URL. Use
+the same account to finish signup. If the browser does not open, copy the URL into a
+browser. The CLI waits for SuperLink to confirm signup. If you press Ctrl+C or the wait
+times out, you can finish signup in the browser and retry your Flower command with the
+saved credentials. Run ``flwr login`` again to reopen signup.
 
 The CLI stores your credentials locally and includes the tokens with subsequent
 authenticated requests to SuperLink.

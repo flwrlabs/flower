@@ -232,6 +232,8 @@ def test_login_completes_advertised_signup(
     ("replies", "timeout", "expected_output"),
     [
         ([True], 300, "Login successful"),
+        ([401, True], 300, "Login successful"),
+        ([401, 410], 300, "HTTP 410"),
         ([False, 401, True], 300, "Login successful"),
         ([False, 401, None], 300, "Stopped waiting for signup"),
         ([False, False, True], 4, "Login successful"),
@@ -263,7 +265,9 @@ def test_login_waits_for_advertised_browser_signup(
         assert request.method == "GET"
         assert request.url == "https://control.example:8443/v1/user/signup/status"
         expected = refreshed if 401 in scanned else credentials
-        assert auth_plugin.store_tokens.call_args == call(expected)
+        assert auth_plugin.store_tokens.call_args == (
+            call(expected) if False in scanned else None
+        )
         assert request.headers["Authorization"] == f"Bearer {expected.access_token}"
         reply = replies[len(scanned)]
         scanned.append(reply)
@@ -271,6 +275,8 @@ def test_login_waits_for_advertised_browser_signup(
             raise KeyboardInterrupt
         if reply == 401:
             return httpx.Response(401, headers={"WWW-Authenticate": "Bearer"})
+        if reply == 410:
+            return httpx.Response(410)
         if reply == 307:
             return httpx.Response(307, headers={"Location": web_signup_url})
         return httpx.Response(200, json={"complete": reply})
@@ -317,17 +323,22 @@ def test_login_waits_for_advertised_browser_signup(
     else:
         open_url.assert_not_called()
 
-    if 401 in replies:
-        control_client.RefreshAuthTokens.assert_called_once_with(
-            RefreshAuthTokensRequest(refresh_token=credentials.refresh_token)
-        )
+    assert control_client.RefreshAuthTokens.call_args_list == (
+        [call(RefreshAuthTokensRequest(refresh_token=credentials.refresh_token))]
+        if 401 in replies
+        else []
+    )
+    if replies[0] is False and 401 in replies:
         assert auth_plugin.store_tokens.call_args_list == [
             call(credentials),
             call(refreshed),
         ]
+    elif success or replies[0] is False:
+        auth_plugin.store_tokens.assert_called_once_with(
+            refreshed if 401 in replies else credentials
+        )
     else:
-        control_client.RefreshAuthTokens.assert_not_called()
-        auth_plugin.store_tokens.assert_called_once_with(credentials)
+        auth_plugin.store_tokens.assert_not_called()
 
 
 @pytest.mark.parametrize(
