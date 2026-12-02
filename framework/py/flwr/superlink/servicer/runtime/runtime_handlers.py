@@ -74,9 +74,12 @@ from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.object_store import NoObjectInStoreError
 from flwr.supercore.servicer.runtime import runtime_handlers as core_runtime_handlers
 from flwr.supercore.task_process.connector import registry as connector_registry
-from flwr.supercore.task_process.connector.json_utils import connector_display_name
 from flwr.supercore.task_process.connector.oauth import OAuthFlow
-from flwr.supercore.utils import strict_json_dumps, strict_json_loads_object
+from flwr.supercore.utils import (
+    connector_display_name,
+    strict_json_dumps,
+    strict_json_loads_object,
+)
 from flwr.superlink.servicer.control.control_handlers import (
     process_due_automations,
     process_pending_agent_runs,

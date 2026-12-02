@@ -26,7 +26,7 @@ import pytest
 from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
-from google.protobuf.json_format import ParseDict
+from google.protobuf.json_format import MessageToDict, ParseDict
 from google.protobuf.message import Message
 
 from flwr.common.constant import (
@@ -1452,11 +1452,20 @@ def test_pull_artifacts_returns_error_without_provider() -> None:
 def test_bootstrap_uses_authenticated_account(
     space_client: tuple[TestClient, LinkState],
 ) -> None:
-    """Return the caller's Agents, Space summaries, and cursor."""
+    """Return the caller's Agents, connections, Space summaries, and cursor."""
     client, state = space_client
     config = AgentConfig(name="Agent", app_spec="@test/app")
     state.create_agent(_ACCOUNT.user_id, config)
     state.create_agent("other-account", config)
+    connector_id = state.create_connector(
+        None,
+        "slack",
+        '{"token":"secret"}',
+        '{"display_name":"Work"}',
+        _ACCOUNT.user_id,
+        int(state.list_agents(_ACCOUNT.user_id)[0].id),
+    )
+    assert connector_id is not None
     space = state.get_spaces(_ACCOUNT.user_id)[0]
     state.store_space_item(
         UUID(space.id),
@@ -1474,7 +1483,20 @@ def test_bootstrap_uses_authenticated_account(
     assert snapshot == state.get_bootstrap(_ACCOUNT.user_id)
     assert len(snapshot.agents) == len(snapshot.spaces) == 1
     assert snapshot.spaces[0].latest_message == "Latest prompt"
-    assert snapshot.cursor == 3
+    assert len(snapshot.connectors) == 1
+    assert snapshot.connectors[0] == Connector(
+        connector_id=connector_id,
+        connector_ref="slack",
+        display_name="Work",
+        agent_id=snapshot.agents[0].id,
+        connected=True,
+    )
+    assert snapshot.cursor == 4
+    created = state.get_user_events(_ACCOUNT.user_id)[2].event
+    assert created.type == "connector.created"
+    assert dict(created.payload) == MessageToDict(
+        snapshot.connectors[0], preserving_proto_field_name=True
+    )
 
 
 @pytest.mark.parametrize("accept", [PROTOBUF_STREAM_MEDIA_TYPE, "text/event-stream"])

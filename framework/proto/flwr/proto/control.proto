@@ -136,17 +136,21 @@ message ListRunsResponse {
   string now = 2;
 }
 
-// Agents, Spaces and active runs. Item history is fetched through
+// Agents, Spaces, active runs and Agent connections. Fetch item history through
 // GetSpaceItems.
 message BootstrapRequest {}
 message BootstrapResponse {
   repeated Agent agents = 1;
   repeated Space spaces = 2;
-  // Feed head from the same snapshot as agents and spaces.
+  // Captured before fetching visible state; changes may also appear in replay.
   uint64 cursor = 3;
   repeated Run active_runs = 4;
+  // Connected accounts for the caller's active Agents, without credentials.
+  repeated Connector connectors = 6;
 }
 
+// connector.created and connector.deleted carry Connector metadata for the
+// Agent owner. A deleted connection retains its ID and has connected=false.
 message Event {
   string event_id = 1;
   string type = 2;
@@ -226,6 +230,8 @@ message Connector {
   string description = 3;
   bool connected = 4;
   uint64 connector_id = 5;
+  // Owning Agent, when the connection is Agent-scoped.
+  string agent_id = 6;
 }
 message ListConnectorsResponse { repeated Connector connectors = 1; }
 

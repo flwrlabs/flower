@@ -21,12 +21,29 @@ from os import urandom
 from flwr.app import Context, Message
 from flwr.app.metadata import Metadata
 from flwr.common import serde
+from flwr.proto.control_pb2 import Connector  # pylint: disable=E0611
 from flwr.proto.message_pb2 import Context as ProtoContext  # pylint: disable=E0611
 from flwr.supercore.date import now
-from flwr.supercore.utils import strict_json_loads
+from flwr.supercore.typing import ConnectorRecord
+from flwr.supercore.utils import connector_display_name, strict_json_loads
 
 # unix timestamp of 28 February 2025 00h:00m:00s UTC
 _MIN_VALID_MESSAGE_CREATED_AT = 1740700800.0
+
+
+def connector_to_proto(
+    connector: ConnectorRecord, *, connected: bool = True
+) -> Connector:
+    """Project a connection's public identity, excluding credentials and config."""
+    return Connector(
+        connector_id=connector.connector_id,
+        connector_ref=connector.connector_ref,
+        agent_id=str(connector.agent_id) if connector.agent_id is not None else "",
+        display_name=connector_display_name(
+            connector.config_json, connector.connector_ref
+        ),
+        connected=connected,
+    )
 
 
 def validate_event_cursor(after_seq: int, head: int, limit: int) -> None:

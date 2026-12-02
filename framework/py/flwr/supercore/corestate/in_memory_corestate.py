@@ -47,6 +47,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     AppInfo,
     Automation,
     BootstrapResponse,
+    Connector,
     Event,
     StartRunRequest,
     StreamEventsResponse,
@@ -85,6 +86,7 @@ from flwr.supercore.typing import ConnectorOAuthSessionRecord, ConnectorRecord
 from ..object_store import ObjectStore
 from .corestate import CoreState, _validate_space_item
 from .utils import (
+    connector_to_proto,
     generate_rand_int_from_bytes,
     validate_event_cursor,
     validate_message_metadata,
@@ -772,6 +774,12 @@ class InMemoryCoreState(
         return BootstrapResponse(
             agents=agents,
             spaces=spaces,
+            # Connections follow Agent visibility; federation connections stay separate.
+            connectors=[
+                connector_to_proto(connector)
+                for agent in agents
+                for connector in self.get_agent_connectors(int(agent.id))
+            ],
             active_runs=[
                 run_to_proto(run)
                 for run in self.get_run(
@@ -786,7 +794,7 @@ class InMemoryCoreState(
     def store_event(
         self,
         event_type: str,
-        payload: Agent | Space | SpaceItem | ProtoRun | Task,
+        payload: Agent | Connector | Space | SpaceItem | ProtoRun | Task,
         recipients: Sequence[str] | None = None,
         space_id: UUID | None = None,
     ) -> UUID:
@@ -1044,11 +1052,10 @@ class InMemoryCoreState(
             or (agent_id is not None and agent_id <= 0)
         ):
             return None
-        with self.lock_agent_store, self.lock_connector_store:
+        with self.lock_space_store, self.lock_agent_store, self.lock_connector_store:
             if agent_id is not None and self.get_agent(created_by, agent_id) is None:
                 return None
-            self.connector_id_counter += 1
-            connector_id = self.connector_id_counter
+            connector_id = self.connector_id_counter + 1
             connector = ConnectorRecord(
                 connector_id=connector_id,
                 federation_id=federation_id,
@@ -1057,7 +1064,15 @@ class InMemoryCoreState(
                 credentials_json=credentials_json,
                 config_json=config_json,
             )
+            # Publish the public identity before committing the connection under locks.
+            if agent_id is not None:
+                self.store_event(
+                    EventType.CONNECTOR_CREATED,
+                    connector_to_proto(connector),
+                    [created_by],
+                )
             self.connector_store[connector_id] = connector
+            self.connector_id_counter = connector_id
         return connector_id
 
     def get_connectors_by_ref(
@@ -1129,7 +1144,7 @@ class InMemoryCoreState(
             or connector_id <= 0
         ):
             return False
-        with self.lock_connector_store:
+        with self.lock_space_store, self.lock_agent_store, self.lock_connector_store:
             connector = self.connector_store.get(connector_id)
             if (
                 connector is None
@@ -1137,6 +1152,18 @@ class InMemoryCoreState(
                 or connector.agent_id != agent_id
             ):
                 return False
+            # Retain the identity in the removal event, including for archived Agents.
+            if agent_id is not None:
+                owner = next(
+                    owner
+                    for owner, agents in self.agent_store.items()
+                    if agent_id in agents
+                )
+                self.store_event(
+                    EventType.CONNECTOR_DELETED,
+                    connector_to_proto(connector, connected=False),
+                    [owner],
+                )
             del self.connector_store[connector_id]
             return True
 

@@ -243,6 +243,8 @@ class EventType(StrEnum):
     AGENT_CREATED = "agent.created"
     AGENT_UPDATED = "agent.updated"
     AGENT_DELETED = "agent.deleted"
+    CONNECTOR_CREATED = "connector.created"
+    CONNECTOR_DELETED = "connector.deleted"
     SPACE_CREATED = "space.created"
     ITEM_CREATED = "item.created"
     RUN_CREATED = "run.created"

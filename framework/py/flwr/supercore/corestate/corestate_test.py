@@ -685,6 +685,8 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             [item.connector_id for item in connectors], [first_id, second_id]
         )
         self.assertEqual(state.get_connector_by_id(second_id), connectors[1])
+        self.assertFalse(state.get_bootstrap("account-a").connectors)
+        self.assertEqual(state.get_user_events("account-a"), [])
 
         self.assertTrue(state.delete_connector(federation_id, second_id))
         self.assertEqual(

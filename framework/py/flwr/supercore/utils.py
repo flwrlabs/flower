@@ -62,6 +62,19 @@ class MetadataLookupError(Exception):
         super().__init__(message)
 
 
+def connector_display_name(config_json: str, fallback: str) -> str:
+    """Return the stored connection name, falling back to the provider name."""
+    try:
+        config = json.loads(config_json)
+    except (TypeError, ValueError):
+        return fallback
+    if isinstance(config, dict):
+        name = config.get("display_name")
+        if isinstance(name, str) and name.strip():
+            return name.strip()
+    return fallback
+
+
 def _reject_non_finite_strict_json(value: str) -> None:
     """Reject JSON constants that are not valid JSON values."""
     raise ValueError(f"Strict JSON value contains non-finite number {value}.")

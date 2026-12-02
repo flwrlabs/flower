@@ -243,6 +243,10 @@ def test_delete_agent_stops_activity(
         assert token is not None
         assert state.activate_task(task_id)
 
+    snapshot = state.get_bootstrap("alice")
+    assert [c.connector_id for c in snapshot.connectors] == [connector_id]
+    assert snapshot.connectors[0].agent_id == agent.id
+    assert snapshot.connectors[0].connected
     assert state.delete_agent("alice", agent_id)
     assert create_run() == 0
     task = state.get_tasks(task_ids=[task_id])[0]
@@ -255,6 +259,17 @@ def test_delete_agent_stops_activity(
     assert state.get_connector_by_id(connector_id) is None
     assert state.get_connector_by_id(other_connector) is not None
     assert state.create_connector(None, "slack", "{}", "{}", "alice", agent_id) is None
+    deleted = [
+        entry.event
+        for entry in state.get_user_events("alice", snapshot.cursor)
+        if entry.event.type == EventType.CONNECTOR_DELETED
+    ]
+    assert len(deleted) == 1
+    snapshot.connectors[0].connected = False
+    assert dict(deleted[0].payload) == MessageToDict(
+        snapshot.connectors[0], preserving_proto_field_name=True
+    )
+    assert not state.get_bootstrap("alice").connectors
     automation = state.list_automations(
         automation_ids=[automation.automation_id], order_by="updated_at"
     )[0]

@@ -63,6 +63,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     AppInfo,
     Automation,
     BootstrapResponse,
+    Connector,
     Event,
     StartRunRequest,
     StreamEventsResponse,
@@ -158,6 +159,7 @@ from flwr.supercore.typing import ConnectorOAuthSessionRecord, ConnectorRecord
 from ..object_store import ObjectStore
 from .corestate import CoreState, _validate_space_item
 from .utils import (
+    connector_to_proto,
     context_from_bytes,
     context_to_bytes,
     generate_rand_int_from_bytes,
@@ -951,6 +953,12 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         return BootstrapResponse(
             agents=agents,
             spaces=spaces,
+            # Connections follow Agent visibility; federation connections stay separate.
+            connectors=[
+                connector_to_proto(connector)
+                for agent in agents
+                for connector in self.get_agent_connectors(int(agent.id))
+            ],
             active_runs=[
                 run_to_proto(run)
                 for run in self.get_run(
@@ -965,7 +973,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
     def store_event(
         self,
         event_type: str,
-        payload: Agent | Space | SpaceItem | ProtoRun | Task,
+        payload: Agent | Connector | Space | SpaceItem | ProtoRun | Task,
         recipients: Sequence[str] | None = None,
         space_id: UUID | None = None,
     ) -> UUID:
@@ -1320,7 +1328,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 created_at=now(),
                 created_by=created_by,
             )
-            .returning(ConnectorModel.connector_id)
+            .returning(ConnectorModel)
         )
         with self.session() as session:
             if agent_id is not None:
@@ -1337,7 +1345,15 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 )
                 if active_agent_id is None:
                     return None
-            return session.scalar(stmt)
+            connector = session.scalars(stmt).one()
+            # Commit Agent connections and their public feed entries together.
+            if agent_id is not None:
+                self.store_event(
+                    EventType.CONNECTOR_CREATED,
+                    connector_to_proto(_connector_from_model(connector)),
+                    [created_by],
+                )
+            return connector.connector_id
 
     def get_connectors_by_ref(
         self, federation_id: str, connector_ref: str
@@ -1416,16 +1432,30 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         ):
             return False
         with self.session() as session:
-            deleted_connector_id = session.scalar(
+            connector = session.scalar(
                 delete(ConnectorModel)
                 .where(
                     ConnectorModel.federation_id == federation_id,
                     ConnectorModel.agent_id == agent_id,
                     ConnectorModel.connector_id == connector_id,
                 )
-                .returning(ConnectorModel.connector_id)
+                .returning(ConnectorModel)
             )
-            return deleted_connector_id is not None
+            if connector is None:
+                return False
+            # Archived Agents retain ownership so cleanup events reach the same account.
+            if agent_id is not None:
+                owner = session.scalars(
+                    select(AgentModel.flwr_aid).where(AgentModel.agent_id == agent_id)
+                ).one()
+                self.store_event(
+                    EventType.CONNECTOR_DELETED,
+                    connector_to_proto(
+                        _connector_from_model(connector), connected=False
+                    ),
+                    [owner],
+                )
+            return True
 
     def bind_connectors_to_run(self, run_id: int, connector_ids: Sequence[int]) -> bool:
         """Associate connector IDs with a run."""

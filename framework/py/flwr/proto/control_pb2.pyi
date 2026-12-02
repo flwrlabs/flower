@@ -611,7 +611,7 @@ global___ListRunsResponse = ListRunsResponse
 
 @typing.final
 class BootstrapRequest(google.protobuf.message.Message):
-    """Agents, Spaces and active runs. Item history is fetched through
+    """Agents, Spaces, active runs and Agent connections. Fetch item history through
     GetSpaceItems.
     """
 
@@ -631,14 +631,19 @@ class BootstrapResponse(google.protobuf.message.Message):
     SPACES_FIELD_NUMBER: builtins.int
     CURSOR_FIELD_NUMBER: builtins.int
     ACTIVE_RUNS_FIELD_NUMBER: builtins.int
+    CONNECTORS_FIELD_NUMBER: builtins.int
     cursor: builtins.int
-    """Feed head from the same snapshot as agents and spaces."""
+    """Captured before fetching visible state; changes may also appear in replay."""
     @property
     def agents(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Agent]: ...
     @property
     def spaces(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[flwr.proto.space_pb2.Space]: ...
     @property
     def active_runs(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[flwr.proto.run_pb2.Run]: ...
+    @property
+    def connectors(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Connector]:
+        """Connected accounts for the caller's active Agents, without credentials."""
+
     def __init__(
         self,
         *,
@@ -646,13 +651,18 @@ class BootstrapResponse(google.protobuf.message.Message):
         spaces: collections.abc.Iterable[flwr.proto.space_pb2.Space] | None = ...,
         cursor: builtins.int = ...,
         active_runs: collections.abc.Iterable[flwr.proto.run_pb2.Run] | None = ...,
+        connectors: collections.abc.Iterable[global___Connector] | None = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["active_runs", b"active_runs", "agents", b"agents", "cursor", b"cursor", "spaces", b"spaces"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["active_runs", b"active_runs", "agents", b"agents", "connectors", b"connectors", "cursor", b"cursor", "spaces", b"spaces"]) -> None: ...
 
 global___BootstrapResponse = BootstrapResponse
 
 @typing.final
 class Event(google.protobuf.message.Message):
+    """connector.created and connector.deleted carry Connector metadata for the
+    Agent owner. A deleted connection retains its ID and has connected=false.
+    """
+
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     EVENT_ID_FIELD_NUMBER: builtins.int
@@ -993,11 +1003,14 @@ class Connector(google.protobuf.message.Message):
     DESCRIPTION_FIELD_NUMBER: builtins.int
     CONNECTED_FIELD_NUMBER: builtins.int
     CONNECTOR_ID_FIELD_NUMBER: builtins.int
+    AGENT_ID_FIELD_NUMBER: builtins.int
     connector_ref: builtins.str
     display_name: builtins.str
     description: builtins.str
     connected: builtins.bool
     connector_id: builtins.int
+    agent_id: builtins.str
+    """Owning Agent, when the connection is Agent-scoped."""
     def __init__(
         self,
         *,
@@ -1006,8 +1019,9 @@ class Connector(google.protobuf.message.Message):
         description: builtins.str = ...,
         connected: builtins.bool = ...,
         connector_id: builtins.int = ...,
+        agent_id: builtins.str = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["connected", b"connected", "connector_id", b"connector_id", "connector_ref", b"connector_ref", "description", b"description", "display_name", b"display_name"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "connected", b"connected", "connector_id", b"connector_id", "connector_ref", b"connector_ref", "description", b"description", "display_name", b"display_name"]) -> None: ...
 
 global___Connector = Connector
 

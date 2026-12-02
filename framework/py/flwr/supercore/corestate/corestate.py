@@ -29,6 +29,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     AppInfo,
     Automation,
     BootstrapResponse,
+    Connector,
     StartRunRequest,
     StreamEventsResponse,
 )
@@ -428,7 +429,7 @@ class CoreState(ABC):  # pylint: disable=R0904
 
     @abstractmethod
     def get_bootstrap(self, flwr_aid: str) -> BootstrapResponse:
-        """Read the feed cursor before fetching owned Agents and participating Spaces.
+        """Read the feed cursor before fetching owned Agents, connections and Spaces.
 
         Concurrent changes may appear in both this response and subsequent replay.
         """
@@ -437,7 +438,7 @@ class CoreState(ABC):  # pylint: disable=R0904
     def store_event(
         self,
         event_type: str,
-        payload: Agent | Space | SpaceItem | ProtoRun | Task,
+        payload: Agent | Connector | Space | SpaceItem | ProtoRun | Task,
         recipients: Sequence[str] | None = None,
         space_id: UUID | None = None,
     ) -> UUID:
