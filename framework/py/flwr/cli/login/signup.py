@@ -254,6 +254,7 @@ def _send_with_refresh(
 ) -> tuple[httpx.Response, AccountAuthCredentials]:
     request.headers["Authorization"] = f"Bearer {credentials.access_token}"
     response = client.send(request)
+    # Only a Bearer challenge signals that refreshing credentials could help.
     if (
         response.status_code != httpx.codes.UNAUTHORIZED
         or response.headers.get("WWW-Authenticate") != "Bearer"
@@ -264,6 +265,8 @@ def _send_with_refresh(
         credentials = refresh_account_auth_tokens(
             control_client, credentials.refresh_token
         )
+    # Rotation can invalidate the saved refresh token. Persist the new pair for
+    # an established session even if the retry fails or the user interrupts it.
     if store_tokens is not None:
         store_tokens(credentials)
     request.headers["Authorization"] = f"Bearer {credentials.access_token}"
