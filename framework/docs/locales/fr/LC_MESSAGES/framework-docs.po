@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Flower Docs\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-13 00:06+0000\n"
+"POT-Creation-Date: 2026-12-01 00:07+0000\n"
 "PO-Revision-Date: 2026-05-23 06:55+0000\n"
 "Last-Translator: lco <Leandro.COLLIER@student.umons.ac.be>\n"
 "Language: fr\n"
@@ -48,8 +48,8 @@ msgstr ""
 msgid "Changelog"
 msgstr ""
 
-#: ../../source/changelog/v1.43.0.md:2
-msgid "v1.43.0 (2026-11-04)"
+#: ../../source/changelog/v1.45.0.md:2
+msgid "v1.45.0 (2026-11-25)"
 msgstr ""
 
 #: ../../source/changelog/v1.0.0.md:11 ../../source/changelog/v1.1.0.md:4
@@ -74,7 +74,8 @@ msgstr ""
 #: ../../source/changelog/v1.38.0.md:4 ../../source/changelog/v1.39.0.md:4
 #: ../../source/changelog/v1.4.0.md:4 ../../source/changelog/v1.40.0.md:4
 #: ../../source/changelog/v1.41.0.md:4 ../../source/changelog/v1.42.0.md:4
-#: ../../source/changelog/v1.43.0.md:4 ../../source/changelog/v1.5.0.md:4
+#: ../../source/changelog/v1.43.0.md:4 ../../source/changelog/v1.44.0.md:4
+#: ../../source/changelog/v1.45.0.md:4 ../../source/changelog/v1.5.0.md:4
 #: ../../source/changelog/v1.6.0.md:4 ../../source/changelog/v1.7.0.md:4
 #: ../../source/changelog/v1.8.0.md:4 ../../source/changelog/v1.9.0.md:4
 msgid "Thanks to our contributors"
@@ -101,7 +102,8 @@ msgstr "Merci à nos contributeurs"
 #: ../../source/changelog/v1.38.0.md:6 ../../source/changelog/v1.39.0.md:6
 #: ../../source/changelog/v1.4.0.md:6 ../../source/changelog/v1.40.0.md:6
 #: ../../source/changelog/v1.41.0.md:6 ../../source/changelog/v1.42.0.md:6
-#: ../../source/changelog/v1.43.0.md:6 ../../source/changelog/v1.5.0.md:6
+#: ../../source/changelog/v1.43.0.md:6 ../../source/changelog/v1.44.0.md:6
+#: ../../source/changelog/v1.45.0.md:6 ../../source/changelog/v1.5.0.md:6
 #: ../../source/changelog/v1.6.0.md:6 ../../source/changelog/v1.7.0.md:6
 #: ../../source/changelog/v1.8.0.md:6 ../../source/changelog/v1.9.0.md:6
 msgid ""
@@ -112,11 +114,12 @@ msgstr ""
 "ont rendu possible la nouvelle version de Flower (dans l'ordre `git "
 "shortlog`) :"
 
-#: ../../source/changelog/v1.41.0.md:8 ../../source/changelog/v1.43.0.md:8
+#: ../../source/changelog/v1.45.0.md:8
 #, fuzzy
 msgid ""
-"`Charles Beauville`, `Chong Shen Ng`, `Daniel Nata Nugraha`, `Heng Pan`, "
-"`Javier`, `Taner Topal`"
+"`Charles Beauville`, `Chong Shen Ng`, `Daniel J. Beutel`, `Daniel Nata "
+"Nugraha`, `Dimitris Stripelis`, `Heng Pan`, `Javier`, `Laasya priya "
+"Bhadri`, `Mohammad Naseri`"
 msgstr ""
 
 #: ../../source/changelog/v0.13.0.md:4 ../../source/changelog/v0.14.0.md:4
@@ -144,11 +147,223 @@ msgstr ""
 #: ../../source/changelog/v1.38.0.md:10 ../../source/changelog/v1.39.0.md:10
 #: ../../source/changelog/v1.4.0.md:10 ../../source/changelog/v1.40.0.md:10
 #: ../../source/changelog/v1.41.0.md:10 ../../source/changelog/v1.42.0.md:10
-#: ../../source/changelog/v1.43.0.md:10 ../../source/changelog/v1.5.0.md:10
+#: ../../source/changelog/v1.43.0.md:10 ../../source/changelog/v1.44.0.md:10
+#: ../../source/changelog/v1.45.0.md:10 ../../source/changelog/v1.5.0.md:10
 #: ../../source/changelog/v1.6.0.md:10 ../../source/changelog/v1.7.0.md:10
 #: ../../source/changelog/v1.8.0.md:10 ../../source/changelog/v1.9.0.md:10
 msgid "What's new?"
 msgstr "Quoi de neuf ?"
+
+#: ../../source/changelog/v1.45.0.md:12
+#, fuzzy
+msgid ""
+"**Improve the Agent runtime** "
+"([#8549](https://github.com/flwrlabs/flower/pull/8549), "
+"[#8560](https://github.com/flwrlabs/flower/pull/8560), "
+"[#8561](https://github.com/flwrlabs/flower/pull/8561), "
+"[#8562](https://github.com/flwrlabs/flower/pull/8562), "
+"[#8564](https://github.com/flwrlabs/flower/pull/8564), "
+"[#8566](https://github.com/flwrlabs/flower/pull/8566), "
+"[#8568](https://github.com/flwrlabs/flower/pull/8568), "
+"[#8570](https://github.com/flwrlabs/flower/pull/8570), "
+"[#8572](https://github.com/flwrlabs/flower/pull/8572), "
+"[#8579](https://github.com/flwrlabs/flower/pull/8579), "
+"[#8580](https://github.com/flwrlabs/flower/pull/8580), "
+"[#8581](https://github.com/flwrlabs/flower/pull/8581), "
+"[#8583](https://github.com/flwrlabs/flower/pull/8583), "
+"[#8585](https://github.com/flwrlabs/flower/pull/8585), "
+"[#8586](https://github.com/flwrlabs/flower/pull/8586), "
+"[#8587](https://github.com/flwrlabs/flower/pull/8587), "
+"[#8589](https://github.com/flwrlabs/flower/pull/8589), "
+"[#8590](https://github.com/flwrlabs/flower/pull/8590), "
+"[#8591](https://github.com/flwrlabs/flower/pull/8591), "
+"[#8595](https://github.com/flwrlabs/flower/pull/8595), "
+"[#8597](https://github.com/flwrlabs/flower/pull/8597), "
+"[#8598](https://github.com/flwrlabs/flower/pull/8598), "
+"[#8600](https://github.com/flwrlabs/flower/pull/8600), "
+"[#8605](https://github.com/flwrlabs/flower/pull/8605), "
+"[#8606](https://github.com/flwrlabs/flower/pull/8606), "
+"[#8609](https://github.com/flwrlabs/flower/pull/8609), "
+"[#8610](https://github.com/flwrlabs/flower/pull/8610), "
+"[#8612](https://github.com/flwrlabs/flower/pull/8612), "
+"[#8614](https://github.com/flwrlabs/flower/pull/8614))"
+msgstr ""
+
+#: ../../source/changelog/v1.45.0.md:14
+msgid ""
+"Agent runs are easier to follow, and AgentApps have more flexibility in "
+"how they use Spaces. These changes lay the groundwork for more "
+"interactive Agent workflows."
+msgstr ""
+
+#: ../../source/changelog/v1.45.0.md:16
+#, fuzzy
+msgid ""
+"**Apply differential privacy operations only to floating-point arrays** "
+"([#8381](https://github.com/flwrlabs/flower/pull/8381))"
+msgstr ""
+
+#: ../../source/changelog/v1.45.0.md:18
+msgid ""
+"Differential privacy norm calculation, clipping, and noise addition now "
+"ignore non-floating model state such as BatchNorm tracking buffers, "
+"preventing casting errors and unintended changes to integer arrays."
+msgstr ""
+
+#: ../../source/changelog/v1.45.0.md:20
+#, fuzzy
+msgid ""
+"**General improvements** "
+"([#8565](https://github.com/flwrlabs/flower/pull/8565), "
+"[#8567](https://github.com/flwrlabs/flower/pull/8567), "
+"[#8569](https://github.com/flwrlabs/flower/pull/8569), "
+"[#8571](https://github.com/flwrlabs/flower/pull/8571), "
+"[#8574](https://github.com/flwrlabs/flower/pull/8574), "
+"[#8575](https://github.com/flwrlabs/flower/pull/8575), "
+"[#8578](https://github.com/flwrlabs/flower/pull/8578), "
+"[#8584](https://github.com/flwrlabs/flower/pull/8584), "
+"[#8592](https://github.com/flwrlabs/flower/pull/8592), "
+"[#8593](https://github.com/flwrlabs/flower/pull/8593), "
+"[#8599](https://github.com/flwrlabs/flower/pull/8599), "
+"[#8607](https://github.com/flwrlabs/flower/pull/8607), "
+"[#8608](https://github.com/flwrlabs/flower/pull/8608), "
+"[#8613](https://github.com/flwrlabs/flower/pull/8613), "
+"[#8621](https://github.com/flwrlabs/flower/pull/8621))"
+msgstr ""
+
+#: ../../source/changelog/v1.10.0.md:68 ../../source/changelog/v1.11.0.md:65
+#: ../../source/changelog/v1.12.0.md:64 ../../source/changelog/v1.13.0.md:69
+#: ../../source/changelog/v1.13.1.md:32 ../../source/changelog/v1.14.0.md:63
+#: ../../source/changelog/v1.15.0.md:80 ../../source/changelog/v1.16.0.md:54
+#: ../../source/changelog/v1.17.0.md:85 ../../source/changelog/v1.18.0.md:50
+#: ../../source/changelog/v1.19.0.md:68 ../../source/changelog/v1.20.0.md:66
+#: ../../source/changelog/v1.21.0.md:56 ../../source/changelog/v1.22.0.md:40
+#: ../../source/changelog/v1.23.0.md:48 ../../source/changelog/v1.24.0.md:42
+#: ../../source/changelog/v1.25.0.md:36 ../../source/changelog/v1.26.0.md:44
+#: ../../source/changelog/v1.27.0.md:50 ../../source/changelog/v1.28.0.md:50
+#: ../../source/changelog/v1.29.0.md:46 ../../source/changelog/v1.30.0.md:34
+#: ../../source/changelog/v1.31.0.md:50 ../../source/changelog/v1.32.0.md:44
+#: ../../source/changelog/v1.33.0.md:50 ../../source/changelog/v1.34.0.md:54
+#: ../../source/changelog/v1.35.0.md:50 ../../source/changelog/v1.36.0.md:30
+#: ../../source/changelog/v1.37.0.md:40 ../../source/changelog/v1.38.0.md:36
+#: ../../source/changelog/v1.39.0.md:28 ../../source/changelog/v1.40.0.md:38
+#: ../../source/changelog/v1.41.0.md:24 ../../source/changelog/v1.42.0.md:26
+#: ../../source/changelog/v1.43.0.md:30 ../../source/changelog/v1.44.0.md:22
+#: ../../source/changelog/v1.45.0.md:22
+msgid ""
+"As always, many parts of the Flower framework and quality infrastructure "
+"were improved and updated."
+msgstr ""
+"Comme toujours, de nombreuses parties du cadre Flower et de "
+"l'infrastructure qualité ont été améliorées et mises à jour."
+
+#: ../../source/changelog/v1.44.0.md:2
+msgid "v1.44.0 (2026-11-18)"
+msgstr ""
+
+#: ../../source/changelog/v1.44.0.md:8
+#, fuzzy
+msgid ""
+"`Charles Beauville`, `Daniel J. Beutel`, `Daniel Nata Nugraha`, `Heng "
+"Pan`, `Javier`, `Taner Topal`"
+msgstr ""
+
+#: ../../source/changelog/v1.44.0.md:12
+msgid ""
+"**Improve agent runtime infrastructure** "
+"([#8444](https://github.com/flwrlabs/flower/pull/8444), "
+"[#8453](https://github.com/flwrlabs/flower/pull/8453), "
+"[#8477](https://github.com/flwrlabs/flower/pull/8477), "
+"[#8481](https://github.com/flwrlabs/flower/pull/8481), "
+"[#8484](https://github.com/flwrlabs/flower/pull/8484), "
+"[#8485](https://github.com/flwrlabs/flower/pull/8485), "
+"[#8494](https://github.com/flwrlabs/flower/pull/8494), "
+"[#8498](https://github.com/flwrlabs/flower/pull/8498), "
+"[#8500](https://github.com/flwrlabs/flower/pull/8500), "
+"[#8507](https://github.com/flwrlabs/flower/pull/8507), "
+"[#8511](https://github.com/flwrlabs/flower/pull/8511), "
+"[#8512](https://github.com/flwrlabs/flower/pull/8512), "
+"[#8517](https://github.com/flwrlabs/flower/pull/8517), "
+"[#8521](https://github.com/flwrlabs/flower/pull/8521), "
+"[#8523](https://github.com/flwrlabs/flower/pull/8523), "
+"[#8525](https://github.com/flwrlabs/flower/pull/8525), "
+"[#8527](https://github.com/flwrlabs/flower/pull/8527), "
+"[#8528](https://github.com/flwrlabs/flower/pull/8528), "
+"[#8532](https://github.com/flwrlabs/flower/pull/8532), "
+"[#8533](https://github.com/flwrlabs/flower/pull/8533), "
+"[#8534](https://github.com/flwrlabs/flower/pull/8534), "
+"[#8536](https://github.com/flwrlabs/flower/pull/8536), "
+"[#8545](https://github.com/flwrlabs/flower/pull/8545), "
+"[#8546](https://github.com/flwrlabs/flower/pull/8546), "
+"[#8547](https://github.com/flwrlabs/flower/pull/8547), "
+"[#8548](https://github.com/flwrlabs/flower/pull/8548), "
+"[#8550](https://github.com/flwrlabs/flower/pull/8550), "
+"[#8551](https://github.com/flwrlabs/flower/pull/8551), "
+"[#8552](https://github.com/flwrlabs/flower/pull/8552), "
+"[#8563](https://github.com/flwrlabs/flower/pull/8563))"
+msgstr ""
+
+#: ../../source/changelog/v1.44.0.md:14
+msgid ""
+"AgentApps can use compacted context from earlier runs and access tools "
+"from multiple connected accounts. Experimental file storage also lets "
+"AgentApps read and write files scoped to the current agent."
+msgstr ""
+
+#: ../../source/changelog/v1.44.0.md:16
+#, fuzzy
+msgid ""
+"**Start work faster on prewarmed workers** "
+"([#8482](https://github.com/flwrlabs/flower/pull/8482), "
+"[#8487](https://github.com/flwrlabs/flower/pull/8487), "
+"[#8490](https://github.com/flwrlabs/flower/pull/8490))"
+msgstr ""
+
+#: ../../source/changelog/v1.44.0.md:18
+msgid ""
+"Prewarmed AgentApp and connector workers now start handling tasks sooner "
+"because the handoff loads fewer Python modules. In local Kubernetes "
+"benchmarks, median task handoff time fell from 480 ms to 101 ms."
+msgstr ""
+
+#: ../../source/changelog/v1.44.0.md:20
+#, fuzzy
+msgid ""
+"**General improvements** "
+"([#8469](https://github.com/flwrlabs/flower/pull/8469), "
+"[#8480](https://github.com/flwrlabs/flower/pull/8480), "
+"[#8483](https://github.com/flwrlabs/flower/pull/8483), "
+"[#8489](https://github.com/flwrlabs/flower/pull/8489), "
+"[#8497](https://github.com/flwrlabs/flower/pull/8497), "
+"[#8503](https://github.com/flwrlabs/flower/pull/8503), "
+"[#8504](https://github.com/flwrlabs/flower/pull/8504), "
+"[#8505](https://github.com/flwrlabs/flower/pull/8505), "
+"[#8506](https://github.com/flwrlabs/flower/pull/8506), "
+"[#8508](https://github.com/flwrlabs/flower/pull/8508), "
+"[#8509](https://github.com/flwrlabs/flower/pull/8509), "
+"[#8513](https://github.com/flwrlabs/flower/pull/8513), "
+"[#8514](https://github.com/flwrlabs/flower/pull/8514), "
+"[#8516](https://github.com/flwrlabs/flower/pull/8516), "
+"[#8520](https://github.com/flwrlabs/flower/pull/8520), "
+"[#8522](https://github.com/flwrlabs/flower/pull/8522), "
+"[#8530](https://github.com/flwrlabs/flower/pull/8530), "
+"[#8539](https://github.com/flwrlabs/flower/pull/8539), "
+"[#8554](https://github.com/flwrlabs/flower/pull/8554), "
+"[#8555](https://github.com/flwrlabs/flower/pull/8555), "
+"[#8556](https://github.com/flwrlabs/flower/pull/8556), "
+"[#8558](https://github.com/flwrlabs/flower/pull/8558))"
+msgstr ""
+
+#: ../../source/changelog/v1.43.0.md:2
+msgid "v1.43.0 (2026-11-04)"
+msgstr ""
+
+#: ../../source/changelog/v1.41.0.md:8 ../../source/changelog/v1.43.0.md:8
+#, fuzzy
+msgid ""
+"`Charles Beauville`, `Chong Shen Ng`, `Daniel Nata Nugraha`, `Heng Pan`, "
+"`Javier`, `Taner Topal`"
+msgstr ""
 
 #: ../../source/changelog/v1.43.0.md:12
 #, fuzzy
@@ -247,31 +462,6 @@ msgid ""
 "[#8471](https://github.com/flwrlabs/flower/pull/8471), "
 "[#8472](https://github.com/flwrlabs/flower/pull/8472))"
 msgstr ""
-
-#: ../../source/changelog/v1.10.0.md:68 ../../source/changelog/v1.11.0.md:65
-#: ../../source/changelog/v1.12.0.md:64 ../../source/changelog/v1.13.0.md:69
-#: ../../source/changelog/v1.13.1.md:32 ../../source/changelog/v1.14.0.md:63
-#: ../../source/changelog/v1.15.0.md:80 ../../source/changelog/v1.16.0.md:54
-#: ../../source/changelog/v1.17.0.md:85 ../../source/changelog/v1.18.0.md:50
-#: ../../source/changelog/v1.19.0.md:68 ../../source/changelog/v1.20.0.md:66
-#: ../../source/changelog/v1.21.0.md:56 ../../source/changelog/v1.22.0.md:40
-#: ../../source/changelog/v1.23.0.md:48 ../../source/changelog/v1.24.0.md:42
-#: ../../source/changelog/v1.25.0.md:36 ../../source/changelog/v1.26.0.md:44
-#: ../../source/changelog/v1.27.0.md:50 ../../source/changelog/v1.28.0.md:50
-#: ../../source/changelog/v1.29.0.md:46 ../../source/changelog/v1.30.0.md:34
-#: ../../source/changelog/v1.31.0.md:50 ../../source/changelog/v1.32.0.md:44
-#: ../../source/changelog/v1.33.0.md:50 ../../source/changelog/v1.34.0.md:54
-#: ../../source/changelog/v1.35.0.md:50 ../../source/changelog/v1.36.0.md:30
-#: ../../source/changelog/v1.37.0.md:40 ../../source/changelog/v1.38.0.md:36
-#: ../../source/changelog/v1.39.0.md:28 ../../source/changelog/v1.40.0.md:38
-#: ../../source/changelog/v1.41.0.md:24 ../../source/changelog/v1.42.0.md:26
-#: ../../source/changelog/v1.43.0.md:30
-msgid ""
-"As always, many parts of the Flower framework and quality infrastructure "
-"were improved and updated."
-msgstr ""
-"Comme toujours, de nombreuses parties du cadre Flower et de "
-"l'infrastructure qualité ont été améliorées et mises à jour."
 
 #: ../../source/changelog/v0.16.0.md:21 ../../source/changelog/v0.17.0.md:33
 #: ../../source/changelog/v0.18.0.md:62 ../../source/changelog/v0.19.0.md:58
@@ -27003,8 +27193,8 @@ msgstr ""
 
 #: ../../source/helm/how-to-deploy-superlink-using-helm.md:604
 #: ../../source/helm/how-to-deploy-supernode-using-helm.md:236
-#: ../../source/ref-api/flwr.agentapp.AgentConnectors.rst
 #: ../../source/ref-api/flwr.agentapp.AgentEvents.rst
+#: ../../source/ref-api/flwr.agentapp.AgentFiles.rst
 #: ../../source/ref-api/flwr.app.Array.rst
 #: ../../source/ref-api/flwr.app.ArrayRecord.rst
 #: ../../source/ref-api/flwr.app.ConfigRecord.rst
@@ -27080,7 +27270,9 @@ msgstr ""
 #: ../../source/ref-api/flwr.serverapp.strategy.Strategy.rst
 #: ../../source/ref-api/flwr.simulation.SimulationIoConnection.rst
 #: ../../source/ref-api/flwr.simulation.run_simulation.rst
-#: flwr.agentapp.base.AgentSpace.get_messages
+#: flwr.agentapp.base.AgentConnectors.tools
+#: flwr.agentapp.base.AgentSpace.get_items
+#: flwr.agentapp.base.AgentSpace.send_item
 #: flwr.clientapp.client_app.ClientApp.evaluate
 #: flwr.clientapp.client_app.ClientApp.query
 #: flwr.clientapp.client_app.ClientApp.train
@@ -32307,13 +32499,13 @@ msgid "SuperNode added to federation"
 msgstr "SuperNode ajouté à la fédération"
 
 #: ../../source/how-to-connect-supernodes-to-supergrid.rst:211
-#: ../../source/how-to-create-and-manage-federations.rst:159
+#: ../../source/how-to-create-and-manage-federations.rst:162
 #: ../../source/how-to-run-flower-apps-on-supergrid.rst:142
 msgid "Advanced"
 msgstr ""
 
 #: ../../source/how-to-connect-supernodes-to-supergrid.rst:213
-#: ../../source/how-to-create-and-manage-federations.rst:161
+#: ../../source/how-to-create-and-manage-federations.rst:164
 #: ../../source/how-to-run-flower-apps-on-supergrid.rst:144
 msgid ""
 "Everything shown above in the SuperGrid UI can also be done with the "
@@ -32321,7 +32513,7 @@ msgid ""
 msgstr ""
 
 #: ../../source/how-to-connect-supernodes-to-supergrid.rst:216
-#: ../../source/how-to-create-and-manage-federations.rst:164
+#: ../../source/how-to-create-and-manage-federations.rst:167
 #: ../../source/how-to-run-flower-apps-on-supergrid.rst:147
 msgid "Log in to SuperGrid:"
 msgstr ""
@@ -32421,11 +32613,18 @@ msgstr ""
 "fédération de simulation ou une fédération de déploiement, puis "
 "fournissez le nom de la fédération et la configuration requise."
 
-#: ../../source/how-to-create-and-manage-federations.rst:44
+#: ../../source/how-to-create-and-manage-federations.rst:42
+msgid ""
+"Use a name of 1 to 32 characters. Start with an ASCII letter (``A-Z`` or "
+"``a-z``). The remaining characters can be ASCII letters, digits "
+"(``0-9``), or hyphens (``-``)."
+msgstr ""
+
+#: ../../source/how-to-create-and-manage-federations.rst:47
 msgid "There is no limit on the number of federations you can create."
 msgstr "Il n'y a pas de limite au nombre de fédérations que vous pouvez créer."
 
-#: ../../source/how-to-create-and-manage-federations.rst:46
+#: ../../source/how-to-create-and-manage-federations.rst:49
 msgid ""
 "To create a simulation federation, click ``New Federation``, select "
 "``Simulation``, choose a federation name, set the number of simulated "
@@ -32440,7 +32639,7 @@ msgstr ""
 "commencer, commencez avec un petit nombre de SuperNodes, comme 5 ou 10, "
 "pour garder les exécutions rapides."
 
-#: ../../source/how-to-create-and-manage-federations.rst:51
+#: ../../source/how-to-create-and-manage-federations.rst:54
 msgid ""
 "For a deployment federation, choose ``Deployment`` instead of "
 "``Simulation`` when creating the federation. Choose a meaningful name and"
@@ -32450,7 +32649,7 @@ msgstr ""
 "``Simulation`` lors de la création de la fédération. Choisissez un nom "
 "significatif et cliquez sur ``Create``."
 
-#: ../../source/how-to-create-and-manage-federations.rst:54
+#: ../../source/how-to-create-and-manage-federations.rst:57
 msgid ""
 "In the federations dashboard, you can identify the type of each "
 "federation by the label next to its name. The screenshot below shows two "
@@ -32461,11 +32660,11 @@ msgstr ""
 "L'écran ci-dessous montre deux fédérations, une pour la simulation et une"
 " pour le déploiement."
 
-#: ../../source/how-to-create-and-manage-federations.rst:58
+#: ../../source/how-to-create-and-manage-federations.rst:61
 msgid "Federation list showing the newly created federations"
 msgstr "Liste des fédérations montrant les fédérations créées récemment"
 
-#: ../../source/how-to-create-and-manage-federations.rst:63
+#: ../../source/how-to-create-and-manage-federations.rst:66
 msgid ""
 "For deployment federations, you also need to add SuperNodes to the "
 "federation. You can add your own SuperNodes now by following the "
@@ -32484,11 +32683,11 @@ msgstr ""
 "propres SuperNodes. La section suivante montre comment inviter d'autres "
 "utilisateurs à rejoindre."
 
-#: ../../source/how-to-create-and-manage-federations.rst:71
+#: ../../source/how-to-create-and-manage-federations.rst:74
 msgid "Manage a Federation"
 msgstr "Gérer une Fédération"
 
-#: ../../source/how-to-create-and-manage-federations.rst:73
+#: ../../source/how-to-create-and-manage-federations.rst:76
 msgid ""
 "After creating a federation, the owner can invite other Flower users to "
 "collaborate. Invited users become federation members after accepting the "
@@ -32501,33 +32700,33 @@ msgstr ""
 "peuvent connecter leurs propres SuperNodes, inspecter les runs lancés "
 "dans la fédération et soumettre leurs propres runs."
 
-#: ../../source/how-to-create-and-manage-federations.rst:78
+#: ../../source/how-to-create-and-manage-federations.rst:81
 msgid "Federation ownership controls administrative actions:"
 msgstr "La propriété de la fédération contrôle les actions administratives :"
 
-#: ../../source/how-to-create-and-manage-federations.rst:80
+#: ../../source/how-to-create-and-manage-federations.rst:83
 msgid "The owner can invite users."
 msgstr "Le propriétaire peut inviter des utilisateurs."
 
-#: ../../source/how-to-create-and-manage-federations.rst:81
+#: ../../source/how-to-create-and-manage-federations.rst:84
 msgid "The owner can remove users from the federation."
 msgstr "Le propriétaire peut supprimer des utilisateurs de la fédération."
 
-#: ../../source/how-to-create-and-manage-federations.rst:82
+#: ../../source/how-to-create-and-manage-federations.rst:85
 msgid "The owner can archive the federation when the collaboration is complete."
 msgstr ""
 "Le propriétaire peut archiver la fédération lorsque la collaboration est "
 "terminée."
 
-#: ../../source/how-to-create-and-manage-federations.rst:83
+#: ../../source/how-to-create-and-manage-federations.rst:86
 msgid "Members can leave the federation themselves."
 msgstr "Les membres peuvent quitter la fédération eux-mêmes."
 
-#: ../../source/how-to-create-and-manage-federations.rst:86
+#: ../../source/how-to-create-and-manage-federations.rst:89
 msgid "Invite Users"
 msgstr "Inviter des Utilisateurs"
 
-#: ../../source/how-to-create-and-manage-federations.rst:88
+#: ../../source/how-to-create-and-manage-federations.rst:91
 msgid ""
 "Invite users when you want multiple people to collaborate in the same "
 "federation, inspect runs, launch new runs, and contribute their own "
@@ -32542,7 +32741,7 @@ msgstr ""
 "déploiements, mais seulement les déploiements peuvent avoir des "
 "SuperNodes réels connectés à eux."
 
-#: ../../source/how-to-create-and-manage-federations.rst:93
+#: ../../source/how-to-create-and-manage-federations.rst:96
 msgid ""
 "Open your federation and navigate to the ``Members`` tab. If this is a "
 "new federation, you will see only your own account listed as the owner."
@@ -32551,11 +32750,11 @@ msgstr ""
 "une nouvelle fédération, vous verrez uniquement votre propre compte listé"
 " en tant que propriétaire."
 
-#: ../../source/how-to-create-and-manage-federations.rst:96
+#: ../../source/how-to-create-and-manage-federations.rst:99
 msgid "Members tab showing the federation owner"
 msgstr "Onglet Membres montrant le propriétaire de la fédération"
 
-#: ../../source/how-to-create-and-manage-federations.rst:101
+#: ../../source/how-to-create-and-manage-federations.rst:104
 msgid ""
 "Click ``Invite User``, enter the username of the Flower account you want "
 "to invite, and click ``Send Invitation``."
@@ -32563,11 +32762,11 @@ msgstr ""
 "Cliquez sur ``Invite User``, entrez le nom d'utilisateur du compte Flower"
 " que vous souhaitez inviter et cliquez sur ``Send Invitation``."
 
-#: ../../source/how-to-create-and-manage-federations.rst:104
+#: ../../source/how-to-create-and-manage-federations.rst:107
 msgid "Invite user dialog in SuperGrid"
 msgstr "Dialogue d'invitation dans SuperGrid"
 
-#: ../../source/how-to-create-and-manage-federations.rst:109
+#: ../../source/how-to-create-and-manage-federations.rst:112
 msgid ""
 "The invitation appears in the member list with status ``Pending`` until "
 "the invited user accepts it. While it is pending, the owner can revoke "
@@ -32578,11 +32777,11 @@ msgstr ""
 "est en attente, le propriétaire peut révoquer l'invitation en cliquant "
 "sur l'icône de suppression."
 
-#: ../../source/how-to-create-and-manage-federations.rst:113
+#: ../../source/how-to-create-and-manage-federations.rst:116
 msgid "Pending invitation in the federation members list"
 msgstr "Invitation en attente dans la liste des membres de la fédération"
 
-#: ../../source/how-to-create-and-manage-federations.rst:118
+#: ../../source/how-to-create-and-manage-federations.rst:121
 #, fuzzy
 msgid ""
 "The invited user will see the invitation when they sign in to `flower.ai "
@@ -32594,11 +32793,11 @@ msgstr ""
 "L'invitation affichera l'ID de la fédération et le nom d'utilisateur du "
 "utilisateur qui l'a envoyée."
 
-#: ../../source/how-to-create-and-manage-federations.rst:122
+#: ../../source/how-to-create-and-manage-federations.rst:125
 msgid "Pending federation invitation on the invited user's profile page"
 msgstr "Invitation en attente sur la page de profil de l'utilisateur invité"
 
-#: ../../source/how-to-create-and-manage-federations.rst:127
+#: ../../source/how-to-create-and-manage-federations.rst:130
 msgid ""
 "After accepting the invitation, the user becomes a member of the "
 "federation. From that point on, the user can see the federation in their "
@@ -32612,15 +32811,15 @@ msgstr ""
 "nouveaux runs et, pour les déploiements, connecter leurs propres "
 "SuperNodes. Les membres peuvent quitter la fédération à tout moment."
 
-#: ../../source/how-to-create-and-manage-federations.rst:132
+#: ../../source/how-to-create-and-manage-federations.rst:135
 msgid "Federation members list showing an accepted invitation"
 msgstr "Liste des membres de la fédération montrant une invitation acceptée"
 
-#: ../../source/how-to-create-and-manage-federations.rst:138
+#: ../../source/how-to-create-and-manage-federations.rst:141
 msgid "Archive a Federation"
 msgstr "Archiver une Fédération"
 
-#: ../../source/how-to-create-and-manage-federations.rst:140
+#: ../../source/how-to-create-and-manage-federations.rst:143
 msgid ""
 "Archive a federation when a project or collaboration has ended. Only the "
 "federation owner can archive it."
@@ -32628,7 +32827,7 @@ msgstr ""
 "Archivez une fédération lorsque un projet ou une collaboration est "
 "terminé. Seul le propriétaire de la fédération peut l'archiver."
 
-#: ../../source/how-to-create-and-manage-federations.rst:143
+#: ../../source/how-to-create-and-manage-federations.rst:146
 msgid ""
 "To archive a federation, click the archive icon shown in the federations "
 "dashboard. After confirming, the federation is archived and moved to the "
@@ -32641,11 +32840,11 @@ msgstr ""
 "L'écran ci-dessous montre ``@peter123/another-federation`` après qu'il a "
 "été archivé."
 
-#: ../../source/how-to-create-and-manage-federations.rst:147
+#: ../../source/how-to-create-and-manage-federations.rst:150
 msgid "Archived federation view in SuperGrid"
 msgstr "Vue d'archivage de la fédération dans SuperGrid"
 
-#: ../../source/how-to-create-and-manage-federations.rst:152
+#: ../../source/how-to-create-and-manage-federations.rst:155
 msgid ""
 "Before archiving a federation, make sure the collaboration is complete "
 "and members no longer need to launch workloads in it. Once archived, the "
@@ -32660,38 +32859,45 @@ msgstr ""
 "Les runs ne peuvent pas être lancés, et les utilisateurs ou SuperNodes ne"
 " peuvent plus être ajoutés ou supprimés."
 
-#: ../../source/how-to-create-and-manage-federations.rst:170
+#: ../../source/how-to-create-and-manage-federations.rst:173
 msgid "Create federations:"
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:183
+#: ../../source/how-to-create-and-manage-federations.rst:186
+msgid ""
+"With a federation name alone, the SuperLink uses your personal namespace."
+" To select a namespace explicitly, use ``flwr federation create "
+"@<namespace>/<federation-name> supergrid``."
+msgstr ""
+
+#: ../../source/how-to-create-and-manage-federations.rst:190
 msgid "List federations and show federation details:"
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:192
+#: ../../source/how-to-create-and-manage-federations.rst:199
 msgid ""
 "Configure a simulation federation. For example, change the number of "
 "simulated SuperNodes:"
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:202
+#: ../../source/how-to-create-and-manage-federations.rst:209
 msgid ""
 "For more Simulation Runtime options, see the ``Customize the Simulation "
 "Runtime`` section in the :doc:`Simulation Runtime documentation <how-to-"
 "run-simulations>`."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:205
+#: ../../source/how-to-create-and-manage-federations.rst:212
 msgid "Manage federation invitations:"
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:220
+#: ../../source/how-to-create-and-manage-federations.rst:227
 msgid ""
 "Remove an account from a federation. This can only be done by the "
 "federation owner."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:227
+#: ../../source/how-to-create-and-manage-federations.rst:234
 msgid ""
 "Archive a federation. This action can only be done by the federation "
 "owner and cannot be undone."
@@ -41903,8 +42109,8 @@ msgid "``False``"
 msgstr ""
 
 #: ../../flwr create:1 federation
-msgid "Name of the federation to create."
-msgstr "Nom de la fédération à créer."
+msgid "Federation name or explicit @namespace/name."
+msgstr ""
 
 #: ../../flwr federation invite:1
 msgid "Manage Federation Invitations"
@@ -42450,78 +42656,88 @@ msgstr ""
 msgid "Classes"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:32:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
 msgid ":py:obj:`AgentApp <flwr.agentapp.AgentApp>`\\ \\(\\)"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:32:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
 #: flwr.agentapp.agent_app.AgentApp:1 of
 msgid "Flower AgentApp."
 msgstr "Agent Flower App."
 
-#: ../../source/ref-api/flwr.agentapp.rst:32:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
 #, fuzzy
 msgid ":py:obj:`AgentConnectors <flwr.agentapp.AgentConnectors>`\\ \\(\\)"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:32:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
 #: flwr.agentapp.base.AgentConnectors:1 of
 #, fuzzy
 msgid "Abstract base class for AgentApp connector execution."
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:32:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
 #, fuzzy
 msgid ":py:obj:`AgentEvents <flwr.agentapp.AgentEvents>`\\ \\(\\)"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:32:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
 #: flwr.agentapp.base.AgentEvents:1 of
 #, fuzzy
 msgid "Abstract base class for AgentApp run events."
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:32:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
+#, fuzzy
+msgid ":py:obj:`AgentFiles <flwr.agentapp.AgentFiles>`\\ \\(\\)"
+msgstr ""
+
+#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
+#: flwr.agentapp.base.AgentFiles:1 of
+msgid "Persistent files owned by the authenticated agent."
+msgstr ""
+
+#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
 #, fuzzy
 msgid ":py:obj:`AgentGrid <flwr.agentapp.AgentGrid>`\\ \\(\\)"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:32:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
 #: flwr.agentapp.base.AgentGrid:1 of
 #, fuzzy
 msgid "Model-facing access to the federation Grid."
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:32:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
 msgid ":py:obj:`AgentSession <flwr.agentapp.AgentSession>`\\ \\(\\)"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:32:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
 #: flwr.agentapp.base.AgentSession:1 of
 msgid "Abstract base class for AgentApp runtime capabilities."
 msgstr ""
 "Classe abstraite de base pour les capacités d'exécution en temps réel de "
 "l'agent."
 
-#: ../../source/ref-api/flwr.agentapp.rst:32:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
 #, fuzzy
 msgid ":py:obj:`AgentSpace <flwr.agentapp.AgentSpace>`\\ \\(\\)"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:32:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
 #: flwr.agentapp.base.AgentSpace:1 of
-msgid "Read and publish messages in the authenticated agent's Space."
+msgid "Read and publish messages and items in the authenticated agent's Space."
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:34
+#: ../../source/ref-api/flwr.agentapp.rst:35
 msgid "Exceptions"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:38:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:39:<autosummary>:1
 msgid ":py:obj:`LoadAgentAppError <flwr.agentapp.LoadAgentAppError>`\\"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:38:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:39:<autosummary>:1
 #: flwr.agentapp.agent_app.LoadAgentAppError:1 of
 msgid "Error when trying to load `AgentApp`."
 msgstr ""
@@ -42599,6 +42815,7 @@ msgstr "Définir un agent avec une seule fonction principale::"
 #: ../../source/ref-api/flwr.agentapp.AgentApp.rst:15
 #: ../../source/ref-api/flwr.agentapp.AgentConnectors.rst:15
 #: ../../source/ref-api/flwr.agentapp.AgentEvents.rst:15
+#: ../../source/ref-api/flwr.agentapp.AgentFiles.rst:15
 #: ../../source/ref-api/flwr.agentapp.AgentGrid.rst:15
 #: ../../source/ref-api/flwr.agentapp.AgentSession.rst:15
 #: ../../source/ref-api/flwr.agentapp.AgentSpace.rst:15
@@ -42735,8 +42952,9 @@ msgid "AgentConnectors"
 msgstr ""
 
 #: flwr.agentapp.base.AgentConnectors:1 flwr.agentapp.base.AgentEvents:1
-#: flwr.agentapp.base.AgentGrid:1 flwr.agentapp.base.AgentSession:1
-#: flwr.agentapp.base.AgentSpace:1 flwr.compat.client.client.Client:1
+#: flwr.agentapp.base.AgentFiles:1 flwr.agentapp.base.AgentGrid:1
+#: flwr.agentapp.base.AgentSession:1 flwr.agentapp.base.AgentSpace:1
+#: flwr.compat.client.client.Client:1
 #: flwr.compat.client.numpy_client.NumPyClient:1
 #: flwr.server.client_manager.ClientManager:1
 #: flwr.server.strategy.strategy.Strategy:1 flwr.serverapp.grid.grid.Grid:1
@@ -42757,13 +42975,157 @@ msgstr ""
 #: flwr.agentapp.base.AgentConnectors.call:1:<autosummary>:1 of
 #, fuzzy
 msgid ""
-":py:obj:`tools <flwr.agentapp.AgentConnectors.tools>`\\ \\(names\\, "
-"\\*\\[\\, refresh\\]\\)"
+":py:obj:`get_connections "
+"<flwr.agentapp.AgentConnectors.get_connections>`\\ \\(\\)"
+msgstr ""
+
+#: flwr.agentapp.base.AgentConnectors.call:1:<autosummary>:1
+#: flwr.agentapp.base.AgentConnectors.get_connections:1 of
+msgid "List the current Space agent's connections without credentials."
+msgstr ""
+
+#: flwr.agentapp.base.AgentConnectors.call:1:<autosummary>:1 of
+#, fuzzy
+msgid ""
+":py:obj:`tools <flwr.agentapp.AgentConnectors.tools>`\\ \\(names\\[\\, "
+"refresh\\]\\)"
 msgstr ""
 
 #: flwr.agentapp.base.AgentConnectors.call:1:<autosummary>:1
 #: flwr.agentapp.base.AgentConnectors.tools:1 of
 msgid "Return model-facing schemas for static and discovered connector tools."
+msgstr ""
+
+#: ../../source/ref-api/flwr.agentapp.AgentConnectors.rst
+#: ../../source/ref-api/flwr.agentapp.AgentEvents.rst
+#: ../../source/ref-api/flwr.agentapp.AgentFiles.rst
+#: ../../source/ref-api/flwr.app.Array.rst
+#: ../../source/ref-api/flwr.app.ArrayRecord.rst
+#: ../../source/ref-api/flwr.app.ConfigRecord.rst
+#: ../../source/ref-api/flwr.app.Message.rst
+#: ../../source/ref-api/flwr.app.MetricRecord.rst
+#: ../../source/ref-api/flwr.app.RecordDict.rst
+#: ../../source/ref-api/flwr.client.Client.rst
+#: ../../source/ref-api/flwr.client.NumPyClient.rst
+#: ../../source/ref-api/flwr.common.Array.rst
+#: ../../source/ref-api/flwr.common.ArrayRecord.rst
+#: ../../source/ref-api/flwr.common.ConfigRecord.rst
+#: ../../source/ref-api/flwr.common.ConfigsRecord.rst
+#: ../../source/ref-api/flwr.common.Message.rst
+#: ../../source/ref-api/flwr.common.MetricRecord.rst
+#: ../../source/ref-api/flwr.common.MetricsRecord.rst
+#: ../../source/ref-api/flwr.common.ParametersRecord.rst
+#: ../../source/ref-api/flwr.common.RecordDict.rst
+#: ../../source/ref-api/flwr.common.RecordSet.rst
+#: ../../source/ref-api/flwr.server.ClientManager.rst
+#: ../../source/ref-api/flwr.server.Driver.rst
+#: ../../source/ref-api/flwr.server.Grid.rst
+#: ../../source/ref-api/flwr.server.SimpleClientManager.rst
+#: ../../source/ref-api/flwr.server.strategy.DPFedAvgAdaptive.rst
+#: ../../source/ref-api/flwr.server.strategy.DPFedAvgFixed.rst
+#: ../../source/ref-api/flwr.server.strategy.Strategy.rst
+#: ../../source/ref-api/flwr.serverapp.Grid.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.Bulyan.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.DifferentialPrivacyClientSideAdaptiveClipping.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.DifferentialPrivacyClientSideFixedClipping.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.DifferentialPrivacyServerSideAdaptiveClipping.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.DifferentialPrivacyServerSideFixedClipping.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedAdagrad.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedAdam.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedAvg.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedAvgM.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedMedian.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedProx.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedTrimmedAvg.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedXgbBagging.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedXgbCyclic.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedYogi.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.Krum.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.MultiKrum.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.QFedAvg.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.Strategy.rst
+#: flwr.agentapp.base.AgentConnectors.tools
+#: flwr.agentapp.base.AgentSpace.get_items
+#: flwr.agentapp.base.AgentSpace.send_item
+#: flwr.clientapp.client_app.ClientApp.evaluate
+#: flwr.clientapp.client_app.ClientApp.query
+#: flwr.clientapp.client_app.ClientApp.train
+#: flwr.compat.server.app.start_server
+#: flwr.serverapp.grid.grid.Grid.send_and_receive of
+msgid "Returns"
+msgstr ""
+
+#: flwr.agentapp.base.AgentConnectors.get_connections:3 of
+msgid ""
+"Connection metadata with connector_id, connector_ref, display_name, and "
+"description."
+msgstr ""
+
+#: ../../source/ref-api/flwr.agentapp.AgentConnectors.rst
+#: ../../source/ref-api/flwr.agentapp.AgentEvents.rst
+#: ../../source/ref-api/flwr.agentapp.AgentFiles.rst
+#: ../../source/ref-api/flwr.app.Array.rst
+#: ../../source/ref-api/flwr.app.ArrayRecord.rst
+#: ../../source/ref-api/flwr.app.ConfigRecord.rst
+#: ../../source/ref-api/flwr.app.Message.rst
+#: ../../source/ref-api/flwr.app.MetricRecord.rst
+#: ../../source/ref-api/flwr.app.RecordDict.rst
+#: ../../source/ref-api/flwr.client.Client.rst
+#: ../../source/ref-api/flwr.client.NumPyClient.rst
+#: ../../source/ref-api/flwr.common.Array.rst
+#: ../../source/ref-api/flwr.common.ArrayRecord.rst
+#: ../../source/ref-api/flwr.common.ConfigRecord.rst
+#: ../../source/ref-api/flwr.common.ConfigsRecord.rst
+#: ../../source/ref-api/flwr.common.Message.rst
+#: ../../source/ref-api/flwr.common.MetricRecord.rst
+#: ../../source/ref-api/flwr.common.MetricsRecord.rst
+#: ../../source/ref-api/flwr.common.ParametersRecord.rst
+#: ../../source/ref-api/flwr.common.RecordDict.rst
+#: ../../source/ref-api/flwr.common.RecordSet.rst
+#: ../../source/ref-api/flwr.server.ClientManager.rst
+#: ../../source/ref-api/flwr.server.Driver.rst
+#: ../../source/ref-api/flwr.server.Grid.rst
+#: ../../source/ref-api/flwr.server.SimpleClientManager.rst
+#: ../../source/ref-api/flwr.server.strategy.DPFedAvgAdaptive.rst
+#: ../../source/ref-api/flwr.server.strategy.DPFedAvgFixed.rst
+#: ../../source/ref-api/flwr.server.strategy.Strategy.rst
+#: ../../source/ref-api/flwr.serverapp.Grid.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.Bulyan.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.DifferentialPrivacyClientSideAdaptiveClipping.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.DifferentialPrivacyClientSideFixedClipping.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.DifferentialPrivacyServerSideAdaptiveClipping.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.DifferentialPrivacyServerSideFixedClipping.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedAdagrad.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedAdam.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedAvg.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedAvgM.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedMedian.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedProx.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedTrimmedAvg.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedXgbBagging.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedXgbCyclic.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.FedYogi.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.Krum.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.MultiKrum.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.QFedAvg.rst
+#: ../../source/ref-api/flwr.serverapp.strategy.Strategy.rst
+#: flwr.agentapp.base.AgentConnectors.tools
+#: flwr.agentapp.base.AgentSpace.get_items
+#: flwr.agentapp.base.AgentSpace.send_item
+#: flwr.clientapp.client_app.ClientApp.evaluate
+#: flwr.clientapp.client_app.ClientApp.query
+#: flwr.clientapp.client_app.ClientApp.train
+#: flwr.compat.server.app.start_server
+#: flwr.serverapp.grid.grid.Grid.send_and_receive of
+msgid "Return type"
+msgstr "Type de retour"
+
+#: ../../source/ref-api/flwr.agentapp.AgentConnectors.rst
+msgid "Raises"
+msgstr ""
+
+#: flwr.agentapp.base.AgentConnectors.get_connections:7 of
+msgid "If the session does not support agent-owned connections."
 msgstr ""
 
 #: flwr.agentapp.base.AgentConnectors.tools:3 of
@@ -42776,121 +43138,30 @@ msgid ""
 "for this agent runtime; static connectors require no discovery."
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.AgentConnectors.rst
-#: ../../source/ref-api/flwr.agentapp.AgentEvents.rst
-#: ../../source/ref-api/flwr.app.Array.rst
-#: ../../source/ref-api/flwr.app.ArrayRecord.rst
-#: ../../source/ref-api/flwr.app.ConfigRecord.rst
-#: ../../source/ref-api/flwr.app.Message.rst
-#: ../../source/ref-api/flwr.app.MetricRecord.rst
-#: ../../source/ref-api/flwr.app.RecordDict.rst
-#: ../../source/ref-api/flwr.client.Client.rst
-#: ../../source/ref-api/flwr.client.NumPyClient.rst
-#: ../../source/ref-api/flwr.common.Array.rst
-#: ../../source/ref-api/flwr.common.ArrayRecord.rst
-#: ../../source/ref-api/flwr.common.ConfigRecord.rst
-#: ../../source/ref-api/flwr.common.ConfigsRecord.rst
-#: ../../source/ref-api/flwr.common.Message.rst
-#: ../../source/ref-api/flwr.common.MetricRecord.rst
-#: ../../source/ref-api/flwr.common.MetricsRecord.rst
-#: ../../source/ref-api/flwr.common.ParametersRecord.rst
-#: ../../source/ref-api/flwr.common.RecordDict.rst
-#: ../../source/ref-api/flwr.common.RecordSet.rst
-#: ../../source/ref-api/flwr.server.ClientManager.rst
-#: ../../source/ref-api/flwr.server.Driver.rst
-#: ../../source/ref-api/flwr.server.Grid.rst
-#: ../../source/ref-api/flwr.server.SimpleClientManager.rst
-#: ../../source/ref-api/flwr.server.strategy.DPFedAvgAdaptive.rst
-#: ../../source/ref-api/flwr.server.strategy.DPFedAvgFixed.rst
-#: ../../source/ref-api/flwr.server.strategy.Strategy.rst
-#: ../../source/ref-api/flwr.serverapp.Grid.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.Bulyan.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.DifferentialPrivacyClientSideAdaptiveClipping.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.DifferentialPrivacyClientSideFixedClipping.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.DifferentialPrivacyServerSideAdaptiveClipping.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.DifferentialPrivacyServerSideFixedClipping.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedAdagrad.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedAdam.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedAvg.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedAvgM.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedMedian.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedProx.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedTrimmedAvg.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedXgbBagging.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedXgbCyclic.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedYogi.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.Krum.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.MultiKrum.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.QFedAvg.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.Strategy.rst
-#: flwr.agentapp.base.AgentSpace.get_messages
-#: flwr.clientapp.client_app.ClientApp.evaluate
-#: flwr.clientapp.client_app.ClientApp.query
-#: flwr.clientapp.client_app.ClientApp.train
-#: flwr.compat.server.app.start_server
-#: flwr.serverapp.grid.grid.Grid.send_and_receive of
-msgid "Returns"
-msgstr ""
-
 #: flwr.agentapp.base.AgentConnectors.tools:9 of
 msgid "Independent copies of the model-facing tool schemas."
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.AgentConnectors.rst
-#: ../../source/ref-api/flwr.agentapp.AgentEvents.rst
-#: ../../source/ref-api/flwr.app.Array.rst
-#: ../../source/ref-api/flwr.app.ArrayRecord.rst
-#: ../../source/ref-api/flwr.app.ConfigRecord.rst
-#: ../../source/ref-api/flwr.app.Message.rst
-#: ../../source/ref-api/flwr.app.MetricRecord.rst
-#: ../../source/ref-api/flwr.app.RecordDict.rst
-#: ../../source/ref-api/flwr.client.Client.rst
-#: ../../source/ref-api/flwr.client.NumPyClient.rst
-#: ../../source/ref-api/flwr.common.Array.rst
-#: ../../source/ref-api/flwr.common.ArrayRecord.rst
-#: ../../source/ref-api/flwr.common.ConfigRecord.rst
-#: ../../source/ref-api/flwr.common.ConfigsRecord.rst
-#: ../../source/ref-api/flwr.common.Message.rst
-#: ../../source/ref-api/flwr.common.MetricRecord.rst
-#: ../../source/ref-api/flwr.common.MetricsRecord.rst
-#: ../../source/ref-api/flwr.common.ParametersRecord.rst
-#: ../../source/ref-api/flwr.common.RecordDict.rst
-#: ../../source/ref-api/flwr.common.RecordSet.rst
-#: ../../source/ref-api/flwr.server.ClientManager.rst
-#: ../../source/ref-api/flwr.server.Driver.rst
-#: ../../source/ref-api/flwr.server.Grid.rst
-#: ../../source/ref-api/flwr.server.SimpleClientManager.rst
-#: ../../source/ref-api/flwr.server.strategy.DPFedAvgAdaptive.rst
-#: ../../source/ref-api/flwr.server.strategy.DPFedAvgFixed.rst
-#: ../../source/ref-api/flwr.server.strategy.Strategy.rst
-#: ../../source/ref-api/flwr.serverapp.Grid.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.Bulyan.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.DifferentialPrivacyClientSideAdaptiveClipping.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.DifferentialPrivacyClientSideFixedClipping.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.DifferentialPrivacyServerSideAdaptiveClipping.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.DifferentialPrivacyServerSideFixedClipping.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedAdagrad.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedAdam.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedAvg.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedAvgM.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedMedian.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedProx.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedTrimmedAvg.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedXgbBagging.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedXgbCyclic.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.FedYogi.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.Krum.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.MultiKrum.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.QFedAvg.rst
-#: ../../source/ref-api/flwr.serverapp.strategy.Strategy.rst
-#: flwr.agentapp.base.AgentSpace.get_messages
-#: flwr.clientapp.client_app.ClientApp.evaluate
-#: flwr.clientapp.client_app.ClientApp.query
-#: flwr.clientapp.client_app.ClientApp.train
-#: flwr.compat.server.app.start_server
-#: flwr.serverapp.grid.grid.Grid.send_and_receive of
-msgid "Return type"
-msgstr "Type de retour"
+#: flwr.agentapp.base.AgentConnectors.tools:13
+#: flwr.agentapp.base.AgentSpace.get_items:18
+#: flwr.agentapp.base.AgentSpace.send_item:10
+#: flwr.client.mod.centraldp_mods.adaptiveclipping_mod:15
+#: flwr.client.mod.centraldp_mods.fixedclipping_mod:13
+#: flwr.clientapp.mod.centraldp_mods.adaptiveclipping_mod:15
+#: flwr.clientapp.mod.centraldp_mods.fixedclipping_mod:13
+#: flwr.server.workflow.secure_aggregation.secagg_workflow.SecAggWorkflow:54
+#: flwr.server.workflow.secure_aggregation.secaggplus_workflow.SecAggPlusWorkflow:61
+#: flwr.serverapp.grid.grid.Grid.send_and_receive:18
+#: flwr.serverapp.strategy.multikrum.MultiKrum:42 of
+msgid "Notes"
+msgstr ""
+
+#: flwr.agentapp.base.AgentConnectors.tools:14 of
+msgid ""
+"Space sessions include only agent-owned connections and built-ins. Their "
+"credential-backed tool names identify a connection; pass those names "
+"unchanged to ``call``."
+msgstr ""
 
 #: ../../source/ref-api/flwr.agentapp.AgentEvents.rst:2
 msgid "AgentEvents"
@@ -42965,6 +43236,108 @@ msgstr ""
 
 #: flwr.agentapp.base.AgentEvents.get_trace:14 of
 msgid "Matching event envelopes."
+msgstr ""
+
+#: ../../source/ref-api/flwr.agentapp.AgentFiles.rst:2
+msgid "AgentFiles"
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.delete:1:<autosummary>:1 of
+#, fuzzy
+msgid ""
+":py:obj:`delete <flwr.agentapp.AgentFiles.delete>`\\ \\(key\\, \\*\\, "
+"expected\\_revision\\)"
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.delete:1
+#: flwr.agentapp.base.AgentFiles.delete:1:<autosummary>:1 of
+msgid "Delete a file from the current view, retaining its history."
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.delete:1:<autosummary>:1 of
+#, fuzzy
+msgid ":py:obj:`get <flwr.agentapp.AgentFiles.get>`\\ \\(key\\)"
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.delete:1:<autosummary>:1
+#: flwr.agentapp.base.AgentFiles.get:1 of
+#, fuzzy
+msgid "Return the current file content and metadata."
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.delete:1:<autosummary>:1 of
+#, fuzzy
+msgid ""
+":py:obj:`list <flwr.agentapp.AgentFiles.list>`\\ \\(\\*\\[\\, prefix\\, "
+"start\\_after\\, limit\\]\\)"
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.delete:1:<autosummary>:1
+#: flwr.agentapp.base.AgentFiles.list:1 of
+msgid "List live file metadata in lexicographic key order."
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.delete:1:<autosummary>:1 of
+msgid ""
+":py:obj:`put <flwr.agentapp.AgentFiles.put>`\\ \\(key\\, data\\, "
+"\\*\\[\\, expected\\_revision\\]\\)"
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.delete:1:<autosummary>:1
+#: flwr.agentapp.base.AgentFiles.put:1 of
+msgid "Create or update a file, preserving its previous revisions."
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.delete:3 flwr.agentapp.base.AgentFiles.get:3
+#: of
+msgid "File key within the agent's scope."
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.delete:5 of
+msgid ""
+"Must match the current live revision; missing or deleted files also cause"
+" a revision conflict."
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.get:6 of
+msgid "Content and metadata, or None if absent or deleted."
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.list:3 of
+msgid "Include only keys starting with this prefix."
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.list:5 of
+msgid "Exclusive key cursor; empty starts from the beginning."
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.list:7 of
+msgid ""
+"Maximum number of entries. None returns all matches; zero returns an "
+"empty page."
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.list:11 of
+msgid "Metadata and the next cursor, which is empty when no more remain."
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.put:3 of
+msgid "Non-empty, non-whitespace file key, preserved unchanged."
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.put:5 of
+#, fuzzy
+msgid "File content to store."
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.put:7 of
+msgid ""
+"None means create-only and fails if a live file exists. Otherwise, the "
+"current live revision must match for the update to succeed."
+msgstr ""
+
+#: flwr.agentapp.base.AgentFiles.put:11 of
+msgid "The new revision ID."
 msgstr ""
 
 #: ../../source/ref-api/flwr.agentapp.AgentGrid.rst:2
@@ -43077,12 +43450,32 @@ msgstr ""
 
 #: flwr.agentapp.AgentSession.connectors:1:<autosummary>:1 of
 #, fuzzy
+msgid ":py:obj:`files <flwr.agentapp.AgentSession.files>`\\"
+msgstr ""
+
+#: flwr.agentapp.AgentSession.connectors:1:<autosummary>:1
+#: flwr.agentapp.AgentSession.files:1 of
+msgid "Persistent file API."
+msgstr ""
+
+#: flwr.agentapp.AgentSession.connectors:1:<autosummary>:1 of
+#, fuzzy
 msgid ":py:obj:`grid <flwr.agentapp.AgentSession.grid>`\\"
 msgstr ""
 
 #: flwr.agentapp.AgentSession.connectors:1:<autosummary>:1
 #: flwr.agentapp.AgentSession.grid:1 of
 msgid "Model-facing federation Grid API."
+msgstr ""
+
+#: flwr.agentapp.AgentSession.connectors:1:<autosummary>:1 of
+#, fuzzy
+msgid ":py:obj:`identity <flwr.agentapp.AgentSession.identity>`\\"
+msgstr ""
+
+#: flwr.agentapp.AgentSession.connectors:1:<autosummary>:1
+#: flwr.agentapp.AgentSession.identity:1 of
+msgid "Return this agent's stored identity, or None when unavailable."
 msgstr ""
 
 #: flwr.agentapp.AgentSession.connectors:1:<autosummary>:1 of
@@ -43122,13 +43515,23 @@ msgstr ""
 #: flwr.agentapp.base.AgentSpace.call:1:<autosummary>:1 of
 #, fuzzy
 msgid ""
-":py:obj:`get_messages <flwr.agentapp.AgentSpace.get_messages>`\\ "
-"\\(\\*\\[\\, limit\\, before\\_id\\, ...\\]\\)"
+":py:obj:`get_items <flwr.agentapp.AgentSpace.get_items>`\\ \\(\\*\\[\\, "
+"limit\\, before\\_id\\, after\\_id\\, ...\\]\\)"
 msgstr ""
 
 #: flwr.agentapp.base.AgentSpace.call:1:<autosummary>:1
-#: flwr.agentapp.base.AgentSpace.get_messages:1 of
-msgid "Read messages and advance this agent's read cursor."
+#: flwr.agentapp.base.AgentSpace.get_items:1 of
+msgid "Read SpaceItems and advance this agent's item read cursor."
+msgstr ""
+
+#: flwr.agentapp.base.AgentSpace.call:1:<autosummary>:1 of
+#, fuzzy
+msgid ":py:obj:`send_item <flwr.agentapp.AgentSpace.send_item>`\\ \\(content\\)"
+msgstr ""
+
+#: flwr.agentapp.base.AgentSpace.call:1:<autosummary>:1
+#: flwr.agentapp.base.AgentSpace.send_item:1 of
+msgid "Publish a message item and return its server-assigned fields."
 msgstr ""
 
 #: flwr.agentapp.base.AgentSpace.call:1:<autosummary>:1 of
@@ -43141,44 +43544,45 @@ msgstr ""
 msgid "Return the model-facing send_space_message tool schema."
 msgstr ""
 
-#: flwr.agentapp.base.AgentSpace.get_messages:3 of
-msgid "Maximum number of messages to return, between 1 and 100."
+#: flwr.agentapp.base.AgentSpace.get_items:3 of
+msgid "Maximum number of items to return, between 1 and 100."
 msgstr ""
 
-#: flwr.agentapp.base.AgentSpace.get_messages:5 of
-msgid "Exclusive upper message ID bound."
+#: flwr.agentapp.base.AgentSpace.get_items:5 of
+msgid "Exclusive upper item ID bound."
 msgstr ""
 
-#: flwr.agentapp.base.AgentSpace.get_messages:7 of
-msgid "Exclusive lower ID bound; selects the oldest matching page."
+#: flwr.agentapp.base.AgentSpace.get_items:7 of
+msgid "Exclusive lower item ID bound; selects the oldest matching page."
 msgstr ""
 
-#: flwr.agentapp.base.AgentSpace.get_messages:9 of
-msgid "Select the oldest page after this agent's read cursor."
+#: flwr.agentapp.base.AgentSpace.get_items:9 of
+msgid "Select the oldest page after this agent's item read cursor."
 msgstr ""
 
-#: flwr.agentapp.base.AgentSpace.get_messages:12 of
+#: flwr.agentapp.base.AgentSpace.get_items:12 of
 msgid ""
-"Messages in ascending ID order, with id, space_id, author, created_at, "
-"and content. Author contains either flwr_aid or agent_id."
+"Items in ascending ID order, with id, space_id, type, created_at, and "
+"content. Message items also have an author containing either flwr_aid or "
+"agent_id."
 msgstr ""
 
-#: flwr.agentapp.base.AgentSpace.get_messages:17
-#: flwr.client.mod.centraldp_mods.adaptiveclipping_mod:15
-#: flwr.client.mod.centraldp_mods.fixedclipping_mod:13
-#: flwr.clientapp.mod.centraldp_mods.adaptiveclipping_mod:15
-#: flwr.clientapp.mod.centraldp_mods.fixedclipping_mod:13
-#: flwr.server.workflow.secure_aggregation.secagg_workflow.SecAggWorkflow:54
-#: flwr.server.workflow.secure_aggregation.secaggplus_workflow.SecAggPlusWorkflow:61
-#: flwr.serverapp.grid.grid.Grid.send_and_receive:18
-#: flwr.serverapp.strategy.multikrum.MultiKrum:42 of
-msgid "Notes"
-msgstr ""
-
-#: flwr.agentapp.base.AgentSpace.get_messages:18 of
+#: flwr.agentapp.base.AgentSpace.get_items:19 of
 msgid ""
-"Reads select the newest page by default. Every read advances the cursor "
-"through the newest returned message, including history reads."
+"Reads select the newest page by default and advance the item cursor "
+"through the newest returned ID."
+msgstr ""
+
+#: flwr.agentapp.base.AgentSpace.send_item:3 of
+msgid "Nonempty message text to publish."
+msgstr ""
+
+#: flwr.agentapp.base.AgentSpace.send_item:6 of
+msgid "The created item, including its type and server-assigned fields."
+msgstr ""
+
+#: flwr.agentapp.base.AgentSpace.send_item:11 of
+msgid "Only message items can be sent through the current Runtime endpoint."
 msgstr ""
 
 #: ../../source/ref-api/flwr.agentapp.LoadAgentAppError.rst:2
@@ -46020,7 +46424,7 @@ msgstr ""
 msgid "make\\_ffn"
 msgstr ""
 
-#: flwr.client.mod.utils.make_ffn:1 of
+#: flwr.clientapp.mod.utils.make_ffn:1 of
 msgid "."
 msgstr ""
 
@@ -67824,4 +68228,56 @@ msgstr ""
 
 #~ msgid "Timeout in seconds for waiting for node responses."
 #~ msgstr "Délai en secondes pour attendre les réponses des nœuds."
+
+#~ msgid ""
+#~ ":py:obj:`tools <flwr.agentapp.AgentConnectors.tools>`\\ "
+#~ "\\(names\\, \\*\\[\\, refresh\\]\\)"
+#~ msgstr ""
+
+#~ msgid "Read and publish messages in the authenticated agent's Space."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Messages in ascending ID order, with "
+#~ "id, space_id, author, created_at, content, "
+#~ "and hidden. Author contains either "
+#~ "flwr_aid or agent_id."
+#~ msgstr ""
+
+#~ msgid "Name of the federation to create."
+#~ msgstr "Nom de la fédération à créer."
+
+#~ msgid ""
+#~ ":py:obj:`get_messages <flwr.agentapp.AgentSpace.get_messages>`\\"
+#~ " \\(\\*\\[\\, limit\\, before\\_id\\, ...\\]\\)"
+#~ msgstr ""
+
+#~ msgid "Read messages and advance this agent's read cursor."
+#~ msgstr ""
+
+#~ msgid "Maximum number of messages to return, between 1 and 100."
+#~ msgstr ""
+
+#~ msgid "Exclusive upper message ID bound."
+#~ msgstr ""
+
+#~ msgid "Exclusive lower ID bound; selects the oldest matching page."
+#~ msgstr ""
+
+#~ msgid "Select the oldest page after this agent's read cursor."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Messages in ascending ID order, with "
+#~ "id, space_id, author, created_at, and "
+#~ "content. Author contains either flwr_aid "
+#~ "or agent_id."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Reads select the newest page by "
+#~ "default. Every read advances the cursor"
+#~ " through the newest returned message, "
+#~ "including history reads."
+#~ msgstr ""
 

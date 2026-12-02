@@ -33,12 +33,12 @@ class SpaceParticipant(google.protobuf.message.Message):
     FLWR_AID_FIELD_NUMBER: builtins.int
     AGENT_ID_FIELD_NUMBER: builtins.int
     flwr_aid: builtins.str
-    agent_id: builtins.int
+    agent_id: builtins.str
     def __init__(
         self,
         *,
         flwr_aid: builtins.str = ...,
-        agent_id: builtins.int = ...,
+        agent_id: builtins.str = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["agent_id", b"agent_id", "flwr_aid", b"flwr_aid", "participant", b"participant"]) -> builtins.bool: ...
     def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "flwr_aid", b"flwr_aid", "participant", b"participant"]) -> None: ...
@@ -54,9 +54,11 @@ class Space(google.protobuf.message.Message):
     TITLE_FIELD_NUMBER: builtins.int
     CREATED_AT_FIELD_NUMBER: builtins.int
     PARTICIPANTS_FIELD_NUMBER: builtins.int
+    LATEST_MESSAGE_FIELD_NUMBER: builtins.int
     id: builtins.str
     title: builtins.str
     created_at: builtins.str
+    latest_message: builtins.str
     @property
     def participants(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___SpaceParticipant]: ...
     def __init__(
@@ -66,8 +68,9 @@ class Space(google.protobuf.message.Message):
         title: builtins.str = ...,
         created_at: builtins.str = ...,
         participants: collections.abc.Iterable[global___SpaceParticipant] | None = ...,
+        latest_message: builtins.str = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["created_at", b"created_at", "id", b"id", "participants", b"participants", "title", b"title"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["created_at", b"created_at", "id", b"id", "latest_message", b"latest_message", "participants", b"participants", "title", b"title"]) -> None: ...
 
 global___Space = Space
 
@@ -131,7 +134,7 @@ class ListSpacesResponse(google.protobuf.message.Message):
 global___ListSpacesResponse = ListSpacesResponse
 
 @typing.final
-class SpaceMessage(google.protobuf.message.Message):
+class SpaceItem(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     ID_FIELD_NUMBER: builtins.int
@@ -139,12 +142,16 @@ class SpaceMessage(google.protobuf.message.Message):
     AUTHOR_FIELD_NUMBER: builtins.int
     CREATED_AT_FIELD_NUMBER: builtins.int
     CONTENT_FIELD_NUMBER: builtins.int
+    TYPE_FIELD_NUMBER: builtins.int
     id: builtins.int
     space_id: builtins.str
     created_at: builtins.str
     content: builtins.str
+    type: builtins.str
     @property
-    def author(self) -> global___SpaceParticipant: ...
+    def author(self) -> global___SpaceParticipant:
+        """Set for message items; absent for automations."""
+
     def __init__(
         self,
         *,
@@ -153,14 +160,15 @@ class SpaceMessage(google.protobuf.message.Message):
         author: global___SpaceParticipant | None = ...,
         created_at: builtins.str = ...,
         content: builtins.str = ...,
+        type: builtins.str = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["author", b"author"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["author", b"author", "content", b"content", "created_at", b"created_at", "id", b"id", "space_id", b"space_id"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["author", b"author", "content", b"content", "created_at", b"created_at", "id", b"id", "space_id", b"space_id", "type", b"type"]) -> None: ...
 
-global___SpaceMessage = SpaceMessage
+global___SpaceItem = SpaceItem
 
 @typing.final
-class GetSpaceMessagesRequest(google.protobuf.message.Message):
+class GetSpaceItemsRequest(google.protobuf.message.Message):
     """Selects the newest page by default. All reads advance the caller's read
     cursor.
     """
@@ -181,7 +189,7 @@ class GetSpaceMessagesRequest(google.protobuf.message.Message):
     after_id: builtins.int
     """Runtime only: exclusive lower bound, selecting the earliest matching page."""
     unread_only: builtins.bool
-    """Return only messages after the caller's read cursor, oldest first."""
+    """Return only items after the caller's read cursor, oldest first."""
     def __init__(
         self,
         *,
@@ -200,28 +208,28 @@ class GetSpaceMessagesRequest(google.protobuf.message.Message):
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_limit", b"_limit"]) -> typing.Literal["limit"] | None: ...
 
-global___GetSpaceMessagesRequest = GetSpaceMessagesRequest
+global___GetSpaceItemsRequest = GetSpaceItemsRequest
 
 @typing.final
-class GetSpaceMessagesResponse(google.protobuf.message.Message):
+class GetSpaceItemsResponse(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
-    MESSAGES_FIELD_NUMBER: builtins.int
+    ITEMS_FIELD_NUMBER: builtins.int
     @property
-    def messages(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___SpaceMessage]:
-        """Messages in the selected page, ordered by ascending ID."""
+    def items(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___SpaceItem]:
+        """Items in the selected page, ordered by ascending ID."""
 
     def __init__(
         self,
         *,
-        messages: collections.abc.Iterable[global___SpaceMessage] | None = ...,
+        items: collections.abc.Iterable[global___SpaceItem] | None = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["messages", b"messages"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["items", b"items"]) -> None: ...
 
-global___GetSpaceMessagesResponse = GetSpaceMessagesResponse
+global___GetSpaceItemsResponse = GetSpaceItemsResponse
 
 @typing.final
-class SendSpaceMessageRequest(google.protobuf.message.Message):
+class SendSpaceItemRequest(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     SPACE_ID_FIELD_NUMBER: builtins.int
@@ -229,7 +237,10 @@ class SendSpaceMessageRequest(google.protobuf.message.Message):
     space_id: builtins.str
     """Required by Control. Runtime uses the authenticated task's Space."""
     content: builtins.str
-    """The author is resolved from the authenticated account or task."""
+    """Each request creates one message item.
+    The server supplies type = "message" and resolves the author;
+    other item types are not accepted.
+    """
     def __init__(
         self,
         *,
@@ -238,21 +249,21 @@ class SendSpaceMessageRequest(google.protobuf.message.Message):
     ) -> None: ...
     def ClearField(self, field_name: typing.Literal["content", b"content", "space_id", b"space_id"]) -> None: ...
 
-global___SendSpaceMessageRequest = SendSpaceMessageRequest
+global___SendSpaceItemRequest = SendSpaceItemRequest
 
 @typing.final
-class SendSpaceMessageResponse(google.protobuf.message.Message):
+class SendSpaceItemResponse(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
-    MESSAGE_FIELD_NUMBER: builtins.int
+    ITEM_FIELD_NUMBER: builtins.int
     @property
-    def message(self) -> global___SpaceMessage: ...
+    def item(self) -> global___SpaceItem: ...
     def __init__(
         self,
         *,
-        message: global___SpaceMessage | None = ...,
+        item: global___SpaceItem | None = ...,
     ) -> None: ...
-    def HasField(self, field_name: typing.Literal["message", b"message"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["message", b"message"]) -> None: ...
+    def HasField(self, field_name: typing.Literal["item", b"item"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["item", b"item"]) -> None: ...
 
-global___SendSpaceMessageResponse = SendSpaceMessageResponse
+global___SendSpaceItemResponse = SendSpaceItemResponse

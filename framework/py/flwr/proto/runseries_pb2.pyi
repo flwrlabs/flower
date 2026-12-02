@@ -74,7 +74,7 @@ class CompactedContext(google.protobuf.message.Message):
     CREATED_AT_FIELD_NUMBER: builtins.int
     TOKEN_COUNT_FIELD_NUMBER: builtins.int
     id: builtins.int
-    agent_id: builtins.int
+    agent_id: builtins.str
     through_event_id: builtins.int
     text: builtins.str
     created_at: builtins.str
@@ -83,7 +83,7 @@ class CompactedContext(google.protobuf.message.Message):
         self,
         *,
         id: builtins.int = ...,
-        agent_id: builtins.int = ...,
+        agent_id: builtins.str = ...,
         through_event_id: builtins.int = ...,
         text: builtins.str = ...,
         created_at: builtins.str = ...,
