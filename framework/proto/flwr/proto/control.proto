@@ -40,7 +40,7 @@ message AgentConfig {
   string color = 6;
 }
 message Agent {
-  // Opaque Agent ID. The server currently emits a decimal string.
+  // Canonical UUID assigned when the Agent is created.
   string id = 1;
   AgentConfig config = 2;
   string created_at = 3;

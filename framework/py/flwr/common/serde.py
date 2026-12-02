@@ -691,7 +691,7 @@ def run_from_proto(run_proto: ProtoRun) -> Run:
         series_id=run_proto.series_id,
         account_name=run_proto.account_name,
         space_id=(UUID(run_proto.space_id) if run_proto.HasField("space_id") else None),
-        agent_id=(int(run_proto.agent_id) if run_proto.HasField("agent_id") else None),
+        agent_id=(UUID(run_proto.agent_id) if run_proto.HasField("agent_id") else None),
         trigger_item_id=(
             run_proto.trigger_item_id if run_proto.HasField("trigger_item_id") else None
         ),

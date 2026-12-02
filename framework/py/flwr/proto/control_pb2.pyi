@@ -85,7 +85,7 @@ class Agent(google.protobuf.message.Message):
     DEFAULT_SPACE_ID_FIELD_NUMBER: builtins.int
     CONFIG_VERSION_FIELD_NUMBER: builtins.int
     id: builtins.str
-    """Opaque Agent ID. The server currently emits a decimal string."""
+    """Canonical UUID assigned when the Agent is created."""
     created_at: builtins.str
     updated_at: builtins.str
     default_space_id: builtins.str
