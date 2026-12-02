@@ -725,11 +725,11 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
     def create_agent(
         self,
         flwr_aid: str,
-        owner_handle: str,
+        handle: str,
         config: AgentConfig,
     ) -> Agent | None:
         """Create an agent and its initial Space in the same transaction."""
-        if not flwr_aid or not owner_handle or not config.name or not config.app_spec:
+        if not flwr_aid or not handle or not config.name or not config.app_spec:
             return None
         if (config.HasField("title") and not config.title) or (
             config.HasField("description") and not config.description
@@ -740,7 +740,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             # Insert the Space first so the agent can reference it as its default.
             agent_id = uuid4()
             space_model = SpaceModel(
-                id=f"@{owner_handle}/{agent_id}", title="", created_at=created_at
+                id=f"@{handle}/{agent_id}", title="", created_at=created_at
             )
             session.add(space_model)
             session.flush()

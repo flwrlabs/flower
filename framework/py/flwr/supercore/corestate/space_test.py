@@ -54,7 +54,7 @@ def test_create_and_list_spaces(state: CoreState) -> None:
     """Store explicit participants, deduplicate them, and filter listings."""
     agent = state.create_agent(
         flwr_aid="alice",
-        owner_handle="alice",
+        handle="alice",
         config=AgentConfig(name="Research", app_spec="@flower/research"),
     )
     assert agent is not None

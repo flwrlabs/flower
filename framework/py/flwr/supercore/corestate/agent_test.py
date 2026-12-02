@@ -73,11 +73,9 @@ def test_create_and_list_agents(state: CoreState) -> None:
         color="sky",
     )
     minimal_config = AgentConfig(name="Research Agent", app_spec="@flower/research")
-    first = state.create_agent(flwr_aid="alice", owner_handle="alice", config=config)
-    other = state.create_agent(
-        flwr_aid="bob", owner_handle="bob", config=minimal_config
-    )
-    second = state.create_agent(flwr_aid="alice", owner_handle="alice", config=config)
+    first = state.create_agent(flwr_aid="alice", handle="alice", config=config)
+    other = state.create_agent(flwr_aid="bob", handle="bob", config=minimal_config)
+    second = state.create_agent(flwr_aid="alice", handle="alice", config=config)
 
     assert first is not None and other is not None and second is not None
     assert len({first.id, other.id, second.id}) == 3
@@ -151,7 +149,7 @@ def test_create_agent_rejects_empty_fields(state: CoreState, field: str) -> None
 
     assert (
         state.create_agent(
-            flwr_aid=flwr_aid, owner_handle="owner", config=AgentConfig(**values)
+            flwr_aid=flwr_aid, handle="owner", config=AgentConfig(**values)
         )
         is None
     )

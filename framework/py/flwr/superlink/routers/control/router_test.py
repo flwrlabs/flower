@@ -362,7 +362,7 @@ def test_agent_routes_create_update_list_and_delete_owned_agents(database: str) 
         color="sky",
     )
     other = state.create_agent(
-        flwr_aid="other-account", owner_handle="other-account", config=config
+        flwr_aid="other-account", handle="other-account", config=config
     )
     assert other is not None
     app = _create_app()

@@ -298,7 +298,7 @@ def create_agent(
 
     agent = state.create_agent(
         flwr_aid=account.user_id,
-        owner_handle=_require_user_handle(account),
+        handle=_require_user_handle(account),
         config=config,
     )
     if agent is None:

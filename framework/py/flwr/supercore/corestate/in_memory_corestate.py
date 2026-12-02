@@ -602,11 +602,11 @@ class InMemoryCoreState(
     def create_agent(
         self,
         flwr_aid: str,
-        owner_handle: str,
+        handle: str,
         config: AgentConfig,
     ) -> Agent | None:
         """Create an agent and its initial Space together."""
-        if not flwr_aid or not owner_handle or not config.name or not config.app_spec:
+        if not flwr_aid or not handle or not config.name or not config.app_spec:
             return None
         if (config.HasField("title") and not config.title) or (
             config.HasField("description") and not config.description
@@ -615,7 +615,7 @@ class InMemoryCoreState(
         with self.lock_space_store, self.lock_agent_store:
             created_at = now().isoformat()
             agent_id = uuid4()
-            space_id = f"@{owner_handle}/{agent_id}"
+            space_id = f"@{handle}/{agent_id}"
             if space_id in self.space_store:
                 raise ValueError("Space ID already exists")
             feed = self.user_event_store.setdefault(flwr_aid, [])

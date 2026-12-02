@@ -316,19 +316,19 @@ class CoreState(ABC):  # pylint: disable=R0904
     def create_agent(
         self,
         flwr_aid: str,
-        owner_handle: str,
+        handle: str,
         config: AgentConfig,
     ) -> Agent | None:
         """Create an agent and its initial Space atomically.
 
         The untitled Space contains the agent and its owning account, and is
-        recorded as the agent's default Space under @owner_handle/agent-uuid.
+        recorded as the agent's default Space under @handle/agent-uuid.
 
         Parameters
         ----------
         flwr_aid : str
             Account ID owning the agent.
-        owner_handle : str
+        handle : str
             Immutable account handle used to name the default Space.
         config : AgentConfig
             Agent name, app specification, and optional title and description.
