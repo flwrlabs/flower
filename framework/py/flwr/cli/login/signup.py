@@ -224,6 +224,8 @@ def _valid_web_signup_url(url: str) -> bool:
 
 
 def _signup_client(connection: SuperLinkConnection) -> httpx.Client:
+    # Send signup credentials only to the configured HTTPS SuperLink, using its
+    # custom CA when supplied. Disable redirects to keep requests on that origin.
     try:
         origin = httpx.URL(f"https://{connection.address or ''}")
     except httpx.InvalidURL:
