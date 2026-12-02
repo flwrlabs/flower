@@ -562,7 +562,7 @@ def test_run_serialization_deserialization() -> None:
 
     # Assert
     assert isinstance(proto, ProtoRun)
-    assert proto.space_id == str(original.space_id)
+    assert proto.space_id == original.space_id
     assert proto.agent_id == str(original.agent_id)
     assert proto.trigger_item_id == original.trigger_item_id
     assert original == deserialized

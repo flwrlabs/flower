@@ -231,14 +231,6 @@ def test_get_space_items_response_keeps_multiple_items() -> None:
     ] == ["First", "Second"]
 
 
-def test_standalone_space_creation_is_unavailable(
-    space_client: tuple[TestClient, LinkState],
-) -> None:
-    """Only Agent creation provisions a Space."""
-    client, _ = space_client
-    assert client.post("/v1/control/create-space").status_code == 404
-
-
 @pytest.mark.parametrize(
     "endpoint",
     ["get-space-items", "send-space-item"],

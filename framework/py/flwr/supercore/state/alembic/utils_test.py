@@ -299,8 +299,7 @@ class TestAlembicRun(unittest.TestCase):
         }
         with engine.connect() as conn:
             config.attributes["connection"] = conn
-            if engine.dialect.name == "sqlite":
-                conn.execute(text("PRAGMA foreign_keys = ON"))
+            conn.execute(text("PRAGMA foreign_keys = ON"))
             for sql in (
                 "INSERT INTO space (id, title, created_at) VALUES "
                 "(:old, '', :time), (:orphan, '', :time)",
