@@ -116,8 +116,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     UpdateRunSeriesDescriptionResponse,
 )
 from flwr.proto.space_pb2 import (  # pylint: disable=E0611
-    CreateSpaceRequest,
-    CreateSpaceResponse,
     GetSpaceItemsRequest,
     GetSpaceItemsResponse,
     ListSpacesRequest,
@@ -257,16 +255,6 @@ def list_runs(
 ) -> ListRunsResponse:
     """List runs."""
     return control_handlers.list_runs(request, account, linkstate)
-
-
-@router.post("/create-space")
-def create_space(
-    request: Annotated[CreateSpaceRequest, Depends(get_protobuf_request)],
-    linkstate: LinkStateDependency,
-    account: AccountDependency,
-) -> CreateSpaceResponse:
-    """Create space."""
-    return control_handlers.create_space(request, account, linkstate)
 
 
 @router.post("/list-spaces")

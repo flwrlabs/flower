@@ -115,7 +115,6 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     SendTaskHeartbeatRequest,
 )
 from flwr.proto.space_pb2 import (  # pylint: disable=E0611
-    CreateSpaceRequest,
     GetSpaceItemsRequest,
     ListSpacesRequest,
     SendSpaceItemRequest,
@@ -154,7 +153,6 @@ PROTOBUF_REQUEST_TYPES: dict[RouteKey, type[Message]] = {
     ("POST", "/v1/control/update-agent"): UpdateAgentRequest,
     ("POST", "/v1/control/delete-agent"): DeleteAgentRequest,
     ("POST", "/v1/control/list-agents"): ListAgentsRequest,
-    ("POST", "/v1/control/create-space"): CreateSpaceRequest,
     ("POST", "/v1/control/list-spaces"): ListSpacesRequest,
     ("POST", "/v1/control/get-space-items"): GetSpaceItemsRequest,
     ("POST", "/v1/control/send-space-item"): SendSpaceItemRequest,

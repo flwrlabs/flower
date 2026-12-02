@@ -113,8 +113,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     UpdateRunSeriesDescriptionResponse,
 )
 from flwr.proto.space_pb2 import (  # pylint: disable=E0611
-    CreateSpaceRequest,
-    CreateSpaceResponse,
     GetSpaceItemsRequest,
     GetSpaceItemsResponse,
     ListSpacesRequest,
@@ -253,15 +251,6 @@ class ControlHttpClient(ProtobufClient):  # pylint: disable=too-many-public-meth
             rpc_method="/flwr.proto.Control/ListRuns",
             request=request,
             response_type=ListRunsResponse,
-        )
-
-    def CreateSpace(self, request: CreateSpaceRequest) -> CreateSpaceResponse:
-        """Create space."""
-        return self._unary_unary(
-            path="/v1/control/create-space",
-            rpc_method="/flwr.proto.Control/CreateSpace",
-            request=request,
-            response_type=CreateSpaceResponse,
         )
 
     def ListSpaces(self, request: ListSpacesRequest) -> ListSpacesResponse:
