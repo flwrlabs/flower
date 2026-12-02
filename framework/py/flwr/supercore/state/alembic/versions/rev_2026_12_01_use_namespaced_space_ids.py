@@ -25,6 +25,7 @@ import sqlalchemy as sa
 from alembic import op
 
 from flwr.common.constant import NOOP_ACCOUNT_NAME, NOOP_FLWR_AID
+from flwr.supercore.utils import resolve_account_ids
 
 # pylint: disable=no-member
 
@@ -49,11 +50,7 @@ def _owner_handles(owner_ids: set[str]) -> dict[str, str]:
     """Resolve retained handles without depending on a running federation manager."""
     handles = {NOOP_FLWR_AID: NOOP_ACCOUNT_NAME}
     if remaining := owner_ids - handles.keys():
-        from flwr.ee.postgres.database import get_platform_api_db
-        from flwr.sgxt.account import AccountResolver
-
-        resolver = AccountResolver.from_database_url_factory(get_platform_api_db)
-        handles.update(resolver.resolve_ids(remaining))
+        handles.update(resolve_account_ids(remaining))
         if missing := remaining - handles.keys():
             raise RuntimeError(f"Missing Space owner handles for {sorted(missing)}")
     return handles
