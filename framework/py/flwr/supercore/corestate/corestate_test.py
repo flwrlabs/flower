@@ -23,7 +23,7 @@ from datetime import UTC, datetime, timedelta
 from operator import attrgetter
 from threading import Event as ThreadEvent
 from typing import Any, cast
-from unittest.mock import call, patch
+from unittest.mock import DEFAULT, call, patch
 from uuid import UUID
 
 from google.protobuf.json_format import MessageToDict
@@ -1675,13 +1675,35 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             )
         )
         self.assertEqual(other_poll.next_run_at, first_due)
+        before = state.get_bootstrap("alice")
+        with (
+            patch.object(
+                state,
+                "store_event",
+                wraps=state.store_event,
+                side_effect=[DEFAULT, DEFAULT, RuntimeError("completion event failed")],
+            ),
+            self.assertRaisesRegex(RuntimeError, "completion event failed"),
+        ):
+            state.claim_agent_automation(
+                automation.automation_id,
+                previous_next_run_at=second_due,
+                next_run_at=None,
+            )
+        self.assertEqual(state.get_bootstrap("alice"), before)
+        self.assertEqual(
+            state.get_space_items(
+                UUID(agent.default_space_id), SpaceParticipant(agent_id=agent.id)
+            ),
+            [first],
+        )
         second = state.claim_agent_automation(
             automation.automation_id,
             previous_next_run_at=second_due,
             next_run_at=None,
         )
         assert second is not None
-        self.assertGreater(second.id, first.id)
+        self.assertEqual(second.id, first.id + 1)
         self.assertEqual(
             state.get_space_items(
                 UUID(agent.default_space_id), SpaceParticipant(agent_id=agent.id)
@@ -1717,6 +1739,30 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
                 if entry.event.type == EventType.ITEM_CREATED
             ],
             [str(first.id), str(second.id)],
+        )
+
+    def test_bootstrap_automation_creation_order(self) -> None:
+        """Keep creation order across status changes and equal timestamps."""
+        state = self.state_factory()
+        agent = state.create_agent(
+            "alice", AgentConfig(name="Agent", app_spec="@test/app")
+        )
+        assert agent is not None
+        with self._patch_message_time(now()):
+            automations = [
+                state.store_automation(
+                    flwr_aid="alice",
+                    agent_id=int(agent.id),
+                    start_run_request=StartRunRequest(user_prompt="Do work"),
+                    next_run_at=now().isoformat(),
+                    title="Daily summary",
+                )
+                for _ in range(2)
+            ]
+        state.stop_automation(automations[-1].automation_id)
+        self.assertEqual(
+            [a.automation_id for a in state.get_bootstrap("alice").automations],
+            [a.automation_id for a in automations],
         )
 
     def test_agent_automation_requires_prompt(self) -> None:

@@ -862,7 +862,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             snapshot = session.get(AgentConfigModel, (agent_id, model.config_version))
             assert snapshot is not None
             agent = _agent_from_model(model, snapshot)
-            stopped_automations = session.scalars(
+            session.execute(
                 update(AutomationModel)
                 .where(
                     AutomationModel.agent_id == agent_id,
@@ -873,14 +873,15 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                     stopped_at=deleted_at,
                     updated_at=deleted_at,
                 )
-                .returning(AutomationModel)
-            ).all()
-            self.store_event(EventType.AGENT_DELETED, agent, [flwr_aid])
-            # Deleting an Agent also updates the schedules already held by clients.
-            for automation in stopped_automations:
+            )
+            # Removal events include terminal schedules, matching bootstrap visibility.
+            for automation in self.list_automations(
+                agent_ids=[agent_id], order_by="created_at"
+            ):
                 self._store_automation_lifecycle_event(
-                    EventType.AUTOMATION_UPDATED, _automation_from_model(automation)
+                    EventType.AUTOMATION_DELETED, automation
                 )
+            self.store_event(EventType.AGENT_DELETED, agent, [flwr_aid])
             for run in self.get_run(
                 agent_ids=[agent_id],
                 statuses=[Status.PENDING, Status.STARTING, Status.RUNNING],
@@ -957,9 +958,9 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         return BootstrapResponse(
             agents=agents,
             spaces=spaces,
-            # Match Agent visibility and include terminal schedules for the UI.
+            # Creation order keeps status changes from moving schedules in the UI.
             automations=self.list_automations(
-                agent_ids=[int(agent.id) for agent in agents], order_by="updated_at"
+                agent_ids=[int(agent.id) for agent in agents], order_by="created_at"
             ),
             active_runs=[
                 run_to_proto(run)
@@ -2161,7 +2162,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         federations: Sequence[str] | None = None,
         statuses: Sequence[str] | None = None,
         due_before: datetime | None = None,
-        order_by: Literal["next_run_at", "updated_at"],
+        order_by: Literal["next_run_at", "updated_at", "created_at"],
         limit: int | None = None,
     ) -> Sequence[Automation]:
         """Return automations matching the given filters."""
@@ -2194,7 +2195,12 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 ),
             )
 
-        if order_by == "next_run_at":
+        if order_by == "created_at":
+            # IDs make equal creation timestamps deterministic across backends.
+            query = query.order_by(
+                AutomationModel.created_at.asc(), AutomationModel.automation_id.asc()
+            )
+        elif order_by == "next_run_at":
             query = query.order_by(
                 AutomationModel.next_run_at.asc(), AutomationModel.automation_id.asc()
             )

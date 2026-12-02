@@ -245,6 +245,7 @@ class EventType(StrEnum):
     AGENT_DELETED = "agent.deleted"
     AUTOMATION_CREATED = "automation.created"
     AUTOMATION_UPDATED = "automation.updated"
+    AUTOMATION_DELETED = "automation.deleted"
     SPACE_CREATED = "space.created"
     ITEM_CREATED = "item.created"
     RUN_CREATED = "run.created"

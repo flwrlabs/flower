@@ -75,6 +75,20 @@ def test_declarative_metadata_covers_all_mappable_core_tables() -> None:
     assert core_table_names == model_table_names
 
 
+def test_agent_automation_lookup_uses_index() -> None:
+    """Use the Agent index instead of scanning other accounts' schedule history."""
+    engine = create_engine("sqlite:///:memory:")
+    FlwrBase.metadata.tables["automation"].create(engine)
+    with engine.connect() as connection:
+        plan = connection.exec_driver_sql(
+            "EXPLAIN QUERY PLAN SELECT * FROM automation WHERE agent_id IN (1, 2) "
+            "ORDER BY created_at, automation_id"
+        ).all()
+    assert any(
+        "USING INDEX idx_automation_agent_id_created_at" in row[3] for row in plan
+    )
+
+
 def test_task_mapper_uses_task_id_as_identity_key() -> None:
     """Ensure the mapper-only primary key uses the existing unique task_id column."""
     assert [column.name for column in Task.__mapper__.primary_key] == ["task_id"]

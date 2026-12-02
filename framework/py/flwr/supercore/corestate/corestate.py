@@ -393,8 +393,9 @@ class CoreState(ABC):  # pylint: disable=R0904
 
         Stop active automations and unfinished runs, prevent new runs, and remove
         owned connectors and their credentials. Preserve historical agent data.
-        Deletion is idempotent and emits agent.deleted on the first successful
-        deletion.
+        Deletion is idempotent. On the first successful deletion, emit
+        automation.deleted for every owned schedule before agent.deleted so replay
+        removes the same schedules excluded from bootstrap.
 
         Parameters
         ----------
@@ -438,6 +439,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         """Read the feed cursor before fetching visible state and Agent automations.
 
         Automations include all statuses for the account's active Agents.
+        They are ordered by creation time, oldest first, then automation ID.
         Concurrent changes may appear in both this response and subsequent replay.
         """
 
@@ -1203,7 +1205,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         federations: Sequence[str] | None = None,
         statuses: Sequence[str] | None = None,
         due_before: datetime | None = None,
-        order_by: Literal["next_run_at", "updated_at"],
+        order_by: Literal["next_run_at", "updated_at", "created_at"],
         limit: int | None = None,
     ) -> Sequence[Automation]:
         """Return automations matching the given filters.
@@ -1221,9 +1223,9 @@ class CoreState(ABC):  # pylint: disable=R0904
         due_before : datetime | None (default: None)
             If set, return only automations with `next_run_at` at or before this
             timestamp.
-        order_by : Literal["next_run_at", "updated_at"]
-            Field used to order the result. `next_run_at` orders ascending;
-            `updated_at` orders descending.
+        order_by : Literal["next_run_at", "updated_at", "created_at"]
+            Field used to order the result. `next_run_at` and `created_at` order
+            ascending; `updated_at` orders descending.
         limit : int | None (default: None)
             Maximum number of automation records to return.
 

@@ -18,11 +18,13 @@
 import hashlib
 import secrets
 from bisect import bisect_right
-from collections.abc import Callable, Collection, Sequence
-from copy import deepcopy
+from collections.abc import Callable, Collection, Iterator, Sequence
+from contextlib import contextmanager
+from copy import copy, deepcopy
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from logging import ERROR
+from operator import attrgetter
 from threading import Lock, RLock
 from typing import Literal, cast
 from uuid import UUID, uuid4
@@ -712,12 +714,26 @@ class InMemoryCoreState(
             agent = Agent()
             agent.CopyFrom(current)
             agent.updated_at = deleted_at.isoformat()
-            self.store_event(EventType.AGENT_DELETED, agent, [flwr_aid])
+            # Keep schedule changes and their events reversible until archive commits.
+            automations = [
+                automation_id
+                for automation_id, record in self.automation_store.items()
+                if record.automation.agent_id == str(agent_id)
+            ]
+            with self._automation_transaction(automations):
+                # Remove active and terminal schedules from the client's visible state.
+                for automation_id in automations:
+                    automation = self.automation_store[automation_id].automation
+                    if automation.status == AutomationStatus.ACTIVE:
+                        automation.status = AutomationStatus.STOPPED
+                        automation.updated_at = deleted_at.isoformat()
+                        automation.stopped_at = deleted_at.isoformat()
+                    self._store_automation_lifecycle_event(
+                        EventType.AUTOMATION_DELETED, automation
+                    )
+                self.store_event(EventType.AGENT_DELETED, agent, [flwr_aid])
             self.deleted_agent_store[agent_id] = deleted_at
             self.agent_store[flwr_aid][agent_id] = agent
-            for automation_id, record in self.automation_store.items():
-                if record.automation.agent_id == str(agent_id):
-                    self.stop_automation(automation_id)
             for run in self.get_run(
                 agent_ids=[agent_id],
                 statuses=[Status.PENDING, Status.STARTING, Status.RUNNING],
@@ -772,9 +788,9 @@ class InMemoryCoreState(
         return BootstrapResponse(
             agents=agents,
             spaces=spaces,
-            # Match Agent visibility and include terminal schedules for the UI.
+            # Creation order keeps status changes from moving schedules in the UI.
             automations=self.list_automations(
-                agent_ids=[int(agent.id) for agent in agents], order_by="updated_at"
+                agent_ids=[int(agent.id) for agent in agents], order_by="created_at"
             ),
             active_runs=[
                 run_to_proto(run)
@@ -786,6 +802,33 @@ class InMemoryCoreState(
             ],
             cursor=head,
         )
+
+    @contextmanager
+    def _automation_transaction(
+        self, automation_ids: Collection[int]
+    ) -> Iterator[None]:
+        """Roll back schedules and their journal writes together under shared locks."""
+        with self.lock_automation_store, self.lock_space_store:
+            automations = {
+                automation_id: copy(self.automation_store[automation_id].automation)
+                for automation_id in automation_ids
+            }
+            event_count = len(self.event_store)
+            try:
+                yield
+            except Exception:
+                # Restore metadata before readers can observe any failed transition.
+                for automation_id, automation in automations.items():
+                    self.automation_store[automation_id].automation.CopyFrom(automation)
+                # Dict insertion order identifies this batch without copying history.
+                removed = set()
+                while len(self.event_store) > event_count:
+                    event_id, _ = self.event_store.popitem()
+                    removed.add(event_id)
+                for feed in self.user_event_store.values():
+                    while feed and feed[-1] in removed:
+                        feed.pop()
+                raise
 
     def store_event(
         self,
@@ -1650,20 +1693,25 @@ class InMemoryCoreState(
                 created_at=now().isoformat(),
                 content=content,
             )
-            if not self.advance_automation(
-                automation_id,
-                previous_next_run_at=previous_next_run_at,
-                next_run_at=next_run_at,
-            ):
-                return None
-            self.store_event(EventType.ITEM_CREATED, item, space_id=space_id)
+            # Roll back the claim if any occurrence event fails, including completion.
+            with self._automation_transaction([automation_id]):
+                if not self.advance_automation(
+                    automation_id,
+                    previous_next_run_at=previous_next_run_at,
+                    next_run_at=next_run_at,
+                ):
+                    return None
+                self.store_event(EventType.ITEM_CREATED, item, space_id=space_id)
+                if (
+                    record.automation.HasField("remaining_runs")
+                    and record.automation.remaining_runs == 0
+                ):
+                    self.finish_automation(
+                        automation_id, status=AutomationStatus.COMPLETED
+                    )
+            # Publish the item and its ID only after all schedule events succeed.
             self.space_item_store[space_id].append(item)
             self.space_item_id_counter = item.id
-            if (
-                record.automation.HasField("remaining_runs")
-                and record.automation.remaining_runs == 0
-            ):
-                self.finish_automation(automation_id, status=AutomationStatus.COMPLETED)
             return item
 
     def list_automations(  # pylint: disable=too-many-arguments,too-many-boolean-expressions
@@ -1674,7 +1722,7 @@ class InMemoryCoreState(
         federations: Sequence[str] | None = None,
         statuses: Sequence[str] | None = None,
         due_before: datetime | None = None,
-        order_by: Literal["next_run_at", "updated_at"],
+        order_by: Literal["next_run_at", "updated_at", "created_at"],
         limit: int | None = None,
     ) -> Sequence[Automation]:
         """Return automations matching the given filters."""
@@ -1735,17 +1783,15 @@ class InMemoryCoreState(
 
                 automations.append(automation)
 
-            if order_by == "updated_at":
-                automations.sort(
-                    key=lambda automation: automation.updated_at,
-                    reverse=True,
-                )
-            else:
-                automations.sort(key=lambda automation: automation.next_run_at)
+            # Match SQL's ID tie-breaker; only updates sort newest first.
+            automations.sort(
+                key=attrgetter(order_by, "automation_id"),
+                reverse=order_by == "updated_at",
+            )
             if limit is not None:
                 automations = automations[:limit]
             # Keep later claims from changing the due times seen by this caller.
-            return [deepcopy(automation) for automation in automations]
+            return [copy(automation) for automation in automations]
 
     def stop_automation(self, automation_id: int) -> bool:
         """Stop an active automation."""
@@ -1756,7 +1802,7 @@ class InMemoryCoreState(
 
             stopped_at = now().isoformat()
             # Stage metadata until its event is saved under the same locks.
-            automation = deepcopy(record.automation)
+            automation = copy(record.automation)
             automation.status = AutomationStatus.STOPPED
             automation.updated_at = stopped_at
             automation.stopped_at = stopped_at
@@ -1794,7 +1840,7 @@ class InMemoryCoreState(
                 return False
 
             # Publish the claimed occurrence's next time and remaining count together.
-            automation = deepcopy(record.automation)
+            automation = copy(record.automation)
             automation.updated_at = now().isoformat()
 
             if automation.HasField("remaining_runs"):
@@ -1826,7 +1872,7 @@ class InMemoryCoreState(
                 return False
 
             # Keep terminal metadata and its feed update visible together.
-            automation = deepcopy(record.automation)
+            automation = copy(record.automation)
             automation.status = status
             automation.updated_at = now().isoformat()
             self._store_automation_lifecycle_event(

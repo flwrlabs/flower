@@ -640,7 +640,9 @@ class BootstrapResponse(google.protobuf.message.Message):
     @property
     def active_runs(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[flwr.proto.run_pb2.Run]: ...
     @property
-    def automations(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Automation]: ...
+    def automations(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Automation]:
+        """All statuses for owned active Agents, oldest creation time first, then ID."""
+
     def __init__(
         self,
         *,
@@ -656,6 +658,11 @@ global___BootstrapResponse = BootstrapResponse
 
 @typing.final
 class Event(google.protobuf.message.Message):
+    """automation.deleted removes a schedule from client state by automation_id while
+    preserving its stored history. Agent deletion emits it for every schedule,
+    including terminal schedules, before agent.deleted.
+    """
+
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     EVENT_ID_FIELD_NUMBER: builtins.int
