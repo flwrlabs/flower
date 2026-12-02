@@ -44,6 +44,12 @@ def space_state(request: pytest.FixtureRequest) -> CoreState:
     return state
 
 
+def test_create_space_requires_namespaced_id(state: CoreState) -> None:
+    """Reject a caller-supplied ID without a namespace before inserting a Space."""
+    with pytest.raises(ValueError, match="@owner/slug"):
+        state.create_space(space_id="missing-owner", participants=[])
+
+
 def test_create_and_list_spaces(state: CoreState) -> None:
     """Store explicit participants, deduplicate them, and filter listings."""
     agent = state.create_agent(

@@ -251,7 +251,7 @@ def test_space_unavailable_to_nonparticipants(
     private = state.create_space(
         space_id="@alice/private", participants=[SpaceParticipant(flwr_aid="alice")]
     )
-    for space_id in [private.id, "@alice/missing"]:
+    for space_id in [private.id, "@alice/missing", "missing-owner"]:
         request = {
             "get-space-items": GetSpaceItemsRequest(space_id=space_id),
             "send-space-item": SendSpaceItemRequest(
@@ -269,8 +269,6 @@ def test_space_unavailable_to_nonparticipants(
     "endpoint,fields",
     [
         ("send-space-item", {"content": " \n"}),
-        ("send-space-item", {"content": "Hello", "space_id": "missing-owner"}),
-        ("get-space-items", {"space_id": "@alice/"}),
         ("get-space-items", {"limit": 0}),
         ("get-space-items", {"limit": 101}),
     ],
@@ -280,7 +278,7 @@ def test_invalid_space_request(
     endpoint: str,
     fields: dict[str, str | int | bool],
 ) -> None:
-    """Reject malformed IDs, empty text, and unsupported page sizes."""
+    """Reject empty text and unsupported page sizes."""
     client, _ = space_client
     request_type = {
         "send-space-item": SendSpaceItemRequest,

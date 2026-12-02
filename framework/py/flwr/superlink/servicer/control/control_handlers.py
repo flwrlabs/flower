@@ -1540,13 +1540,6 @@ class InvalidSpaceRequestError(FlowerError):
         )
 
 
-def _require_space_id(space_id: str) -> str:
-    """Require the same @owner/slug structure for Space reads and writes."""
-    if not re.fullmatch(r"@[^/\s@]+/[^/\s@]+", space_id):
-        raise InvalidSpaceRequestError("Expected a Space ID in @owner/slug format.")
-    return space_id
-
-
 def list_spaces(
     request: ListSpacesRequest, account: AuthenticatedUser, state: LinkState
 ) -> ListSpacesResponse:
@@ -1564,7 +1557,7 @@ def get_space_items(
         raise InvalidSpaceRequestError(f"limit must be at most {MAX_SPACE_PAGE_SIZE}.")
     try:
         items = state.get_space_items(
-            _require_space_id(request.space_id),
+            request.space_id,
             SpaceParticipant(flwr_aid=account.user_id),
             limit=limit,
             before_id=request.before_id if request.HasField("before_id") else None,
@@ -1586,7 +1579,7 @@ def send_space_item(
     """Persist a message item authored by the authenticated account."""
     try:
         item = state.store_space_item(
-            _require_space_id(request.space_id),
+            request.space_id,
             SpaceItemType.MESSAGE,
             request.content,
             SpaceParticipant(flwr_aid=account.user_id),
