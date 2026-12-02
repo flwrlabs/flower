@@ -92,9 +92,9 @@ def fixture_agent(state: LinkState) -> tuple[int, str, str]:
     assert agent is not None
     space = state.create_space(participants=[SpaceParticipant(agent_id=agent.id)])
     token = _create_running_task(
-        state, TaskType.AGENT_APP, space_id=UUID(space.id), agent_id=agent.id
+        state, TaskType.AGENT_APP, space_id=UUID(space.id), agent_id=int(agent.id)
     )
-    return agent.id, space.id, token
+    return int(agent.id), space.id, token
 
 
 def _post(
@@ -292,7 +292,7 @@ def test_space_item_endpoints_use_authenticated_run(
         items.append(SendSpaceItemResponse.FromString(response.content).item)
     assert all(
         item.space_id == space_id
-        and item.author == SpaceParticipant(agent_id=agent_id)
+        and item.author == SpaceParticipant(agent_id=str(agent_id))
         and item.type == "message"
         for item in items
     )
@@ -364,7 +364,7 @@ def test_agent_connector_rejects_foreign_connection(
     _, _, token = agent
     other = state.create_agent("bob", AgentConfig(name="Other", app_spec="@test/app"))
     assert other is not None
-    foreign = state.create_connector(None, "slack", "{}", "{}", "bob", other.id)
+    foreign = state.create_connector(None, "slack", "{}", "{}", "bob", int(other.id))
     assert foreign is not None
     listed = _post(client, "list-agent-connectors", ListAgentConnectorsRequest(), token)
     assert listed.status_code == 200

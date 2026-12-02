@@ -84,7 +84,8 @@ class Agent(google.protobuf.message.Message):
     UPDATED_AT_FIELD_NUMBER: builtins.int
     DEFAULT_SPACE_ID_FIELD_NUMBER: builtins.int
     CONFIG_VERSION_FIELD_NUMBER: builtins.int
-    id: builtins.int
+    id: builtins.str
+    """Opaque Agent ID. The server currently emits a decimal string."""
     created_at: builtins.str
     updated_at: builtins.str
     default_space_id: builtins.str
@@ -94,7 +95,7 @@ class Agent(google.protobuf.message.Message):
     def __init__(
         self,
         *,
-        id: builtins.int = ...,
+        id: builtins.str = ...,
         config: global___AgentConfig | None = ...,
         created_at: builtins.str = ...,
         updated_at: builtins.str = ...,
@@ -173,14 +174,14 @@ class UpdateAgentRequest(google.protobuf.message.Message):
     AGENT_ID_FIELD_NUMBER: builtins.int
     EXPECTED_CONFIG_VERSION_FIELD_NUMBER: builtins.int
     CONFIG_FIELD_NUMBER: builtins.int
-    agent_id: builtins.int
+    agent_id: builtins.str
     expected_config_version: builtins.int
     @property
     def config(self) -> global___AgentConfig: ...
     def __init__(
         self,
         *,
-        agent_id: builtins.int = ...,
+        agent_id: builtins.str = ...,
         expected_config_version: builtins.int = ...,
         config: global___AgentConfig | None = ...,
     ) -> None: ...
@@ -211,11 +212,11 @@ class DeleteAgentRequest(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     AGENT_ID_FIELD_NUMBER: builtins.int
-    agent_id: builtins.int
+    agent_id: builtins.str
     def __init__(
         self,
         *,
-        agent_id: builtins.int = ...,
+        agent_id: builtins.str = ...,
     ) -> None: ...
     def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id"]) -> None: ...
 
@@ -410,7 +411,7 @@ class Automation(google.protobuf.message.Message):
     fixed_interval: builtins.int
     remaining_runs: builtins.int
     stopped_at: builtins.str
-    agent_id: builtins.int
+    agent_id: builtins.str
     title: builtins.str
     def __init__(
         self,
@@ -426,7 +427,7 @@ class Automation(google.protobuf.message.Message):
         fixed_interval: builtins.int | None = ...,
         remaining_runs: builtins.int | None = ...,
         stopped_at: builtins.str | None = ...,
-        agent_id: builtins.int | None = ...,
+        agent_id: builtins.str | None = ...,
         title: builtins.str = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "_fixed_interval", b"_fixed_interval", "_remaining_runs", b"_remaining_runs", "_stopped_at", b"_stopped_at", "agent_id", b"agent_id", "fixed_interval", b"fixed_interval", "remaining_runs", b"remaining_runs", "stopped_at", b"stopped_at"]) -> builtins.bool: ...
@@ -449,7 +450,7 @@ class ListAutomationsRequest(google.protobuf.message.Message):
     FEDERATION_FIELD_NUMBER: builtins.int
     AGENT_ID_FIELD_NUMBER: builtins.int
     federation: builtins.str
-    agent_id: builtins.int
+    agent_id: builtins.str
     """When set, list this owned Agent's automations instead of federation
     automations.
     """
@@ -457,7 +458,7 @@ class ListAutomationsRequest(google.protobuf.message.Message):
         self,
         *,
         federation: builtins.str = ...,
-        agent_id: builtins.int | None = ...,
+        agent_id: builtins.str | None = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "agent_id", b"agent_id"]) -> builtins.bool: ...
     def ClearField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "agent_id", b"agent_id", "federation", b"federation"]) -> None: ...
@@ -975,13 +976,13 @@ class ListConnectorsRequest(google.protobuf.message.Message):
     FEDERATION_FIELD_NUMBER: builtins.int
     AGENT_ID_FIELD_NUMBER: builtins.int
     federation: builtins.str
-    agent_id: builtins.int
-    """Select an agent instead of a federation; 0 leaves the agent unset."""
+    agent_id: builtins.str
+    """Set the Agent owner by ID. Leave empty for federation ownership."""
     def __init__(
         self,
         *,
         federation: builtins.str = ...,
-        agent_id: builtins.int = ...,
+        agent_id: builtins.str = ...,
     ) -> None: ...
     def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "federation", b"federation"]) -> None: ...
 
@@ -1041,15 +1042,15 @@ class DisconnectConnectorRequest(google.protobuf.message.Message):
     connector_ref: builtins.str
     connector_id: builtins.int
     federation: builtins.str
-    agent_id: builtins.int
-    """Select an agent instead of a federation; 0 leaves the agent unset."""
+    agent_id: builtins.str
+    """Set the Agent owner by ID. Leave empty for federation ownership."""
     def __init__(
         self,
         *,
         connector_ref: builtins.str = ...,
         connector_id: builtins.int = ...,
         federation: builtins.str = ...,
-        agent_id: builtins.int = ...,
+        agent_id: builtins.str = ...,
     ) -> None: ...
     def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "connector_id", b"connector_id", "connector_ref", b"connector_ref", "federation", b"federation"]) -> None: ...
 
@@ -1076,15 +1077,15 @@ class BeginConnectorOAuthRequest(google.protobuf.message.Message):
     connector_ref: builtins.str
     redirect_uri: builtins.str
     federation: builtins.str
-    agent_id: builtins.int
-    """Select an agent instead of a federation; 0 leaves the agent unset."""
+    agent_id: builtins.str
+    """Set the Agent owner by ID. Leave empty for federation ownership."""
     def __init__(
         self,
         *,
         connector_ref: builtins.str = ...,
         redirect_uri: builtins.str = ...,
         federation: builtins.str = ...,
-        agent_id: builtins.int = ...,
+        agent_id: builtins.str = ...,
     ) -> None: ...
     def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "connector_ref", b"connector_ref", "federation", b"federation", "redirect_uri", b"redirect_uri"]) -> None: ...
 

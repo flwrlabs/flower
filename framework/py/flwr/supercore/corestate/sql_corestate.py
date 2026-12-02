@@ -774,7 +774,9 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                     {
                         "space_id": space_model.id,
                         "flwr_aid": participant.flwr_aid or None,
-                        "agent_id": participant.agent_id or None,
+                        "agent_id": (
+                            int(participant.agent_id) if participant.agent_id else None
+                        ),
                     }
                     for participant in participants
                 ],
@@ -1554,7 +1556,9 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 members.append(participant)
         try:
             with self.session() as session:
-                agent_ids = {member.agent_id for member in members if member.agent_id}
+                agent_ids = {
+                    int(member.agent_id) for member in members if member.agent_id
+                }
                 if agent_ids:
                     active_ids = set(
                         session.scalars(
@@ -1578,7 +1582,9 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                             {
                                 "space_id": model.id,
                                 "flwr_aid": member.flwr_aid or None,
-                                "agent_id": member.agent_id or None,
+                                "agent_id": (
+                                    int(member.agent_id) if member.agent_id else None
+                                ),
                             }
                             for member in members
                         ],
@@ -1644,7 +1650,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 if member_flwr_aid is not None:
                     space.participants.add(flwr_aid=member_flwr_aid)
                 else:
-                    space.participants.add(agent_id=member_agent_id)
+                    space.participants.add(agent_id=str(member_agent_id))
             return list(spaces.values())
 
     def store_space_item(
@@ -1658,7 +1664,9 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         _validate_space_item(item_type, content, author)
 
         flwr_aid = (author.flwr_aid or None) if author is not None else None
-        agent_id = (author.agent_id or None) if author is not None else None
+        agent_id = (
+            int(author.agent_id) if author is not None and author.agent_id else None
+        )
         source = select(
             SpaceModel.id,
             literal(item_type.value),
@@ -1672,8 +1680,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             source = source.where(
                 exists().where(
                     SpaceParticipantTable.c.space_id == SpaceModel.id,
-                    SpaceParticipantTable.c[field]
-                    == (author.flwr_aid or author.agent_id),
+                    SpaceParticipantTable.c[field] == (flwr_aid or agent_id),
                 )
             )
         try:
@@ -1719,7 +1726,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         if not (participant.flwr_aid or participant.agent_id):
             return None
         field = "flwr_aid" if participant.HasField("flwr_aid") else "agent_id"
-        identity = participant.flwr_aid or participant.agent_id
+        identity = participant.flwr_aid or int(participant.agent_id)
         item_conditions = [SpaceItemModel.space_id == SpaceParticipantTable.c.space_id]
         if unread_only:
             item_conditions.append(
@@ -2986,7 +2993,7 @@ def _event_from_model(model: EventModel) -> Event:
 def _agent_from_model(model: AgentModel, config: AgentConfigModel) -> Agent:
     """Convert an agent ORM model to its protobuf message."""
     return Agent(
-        id=model.agent_id,
+        id=str(model.agent_id),
         config=AgentConfig(
             name=config.name,
             title=config.title,
@@ -3114,7 +3121,7 @@ def _space_item_from_model(model: SpaceItemModel) -> SpaceItem:
     if model.flwr_aid is not None:
         item.author.flwr_aid = model.flwr_aid
     elif model.agent_id is not None:
-        item.author.agent_id = model.agent_id
+        item.author.agent_id = str(model.agent_id)
     return item
 
 
@@ -3133,7 +3140,7 @@ def _compacted_context_from_model(model: CompactedContextModel) -> CompactedCont
     """Convert a compacted context model to its proto representation."""
     return CompactedContext(
         id=model.id,
-        agent_id=model.agent_id,
+        agent_id=str(model.agent_id),
         through_event_id=model.through_event_id,
         text=model.text,
         token_count=model.token_count,
@@ -3173,7 +3180,7 @@ def _automation_from_model(model: AutomationModel) -> Automation:
         federation=model.federation_id or "",
         series_id=model.series_id or 0,
         flwr_aid=model.flwr_aid,
-        agent_id=model.agent_id,
+        agent_id=str(model.agent_id) if model.agent_id is not None else None,
         created_at=timestamp_to_iso(model.created_at),
         updated_at=timestamp_to_iso(model.updated_at),
         next_run_at=timestamp_to_iso(model.next_run_at),

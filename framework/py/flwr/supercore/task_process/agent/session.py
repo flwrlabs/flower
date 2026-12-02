@@ -141,7 +141,7 @@ class RuntimeAgentEvents(AgentEvents):
         return [
             {
                 "id": context.id,
-                "agent_id": context.agent_id,
+                "agent_id": int(context.agent_id),
                 "through_event_id": context.through_event_id,
                 "text": context.text,
                 "created_at": context.created_at,
