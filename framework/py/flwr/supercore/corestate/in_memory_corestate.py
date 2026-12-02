@@ -772,6 +772,10 @@ class InMemoryCoreState(
         return BootstrapResponse(
             agents=agents,
             spaces=spaces,
+            # Match Agent visibility and include terminal schedules for the UI.
+            automations=self.list_automations(
+                agent_ids=[int(agent.id) for agent in agents], order_by="updated_at"
+            ),
             active_runs=[
                 run_to_proto(run)
                 for run in self.get_run(
@@ -786,7 +790,7 @@ class InMemoryCoreState(
     def store_event(
         self,
         event_type: str,
-        payload: Agent | Space | SpaceItem | ProtoRun | Task,
+        payload: Agent | Automation | Space | SpaceItem | ProtoRun | Task,
         recipients: Sequence[str] | None = None,
         space_id: UUID | None = None,
     ) -> UUID:
@@ -1560,12 +1564,11 @@ class InMemoryCoreState(
             raise ValueError("Provide agent_id or both federation_id and series_id.")
         if agent_id is not None and not start_run_request.user_prompt.strip():
             raise ValueError("Agent automation prompt must be nonempty")
-        with self.lock_automation_store:
+        with self.lock_automation_store, self.lock_space_store:
             if agent_id is not None and self.get_agent(flwr_aid, agent_id) is None:
                 raise ValueError("Agent not found.")
             current = now()
             automation_id = self._next_automation_id
-            self._next_automation_id += 1
             automation = Automation(
                 automation_id=automation_id,
                 title=title,
@@ -1583,9 +1586,14 @@ class InMemoryCoreState(
 
             stored_request = StartRunRequest()
             stored_request.CopyFrom(start_run_request)
+            # Publish before committing the record so event failures leave no schedule.
+            self._store_automation_lifecycle_event(
+                EventType.AUTOMATION_CREATED, automation
+            )
             self.automation_store[automation_id] = AutomationRecord(
                 automation=automation, start_run_request=stored_request
             )
+            self._next_automation_id += 1
             return automation
 
     def claim_automation(
@@ -1741,15 +1749,21 @@ class InMemoryCoreState(
 
     def stop_automation(self, automation_id: int) -> bool:
         """Stop an active automation."""
-        with self.lock_automation_store:
+        with self.lock_automation_store, self.lock_space_store:
             record = self.automation_store.get(automation_id)
             if record is None or record.automation.status != AutomationStatus.ACTIVE:
                 return False
 
             stopped_at = now().isoformat()
-            record.automation.status = AutomationStatus.STOPPED
-            record.automation.updated_at = stopped_at
-            record.automation.stopped_at = stopped_at
+            # Stage metadata until its event is saved under the same locks.
+            automation = deepcopy(record.automation)
+            automation.status = AutomationStatus.STOPPED
+            automation.updated_at = stopped_at
+            automation.stopped_at = stopped_at
+            self._store_automation_lifecycle_event(
+                EventType.AUTOMATION_UPDATED, automation
+            )
+            record.automation.CopyFrom(automation)
             return True
 
     def advance_automation(
@@ -1760,7 +1774,7 @@ class InMemoryCoreState(
         next_run_at: str | None,
     ) -> bool:
         """Advance an active automation occurrence."""
-        with self.lock_automation_store:
+        with self.lock_automation_store, self.lock_space_store:
             record = self.automation_store.get(automation_id)
             if (
                 record is None
@@ -1779,15 +1793,19 @@ class InMemoryCoreState(
             ):
                 return False
 
-            record.automation.updated_at = now().isoformat()
+            # Publish the claimed occurrence's next time and remaining count together.
+            automation = deepcopy(record.automation)
+            automation.updated_at = now().isoformat()
 
-            if record.automation.HasField("remaining_runs"):
-                record.automation.remaining_runs = max(
-                    record.automation.remaining_runs - 1, 0
-                )
+            if automation.HasField("remaining_runs"):
+                automation.remaining_runs = max(automation.remaining_runs - 1, 0)
 
             if next_run_at is not None:
-                record.automation.next_run_at = next_run_at
+                automation.next_run_at = next_run_at
+            self._store_automation_lifecycle_event(
+                EventType.AUTOMATION_UPDATED, automation
+            )
+            record.automation.CopyFrom(automation)
             return True
 
     def finish_automation(
@@ -1797,7 +1815,7 @@ class InMemoryCoreState(
         status: Literal[AutomationStatus.COMPLETED, AutomationStatus.FAILED],
     ) -> bool:
         """Finish an active automation with a terminal status."""
-        with self.lock_automation_store:
+        with self.lock_automation_store, self.lock_space_store:
             record = self.automation_store.get(automation_id)
             if record is None or record.automation.status != AutomationStatus.ACTIVE:
                 return False
@@ -1807,8 +1825,14 @@ class InMemoryCoreState(
             ):
                 return False
 
-            record.automation.status = status
-            record.automation.updated_at = now().isoformat()
+            # Keep terminal metadata and its feed update visible together.
+            automation = deepcopy(record.automation)
+            automation.status = status
+            automation.updated_at = now().isoformat()
+            self._store_automation_lifecycle_event(
+                EventType.AUTOMATION_UPDATED, automation
+            )
+            record.automation.CopyFrom(automation)
             return True
 
     def add_task_log(self, task_id: int, log_message: str) -> None:

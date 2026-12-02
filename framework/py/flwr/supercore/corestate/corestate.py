@@ -138,6 +138,13 @@ class CoreState(ABC):  # pylint: disable=R0904
         if task.space_id:
             self.store_event(event_type, task, space_id=UUID(task.space_id))
 
+    def _store_automation_lifecycle_event(
+        self, event_type: str, automation: Automation
+    ) -> None:
+        """Publish Agent automation metadata to its owner, excluding federations."""
+        if automation.HasField("agent_id"):
+            self.store_event(event_type, automation, [automation.flwr_aid])
+
     @property
     @abstractmethod
     def object_store(self) -> ObjectStore:
@@ -428,8 +435,9 @@ class CoreState(ABC):  # pylint: disable=R0904
 
     @abstractmethod
     def get_bootstrap(self, flwr_aid: str) -> BootstrapResponse:
-        """Read the feed cursor before fetching owned Agents and participating Spaces.
+        """Read the feed cursor before fetching visible state and Agent automations.
 
+        Automations include all statuses for the account's active Agents.
         Concurrent changes may appear in both this response and subsequent replay.
         """
 
@@ -437,7 +445,7 @@ class CoreState(ABC):  # pylint: disable=R0904
     def store_event(
         self,
         event_type: str,
-        payload: Agent | Space | SpaceItem | ProtoRun | Task,
+        payload: Agent | Automation | Space | SpaceItem | ProtoRun | Task,
         recipients: Sequence[str] | None = None,
         space_id: UUID | None = None,
     ) -> UUID:

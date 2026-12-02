@@ -1682,9 +1682,24 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertEqual(stored.status, AutomationStatus.COMPLETED)
         self.assertEqual(stored.remaining_runs, 0)
         events = state.get_user_events("alice", cursor)
-        self.assertEqual([entry.event.type for entry in events], ["item.created"] * 2)
         self.assertEqual(
-            [entry.event.payload["id"] for entry in events],
+            [entry.event.type for entry in events],
+            [
+                EventType.AUTOMATION_UPDATED,
+                EventType.ITEM_CREATED,
+                EventType.AUTOMATION_UPDATED,
+                EventType.ITEM_CREATED,
+                EventType.AUTOMATION_UPDATED,
+            ],
+        )
+        self.assertEqual(events[0].event.payload["next_run_at"], second_due)
+        self.assertEqual(events[-1].event.payload["status"], AutomationStatus.COMPLETED)
+        self.assertEqual(
+            [
+                entry.event.payload["id"]
+                for entry in events
+                if entry.event.type == EventType.ITEM_CREATED
+            ],
             [str(first.id), str(second.id)],
         )
 
@@ -3153,6 +3168,49 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertEqual(entries[0].event.type, "agent.created")
         self.assertEqual(entries[0].event.payload["id"], agent.id)
         self.assertEqual(entries[1].event.payload["id"], snapshot.spaces[0].id)
+
+    def test_user_event_bootstrap_automation_replay(self) -> None:
+        """Replay schedules created after bootstrap has fetched its automation list."""
+        state = self.state_factory()
+        agent = state.create_agent(
+            "alice", AgentConfig(name="Agent", app_spec="@test/app")
+        )
+        assert agent is not None
+        reading, release = ThreadEvent(), ThreadEvent()
+        list_automations = state.list_automations
+
+        def paused_list_automations(**filters: Any) -> list[Automation]:
+            automations = list(list_automations(**filters))
+            reading.set()
+            assert release.wait(5)
+            return automations
+
+        with (
+            patch.object(state, "list_automations", paused_list_automations),
+            ThreadPoolExecutor(max_workers=2) as executor,
+        ):
+            bootstrap = executor.submit(state.get_bootstrap, "alice")
+            try:
+                self.assertTrue(reading.wait(5))
+                automation = executor.submit(
+                    state.store_automation,
+                    flwr_aid="alice",
+                    agent_id=int(agent.id),
+                    start_run_request=StartRunRequest(user_prompt="Do work"),
+                    next_run_at=now().isoformat(),
+                    title="Daily summary",
+                ).result(timeout=5)
+            finally:
+                release.set()
+            snapshot = bootstrap.result(timeout=5)
+
+        self.assertFalse(snapshot.automations)
+        entries = state.get_user_events("alice", snapshot.cursor)
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0].event.type, EventType.AUTOMATION_CREATED)
+        self.assertEqual(
+            entries[0].event.payload["automation_id"], str(automation.automation_id)
+        )
 
     def test_user_event_sql_transactions(self) -> None:
         """Keep SQL events atomic, persistent, and committed in feed order."""

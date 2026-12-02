@@ -862,7 +862,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             snapshot = session.get(AgentConfigModel, (agent_id, model.config_version))
             assert snapshot is not None
             agent = _agent_from_model(model, snapshot)
-            session.execute(
+            stopped_automations = session.scalars(
                 update(AutomationModel)
                 .where(
                     AutomationModel.agent_id == agent_id,
@@ -873,8 +873,14 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                     stopped_at=deleted_at,
                     updated_at=deleted_at,
                 )
-            )
+                .returning(AutomationModel)
+            ).all()
             self.store_event(EventType.AGENT_DELETED, agent, [flwr_aid])
+            # Deleting an Agent also updates the schedules already held by clients.
+            for automation in stopped_automations:
+                self._store_automation_lifecycle_event(
+                    EventType.AUTOMATION_UPDATED, _automation_from_model(automation)
+                )
             for run in self.get_run(
                 agent_ids=[agent_id],
                 statuses=[Status.PENDING, Status.STARTING, Status.RUNNING],
@@ -951,6 +957,10 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         return BootstrapResponse(
             agents=agents,
             spaces=spaces,
+            # Match Agent visibility and include terminal schedules for the UI.
+            automations=self.list_automations(
+                agent_ids=[int(agent.id) for agent in agents], order_by="updated_at"
+            ),
             active_runs=[
                 run_to_proto(run)
                 for run in self.get_run(
@@ -965,7 +975,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
     def store_event(
         self,
         event_type: str,
-        payload: Agent | Space | SpaceItem | ProtoRun | Task,
+        payload: Agent | Automation | Space | SpaceItem | ProtoRun | Task,
         recipients: Sequence[str] | None = None,
         space_id: UUID | None = None,
     ) -> UUID:
@@ -2045,8 +2055,12 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                     )
                     if active_id is None:
                         raise ValueError("Agent not found.")
-                automation = session.scalars(stmt).one()
-                return _automation_from_model(automation)
+                automation = _automation_from_model(session.scalars(stmt).one())
+                # Commit the schedule and its owner feed entry in one transaction.
+                self._store_automation_lifecycle_event(
+                    EventType.AUTOMATION_CREATED, automation
+                )
+                return automation
         except IntegrityError as exc:
             raise ValueError(f"Could not store automation: {exc}") from exc
 
@@ -2211,10 +2225,17 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 updated_at=stopped_at,
                 stopped_at=stopped_at,
             )
-            .returning(AutomationModel.automation_id)
+            .returning(AutomationModel)
         )
         with self.session() as session:
-            return session.scalar(stmt) is not None
+            automation = session.scalar(stmt)
+            if automation is None:
+                return False
+            # Publish the committed metadata only when the status actually changed.
+            self._store_automation_lifecycle_event(
+                EventType.AUTOMATION_UPDATED, _automation_from_model(automation)
+            )
+            return True
 
     def advance_automation(
         self,
@@ -2261,13 +2282,20 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                     else_=0,
                 ),
             )
-            .returning(AutomationModel.automation_id)
+            .returning(AutomationModel)
         )
         if next_run_at is None:
             stmt = stmt.where(AutomationModel.remaining_runs <= 1)
 
         with self.session() as session:
-            return session.scalar(stmt) is not None
+            automation = session.scalar(stmt)
+            if automation is None:
+                return False
+            # Commit occurrence claims with their next time and remaining count event.
+            self._store_automation_lifecycle_event(
+                EventType.AUTOMATION_UPDATED, _automation_from_model(automation)
+            )
+            return True
 
     def finish_automation(
         self,
@@ -2283,13 +2311,20 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 AutomationModel.status == AutomationStatus.ACTIVE,
             )
             .values(status=status, updated_at=now())
-            .returning(AutomationModel.automation_id)
+            .returning(AutomationModel)
         )
         if status == AutomationStatus.COMPLETED:
             stmt = stmt.where(AutomationModel.remaining_runs == 0)
 
         with self.session() as session:
-            return session.scalar(stmt) is not None
+            automation = session.scalar(stmt)
+            if automation is None:
+                return False
+            # Completion and failure must reach clients even without another run.
+            self._store_automation_lifecycle_event(
+                EventType.AUTOMATION_UPDATED, _automation_from_model(automation)
+            )
+            return True
 
     def add_task_log(self, task_id: int, log_message: str) -> None:
         """Add a log entry to the task logs for the specified `task_id`."""
