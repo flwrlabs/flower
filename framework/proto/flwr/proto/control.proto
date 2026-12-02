@@ -142,15 +142,11 @@ message BootstrapRequest {}
 message BootstrapResponse {
   repeated Agent agents = 1;
   repeated Space spaces = 2;
-  // Captured before reading visible state; replay may repeat changes in bootstrap.
   uint64 cursor = 3;
   repeated Run active_runs = 4;
-  // Full metadata for all statuses, scoped to the caller's active Agents.
   repeated Automation automations = 5;
 }
 
-// automation.created and automation.updated carry a full Automation payload and
-// are delivered only to the Agent owner, without a space_id.
 message Event {
   string event_id = 1;
   string type = 2;

@@ -633,7 +633,6 @@ class BootstrapResponse(google.protobuf.message.Message):
     ACTIVE_RUNS_FIELD_NUMBER: builtins.int
     AUTOMATIONS_FIELD_NUMBER: builtins.int
     cursor: builtins.int
-    """Captured before reading visible state; replay may repeat changes in bootstrap."""
     @property
     def agents(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Agent]: ...
     @property
@@ -641,9 +640,7 @@ class BootstrapResponse(google.protobuf.message.Message):
     @property
     def active_runs(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[flwr.proto.run_pb2.Run]: ...
     @property
-    def automations(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Automation]:
-        """Full metadata for all statuses, scoped to the caller's active Agents."""
-
+    def automations(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Automation]: ...
     def __init__(
         self,
         *,
@@ -659,10 +656,6 @@ global___BootstrapResponse = BootstrapResponse
 
 @typing.final
 class Event(google.protobuf.message.Message):
-    """automation.created and automation.updated carry a full Automation payload and
-    are delivered only to the Agent owner, without a space_id.
-    """
-
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     EVENT_ID_FIELD_NUMBER: builtins.int
