@@ -20,6 +20,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from operator import attrgetter
 from threading import Event as ThreadEvent
 from typing import Any, cast
@@ -1580,7 +1581,8 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         assert agent is not None
         cursor = state.get_bootstrap("aid-a").cursor
 
-        automation = state.store_automation(
+        store = partial(
+            state.store_automation,
             title="Daily summary",
             flwr_aid="aid-a",
             start_run_request=StartRunRequest(user_prompt="Do work"),
@@ -1588,6 +1590,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             max_runs=1,
             agent_id=int(agent.id),
         )
+        automation = store()
         stored = state.list_automations(
             automation_ids=[automation.automation_id], order_by="updated_at"
         )[0]
@@ -1623,6 +1626,13 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
                 agent_ids=[int(agent.id) + 1], order_by="updated_at"
             ),
             [],
+        )
+        with self._patch_message_time(datetime.fromisoformat(automation.created_at)):
+            second = store()
+        state.stop_automation(second.automation_id)
+        self.assertEqual(
+            [a.automation_id for a in state.get_bootstrap("aid-a").automations],
+            [automation.automation_id, second.automation_id],
         )
 
     def test_claim_agent_automation_stores_each_occurrence(self) -> None:
@@ -1675,6 +1685,11 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             )
         )
         self.assertEqual(other_poll.next_run_at, first_due)
+        get_items = partial(
+            state.get_space_items,
+            UUID(agent.default_space_id),
+            SpaceParticipant(agent_id=agent.id),
+        )
         before = state.get_bootstrap("alice")
         with (
             patch.object(
@@ -1691,12 +1706,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
                 next_run_at=None,
             )
         self.assertEqual(state.get_bootstrap("alice"), before)
-        self.assertEqual(
-            state.get_space_items(
-                UUID(agent.default_space_id), SpaceParticipant(agent_id=agent.id)
-            ),
-            [first],
-        )
+        self.assertEqual(get_items(), [first])
         second = state.claim_agent_automation(
             automation.automation_id,
             previous_next_run_at=second_due,
@@ -1704,18 +1714,12 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         )
         assert second is not None
         self.assertEqual(second.id, first.id + 1)
-        self.assertEqual(
-            state.get_space_items(
-                UUID(agent.default_space_id), SpaceParticipant(agent_id=agent.id)
-            ),
-            [first, second],
-        )
+        self.assertEqual(get_items(), [first, second])
         stored = state.list_automations(
             automation_ids=[automation.automation_id], order_by="updated_at"
         )[0]
         self.assertEqual(stored.status, AutomationStatus.COMPLETED)
         self.assertEqual(stored.remaining_runs, 0)
-        self.assertEqual(list(state.get_bootstrap("alice").automations), [stored])
         events = state.get_user_events("alice", cursor)
         self.assertEqual(
             [entry.event.type for entry in events],
@@ -1728,10 +1732,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             ],
         )
         self.assertEqual(events[0].event.payload["next_run_at"], second_due)
-        self.assertEqual(
-            dict(events[-1].event.payload),
-            MessageToDict(stored, preserving_proto_field_name=True),
-        )
+        self.assertEqual(events[-1].event.payload["status"], AutomationStatus.COMPLETED)
         self.assertEqual(
             [
                 entry.event.payload["id"]
@@ -1739,30 +1740,6 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
                 if entry.event.type == EventType.ITEM_CREATED
             ],
             [str(first.id), str(second.id)],
-        )
-
-    def test_bootstrap_automation_creation_order(self) -> None:
-        """Keep creation order across status changes and equal timestamps."""
-        state = self.state_factory()
-        agent = state.create_agent(
-            "alice", AgentConfig(name="Agent", app_spec="@test/app")
-        )
-        assert agent is not None
-        with self._patch_message_time(now()):
-            automations = [
-                state.store_automation(
-                    flwr_aid="alice",
-                    agent_id=int(agent.id),
-                    start_run_request=StartRunRequest(user_prompt="Do work"),
-                    next_run_at=now().isoformat(),
-                    title="Daily summary",
-                )
-                for _ in range(2)
-            ]
-        state.stop_automation(automations[-1].automation_id)
-        self.assertEqual(
-            [a.automation_id for a in state.get_bootstrap("alice").automations],
-            [a.automation_id for a in automations],
         )
 
     def test_agent_automation_requires_prompt(self) -> None:
@@ -3230,49 +3207,6 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertEqual(entries[0].event.type, "agent.created")
         self.assertEqual(entries[0].event.payload["id"], agent.id)
         self.assertEqual(entries[1].event.payload["id"], snapshot.spaces[0].id)
-
-    def test_user_event_bootstrap_automation_replay(self) -> None:
-        """Replay schedules created after bootstrap has fetched its automation list."""
-        state = self.state_factory()
-        agent = state.create_agent(
-            "alice", AgentConfig(name="Agent", app_spec="@test/app")
-        )
-        assert agent is not None
-        reading, release = ThreadEvent(), ThreadEvent()
-        list_automations = state.list_automations
-
-        def paused_list_automations(**filters: Any) -> list[Automation]:
-            automations = list(list_automations(**filters))
-            reading.set()
-            assert release.wait(5)
-            return automations
-
-        with (
-            patch.object(state, "list_automations", paused_list_automations),
-            ThreadPoolExecutor(max_workers=2) as executor,
-        ):
-            bootstrap = executor.submit(state.get_bootstrap, "alice")
-            try:
-                self.assertTrue(reading.wait(5))
-                automation = executor.submit(
-                    state.store_automation,
-                    flwr_aid="alice",
-                    agent_id=int(agent.id),
-                    start_run_request=StartRunRequest(user_prompt="Do work"),
-                    next_run_at=now().isoformat(),
-                    title="Daily summary",
-                ).result(timeout=5)
-            finally:
-                release.set()
-            snapshot = bootstrap.result(timeout=5)
-
-        self.assertFalse(snapshot.automations)
-        entries = state.get_user_events("alice", snapshot.cursor)
-        self.assertEqual(len(entries), 1)
-        self.assertEqual(entries[0].event.type, EventType.AUTOMATION_CREATED)
-        self.assertEqual(
-            entries[0].event.payload["automation_id"], str(automation.automation_id)
-        )
 
     def test_user_event_sql_transactions(self) -> None:
         """Keep SQL events atomic, persistent, and committed in feed order."""

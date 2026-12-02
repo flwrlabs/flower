@@ -144,13 +144,9 @@ message BootstrapResponse {
   repeated Space spaces = 2;
   uint64 cursor = 3;
   repeated Run active_runs = 4;
-  // All statuses for owned active Agents, oldest creation time first, then ID.
   repeated Automation automations = 5;
 }
 
-// automation.deleted removes a schedule from client state by automation_id while
-// preserving its stored history. Agent deletion emits it for every schedule,
-// including terminal schedules, before agent.deleted.
 message Event {
   string event_id = 1;
   string type = 2;
