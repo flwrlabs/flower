@@ -16,7 +16,6 @@
 
 # pylint: disable=too-many-lines
 
-import re
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Collection, Sequence
 from datetime import datetime
@@ -57,12 +56,6 @@ from flwr.supercore.typing import ConnectorOAuthSessionRecord, ConnectorRecord
 
 from ..constant import AutomationStatus, SpaceItemType
 from ..object_store import ObjectStore
-
-
-def _validate_space_id(space_id: str) -> None:
-    """Check caller-supplied Space IDs before storing them."""
-    if not re.fullmatch(r"@[^/\s@]+/[^/\s@]+", space_id):
-        raise ValueError("Expected a Space ID in @owner/slug format.")
 
 
 def _validate_space_item(

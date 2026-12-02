@@ -156,7 +156,7 @@ from flwr.supercore.state.schema.types import UTCDateTime
 from flwr.supercore.typing import ConnectorOAuthSessionRecord, ConnectorRecord
 
 from ..object_store import ObjectStore
-from .corestate import CoreState, _validate_space_id, _validate_space_item
+from .corestate import CoreState, _validate_space_item
 from .utils import (
     context_from_bytes,
     context_to_bytes,
@@ -164,6 +164,7 @@ from .utils import (
     timestamp_to_iso,
     validate_event_cursor,
     validate_message_metadata,
+    validate_space_id,
     validate_task_event_data,
     validate_task_message,
 )
@@ -1537,7 +1538,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         participants: Sequence[SpaceParticipant],
     ) -> Space:
         """Create a space and its initial membership atomically."""
-        _validate_space_id(space_id)
+        validate_space_id(space_id)
         members: list[SpaceParticipant] = []
         for participant in participants:
             if not (participant.flwr_aid or participant.agent_id):
