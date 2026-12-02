@@ -100,6 +100,8 @@ def login(
         except LoginError as e:
             raise click.ClickException(f"Login failed: {e.message}") from None
 
+        # Browser signup can require more than a handle, so it takes precedence.
+        # Save credentials first so the user can finish even if the CLI stops waiting.
         if details.web_signup_url:
             authn_plugin.store_tokens(credentials)
             wait_for_web_signup(

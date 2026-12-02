@@ -35,6 +35,7 @@ from flwr.cli.utils import (
 )
 from flwr.supercore.auth.typing import AccountAuthCredentials
 from flwr.supercore.control import ControlHttpClient
+from flwr.supercore.typing import JSONObject
 
 _INVALID_RESPONSE = (
     "SuperLink returned an invalid signup response. Run flwr login again."
@@ -258,7 +259,7 @@ def _send_with_refresh(
     return client.send(request), credentials
 
 
-def _read_signup_response(response: httpx.Response) -> dict[str, object]:
+def _read_signup_response(response: httpx.Response) -> JSONObject:
     if response.status_code in (httpx.codes.UNAUTHORIZED, httpx.codes.FORBIDDEN):
         raise click.ClickException(
             "SuperLink denied signup. Sign in again or contact your administrator "
