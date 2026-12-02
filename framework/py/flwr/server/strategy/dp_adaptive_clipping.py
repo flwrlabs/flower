@@ -231,7 +231,9 @@ class DifferentialPrivacyServerSideAdaptiveClipping(Strategy):
                 ),
             )
 
-        # Grow clipping norm when clipped fraction exceeds target quantile.
+        # Adapt clipping_norm only after noising so this round's Gaussian noise
+        # uses the pre-update sensitivity bound; KEY_NORM_BIT is 1 when clipped,
+        # so a positive exponent grows the norm toward target_clipped_quantile.
         self.clipping_norm *= math.exp(
             self.clip_norm_lr
             * (noised_norm_bit_set_fraction - self.target_clipped_quantile)
@@ -424,6 +426,8 @@ class DifferentialPrivacyClientSideAdaptiveClipping(Strategy):
                 ),
             )
 
+        # Adapt clipping_norm only after noising so this round's Gaussian noise
+        # uses the pre-update sensitivity bound that clipped these updates.
         self._update_clip_norm(results)
 
         return aggregated_params, metrics
@@ -444,7 +448,9 @@ class DifferentialPrivacyClientSideAdaptiveClipping(Strategy):
         )
 
         noised_norm_bit_set_fraction = noised_norm_bit_set_count / len(results)
-        # Grow clipping norm when clipped fraction exceeds target quantile.
+        # KEY_NORM_BIT is 1 for clipped updates (opposite of Andrew et al.'s
+        # unclipped indicator), so a positive exponent grows the norm toward
+        # target_clipped_quantile.
         self.clipping_norm *= math.exp(
             self.clip_norm_lr
             * (noised_norm_bit_set_fraction - self.target_clipped_quantile)
