@@ -1191,7 +1191,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         previous_next_run_at: str,
         next_run_at: str | None,
     ) -> SpaceItem | None:
-        """Atomically claim an agent automation and store its SpaceItem.
+        """Claim an agent automation and store its SpaceItem.
 
         Return `None` if the occurrence was already claimed or the agent is gone.
         """

@@ -18,8 +18,7 @@
 import hashlib
 import secrets
 from bisect import bisect_right
-from collections.abc import Callable, Collection, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Collection, Sequence
 from copy import copy, deepcopy
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -714,24 +713,19 @@ class InMemoryCoreState(
             agent = Agent()
             agent.CopyFrom(current)
             agent.updated_at = deleted_at.isoformat()
-            # Keep schedule changes and their events reversible until archive commits.
-            automations = [
-                automation_id
-                for automation_id, record in self.automation_store.items()
-                if record.automation.agent_id == str(agent_id)
-            ]
-            with self._automation_transaction(automations):
-                # Remove active and terminal schedules from the client's visible state.
-                for automation_id in automations:
-                    automation = self.automation_store[automation_id].automation
-                    if automation.status == AutomationStatus.ACTIVE:
-                        automation.status = AutomationStatus.STOPPED
-                        automation.updated_at = deleted_at.isoformat()
-                        automation.stopped_at = deleted_at.isoformat()
-                    self._store_automation_lifecycle_event(
-                        EventType.AUTOMATION_DELETED, automation
-                    )
-                self.store_event(EventType.AGENT_DELETED, agent, [flwr_aid])
+            # Remove active and terminal schedules before the Agent's deletion event.
+            for record in self.automation_store.values():
+                automation = record.automation
+                if automation.agent_id != str(agent_id):
+                    continue
+                if automation.status == AutomationStatus.ACTIVE:
+                    automation.status = AutomationStatus.STOPPED
+                    automation.updated_at = deleted_at.isoformat()
+                    automation.stopped_at = deleted_at.isoformat()
+                self._store_automation_lifecycle_event(
+                    EventType.AUTOMATION_DELETED, automation
+                )
+            self.store_event(EventType.AGENT_DELETED, agent, [flwr_aid])
             self.deleted_agent_store[agent_id] = deleted_at
             self.agent_store[flwr_aid][agent_id] = agent
             for run in self.get_run(
@@ -802,33 +796,6 @@ class InMemoryCoreState(
             ],
             cursor=head,
         )
-
-    @contextmanager
-    def _automation_transaction(
-        self, automation_ids: Collection[int]
-    ) -> Iterator[None]:
-        """Roll back schedules and their journal writes together under shared locks."""
-        with self.lock_automation_store, self.lock_space_store:
-            automations = {
-                automation_id: copy(self.automation_store[automation_id].automation)
-                for automation_id in automation_ids
-            }
-            event_count = len(self.event_store)
-            try:
-                yield
-            except Exception:
-                # Restore metadata before readers can observe any failed transition.
-                for automation_id, automation in automations.items():
-                    self.automation_store[automation_id].automation.CopyFrom(automation)
-                # Dict insertion order identifies this batch without copying history.
-                removed = set()
-                while len(self.event_store) > event_count:
-                    event_id, _ = self.event_store.popitem()
-                    removed.add(event_id)
-                for feed in self.user_event_store.values():
-                    while feed and feed[-1] in removed:
-                        feed.pop()
-                raise
 
     def store_event(
         self,
@@ -1693,25 +1660,21 @@ class InMemoryCoreState(
                 created_at=now().isoformat(),
                 content=content,
             )
-            # Roll back the claim if any occurrence event fails, including completion.
-            with self._automation_transaction([automation_id]):
-                if not self.advance_automation(
-                    automation_id,
-                    previous_next_run_at=previous_next_run_at,
-                    next_run_at=next_run_at,
-                ):
-                    return None
-                self.store_event(EventType.ITEM_CREATED, item, space_id=space_id)
-                if (
-                    record.automation.HasField("remaining_runs")
-                    and record.automation.remaining_runs == 0
-                ):
-                    self.finish_automation(
-                        automation_id, status=AutomationStatus.COMPLETED
-                    )
-            # Publish the item and its ID only after all schedule events succeed.
+            # Append the claimed item, then complete finite schedules with no runs left.
+            if not self.advance_automation(
+                automation_id,
+                previous_next_run_at=previous_next_run_at,
+                next_run_at=next_run_at,
+            ):
+                return None
+            self.store_event(EventType.ITEM_CREATED, item, space_id=space_id)
             self.space_item_store[space_id].append(item)
             self.space_item_id_counter = item.id
+            if (
+                record.automation.HasField("remaining_runs")
+                and record.automation.remaining_runs == 0
+            ):
+                self.finish_automation(automation_id, status=AutomationStatus.COMPLETED)
             return item
 
     def list_automations(  # pylint: disable=too-many-arguments,too-many-boolean-expressions

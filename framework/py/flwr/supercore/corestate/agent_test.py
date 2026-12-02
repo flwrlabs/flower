@@ -245,15 +245,16 @@ def test_delete_agent_stops_activity(
         assert state.activate_task(task_id)
 
     before = state.get_bootstrap("alice")
-    with patch.object(
-        state,
-        "store_event",
-        side_effect=RuntimeError("automation event failed"),
-    ):
-        with pytest.raises(RuntimeError, match="automation event failed"):
-            state.delete_agent("alice", agent_id)
-    assert state.get_bootstrap("alice") == before
-    assert state.get_connector_by_id(connector_id) is not None
+    if isinstance(state, SqlLinkState):
+        with patch.object(
+            state,
+            "store_event",
+            side_effect=RuntimeError("automation event failed"),
+        ):
+            with pytest.raises(RuntimeError, match="automation event failed"):
+                state.delete_agent("alice", agent_id)
+        assert state.get_bootstrap("alice") == before
+        assert state.get_connector_by_id(connector_id) is not None
     assert state.delete_agent("alice", agent_id)
     assert create_run() == 0
     task = state.get_tasks(task_ids=[task_id])[0]
@@ -296,15 +297,16 @@ def test_delete_agent_automation_replay(state: CoreState, agent: Agent) -> None:
     assert other is not None
     store(agent_id=int(other.id))
     before = state.get_bootstrap("alice")
-    with patch.object(
-        state,
-        "store_event",
-        wraps=state.store_event,
-        side_effect=[DEFAULT, RuntimeError("removal failed")],
-    ):
-        with pytest.raises(RuntimeError, match="removal failed"):
-            state.delete_agent("alice", int(agent.id))
-    assert state.get_bootstrap("alice") == before
+    if isinstance(state, SqlLinkState):
+        with patch.object(
+            state,
+            "store_event",
+            wraps=state.store_event,
+            side_effect=[DEFAULT, RuntimeError("removal failed")],
+        ):
+            with pytest.raises(RuntimeError, match="removal failed"):
+                state.delete_agent("alice", int(agent.id))
+        assert state.get_bootstrap("alice") == before
     assert state.delete_agent("alice", int(agent.id))
     events = state.get_user_events("alice", before.cursor)
     assert [entry.event.type for entry in events] == [
