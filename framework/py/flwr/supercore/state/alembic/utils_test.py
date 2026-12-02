@@ -283,26 +283,23 @@ class TestAlembicRun(unittest.TestCase):
             self.assertEqual(conn.execute(text("PRAGMA foreign_key_check")).all(), [])
 
     def test_namespaced_space_ids(self) -> None:
-        """Keep archived Agent history and refuse to discard a Space with a run."""
+        """Preserve an archived Agent's Space, item IDs, read cursor and run history."""
         engine = self.create_engine()
         self.addCleanup(engine.dispose)
         self.upgrade_to_revision(engine, "a274981eb53f")
         config = build_alembic_config(engine)
-        agent, old, orphan = uuid4(), uuid4(), uuid4()
+        agent, old = uuid4(), uuid4()
         values = {
             "agent": agent.hex,
             "old": old.hex,
-            "orphan": orphan.hex,
             "event": uuid4().hex,
-            "discarded_event": uuid4().hex,
             "time": "2026-12-01T00:00:00+00:00",
         }
         with engine.connect() as conn:
             config.attributes["connection"] = conn
             conn.execute(text("PRAGMA foreign_keys = ON"))
             for sql in (
-                "INSERT INTO space (id, title, created_at) VALUES "
-                "(:old, '', :time), (:orphan, '', :time)",
+                "INSERT INTO space (id, title, created_at) VALUES (:old, '', :time)",
                 "INSERT INTO agent (agent_id, flwr_aid, app_spec, config_version, "
                 "default_space_id, created_at, updated_at, deleted_at) "
                 "VALUES (:agent, '<id:none>', '@test/app', 1, :old, "
@@ -313,29 +310,20 @@ class TestAlembicRun(unittest.TestCase):
                 "(space_id, flwr_aid, read_through_item_id) "
                 "VALUES (:old, '<id:none>', 17)",
                 "INSERT INTO space_item (id, space_id, type, created_at, content) "
-                "VALUES (17, :old, 'automation', :time, 'keep'), "
-                "(42, :orphan, 'automation', :time, 'discard')",
+                "VALUES (17, :old, 'automation', :time, 'prompt')",
                 "INSERT INTO events (event_id, type, space_id, payload, created_at) "
-                "VALUES (:event, 'space.created', :old, '{}', :time), "
-                "(:discarded_event, 'space.created', :orphan, '{}', :time)",
-                "INSERT INTO user_event_feeds (user_id, last_seq) VALUES ('reader', 2)",
+                "VALUES (:event, 'space.created', :old, '{}', :time)",
+                "INSERT INTO user_event_feeds (user_id, last_seq) VALUES ('reader', 1)",
                 "INSERT INTO user_events (user_id, seq, event_id) VALUES "
-                "('reader', 1, :event), ('reader', 2, :discarded_event)",
-                "INSERT INTO run (run_id, primary_task_id, space_id) "
-                "VALUES (1, 1, :orphan)",
+                "('reader', 1, :event)",
+                "INSERT INTO run (run_id, primary_task_id, space_id, trigger_item_id) "
+                "VALUES (1, 1, :old, 17)",
                 "INSERT INTO task (task_id, type, run_id, space_id, pending_at) "
                 "VALUES (1, 'AgentApp', 1, :old, :time)",
             ):
                 conn.execute(text(sql), values)
             conn.commit()
 
-            with self.assertRaisesRegex(RuntimeError, "referenced by run"):
-                command.upgrade(config, "220b7d39762e")
-            conn.rollback()
-            conn.execute(
-                text("UPDATE run SET space_id = :old, trigger_item_id = 17"), values
-            )
-            conn.commit()
             command.upgrade(config, "220b7d39762e")
             expected = f"@none/{agent}"
             for table, column in (

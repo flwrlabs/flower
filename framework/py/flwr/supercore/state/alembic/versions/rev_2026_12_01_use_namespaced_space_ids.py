@@ -35,13 +35,13 @@ depends_on: str | Sequence[str] | None = None
 
 # Include denormalized task references. Historical event payloads are snapshots.
 _SPACE_COLUMNS = {
-    "space": "id",
     "agent": "default_space_id",
     "events": "space_id",
     "run": "space_id",
     "space_item": "space_id",
     "space_participant": "space_id",
     "task": "space_id",
+    "space": "id",  # Widen the primary key last and restore its UUID type first.
 }
 
 
@@ -60,12 +60,12 @@ def _owner_handles(owner_ids: set[str]) -> dict[str, str]:
 
 
 def upgrade() -> None:
-    """Migrate Agent default Spaces and discard unused experimental Spaces."""
+    """Assign namespaced IDs to Agent default Spaces."""
     _migrate(to_namespaced=True)
 
 
 def downgrade() -> None:
-    """Assign fresh UUIDs to surviving Spaces and restore the previous schema."""
+    """Assign fresh UUIDs to Spaces and restore the previous schema."""
     _migrate(to_namespaced=False)
 
 
@@ -76,9 +76,6 @@ def _migrate(*, to_namespaced: bool) -> None:
         # Enclose SQLite DDL in the same write transaction as the backfill.
         op.execute("UPDATE space SET id = id WHERE 0")
         op.execute("PRAGMA defer_foreign_keys = ON")
-        item_sequence = bind.scalar(
-            sa.text("SELECT seq FROM sqlite_sequence WHERE name = 'space_item'")
-        )
     else:
         # Flush deferred Agent/config checks before subsequent ALTER TABLE calls.
         op.execute("SET CONSTRAINTS ALL IMMEDIATE")
@@ -87,8 +84,56 @@ def _migrate(*, to_namespaced: bool) -> None:
             "LOCK TABLE " + ", ".join(_SPACE_COLUMNS) + " IN ACCESS EXCLUSIVE MODE"
         )
 
+    # Reflect the original FKs so each backend restores the same relationships.
+    metadata = sa.MetaData()
+    metadata.reflect(bind, only=list(_SPACE_COLUMNS))
+    fk_names: dict[str, str] = {}
+    for name, column in _SPACE_COLUMNS.items():
+        table = metadata.tables[name]
+        with op.batch_alter_table(
+            name,
+            copy_from=table,
+            table_kwargs={"sqlite_autoincrement": name == "space_item"},
+        ) as batch:
+            for fk in table.c[column].foreign_keys:
+                # Alembic needs a name to address even an anonymous SQLite FK.
+                constraint = fk.constraint
+                assert constraint is not None
+                fk_names[name] = str(constraint.name or f"fk_{name}_{column}")
+                constraint.name = fk_names[name]
+                batch.drop_constraint(fk_names[name], type_="foreignkey")
+            if to_namespaced:
+                batch.alter_column(
+                    column, type_=sa.String(), postgresql_using=f"{column}::text"
+                )
+
+    _rewrite_ids(to_namespaced=to_namespaced)
+
+    # All IDs now match. Restore the parent type before reattaching its children.
+    for name, column in reversed(_SPACE_COLUMNS.items()):
+        with op.batch_alter_table(
+            name, table_kwargs={"sqlite_autoincrement": name == "space_item"}
+        ) as batch:
+            if not to_namespaced:
+                batch.alter_column(
+                    column, type_=sa.Uuid(), postgresql_using=f"{column}::uuid"
+                )
+            if name in fk_names:
+                batch.create_foreign_key(fk_names[name], "space", [column], ["id"])
+
+    if sqlite:
+        # Rebuilding referenced tables can leave SQLite's deferred counter stale.
+        if violation := bind.execute(sa.text("PRAGMA foreign_key_check")).first():
+            raise RuntimeError(
+                f"Foreign key violation after migrating Spaces: {violation}"
+            )
+        op.execute("PRAGMA defer_foreign_keys = OFF")
+
+
+def _rewrite_ids(*, to_namespaced: bool) -> None:
+    """Use one mapping for the primary key and every stored reference."""
+    bind = op.get_bind()
     if to_namespaced:
-        _discard_nondefault_spaces()
         agents = bind.execute(
             sa.text("SELECT default_space_id, flwr_aid, agent_id FROM agent")
         ).all()
@@ -110,8 +155,7 @@ def _migrate(*, to_namespaced: bool) -> None:
         sa.Column("new", sa.String(), nullable=False, unique=True),
         prefixes=["TEMPORARY"],
     )
-    if ids:
-        bind.execute(mapping.insert(), ids)
+    op.bulk_insert(mapping, ids)
     if to_namespaced and sa.inspect(bind).has_table("federations"):
         collision = bind.scalar(
             sa.text(
@@ -121,73 +165,9 @@ def _migrate(*, to_namespaced: bool) -> None:
         if collision:
             raise RuntimeError(f"Space ID already used by a federation: {collision}")
 
-    # PostgreSQL requires referencing columns and the referenced key to agree.
-    foreign_keys = []
-    if not sqlite:
-        for table in _SPACE_COLUMNS:
-            for fk in sa.inspect(bind).get_foreign_keys(table):
-                if fk["referred_table"] == "space":
-                    # PostgreSQL assigns names even to implicitly declared FKs.
-                    assert fk["name"] is not None
-                    foreign_keys.append((table, fk))
-                    op.drop_constraint(fk["name"], table, type_="foreignkey")
-
     for table, column in _SPACE_COLUMNS.items():
-        # Rewrite strings before restoring UUIDs, or after widening UUIDs to strings.
-        update = (
+        op.execute(
             f"UPDATE {table} SET {column} = (SELECT new FROM _space_id_map "
             f"WHERE old = {table}.{column}) WHERE {column} IS NOT NULL"
         )
-        if not to_namespaced:
-            op.execute(update)
-        with op.batch_alter_table(
-            table, table_kwargs={"sqlite_autoincrement": table == "space_item"}
-        ) as batch:
-            batch.alter_column(
-                column,
-                type_=sa.String() if to_namespaced else sa.Uuid(),
-                postgresql_using=(
-                    f"{column}::text" if to_namespaced else f"{column}::uuid"
-                ),
-            )
-        if to_namespaced:
-            op.execute(update)
     op.drop_table("_space_id_map")
-
-    if sqlite:
-        # Rebuilding space_item must preserve its cursor high-water mark.
-        if item_sequence is not None:
-            bind.execute(
-                sa.text(
-                    "UPDATE sqlite_sequence SET seq = :seq WHERE name = 'space_item'"
-                ),
-                {"seq": item_sequence},
-            )
-        if violation := bind.execute(sa.text("PRAGMA foreign_key_check")).first():
-            raise RuntimeError(
-                f"Foreign key violation after migrating Spaces: {violation}"
-            )
-        op.execute("PRAGMA defer_foreign_keys = OFF")
-    else:
-        for table, fk in foreign_keys:
-            op.create_foreign_key(
-                fk["name"], table, "space", fk["constrained_columns"], ["id"]
-            )
-
-
-def _discard_nondefault_spaces() -> None:
-    """Keep run history intact and remove deliveries for discarded conversations."""
-    bind = op.get_bind()
-    orphan = "NOT IN (SELECT default_space_id FROM agent)"
-    for table in ("run", "task"):
-        if space := bind.scalar(
-            sa.text(f"SELECT space_id FROM {table} WHERE space_id {orphan} LIMIT 1")
-        ):
-            raise RuntimeError(f"Non-default Space {space} is referenced by {table}")
-    op.execute(
-        "DELETE FROM user_events WHERE event_id IN "
-        f"(SELECT event_id FROM events WHERE space_id {orphan})"
-    )
-    for table in ("events", "space_participant", "space_item"):
-        op.execute(f"DELETE FROM {table} WHERE space_id {orphan}")
-    op.execute(f"DELETE FROM space WHERE id {orphan}")
