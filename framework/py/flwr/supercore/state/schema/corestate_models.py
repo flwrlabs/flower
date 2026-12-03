@@ -396,6 +396,7 @@ class Automation(FlwrBase):
 
     __tablename__ = "automation"
     __table_args__ = (
+        Index("idx_automation_agent_id_created_at", "agent_id", "created_at"),
         Index("idx_automation_status_next_run_at", "status", "next_run_at"),
         Index(
             "idx_automation_federation_id_status_updated_at",

@@ -62,6 +62,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ListAutomationsResponse,
     ListConnectorsRequest,
     ListConnectorsResponse,
+    ListConnectorToolsRequest,
+    ListConnectorToolsResponse,
     ListFederationsRequest,
     ListFederationsResponse,
     ListInvitationsRequest,
@@ -464,6 +466,16 @@ def list_connectors(
 ) -> ListConnectorsResponse:
     """List OAuth connectors available to the authenticated account."""
     return control_handlers.list_connectors(request, account, linkstate)
+
+
+@router.post("/list-connector-tools")
+def list_connector_tools(
+    request: Annotated[ListConnectorToolsRequest, Depends(get_protobuf_request)],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+) -> ListConnectorToolsResponse:
+    """Report that connector tool listing is not available yet."""
+    return control_handlers.list_connector_tools(request, account, linkstate)
 
 
 @router.post("/disconnect-connector")
