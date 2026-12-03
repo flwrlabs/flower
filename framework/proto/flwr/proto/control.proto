@@ -237,9 +237,10 @@ message ConnectorTool {
   // Use the adapter-normalized action name as the connection-scoped grant key.
   string name = 1;
   string description = 2;
-  // Classification is "read" or "write".
-  string access = 3;
-  bool enabled = 4;
+  // Intrinsic action type is "read" or "write".
+  string action_type = 3;
+  // V1 permission is "disabled" or "always_allow".
+  string permission = 4;
 }
 message ListConnectorToolsResponse { repeated ConnectorTool tools = 1; }
 

@@ -1054,23 +1054,24 @@ class ConnectorTool(google.protobuf.message.Message):
 
     NAME_FIELD_NUMBER: builtins.int
     DESCRIPTION_FIELD_NUMBER: builtins.int
-    ACCESS_FIELD_NUMBER: builtins.int
-    ENABLED_FIELD_NUMBER: builtins.int
+    ACTION_TYPE_FIELD_NUMBER: builtins.int
+    PERMISSION_FIELD_NUMBER: builtins.int
     name: builtins.str
     """Use the adapter-normalized action name as the connection-scoped grant key."""
     description: builtins.str
-    access: builtins.str
-    """Classification is "read" or "write"."""
-    enabled: builtins.bool
+    action_type: builtins.str
+    """Intrinsic action type is "read" or "write"."""
+    permission: builtins.str
+    """V1 permission is "disabled" or "always_allow"."""
     def __init__(
         self,
         *,
         name: builtins.str = ...,
         description: builtins.str = ...,
-        access: builtins.str = ...,
-        enabled: builtins.bool = ...,
+        action_type: builtins.str = ...,
+        permission: builtins.str = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["access", b"access", "description", b"description", "enabled", b"enabled", "name", b"name"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["action_type", b"action_type", "description", b"description", "name", b"name", "permission", b"permission"]) -> None: ...
 
 global___ConnectorTool = ConnectorTool
 
