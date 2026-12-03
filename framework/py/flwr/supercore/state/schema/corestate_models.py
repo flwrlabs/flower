@@ -231,15 +231,9 @@ class Agent(FlwrBase):
         ),
         CheckConstraint("config_version > 0", name="ck_agent_config_version"),
         Index("idx_agent_flwr_aid", "flwr_aid"),
-        {"sqlite_autoincrement": True},
     )
 
-    agent_id: Mapped[int] = mapped_column(
-        BigInteger().with_variant(Integer, "sqlite"),
-        primary_key=True,
-        autoincrement=True,
-        nullable=False,
-    )
+    agent_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
     flwr_aid: Mapped[str] = mapped_column(String, nullable=False)
     app_spec: Mapped[str] = mapped_column(String, nullable=False)
     config_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
@@ -260,8 +254,8 @@ class AgentConfig(FlwrBase):
         CheckConstraint("version > 0", name="ck_agent_config_version_number"),
     )
 
-    agent_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("agent.agent_id"), primary_key=True
+    agent_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("agent.agent_id"), primary_key=True
     )
     version: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     name: Mapped[str] = mapped_column(String, nullable=False)
@@ -304,7 +298,7 @@ SpaceParticipantTable = Table(
     FlwrBase.metadata,
     Column("space_id", Uuid, ForeignKey("space.id"), nullable=False),
     Column("flwr_aid", String, nullable=True),
-    Column("agent_id", BigInteger, ForeignKey("agent.agent_id"), nullable=True),
+    Column("agent_id", Uuid, ForeignKey("agent.agent_id"), nullable=True),
     Column("read_through_item_id", BigInteger, nullable=False, server_default="0"),
     CheckConstraint(
         "(flwr_aid IS NOT NULL AND agent_id IS NULL) OR "
@@ -340,8 +334,8 @@ class SpaceItem(FlwrBase):
     space_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("space.id"), nullable=False)
     type: Mapped[str] = mapped_column(String, nullable=False)
     flwr_aid: Mapped[str | None] = mapped_column(String, nullable=True)
-    agent_id: Mapped[int | None] = mapped_column(
-        BigInteger, ForeignKey("agent.agent_id"), nullable=True
+    agent_id: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey("agent.agent_id"), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
@@ -375,8 +369,8 @@ class CompactedContext(FlwrBase):
         primary_key=True,
         autoincrement=True,
     )
-    agent_id: Mapped[int] = mapped_column(
-        BigInteger,
+    agent_id: Mapped[UUID] = mapped_column(
+        Uuid,
         ForeignKey("agent.agent_id", name="fk_compacted_contexts_agent_id"),
         nullable=False,
     )
@@ -418,8 +412,8 @@ class Automation(FlwrBase):
     title: Mapped[str] = mapped_column(String, nullable=False)
     federation_id: Mapped[str | None] = mapped_column(String, nullable=True)
     flwr_aid: Mapped[str] = mapped_column(String, nullable=False)
-    agent_id: Mapped[int | None] = mapped_column(
-        BigInteger,
+    agent_id: Mapped[UUID | None] = mapped_column(
+        Uuid,
         ForeignKey("agent.agent_id", name="fk_automation_agent_id"),
         nullable=True,
     )
@@ -482,8 +476,8 @@ class Connector(FlwrBase):
         Integer, primary_key=True, autoincrement=True, nullable=False
     )
     federation_id: Mapped[str | None] = mapped_column(String, nullable=True)
-    agent_id: Mapped[int | None] = mapped_column(
-        BigInteger,
+    agent_id: Mapped[UUID | None] = mapped_column(
+        Uuid,
         ForeignKey("agent.agent_id", name="fk_connector_agent_id"),
         nullable=True,
     )
@@ -514,8 +508,8 @@ class ConnectorOAuthSession(FlwrBase):
     )
     flwr_aid: Mapped[str] = mapped_column(String, nullable=False)
     federation_id: Mapped[str | None] = mapped_column(String, nullable=True)
-    agent_id: Mapped[int | None] = mapped_column(
-        BigInteger,
+    agent_id: Mapped[UUID | None] = mapped_column(
+        Uuid,
         ForeignKey("agent.agent_id", name="fk_connector_oauth_session_agent_id"),
         nullable=True,
     )

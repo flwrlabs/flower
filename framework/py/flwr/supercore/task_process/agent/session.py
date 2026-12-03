@@ -141,7 +141,7 @@ class RuntimeAgentEvents(AgentEvents):
         return [
             {
                 "id": context.id,
-                "agent_id": int(context.agent_id),
+                "agent_id": context.agent_id,
                 "through_event_id": context.through_event_id,
                 "text": context.text,
                 "created_at": context.created_at,
@@ -572,23 +572,41 @@ class AgentRuntime:
                 "series_id": response.series_id,
                 "next_run_at": response.next_run_at,
             }
-        except Exception:  # pylint: disable=broad-exception-caught
-            error_output: JSONObject = {
-                "error": {
-                    "code": "automation_error",
-                    "message": "Automation execution failed.",
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            # Return confirmed validation rejections so the model can repair its call.
+            error = None
+            if isinstance(exc, HTTPStatusError):
+                if exc.response.status_code == 400:
+                    error = FlowerError.from_json(exc.response.text)
+            if (
+                error is not None
+                and error.code == ApiErrorCode.INVALID_AUTOMATION_REQUEST
+            ):
+                output = {
+                    "error": {
+                        "code": "invalid_automation_request",
+                        "message": error.public_details
+                        or "Invalid automation request.",
+                    },
+                    "automation_created": False,
                 }
-            }
-            self.push_run_events(
-                [
-                    {
-                        "type": "function_call_output",
-                        "call_id": call_id,
-                        "output": strict_json_dumps(error_output, compact=True),
+            else:
+                error_output: JSONObject = {
+                    "error": {
+                        "code": "automation_error",
+                        "message": "Automation execution failed.",
                     }
-                ]
-            )
-            raise
+                }
+                self.push_run_events(
+                    [
+                        {
+                            "type": "function_call_output",
+                            "call_id": call_id,
+                            "output": strict_json_dumps(error_output, compact=True),
+                        }
+                    ]
+                )
+                raise
 
         output_item: JSONObject = {
             "type": "function_call_output",

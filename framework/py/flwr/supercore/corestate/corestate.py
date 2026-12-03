@@ -87,7 +87,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         *,
         run_ids: Sequence[int] | None = None,
         space_ids: Sequence[UUID] | None = None,
-        agent_ids: Sequence[int] | None = None,
+        agent_ids: Sequence[UUID] | None = None,
         statuses: Sequence[str] | None = None,
         flwr_aids: Sequence[str] | None = None,
         federation_ids: Sequence[str | None] | None = None,
@@ -109,7 +109,7 @@ class CoreState(ABC):  # pylint: disable=R0904
             Sequence of run IDs to filter by.
         space_ids : Optional[Sequence[UUID]] (default: None)
             Sequence of Space IDs to filter by.
-        agent_ids : Optional[Sequence[int]] (default: None)
+        agent_ids : Optional[Sequence[UUID]] (default: None)
             Sequence of agent IDs to filter by.
         statuses : Optional[Sequence[str]] (default: None)
             Sequence of run status values to filter by.
@@ -351,7 +351,7 @@ class CoreState(ABC):  # pylint: disable=R0904
     def update_agent(
         self,
         flwr_aid: str,
-        agent_id: int,
+        agent_id: UUID,
         expected_config_version: int,
         config: AgentConfig,
     ) -> Agent | None:
@@ -361,7 +361,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         ----------
         flwr_aid : str
             Account ID owning the agent.
-        agent_id : int
+        agent_id : UUID
             Agent to update.
         expected_config_version : int
             Current configuration version, which must match to accept the update.
@@ -388,7 +388,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         """
 
     @abstractmethod
-    def delete_agent(self, flwr_aid: str, agent_id: int) -> bool:
+    def delete_agent(self, flwr_aid: str, agent_id: UUID) -> bool:
         """Soft-delete an owned agent.
 
         Stop active automations and unfinished runs, prevent new runs, and remove
@@ -401,7 +401,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         ----------
         flwr_aid : str
             Account ID owning the agent.
-        agent_id : int
+        agent_id : UUID
             ID of the agent to delete.
 
         Returns
@@ -412,16 +412,16 @@ class CoreState(ABC):  # pylint: disable=R0904
         """
 
     @abstractmethod
-    def get_agent(self, flwr_aid: str, agent_id: int) -> Agent | None:
+    def get_agent(self, flwr_aid: str, agent_id: UUID) -> Agent | None:
         """Return an owned active agent, or None if unavailable."""
 
     @abstractmethod
-    def get_default_space(self, flwr_aid: str, agent_id: int) -> UUID | None:
+    def get_default_space(self, flwr_aid: str, agent_id: UUID) -> UUID | None:
         """Return an owned active agent's default Space ID, or None if unavailable."""
 
     @abstractmethod
     def list_agents(self, flwr_aid: str) -> Sequence[Agent]:
-        """List an account's agents in ascending agent ID order.
+        """List an account's agents in creation order.
 
         Parameters
         ----------
@@ -577,7 +577,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         credentials_json: str,
         config_json: str,
         created_by: str,
-        agent_id: int | None = None,
+        agent_id: UUID | None = None,
     ) -> int | None:
         """Create a connector owned by exactly one federation or agent.
 
@@ -593,7 +593,7 @@ class CoreState(ABC):  # pylint: disable=R0904
             Serialized connector configuration.
         created_by : str
             Account ID creating the connector.
-        agent_id : int | None (default: None)
+        agent_id : UUID | None (default: None)
             Agent owning the connector. Must belong to ``created_by`` and requires
             ``federation_id=None``.
 
@@ -628,12 +628,12 @@ class CoreState(ABC):  # pylint: disable=R0904
         """Return a connector by ID, if present."""
 
     @abstractmethod
-    def get_agent_connectors(self, agent_id: int) -> Sequence[ConnectorRecord]:
+    def get_agent_connectors(self, agent_id: UUID) -> Sequence[ConnectorRecord]:
         """List an agent's connectors in ascending connector ID order.
 
         Parameters
         ----------
-        agent_id : int
+        agent_id : UUID
             Agent ID owning the connectors.
 
         Returns
@@ -661,7 +661,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         self,
         federation_id: str | None,
         connector_id: int,
-        agent_id: int | None = None,
+        agent_id: UUID | None = None,
     ) -> bool:
         """Delete a connector belonging to the specified federation or agent.
 
@@ -671,7 +671,7 @@ class CoreState(ABC):  # pylint: disable=R0904
             Federation ID owning the connector, or ``None`` for an agent owner.
         connector_id : int
             ID of the connector to delete.
-        agent_id : int | None (default: None)
+        agent_id : UUID | None (default: None)
             Agent ID owning the connector. Requires ``federation_id=None``.
 
         Returns
@@ -699,7 +699,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         redirect_uri: str,
         pkce_verifier: str | None,
         expires_at: datetime,
-        agent_id: int | None = None,
+        agent_id: UUID | None = None,
     ) -> ConnectorOAuthSessionRecord | None:
         """Create and return a connector OAuth session.
 
@@ -721,7 +721,7 @@ class CoreState(ABC):  # pylint: disable=R0904
             PKCE verifier used for the authorization code exchange, if present.
         expires_at : datetime
             Timezone-aware expiration timestamp, normalized to UTC before storage.
-        agent_id : int | None (default: None)
+        agent_id : UUID | None (default: None)
             Agent receiving the connector. Must belong to ``flwr_aid`` and requires
             ``federation_id=None``.
 
@@ -1040,14 +1040,14 @@ class CoreState(ABC):  # pylint: disable=R0904
 
     @abstractmethod
     def get_compacted_contexts(
-        self, agent_id: int, limit: int = 1, before_context_id: int | None = None
+        self, agent_id: UUID, limit: int = 1, before_context_id: int | None = None
     ) -> Sequence[CompactedContext]:
         """Return an agent's summaries newest first, before an optional ID."""
 
     @abstractmethod
     def store_compacted_context(
         self,
-        agent_id: int,
+        agent_id: UUID,
         through_event_id: int,
         text: str,
         token_count: int,
@@ -1114,7 +1114,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         next_run_at: str,
         fixed_interval: int | None = None,
         max_runs: int | None = None,
-        agent_id: int | None = None,
+        agent_id: UUID | None = None,
         title: str,
     ) -> Automation:
         """Store an automation and return its metadata.
@@ -1139,7 +1139,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         max_runs : int | None (default: None)
             Maximum number of runs, if finite. The value initializes the
             persisted `remaining_runs` counter.
-        agent_id : int | None (default: None)
+        agent_id : UUID | None (default: None)
             Agent associated with the automation, if any.
         title : str
             Human-readable title describing the automation.
@@ -1201,7 +1201,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         self,
         *,
         automation_ids: Sequence[int] | None = None,
-        agent_ids: Sequence[int] | None = None,
+        agent_ids: Sequence[UUID] | None = None,
         federations: Sequence[str] | None = None,
         statuses: Sequence[str] | None = None,
         due_before: datetime | None = None,
@@ -1214,7 +1214,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         ----------
         automation_ids : Sequence[int] | None (default: None)
             Automation IDs to filter by.
-        agent_ids : Sequence[int] | None (default: None)
+        agent_ids : Sequence[UUID] | None (default: None)
             Agent IDs to filter by.
         federations : Sequence[str] | None (default: None)
             Federation IDs to filter by.

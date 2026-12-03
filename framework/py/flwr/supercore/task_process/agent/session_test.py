@@ -17,6 +17,7 @@
 
 from logging import ERROR
 from unittest.mock import Mock, call, patch
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -136,7 +137,7 @@ def test_runtime_agent_session_exposes_prompt() -> None:
 def test_space_session_exposes_agent_identity() -> None:
     """Expose the full agent identity supplied with the task input."""
     identity = Agent(
-        id="42",
+        id=str(uuid4()),
         config=AgentConfig(
             name="Research", app_spec="@flower/research", description="Cite sources."
         ),
@@ -266,11 +267,12 @@ def test_space_session_reads_items() -> None:
 def test_space_session_sends_item() -> None:
     """Publish a message item directly."""
     stub, events = Mock(), Mock()
+    agent_id = str(uuid4())
     stub.SendSpaceItem.return_value = SendSpaceItemResponse(
         item=SpaceItem(
             id=7,
             type="message",
-            author=SpaceParticipant(agent_id="42"),
+            author=SpaceParticipant(agent_id=agent_id),
             content="Hello",
         )
     )
@@ -282,7 +284,7 @@ def test_space_session_sends_item() -> None:
     item = agent.space.send_item("Hello")
 
     stub.SendSpaceItem.assert_called_once_with(SendSpaceItemRequest(content="Hello"))
-    assert item["type"] == "message" and item["author"] == {"agent_id": 42}
+    assert item["type"] == "message" and item["author"] == {"agent_id": agent_id}
     assert [tool["name"] for tool in agent.space.tools()] == ["send_space_message"]
 
 
@@ -290,11 +292,12 @@ def test_space_session_sends_item() -> None:
 def test_space_session_model_tool_sends_item(arguments: JSONObject | str) -> None:
     """Publish through a model tool using the server-assigned author."""
     stub, events = Mock(), Mock()
+    agent_id = str(uuid4())
     stub.SendSpaceItem.return_value = SendSpaceItemResponse(
         item=SpaceItem(
             id=7,
             type="message",
-            author=SpaceParticipant(agent_id="42"),
+            author=SpaceParticipant(agent_id=agent_id),
             content="Hello",
         )
     )
@@ -315,7 +318,7 @@ def test_space_session_model_tool_sends_item(arguments: JSONObject | str) -> Non
         "id": 7,
         "space_id": "",
         "type": "message",
-        "author": {"agent_id": 42},
+        "author": {"agent_id": agent_id},
         "created_at": "",
         "content": "Hello",
     }
@@ -466,11 +469,12 @@ def test_space_get_trace_without_event_types_forwards_last_n() -> None:
 def test_get_compacted_contexts_returns_without_emitting() -> None:
     """Return summaries without publishing a run event."""
     stub = Mock()
+    agent_id = str(uuid4())
     stub.GetCompactedContexts.return_value = GetCompactedContextsResponse(
         contexts=[
             CompactedContext(
                 id=12,
-                agent_id="42",
+                agent_id=agent_id,
                 through_event_id=9,
                 text="Private summary",
                 created_at="2026-10-16T12:00:00+00:00",
@@ -490,7 +494,7 @@ def test_get_compacted_contexts_returns_without_emitting() -> None:
     assert contexts == [
         {
             "id": 12,
-            "agent_id": 42,
+            "agent_id": agent_id,
             "through_event_id": 9,
             "text": "Private summary",
             "created_at": "2026-10-16T12:00:00+00:00",
@@ -738,6 +742,70 @@ def test_space_session_creates_automation() -> None:
     output_value = strict_json_loads(str(output["output"]))
     assert isinstance(output_value, dict)
     assert output_value["automation_id"] == 42
+    assert events.emit.call_count == 2
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "recoverable"),
+    [
+        (400, ApiErrorCode.INVALID_AUTOMATION_REQUEST, True),
+        (400, ApiErrorCode.NO_PERMISSIONS, False),
+        (500, ApiErrorCode.INVALID_AUTOMATION_REQUEST, False),
+        (None, None, False),
+    ],
+)
+def test_automation_only_recovers_confirmed_validation_errors(
+    status: int | None, code: int | None, recoverable: bool
+) -> None:
+    """Return rejected arguments to the model while preserving uncertain failures."""
+    request = httpx.Request("POST", "http://runtime/v1/runtime/start-automation")
+    details = "The next automation occurrence is outside the supported date range."
+    error: Exception = httpx.ReadTimeout("internal diagnostic", request=request)
+    if status is not None:
+        error = httpx.HTTPStatusError(
+            "internal diagnostic",
+            request=request,
+            response=httpx.Response(
+                status,
+                json={"code": code, "detail": "Invalid request.", "extra": details},
+            ),
+        )
+    stub, events = Mock(), Mock()
+    stub.StartAutomation.side_effect = error
+    agent = create_space_session(
+        Mock(_runtime_client=stub), events, PullTaskInputResponse()
+    )
+    tool_call: JSONObject = {
+        "name": START_AUTOMATION_TOOL_NAME,
+        "call_id": "call-1",
+        "arguments": {
+            "title": "Daily evaluation",
+            "input": "Evaluate Flower.",
+            "start_at": "2030-12-04T09:00:00+01:00",
+            "fixed_interval": 86400,
+            "max_runs": 2147483647,
+        },
+    }
+    if recoverable:
+        output = agent.connectors.call(tool_call)
+        assert output["type"] == "function_call_output"
+        assert output["call_id"] == "call-1"
+        assert strict_json_loads(str(output["output"])) == {
+            "error": {"code": "invalid_automation_request", "message": details},
+            "automation_created": False,
+        }
+        assert events.emit.call_args.args[0] == output
+    else:
+        with pytest.raises(type(error)) as caught:
+            agent.connectors.call(tool_call)
+        assert caught.value is error
+        assert strict_json_loads(events.emit.call_args.args[0]["output"]) == {
+            "error": {
+                "code": "automation_error",
+                "message": "Automation execution failed.",
+            }
+        }
+    assert stub.StartAutomation.call_count == 1
     assert events.emit.call_count == 2
 
 

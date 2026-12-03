@@ -19,7 +19,7 @@ import random
 import string
 from collections.abc import Callable
 from typing import Any, TypeVar, cast
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -126,7 +126,7 @@ def test_agent_messages_proto_roundtrip() -> None:
     )
     request = CreateAgentRequest(config=config)
     agent = ProtoAgent(
-        id="42",
+        id=str(uuid4()),
         config=config,
         created_at="2026-10-29T08:00:00Z",
         updated_at="2026-10-29T09:00:00Z",
@@ -552,7 +552,7 @@ def test_run_serialization_deserialization() -> None:
         series_id=123,
         account_name="test-account",
         space_id=UUID("12345678-1234-5678-1234-567812345678"),
-        agent_id=42,
+        agent_id=uuid4(),
         trigger_item_id=123,
     )
 

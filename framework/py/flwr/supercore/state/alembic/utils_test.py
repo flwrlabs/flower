@@ -861,7 +861,7 @@ class TestAlembicRun(unittest.TestCase):
             engine.dispose()
 
     def test_squashed_migration_downgrade_restores_parent_schema(self) -> None:
-        """Ensure downgrade from the squashed head returns to the nonce revision."""
+        """Ensure the squashed revision can downgrade to its nonce-store parent."""
         engine = self.create_engine("squashed_migration_downgrade.db")
         try:
             self.upgrade_to_revision(engine, "b277e6f3656c")
@@ -900,7 +900,7 @@ class TestAlembicRun(unittest.TestCase):
                     },
                 )
 
-            self.upgrade_to_revision(engine, "heads")
+            self.upgrade_to_revision(engine, "26b5d6018750")
             self.downgrade_to_revision(engine, "b277e6f3656c")
 
             inspector = inspect(engine)

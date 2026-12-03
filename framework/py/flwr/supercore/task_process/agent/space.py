@@ -43,7 +43,7 @@ def _item_to_json(item: SpaceItem) -> JSONObject:
     }
     if item.HasField("author"):
         result["author"] = (
-            {"agent_id": int(item.author.agent_id)}
+            {"agent_id": item.author.agent_id}
             if item.author.HasField("agent_id")
             else {"flwr_aid": item.author.flwr_aid}
         )

@@ -14,7 +14,7 @@
 # ==============================================================================
 """Space persistence tests."""
 
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -130,7 +130,7 @@ def test_latest_message(state: CoreState) -> None:
 
 
 @pytest.mark.parametrize(
-    "participant", [SpaceParticipant(), SpaceParticipant(agent_id="9999")]
+    "participant", [SpaceParticipant(), SpaceParticipant(agent_id=str(uuid4()))]
 )
 def test_invalid_initial_participants(
     state: CoreState, participant: SpaceParticipant

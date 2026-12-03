@@ -15,7 +15,7 @@
 """Index Agent automation creation order.
 
 Revision ID: ab0128c2c9e6
-Revises: 28579cfada87
+Revises: a274981eb53f
 Create Date: 2026-12-02 13:29:06.533252
 """
 from collections.abc import Sequence
@@ -26,7 +26,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "ab0128c2c9e6"
-down_revision: str | Sequence[str] | None = "28579cfada87"
+down_revision: str | Sequence[str] | None = "a274981eb53f"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

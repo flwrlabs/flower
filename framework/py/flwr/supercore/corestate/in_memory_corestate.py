@@ -191,10 +191,9 @@ class InMemoryCoreState(
         self.message_store: dict[str, MessageRecord] = {}
         self.pending_message_ids_by_dst: dict[int, set[str]] = {}
         self.lock_message_store = RLock()
-        self.agent_store: dict[str, dict[int, Agent]] = {}
-        self.agent_config_store: dict[tuple[int, int], AgentConfig] = {}
-        self.deleted_agent_store: dict[int, datetime] = {}
-        self.agent_id_counter = 0
+        self.agent_store: dict[str, dict[UUID, Agent]] = {}
+        self.agent_config_store: dict[tuple[UUID, int], AgentConfig] = {}
+        self.deleted_agent_store: dict[UUID, datetime] = {}
         self.lock_agent_store = RLock()
         self.event_store: dict[UUID, Event] = {}
         self.user_event_store: dict[str, list[UUID]] = {}
@@ -218,7 +217,7 @@ class InMemoryCoreState(
         self.space_item_store: dict[UUID, list[SpaceItem]] = {}
         self.space_item_id_counter = 0
         self.lock_space_store = RLock()
-        self.space_participant_item_cursors: dict[tuple[UUID, str | int], int] = {}
+        self.space_participant_item_cursors: dict[tuple[UUID, str | UUID], int] = {}
         self.run_series_context_store: dict[int, Context] = {}
         self.lock_run_series_context_store = Lock()
         self.compacted_context_store: dict[int, CompactedContext] = {}
@@ -617,7 +616,7 @@ class InMemoryCoreState(
             space_id = uuid4()
             if space_id in self.space_store:
                 raise ValueError("Space ID already exists")
-            agent_id = self.agent_id_counter + 1
+            agent_id = uuid4()
             feed = self.user_event_store.setdefault(flwr_aid, [])
             feed_start = len(feed)
             try:
@@ -655,13 +654,12 @@ class InMemoryCoreState(
                 self.space_store.pop(space_id, None)
                 self.space_item_store.pop(space_id, None)
                 raise
-            self.agent_id_counter = agent_id
             return agent
 
     def update_agent(
         self,
         flwr_aid: str,
-        agent_id: int,
+        agent_id: UUID,
         expected_config_version: int,
         config: AgentConfig,
     ) -> Agent | None:
@@ -696,7 +694,7 @@ class InMemoryCoreState(
             self.agent_store[flwr_aid][agent_id] = agent
             return agent
 
-    def delete_agent(self, flwr_aid: str, agent_id: int) -> bool:
+    def delete_agent(self, flwr_aid: str, agent_id: UUID) -> bool:
         """Archive an agent and clean up its activity and connectors under locks."""
         with (
             self.lock_task_store,
@@ -741,14 +739,14 @@ class InMemoryCoreState(
                 self.delete_connector(None, connector.connector_id, agent_id=agent_id)
             return True
 
-    def get_agent(self, flwr_aid: str, agent_id: int) -> Agent | None:
+    def get_agent(self, flwr_aid: str, agent_id: UUID) -> Agent | None:
         """Return an owned active agent, or None if unavailable."""
         with self.lock_agent_store:
             if agent_id in self.deleted_agent_store:
                 return None
             return self.agent_store.get(flwr_aid, {}).get(agent_id)
 
-    def get_default_space(self, flwr_aid: str, agent_id: int) -> UUID | None:
+    def get_default_space(self, flwr_aid: str, agent_id: UUID) -> UUID | None:
         """Return the default Space ID of an owned active agent."""
         with self.lock_agent_store:
             agent = self.agent_store.get(flwr_aid, {}).get(agent_id)
@@ -761,15 +759,14 @@ class InMemoryCoreState(
             return UUID(agent.default_space_id)
 
     def list_agents(self, flwr_aid: str) -> Sequence[Agent]:
-        """List an account's agents in ascending agent ID order."""
+        """List an account's agents in creation order."""
         if not flwr_aid:
             return []
         with self.lock_agent_store:
-            # The store keys retain numeric ordering across decimal digit boundaries.
-            agents = self.agent_store.get(flwr_aid, {})
+            # Preserve creation order across configuration updates and soft deletion.
             return [
-                agents[agent_id]
-                for agent_id in sorted(agents)
+                agent
+                for agent_id, agent in self.agent_store.get(flwr_aid, {}).items()
                 if agent_id not in self.deleted_agent_store
             ]
 
@@ -784,7 +781,7 @@ class InMemoryCoreState(
             spaces=spaces,
             # Creation order keeps status changes from moving schedules in the UI.
             automations=self.list_automations(
-                agent_ids=[int(agent.id) for agent in agents], order_by="created_at"
+                agent_ids=[UUID(agent.id) for agent in agents], order_by="created_at"
             ),
             active_runs=[
                 run_to_proto(run)
@@ -1047,16 +1044,12 @@ class InMemoryCoreState(
         credentials_json: str,
         config_json: str,
         created_by: str,
-        agent_id: int | None = None,
+        agent_id: UUID | None = None,
     ) -> int | None:
         """Create a connector owned by a federation or an existing agent."""
         if not connector_ref or not created_by:
             return None
-        if (
-            (federation_id is None) == (agent_id is None)
-            or federation_id == ""
-            or (agent_id is not None and agent_id <= 0)
-        ):
+        if (federation_id is None) == (agent_id is None) or federation_id == "":
             return None
         with self.lock_agent_store, self.lock_connector_store:
             if agent_id is not None and self.get_agent(created_by, agent_id) is None:
@@ -1096,10 +1089,8 @@ class InMemoryCoreState(
         with self.lock_connector_store:
             return self.connector_store.get(connector_id)
 
-    def get_agent_connectors(self, agent_id: int) -> Sequence[ConnectorRecord]:
+    def get_agent_connectors(self, agent_id: UUID) -> Sequence[ConnectorRecord]:
         """List an agent's connectors in ascending connector ID order."""
-        if agent_id <= 0:
-            return []
         with self.lock_connector_store:
             return sorted(
                 (
@@ -1133,13 +1124,12 @@ class InMemoryCoreState(
         self,
         federation_id: str | None,
         connector_id: int,
-        agent_id: int | None = None,
+        agent_id: UUID | None = None,
     ) -> bool:
         """Delete a connector belonging to the specified federation or agent."""
         if (
             (federation_id is None) == (agent_id is None)
             or federation_id == ""
-            or (agent_id is not None and agent_id <= 0)
             or connector_id <= 0
         ):
             return False
@@ -1177,7 +1167,7 @@ class InMemoryCoreState(
         redirect_uri: str,
         pkce_verifier: str | None,
         expires_at: datetime,
-        agent_id: int | None = None,
+        agent_id: UUID | None = None,
     ) -> ConnectorOAuthSessionRecord | None:
         """Create and return a connector OAuth session."""
         if (
@@ -1187,11 +1177,7 @@ class InMemoryCoreState(
             or expires_at.utcoffset() is None
         ):
             return None
-        if (
-            (federation_id is None) == (agent_id is None)
-            or federation_id == ""
-            or (agent_id is not None and agent_id <= 0)
-        ):
+        if (federation_id is None) == (agent_id is None) or federation_id == "":
             return None
         if agent_id is not None and self.get_agent(flwr_aid, agent_id) is None:
             return None
@@ -1371,7 +1357,7 @@ class InMemoryCoreState(
             space = self.space_store.get(space_id)
             if space is None or participant not in space.participants:
                 return None
-            key = (space_id, participant.flwr_aid or int(participant.agent_id))
+            key = (space_id, participant.flwr_aid or UUID(participant.agent_id))
             cursor = self.space_participant_item_cursors.get(key, 0)
             if unread_only:
                 after_id = max(cursor, after_id or 0)
@@ -1448,7 +1434,7 @@ class InMemoryCoreState(
             return self.run_series_context_store.get(series_id)
 
     def get_compacted_contexts(
-        self, agent_id: int, limit: int = 1, before_context_id: int | None = None
+        self, agent_id: UUID, limit: int = 1, before_context_id: int | None = None
     ) -> Sequence[CompactedContext]:
         """Return an agent's summaries newest first, before an optional ID."""
         if limit <= 0:
@@ -1466,7 +1452,7 @@ class InMemoryCoreState(
 
     def store_compacted_context(
         self,
-        agent_id: int,
+        agent_id: UUID,
         through_event_id: int,
         text: str,
         token_count: int,
@@ -1561,7 +1547,7 @@ class InMemoryCoreState(
         next_run_at: str,
         fixed_interval: int | None = None,
         max_runs: int | None = None,
-        agent_id: int | None = None,
+        agent_id: UUID | None = None,
         title: str,
     ) -> Automation:
         """Store an automation and return its metadata."""
@@ -1643,7 +1629,7 @@ class InMemoryCoreState(
             if record is None or not record.automation.HasField("agent_id"):
                 return None
             agent = self.get_agent(
-                record.automation.flwr_aid, int(record.automation.agent_id)
+                record.automation.flwr_aid, UUID(record.automation.agent_id)
             )
             if agent is None:
                 return None
@@ -1681,7 +1667,7 @@ class InMemoryCoreState(
         self,
         *,
         automation_ids: Sequence[int] | None = None,
-        agent_ids: Sequence[int] | None = None,
+        agent_ids: Sequence[UUID] | None = None,
         federations: Sequence[str] | None = None,
         statuses: Sequence[str] | None = None,
         due_before: datetime | None = None,
