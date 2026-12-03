@@ -20,12 +20,13 @@ from unittest.mock import patch
 from uuid import UUID, uuid4
 
 import pytest
-from google.protobuf.json_format import MessageToDict
+from google.protobuf.json_format import MessageToDict, ParseDict
 
 from flwr.common.constant import Status, SubStatus
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Agent,
     AgentConfig,
+    Automation,
     StartRunRequest,
 )
 from flwr.proto.space_pb2 import SpaceParticipant  # pylint: disable=E0611
@@ -250,6 +251,7 @@ def test_delete_agent_stops_activity(
         assert token is not None
         assert state.activate_task(task_id)
 
+    cursor = state.get_bootstrap("alice").cursor
     assert state.delete_agent("alice", agent_id)
     assert create_run() == 0
     task = state.get_tasks(task_ids=[task_id])[0]
@@ -266,6 +268,46 @@ def test_delete_agent_stops_activity(
         automation_ids=[automation.automation_id], order_by="updated_at"
     )[0]
     assert automation.status == AutomationStatus.STOPPED
+    updates = [
+        entry.event
+        for entry in state.get_user_events("alice", cursor)
+        if entry.event.type == EventType.AUTOMATION_DELETED
+    ]
+    assert len(updates) == 1
+    assert ParseDict(dict(updates[0].payload), Automation()) == automation
+    assert not state.get_bootstrap("alice").automations
+
+
+def test_delete_agent_automation_replay(state: CoreState, agent: Agent) -> None:
+    """Remove active and terminal schedules so replay agrees with a fresh bootstrap."""
+    store = partial(
+        state.store_automation,
+        flwr_aid="alice",
+        agent_id=UUID(agent.id),
+        start_run_request=StartRunRequest(user_prompt="Do work"),
+        next_run_at=now().isoformat(),
+        title="Daily summary",
+    )
+    store()
+    assert state.stop_automation(store().automation_id)
+    other = state.create_agent("alice", "alice", agent.config)
+    assert other is not None
+    store(agent_id=UUID(other.id))
+    before = state.get_bootstrap("alice")
+    assert state.delete_agent("alice", UUID(agent.id))
+    events = state.get_user_events("alice", before.cursor)
+    assert [entry.event.type for entry in events] == [
+        EventType.AUTOMATION_DELETED,
+        EventType.AUTOMATION_DELETED,
+        EventType.AGENT_DELETED,
+    ]
+    replayed = {str(a.automation_id): a for a in before.automations}
+    for entry in events:
+        if entry.event.type == EventType.AUTOMATION_DELETED:
+            replayed.pop(str(entry.event.payload["automation_id"]))
+    assert list(replayed.values()) == list(state.get_bootstrap("alice").automations)
+    assert state.delete_agent("alice", UUID(agent.id))
+    assert not state.get_user_events("alice", events[-1].seq)
 
 
 def test_update_agent(state: CoreState, agent: Agent) -> None:

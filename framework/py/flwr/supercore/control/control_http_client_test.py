@@ -44,6 +44,7 @@ _UNARY_UNARY_ENDPOINTS = (
     "get-auth-tokens",
     "refresh-auth-tokens",
     "list-connectors",
+    "list-connector-tools",
     "disconnect-connector",
     "begin-connector-oauth",
     "complete-connector-oauth",

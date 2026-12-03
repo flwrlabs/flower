@@ -59,6 +59,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ListAutomationsResponse,
     ListConnectorsRequest,
     ListConnectorsResponse,
+    ListConnectorToolsRequest,
+    ListConnectorToolsResponse,
     ListFederationsRequest,
     ListFederationsResponse,
     ListInvitationsRequest,
@@ -358,6 +360,17 @@ class ControlHttpClient(ProtobufClient):  # pylint: disable=too-many-public-meth
             rpc_method="/flwr.proto.Control/ListConnectors",
             request=request,
             response_type=ListConnectorsResponse,
+        )
+
+    def ListConnectorTools(
+        self, request: ListConnectorToolsRequest
+    ) -> ListConnectorToolsResponse:
+        """Request tools for one configured connector."""
+        return self._unary_unary(
+            path="/v1/control/list-connector-tools",
+            rpc_method="/flwr.proto.Control/ListConnectorTools",
+            request=request,
+            response_type=ListConnectorToolsResponse,
         )
 
     def DisconnectConnector(

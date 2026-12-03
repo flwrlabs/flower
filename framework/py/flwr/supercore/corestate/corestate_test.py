@@ -20,12 +20,14 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from operator import attrgetter
 from threading import Event as ThreadEvent
 from typing import Any, cast
 from unittest.mock import call, patch
 from uuid import UUID, uuid4
 
+from google.protobuf.json_format import MessageToDict
 from parameterized import parameterized
 from sqlalchemy import delete
 
@@ -1569,14 +1571,16 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertFalse(automation.HasField("agent_id"))
 
     def test_store_automation_persists_agent_id(self) -> None:
-        """Store the agent ID in both state implementations."""
+        """Store Agent metadata and expose it through bootstrap and owner events."""
         state = self.state_factory()
         agent = state.create_agent(
             "aid-a", "aid-a", AgentConfig(name="Agent", app_spec="@publisher/app")
         )
         assert agent is not None
+        cursor = state.get_bootstrap("aid-a").cursor
 
-        automation = state.store_automation(
+        store = partial(
+            state.store_automation,
             title="Daily summary",
             flwr_aid="aid-a",
             start_run_request=StartRunRequest(user_prompt="Do work"),
@@ -1584,10 +1588,21 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             max_runs=1,
             agent_id=UUID(agent.id),
         )
+        automation = store()
         stored = state.list_automations(
             automation_ids=[automation.automation_id], order_by="updated_at"
         )[0]
 
+        self.assertEqual(list(state.get_bootstrap("aid-a").automations), [stored])
+        self.assertEqual(list(state.get_bootstrap("other").automations), [])
+        events = state.get_user_events("aid-a", cursor)
+        self.assertEqual([e.event.type for e in events], [EventType.AUTOMATION_CREATED])
+        self.assertEqual(
+            dict(events[0].event.payload),
+            MessageToDict(stored, preserving_proto_field_name=True),
+        )
+        self.assertFalse(events[0].event.HasField("space_id"))
+        self.assertFalse(state.get_user_events("other"))
         self.assertEqual(automation.agent_id, agent.id)
         self.assertEqual(stored.agent_id, agent.id)
         self.assertEqual(stored.title, "Daily summary")
@@ -1607,6 +1622,13 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertEqual(
             state.list_automations(agent_ids=[uuid4()], order_by="updated_at"),
             [],
+        )
+        with self._patch_message_time(datetime.fromisoformat(automation.created_at)):
+            second = store()
+        state.stop_automation(second.automation_id)
+        self.assertEqual(
+            [a.automation_id for a in state.get_bootstrap("aid-a").automations],
+            sorted([automation.automation_id, second.automation_id]),
         )
 
     def test_claim_agent_automation_stores_each_occurrence(self) -> None:
@@ -1678,9 +1700,24 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertEqual(stored.status, AutomationStatus.COMPLETED)
         self.assertEqual(stored.remaining_runs, 0)
         events = state.get_user_events("alice", cursor)
-        self.assertEqual([entry.event.type for entry in events], ["item.created"] * 2)
         self.assertEqual(
-            [entry.event.payload["id"] for entry in events],
+            [entry.event.type for entry in events],
+            [
+                EventType.AUTOMATION_UPDATED,
+                EventType.ITEM_CREATED,
+                EventType.AUTOMATION_UPDATED,
+                EventType.ITEM_CREATED,
+                EventType.AUTOMATION_UPDATED,
+            ],
+        )
+        self.assertEqual(events[0].event.payload["next_run_at"], second_due)
+        self.assertEqual(events[-1].event.payload["status"], AutomationStatus.COMPLETED)
+        self.assertEqual(
+            [
+                entry.event.payload["id"]
+                for entry in events
+                if entry.event.type == EventType.ITEM_CREATED
+            ],
             [str(first.id), str(second.id)],
         )
 
