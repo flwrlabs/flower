@@ -16,7 +16,7 @@
 
 import unittest
 from unittest.mock import Mock
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from parameterized import parameterized
 
@@ -72,7 +72,7 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
         self.state.get_run.return_value = [Run.create_empty(run_id=123)]
         agent_id = uuid4()
         self.state.get_run.return_value[0].series_id = 456
-        self.state.get_run.return_value[0].space_id = uuid4()
+        self.state.get_run.return_value[0].space_id = "@alice/space"
         self.state.get_run.return_value[0].agent_id = agent_id
         self.state.get_run.return_value[0].primary_task_id = 1
         self.state.get_compacted_contexts.return_value = []
@@ -91,7 +91,7 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
         self.state.get_run.return_value = [Run.create_empty(run_id=123)]
         agent_id = uuid4()
         self.state.get_run.return_value[0].series_id = 456
-        self.state.get_run.return_value[0].space_id = uuid4()
+        self.state.get_run.return_value[0].space_id = "@alice/space"
         self.state.get_run.return_value[0].agent_id = agent_id
         self.state.get_run.return_value[0].primary_task_id = 1
         request = PutCompactedContextRequest(
@@ -113,7 +113,7 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
     def test_compacted_contexts_require_agent_id(self) -> None:
         """A run without an agent cannot access compacted contexts."""
         self.state.get_run.return_value = [Run.create_empty(run_id=123)]
-        self.state.get_run.return_value[0].space_id = uuid4()
+        self.state.get_run.return_value[0].space_id = "@alice/space"
         self.state.get_run.return_value[0].primary_task_id = 1
         task = Task(task_id=1, run_id=123, type=TaskType.AGENT_APP)
 
@@ -432,7 +432,7 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
 
     def test_get_space_events_uses_authenticated_run_space(self) -> None:
         """Read only local events from the authenticated run's Space."""
-        space_id = UUID("12345678-1234-5678-1234-567812345678")
+        space_id = "@alice/space"
         run = Run.create_empty(run_id=10)
         run.space_id = space_id
         self.state.get_run.return_value = [run]

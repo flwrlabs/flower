@@ -164,6 +164,7 @@ from .utils import (
     timestamp_to_iso,
     validate_event_cursor,
     validate_message_metadata,
+    validate_space_id,
     validate_task_event_data,
     validate_task_message,
 )
@@ -724,10 +725,11 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
     def create_agent(
         self,
         flwr_aid: str,
+        handle: str,
         config: AgentConfig,
     ) -> Agent | None:
         """Create an agent and its initial Space in the same transaction."""
-        if not flwr_aid or not config.name or not config.app_spec:
+        if not flwr_aid or not handle or not config.name or not config.app_spec:
             return None
         if (config.HasField("title") and not config.title) or (
             config.HasField("description") and not config.description
@@ -736,10 +738,14 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         created_at = now()
         with self.session() as session:
             # Insert the Space first so the agent can reference it as its default.
-            space_model = SpaceModel(id=uuid4(), title="", created_at=created_at)
+            agent_id = uuid4()
+            space_model = SpaceModel(
+                id=f"@{handle}/{agent_id}", title="", created_at=created_at
+            )
             session.add(space_model)
             session.flush()
             model = AgentModel(
+                agent_id=agent_id,
                 app_spec=config.app_spec,
                 flwr_aid=flwr_aid,
                 config_version=1,
@@ -908,7 +914,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             ).one_or_none()
             return _agent_from_model(*row) if row is not None else None
 
-    def get_default_space(self, flwr_aid: str, agent_id: UUID) -> UUID | None:
+    def get_default_space(self, flwr_aid: str, agent_id: UUID) -> str | None:
         """Return the default Space ID of an owned active agent."""
         with self.session() as session:
             return session.scalar(
@@ -959,7 +965,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             active_runs=[
                 run_to_proto(run)
                 for run in self.get_run(
-                    space_ids=[UUID(space.id) for space in spaces],
+                    space_ids=[space.id for space in spaces],
                     statuses=[Status.PENDING, Status.STARTING, Status.RUNNING],
                 )
                 if run.agent_id is not None
@@ -972,7 +978,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         event_type: str,
         payload: Agent | Automation | Space | SpaceItem | ProtoRun | Task,
         recipients: Sequence[str] | None = None,
-        space_id: UUID | None = None,
+        space_id: str | None = None,
     ) -> UUID:
         """Create an event and its deliveries, returning its UUID."""
         event_id = uuid4()
@@ -1539,9 +1545,11 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
     def create_space(
         self,
         *,
+        space_id: str,
         participants: Sequence[SpaceParticipant],
     ) -> Space:
         """Create a space and its initial membership atomically."""
+        validate_space_id(space_id)
         members: list[SpaceParticipant] = []
         for participant in participants:
             if not (participant.flwr_aid or participant.agent_id):
@@ -1566,7 +1574,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                         raise ValueError("Agent participant does not exist")
                 model = session.scalars(
                     insert(SpaceModel)
-                    .values(id=uuid4(), title="", created_at=now())
+                    .values(id=space_id, title="", created_at=now())
                     .returning(SpaceModel)
                 ).one()
                 if members:
@@ -1633,7 +1641,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             .execution_options(populate_existing=True)
         )
         with self.session() as session:
-            spaces: dict[UUID, Space] = {}
+            spaces: dict[str, Space] = {}
             for model, message, member_flwr_aid, member_agent_id in session.execute(
                 query
             ):
@@ -1649,7 +1657,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
 
     def store_space_item(
         self,
-        space_id: UUID,
+        space_id: str,
         item_type: SpaceItemType,
         content: str,
         author: SpaceParticipant | None = None,
@@ -1704,7 +1712,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
 
     def get_space_items(  # pylint: disable=too-many-arguments
         self,
-        space_id: UUID,
+        space_id: str,
         participant: SpaceParticipant,
         *,
         limit: int = 50,
@@ -2361,7 +2369,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         self,
         task_type: str,
         run_id: int,
-        space_id: UUID | None,
+        space_id: str | None,
         fab_hash: str | None = None,
         model_ref: str | None = None,
         connector_ref: str | None = None,
@@ -2803,7 +2811,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         self,
         *,
         run_ids: Sequence[int] | None = None,
-        space_id: UUID | None = None,
+        space_id: str | None = None,
         task_ids: Sequence[int] | None = None,
         after_task_event_id: int | None = None,
         before_task_event_id: int | None = None,
@@ -3010,7 +3018,7 @@ def _event_from_model(model: EventModel) -> Event:
     event.payload.update(model.payload)
     event.payload.SetInParent()
     if model.space_id is not None:
-        event.space_id = str(model.space_id)
+        event.space_id = model.space_id
     return event
 
 
@@ -3028,7 +3036,7 @@ def _agent_from_model(model: AgentModel, config: AgentConfigModel) -> Agent:
         ),
         created_at=_timestamp_to_iso_assuming_utc(model.created_at),
         updated_at=_timestamp_to_iso_assuming_utc(model.updated_at),
-        default_space_id=str(model.default_space_id),
+        default_space_id=model.default_space_id,
         config_version=model.config_version,
     )
 
@@ -3111,7 +3119,7 @@ def task_from_model(model: TaskModel) -> Task:
         task_id=model.task_id,
         type=model.type,
         run_id=model.run_id,
-        space_id=str(model.space_id) if model.space_id is not None else "",
+        space_id=model.space_id or "",
         pending_at=timestamp_to_iso(model.pending_at),
         starting_at=timestamp_to_iso(model.starting_at),
         running_at=timestamp_to_iso(model.running_at),
@@ -3127,7 +3135,7 @@ def task_from_model(model: TaskModel) -> Task:
 def _space_from_model(model: SpaceModel) -> Space:
     """Convert space metadata to its API representation."""
     return Space(
-        id=str(model.id),
+        id=model.id,
         title=model.title,
         created_at=model.created_at.isoformat(),
     )
@@ -3137,7 +3145,7 @@ def _space_item_from_model(model: SpaceItemModel) -> SpaceItem:
     """Convert a persisted SpaceItem to its API representation."""
     item = SpaceItem(
         id=model.id,
-        space_id=str(model.space_id),
+        space_id=model.space_id,
         created_at=model.created_at.isoformat(),
         content=model.content,
         type=model.type,

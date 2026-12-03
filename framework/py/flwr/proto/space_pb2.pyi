@@ -75,39 +75,6 @@ class Space(google.protobuf.message.Message):
 global___Space = Space
 
 @typing.final
-class CreateSpaceRequest(google.protobuf.message.Message):
-    DESCRIPTOR: google.protobuf.descriptor.Descriptor
-
-    PARTICIPANTS_FIELD_NUMBER: builtins.int
-    @property
-    def participants(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___SpaceParticipant]: ...
-    def __init__(
-        self,
-        *,
-        participants: collections.abc.Iterable[global___SpaceParticipant] | None = ...,
-    ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["participants", b"participants"]) -> None: ...
-
-global___CreateSpaceRequest = CreateSpaceRequest
-
-@typing.final
-class CreateSpaceResponse(google.protobuf.message.Message):
-    DESCRIPTOR: google.protobuf.descriptor.Descriptor
-
-    SPACE_FIELD_NUMBER: builtins.int
-    @property
-    def space(self) -> global___Space: ...
-    def __init__(
-        self,
-        *,
-        space: global___Space | None = ...,
-    ) -> None: ...
-    def HasField(self, field_name: typing.Literal["space", b"space"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["space", b"space"]) -> None: ...
-
-global___CreateSpaceResponse = CreateSpaceResponse
-
-@typing.final
 class ListSpacesRequest(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 

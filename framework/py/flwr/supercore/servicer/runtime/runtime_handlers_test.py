@@ -206,7 +206,7 @@ def test_space_access_requires_bound_primary_agent(
     """Space reads and writes require the Run's bound primary AgentApp task."""
     state = Mock(spec=CoreState)
     run = Run.create_empty(123)
-    run.space_id = UUID("12345678-1234-5678-1234-567812345678")
+    run.space_id = "@alice/space"
     run.agent_id = agent_id
     run.primary_task_id = 1
     state.get_run.return_value = [run]
@@ -235,7 +235,7 @@ class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
     def _primary_space_agent_task(self) -> Task:
         """Set up the authenticated task used by compacted contexts."""
         self.state.get_run.return_value = [
-            Mock(space_id=uuid4(), agent_id=self.agent_id, primary_task_id=1)
+            Mock(space_id="@alice/space", agent_id=self.agent_id, primary_task_id=1)
         ]
         return Task(task_id=1, run_id=123, type=TaskType.AGENT_APP)
 

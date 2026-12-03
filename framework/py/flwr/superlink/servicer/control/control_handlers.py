@@ -160,8 +160,6 @@ from flwr.proto.federation_pb2 import Federation  # pylint: disable=E0611
 from flwr.proto.node_pb2 import NodeInfo  # pylint: disable=E0611
 from flwr.proto.runseries_pb2 import RunSeries  # pylint: disable=E0611
 from flwr.proto.space_pb2 import (  # pylint: disable=E0611
-    CreateSpaceRequest,
-    CreateSpaceResponse,
     GetSpaceItemsRequest,
     GetSpaceItemsResponse,
     ListSpacesRequest,
@@ -300,7 +298,11 @@ def create_agent(
     except ValueError as exc:
         raise InvalidAgentRequestError(str(exc)) from exc
 
-    agent = state.create_agent(flwr_aid=account.user_id, config=config)
+    agent = state.create_agent(
+        flwr_aid=account.user_id,
+        handle=_require_user_handle(account),
+        config=config,
+    )
     if agent is None:
         raise InvalidAgentRequestError(
             "Unable to create agent with the supplied values."
@@ -1549,33 +1551,6 @@ class InvalidSpaceRequestError(FlowerError):
         )
 
 
-def create_space(
-    request: CreateSpaceRequest, account: AuthenticatedUser, state: LinkState
-) -> CreateSpaceResponse:
-    """Create an untitled space and enroll the authenticated account."""
-    agent_ids = {
-        participant.agent_id
-        for participant in request.participants
-        if participant.agent_id
-    }
-    if agent_ids and not agent_ids.issubset(
-        {agent.id for agent in state.list_agents(account.user_id)}
-    ):
-        raise InvalidSpaceRequestError(
-            "Agent participants must belong to your account."
-        )
-    try:
-        space = state.create_space(
-            participants=[
-                SpaceParticipant(flwr_aid=account.user_id),
-                *request.participants,
-            ]
-        )
-    except ValueError as exc:
-        raise InvalidSpaceRequestError(str(exc)) from exc
-    return CreateSpaceResponse(space=space)
-
-
 def list_spaces(
     request: ListSpacesRequest, account: AuthenticatedUser, state: LinkState
 ) -> ListSpacesResponse:
@@ -1593,7 +1568,7 @@ def get_space_items(
         raise InvalidSpaceRequestError(f"limit must be at most {MAX_SPACE_PAGE_SIZE}.")
     try:
         items = state.get_space_items(
-            UUID(request.space_id),
+            request.space_id,
             SpaceParticipant(flwr_aid=account.user_id),
             limit=limit,
             before_id=request.before_id if request.HasField("before_id") else None,
@@ -1615,7 +1590,7 @@ def send_space_item(
     """Persist a message item authored by the authenticated account."""
     try:
         item = state.store_space_item(
-            UUID(request.space_id),
+            request.space_id,
             SpaceItemType.MESSAGE,
             request.content,
             SpaceParticipant(flwr_aid=account.user_id),

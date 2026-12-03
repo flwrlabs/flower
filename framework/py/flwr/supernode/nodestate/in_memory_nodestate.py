@@ -93,7 +93,7 @@ class InMemoryNodeState(
         self,
         *,
         run_ids: Sequence[int] | None = None,
-        space_ids: Sequence[UUID] | None = None,
+        space_ids: Sequence[str] | None = None,
         agent_ids: Sequence[UUID] | None = None,
         statuses: Sequence[str] | None = None,
         flwr_aids: Sequence[str] | None = None,
@@ -135,7 +135,7 @@ class InMemoryNodeState(
                 )
             return runs[skip : skip + limit if limit is not None else None]
 
-    def _get_run_ids_for_space(self, space_id: UUID) -> Sequence[int]:
+    def _get_run_ids_for_space(self, space_id: str) -> Sequence[int]:
         """Return IDs of locally stored runs in the given Space."""
         with self.lock_run_store:
             return [

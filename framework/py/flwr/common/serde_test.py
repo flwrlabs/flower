@@ -19,7 +19,7 @@ import random
 import string
 from collections.abc import Callable
 from typing import Any, TypeVar, cast
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 
@@ -551,7 +551,7 @@ def test_run_serialization_deserialization() -> None:
         primary_task_type=TaskType.SIMULATION,
         series_id=123,
         account_name="test-account",
-        space_id=UUID("12345678-1234-5678-1234-567812345678"),
+        space_id="@alice/space",
         agent_id=uuid4(),
         trigger_item_id=123,
     )
@@ -562,7 +562,7 @@ def test_run_serialization_deserialization() -> None:
 
     # Assert
     assert isinstance(proto, ProtoRun)
-    assert proto.space_id == str(original.space_id)
+    assert proto.space_id == original.space_id
     assert proto.agent_id == str(original.agent_id)
     assert proto.trigger_item_id == original.trigger_item_id
     assert original == deserialized
