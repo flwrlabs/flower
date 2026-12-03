@@ -24,7 +24,7 @@ from operator import attrgetter
 from threading import Event as ThreadEvent
 from typing import Any, cast
 from unittest.mock import call, patch
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from parameterized import parameterized
 from sqlalchemy import delete
@@ -807,16 +807,18 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             "alice", AgentConfig(name="Other", app_spec="@test/app")
         )
         assert agent is not None and other is not None
-        state.store_compacted_context(agent.id, 2**63, "First", token_count=123)
+        state.store_compacted_context(UUID(agent.id), 2**63, "First", token_count=123)
         with self.assertRaises(ValueError):
-            state.store_compacted_context(agent.id, 2**63, "Duplicate", token_count=123)
+            state.store_compacted_context(
+                UUID(agent.id), 2**63, "Duplicate", token_count=123
+            )
         state.store_compacted_context(
-            agent.id, 2**63 + 100, "Second", token_count=2**63
+            UUID(agent.id), 2**63 + 100, "Second", token_count=2**63
         )
-        state.store_compacted_context(other.id, 2**63, "Other", token_count=789)
+        state.store_compacted_context(UUID(other.id), 2**63, "Other", token_count=789)
 
-        second, first = state.get_compacted_contexts(agent.id, limit=2)
-        (other_context,) = state.get_compacted_contexts(other.id)
+        second, first = state.get_compacted_contexts(UUID(agent.id), limit=2)
+        (other_context,) = state.get_compacted_contexts(UUID(other.id))
 
         self.assertGreater(first.id, 0)
         self.assertLess(first.id, second.id)
@@ -830,7 +832,8 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertEqual(second.token_count, 2**63)
         self.assertNotEqual(second.id, first.id)
         self.assertEqual(
-            state.get_compacted_contexts(agent.id, before_context_id=second.id), [first]
+            state.get_compacted_contexts(UUID(agent.id), before_context_id=second.id),
+            [first],
         )
         self.assertEqual(other_context.agent_id, other.id)
         self.assertEqual(other_context.text, "Other")
@@ -1579,7 +1582,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             start_run_request=StartRunRequest(user_prompt="Do work"),
             next_run_at=now().isoformat(),
             max_runs=1,
-            agent_id=agent.id,
+            agent_id=UUID(agent.id),
         )
         stored = state.list_automations(
             automation_ids=[automation.automation_id], order_by="updated_at"
@@ -1593,7 +1596,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             [
                 item.automation_id
                 for item in state.list_automations(
-                    agent_ids=[agent.id], order_by="updated_at"
+                    agent_ids=[UUID(agent.id)], order_by="updated_at"
                 )
             ],
             [automation.automation_id],
@@ -1602,7 +1605,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             state.list_automations(agent_ids=[], order_by="updated_at"), []
         )
         self.assertEqual(
-            state.list_automations(agent_ids=[agent.id + 1], order_by="updated_at"),
+            state.list_automations(agent_ids=[uuid4()], order_by="updated_at"),
             [],
         )
 
@@ -1621,7 +1624,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             next_run_at=first_due,
             fixed_interval=60,
             max_runs=2,
-            agent_id=agent.id,
+            agent_id=UUID(agent.id),
             title="Daily summary",
         )
         cursor = state.get_bootstrap("alice").cursor
@@ -1694,7 +1697,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
                 start_run_request=StartRunRequest(),
                 next_run_at=now().isoformat(),
                 max_runs=1,
-                agent_id=agent.id,
+                agent_id=UUID(agent.id),
                 title="Daily summary",
             )
 
@@ -1705,13 +1708,15 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             (None, None, None),
             ("@me/fed-a", None, None),
             (None, 123, None),
-            ("@me/fed-a", None, 456),
-            (None, 123, 456),
-            ("@me/fed-a", 123, 456),
+            ("@me/fed-a", None, uuid4()),
+            (None, 123, uuid4()),
+            ("@me/fed-a", 123, uuid4()),
         ]
         for federation_id, series_id, agent_id in invalid_owners:
             with self.subTest(
-                federation_id=federation_id, series_id=series_id, agent_id=agent_id
+                federation_id=federation_id,
+                series_id=series_id,
+                has_agent=agent_id is not None,
             ):
                 with self.assertRaisesRegex(ValueError, "Provide agent_id"):
                     state.store_automation(
@@ -2953,9 +2958,9 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             state.store_space_item(space_id, SpaceItemType.AUTOMATION, "scheduled", bob)
         self.assertEqual(state.get_space_items(space_id, alice), [])
         with self.assertRaises(ValueError):
-            state.store_space_item(UUID(int=0), SpaceItemType.MESSAGE, "missing")
+            state.store_space_item(uuid4(), SpaceItemType.MESSAGE, "missing")
         self.assertIsNone(
-            state.store_space_item(UUID(int=0), SpaceItemType.AUTOMATION, "missing")
+            state.store_space_item(uuid4(), SpaceItemType.AUTOMATION, "missing")
         )
 
     def test_space_items_accept_agent_author(self) -> None:
@@ -3017,7 +3022,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
     def test_user_event_replay(self) -> None:
         """Assign event metadata and replay immutable payloads in feed order."""
         state = self.state_factory()
-        payload = Agent(id=2**64 - 1)
+        payload = Agent(id=str(uuid4()))
         created_at = now()
         with self._patch_message_time(created_at):
             event_id = state.store_event(
@@ -3036,10 +3041,10 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertNotEqual(first.event_id, second.event_id)
         self.assertTrue(second.HasField("payload"))
         page = state.get_user_events("alice", limit=1)
-        self.assertEqual(page[0].event.payload["id"], str(2**64 - 1))
+        self.assertEqual(page[0].event.payload["id"], payload.id)
         self.assertEqual(state.get_user_events("alice", page[0].seq)[0].event, second)
         self.assertEqual(state.get_user_events("alice", 2), [])
-        payload.id = 1
+        payload.id = str(uuid4())
         first.type = "changed"
         self.assertEqual(state.get_user_events("alice", limit=1), page)
 
@@ -3144,7 +3149,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         entries = state.get_user_events("alice", snapshot.cursor)
         assert agent is not None
         self.assertEqual(entries[0].event.type, "agent.created")
-        self.assertEqual(entries[0].event.payload["id"], str(agent.id))
+        self.assertEqual(entries[0].event.payload["id"], agent.id)
         self.assertEqual(entries[1].event.payload["id"], snapshot.spaces[0].id)
 
     def test_user_event_sql_transactions(self) -> None:

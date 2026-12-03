@@ -14,7 +14,7 @@
 # ==============================================================================
 """Space persistence tests."""
 
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -70,7 +70,7 @@ def test_create_and_list_spaces(state: CoreState) -> None:
         personal.id,
     ]
     assert [space.id for space in state.get_spaces("bob")] == [first.id]
-    assert not state.get_spaces(str(agent.id))
+    assert not state.get_spaces(agent.id)
     assert all(
         member in state.get_spaces("bob")[0].participants
         for member in [alice, bob, agent_participant]
@@ -130,7 +130,7 @@ def test_latest_message(state: CoreState) -> None:
 
 
 @pytest.mark.parametrize(
-    "participant", [SpaceParticipant(), SpaceParticipant(agent_id=9999)]
+    "participant", [SpaceParticipant(), SpaceParticipant(agent_id=str(uuid4()))]
 )
 def test_invalid_initial_participants(
     state: CoreState, participant: SpaceParticipant

@@ -159,7 +159,7 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
             process_pending_agent_runs(self.state)
         resolve.assert_called_once_with(agent.config.app_spec)
         runs = self.state.get_run()
-        assert len(runs) == 1 and runs[0].agent_id == agent.id
+        assert len(runs) == 1 and runs[0].agent_id == UUID(agent.id)
         assert runs[0].trigger_item_id == item.id
 
     def test_list_runs_defaults_to_twenty(self) -> None:
@@ -1115,7 +1115,7 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         assert agent is not None and other_agent is not None
         agent_automation = self.state.store_automation(
             flwr_aid=self.account.user_id,
-            agent_id=agent.id,
+            agent_id=UUID(agent.id),
             start_run_request=StartRunRequest(user_prompt="Do work"),
             next_run_at="2026-07-10T09:00:00+00:00",
             max_runs=1,
@@ -1205,7 +1205,7 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         assert agent is not None and other_agent is not None
         owned = self.state.store_automation(
             flwr_aid=self.account.user_id,
-            agent_id=agent.id,
+            agent_id=UUID(agent.id),
             start_run_request=StartRunRequest(user_prompt="Do work"),
             next_run_at="2026-07-10T09:00:00+00:00",
             max_runs=1,
@@ -1213,7 +1213,7 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         )
         foreign = self.state.store_automation(
             flwr_aid="other",
-            agent_id=other_agent.id,
+            agent_id=UUID(other_agent.id),
             start_run_request=StartRunRequest(user_prompt="Private"),
             next_run_at="2026-07-10T09:00:00+00:00",
             max_runs=1,

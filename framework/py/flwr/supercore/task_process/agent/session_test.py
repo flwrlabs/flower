@@ -17,6 +17,7 @@
 
 from logging import ERROR
 from unittest.mock import Mock, call, patch
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -136,7 +137,7 @@ def test_runtime_agent_session_exposes_prompt() -> None:
 def test_space_session_exposes_agent_identity() -> None:
     """Expose the full agent identity supplied with the task input."""
     identity = Agent(
-        id=42,
+        id=str(uuid4()),
         config=AgentConfig(
             name="Research", app_spec="@flower/research", description="Cite sources."
         ),
@@ -266,11 +267,12 @@ def test_space_session_reads_items() -> None:
 def test_space_session_sends_item() -> None:
     """Publish a message item directly."""
     stub, events = Mock(), Mock()
+    agent_id = str(uuid4())
     stub.SendSpaceItem.return_value = SendSpaceItemResponse(
         item=SpaceItem(
             id=7,
             type="message",
-            author=SpaceParticipant(agent_id=42),
+            author=SpaceParticipant(agent_id=agent_id),
             content="Hello",
         )
     )
@@ -282,7 +284,7 @@ def test_space_session_sends_item() -> None:
     item = agent.space.send_item("Hello")
 
     stub.SendSpaceItem.assert_called_once_with(SendSpaceItemRequest(content="Hello"))
-    assert item["type"] == "message" and item["author"] == {"agent_id": 42}
+    assert item["type"] == "message" and item["author"] == {"agent_id": agent_id}
     assert [tool["name"] for tool in agent.space.tools()] == ["send_space_message"]
 
 
@@ -290,11 +292,12 @@ def test_space_session_sends_item() -> None:
 def test_space_session_model_tool_sends_item(arguments: JSONObject | str) -> None:
     """Publish through a model tool using the server-assigned author."""
     stub, events = Mock(), Mock()
+    agent_id = str(uuid4())
     stub.SendSpaceItem.return_value = SendSpaceItemResponse(
         item=SpaceItem(
             id=7,
             type="message",
-            author=SpaceParticipant(agent_id=42),
+            author=SpaceParticipant(agent_id=agent_id),
             content="Hello",
         )
     )
@@ -315,7 +318,7 @@ def test_space_session_model_tool_sends_item(arguments: JSONObject | str) -> Non
         "id": 7,
         "space_id": "",
         "type": "message",
-        "author": {"agent_id": 42},
+        "author": {"agent_id": agent_id},
         "created_at": "",
         "content": "Hello",
     }
@@ -466,11 +469,12 @@ def test_space_get_trace_without_event_types_forwards_last_n() -> None:
 def test_get_compacted_contexts_returns_without_emitting() -> None:
     """Return summaries without publishing a run event."""
     stub = Mock()
+    agent_id = str(uuid4())
     stub.GetCompactedContexts.return_value = GetCompactedContextsResponse(
         contexts=[
             CompactedContext(
                 id=12,
-                agent_id=42,
+                agent_id=agent_id,
                 through_event_id=9,
                 text="Private summary",
                 created_at="2026-10-16T12:00:00+00:00",
@@ -490,7 +494,7 @@ def test_get_compacted_contexts_returns_without_emitting() -> None:
     assert contexts == [
         {
             "id": 12,
-            "agent_id": 42,
+            "agent_id": agent_id,
             "through_event_id": 9,
             "text": "Private summary",
             "created_at": "2026-10-16T12:00:00+00:00",
