@@ -611,8 +611,8 @@ global___ListRunsResponse = ListRunsResponse
 
 @typing.final
 class BootstrapRequest(google.protobuf.message.Message):
-    """Agents, Spaces and active runs. Item history is fetched through
-    GetSpaceItems.
+    """Agents, Spaces, active runs and notifications.
+    Fetch item history through GetSpaceItems.
     """
 
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
@@ -631,6 +631,7 @@ class BootstrapResponse(google.protobuf.message.Message):
     SPACES_FIELD_NUMBER: builtins.int
     CURSOR_FIELD_NUMBER: builtins.int
     ACTIVE_RUNS_FIELD_NUMBER: builtins.int
+    NOTIFICATIONS_FIELD_NUMBER: builtins.int
     cursor: builtins.int
     """Feed head from the same snapshot as agents and spaces."""
     @property
@@ -639,6 +640,12 @@ class BootstrapResponse(google.protobuf.message.Message):
     def spaces(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[flwr.proto.space_pb2.Space]: ...
     @property
     def active_runs(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[flwr.proto.run_pb2.Run]: ...
+    @property
+    def notifications(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Notification]:
+        """All recipient notifications, including archived items, for client-side
+        filtering.
+        """
+
     def __init__(
         self,
         *,
@@ -646,10 +653,118 @@ class BootstrapResponse(google.protobuf.message.Message):
         spaces: collections.abc.Iterable[flwr.proto.space_pb2.Space] | None = ...,
         cursor: builtins.int = ...,
         active_runs: collections.abc.Iterable[flwr.proto.run_pb2.Run] | None = ...,
+        notifications: collections.abc.Iterable[global___Notification] | None = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["active_runs", b"active_runs", "agents", b"agents", "cursor", b"cursor", "spaces", b"spaces"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["active_runs", b"active_runs", "agents", b"agents", "cursor", b"cursor", "notifications", b"notifications", "spaces", b"spaces"]) -> None: ...
 
 global___BootstrapResponse = BootstrapResponse
+
+@typing.final
+class Notification(google.protobuf.message.Message):
+    """Recipient-specific content shared across delivery channels. UUIDs are
+    strings; timestamps are UTC ISO 8601 strings, matching the other Control
+    messages.
+    """
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    ID_FIELD_NUMBER: builtins.int
+    AUTHOR_FIELD_NUMBER: builtins.int
+    RECIPIENT_FLWR_AID_FIELD_NUMBER: builtins.int
+    TYPE_FIELD_NUMBER: builtins.int
+    TITLE_FIELD_NUMBER: builtins.int
+    BODY_FIELD_NUMBER: builtins.int
+    DATA_FIELD_NUMBER: builtins.int
+    CREATED_AT_FIELD_NUMBER: builtins.int
+    READ_AT_FIELD_NUMBER: builtins.int
+    ARCHIVED_AT_FIELD_NUMBER: builtins.int
+    id: builtins.str
+    recipient_flwr_aid: builtins.str
+    type: builtins.str
+    title: builtins.str
+    """The title also serves as the email subject."""
+    body: builtins.str
+    created_at: builtins.str
+    read_at: builtins.str
+    """Absence means unread or in the inbox, respectively."""
+    archived_at: builtins.str
+    @property
+    def author(self) -> flwr.proto.space_pb2.SpaceParticipant:
+        """Absent for system notifications; otherwise identifies one user or Agent."""
+
+    @property
+    def data(self) -> google.protobuf.struct_pb2.Struct:
+        """Producers validate target IDs and display information for the type."""
+
+    def __init__(
+        self,
+        *,
+        id: builtins.str = ...,
+        author: flwr.proto.space_pb2.SpaceParticipant | None = ...,
+        recipient_flwr_aid: builtins.str = ...,
+        type: builtins.str = ...,
+        title: builtins.str = ...,
+        body: builtins.str = ...,
+        data: google.protobuf.struct_pb2.Struct | None = ...,
+        created_at: builtins.str = ...,
+        read_at: builtins.str | None = ...,
+        archived_at: builtins.str | None = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["_archived_at", b"_archived_at", "_read_at", b"_read_at", "archived_at", b"archived_at", "author", b"author", "data", b"data", "read_at", b"read_at"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_archived_at", b"_archived_at", "_read_at", b"_read_at", "archived_at", b"archived_at", "author", b"author", "body", b"body", "created_at", b"created_at", "data", b"data", "id", b"id", "read_at", b"read_at", "recipient_flwr_aid", b"recipient_flwr_aid", "title", b"title", "type", b"type"]) -> None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_archived_at", b"_archived_at"]) -> typing.Literal["archived_at"] | None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_read_at", b"_read_at"]) -> typing.Literal["read_at"] | None: ...
+
+global___Notification = Notification
+
+@typing.final
+class SetNotificationStateRequest(google.protobuf.message.Message):
+    """Sets the authenticated recipient's state; omitted flags leave it unchanged."""
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    NOTIFICATION_ID_FIELD_NUMBER: builtins.int
+    READ_FIELD_NUMBER: builtins.int
+    ARCHIVED_FIELD_NUMBER: builtins.int
+    notification_id: builtins.str
+    read: builtins.bool
+    """True marks read; false clears read_at. The server supplies the timestamp."""
+    archived: builtins.bool
+    """True archives; false clears archived_at. The server supplies the timestamp."""
+    def __init__(
+        self,
+        *,
+        notification_id: builtins.str = ...,
+        read: builtins.bool | None = ...,
+        archived: builtins.bool | None = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["_archived", b"_archived", "_read", b"_read", "archived", b"archived", "read", b"read"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_archived", b"_archived", "_read", b"_read", "archived", b"archived", "notification_id", b"notification_id", "read", b"read"]) -> None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_archived", b"_archived"]) -> typing.Literal["archived"] | None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_read", b"_read"]) -> typing.Literal["read"] | None: ...
+
+global___SetNotificationStateRequest = SetNotificationStateRequest
+
+@typing.final
+class SetNotificationStateResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    NOTIFICATION_FIELD_NUMBER: builtins.int
+    @property
+    def notification(self) -> global___Notification: ...
+    def __init__(
+        self,
+        *,
+        notification: global___Notification | None = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["notification", b"notification"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["notification", b"notification"]) -> None: ...
+
+global___SetNotificationStateResponse = SetNotificationStateResponse
 
 @typing.final
 class Event(google.protobuf.message.Message):
