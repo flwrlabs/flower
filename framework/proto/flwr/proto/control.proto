@@ -145,8 +145,6 @@ message BootstrapResponse {
   // Feed head from the same snapshot as agents and spaces.
   uint64 cursor = 3;
   repeated Run active_runs = 4;
-  // All recipient notifications, including archived items, for client-side
-  // filtering.
   repeated Notification notifications = 6;
 }
 
@@ -155,27 +153,20 @@ message BootstrapResponse {
 // messages.
 message Notification {
   string id = 1;
-  // Absent for system notifications; otherwise identifies one user or Agent.
   SpaceParticipant author = 2;
   string recipient_flwr_aid = 3;
   string type = 4;
-  // The title also serves as the email subject.
   string title = 5;
   string body = 6;
-  // Producers validate target IDs and display information for the type.
   google.protobuf.Struct data = 7;
   string created_at = 8;
-  // Absence means unread or in the inbox, respectively.
   optional string read_at = 9;
   optional string archived_at = 10;
 }
 
-// Sets the authenticated recipient's state; omitted flags leave it unchanged.
 message SetNotificationStateRequest {
   string notification_id = 1;
-  // True marks read; false clears read_at. The server supplies the timestamp.
   optional bool read = 2;
-  // True archives; false clears archived_at. The server supplies the timestamp.
   optional bool archived = 3;
 }
 message SetNotificationStateResponse { Notification notification = 1; }

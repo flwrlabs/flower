@@ -641,11 +641,7 @@ class BootstrapResponse(google.protobuf.message.Message):
     @property
     def active_runs(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[flwr.proto.run_pb2.Run]: ...
     @property
-    def notifications(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Notification]:
-        """All recipient notifications, including archived items, for client-side
-        filtering.
-        """
-
+    def notifications(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Notification]: ...
     def __init__(
         self,
         *,
@@ -682,20 +678,14 @@ class Notification(google.protobuf.message.Message):
     recipient_flwr_aid: builtins.str
     type: builtins.str
     title: builtins.str
-    """The title also serves as the email subject."""
     body: builtins.str
     created_at: builtins.str
     read_at: builtins.str
-    """Absence means unread or in the inbox, respectively."""
     archived_at: builtins.str
     @property
-    def author(self) -> flwr.proto.space_pb2.SpaceParticipant:
-        """Absent for system notifications; otherwise identifies one user or Agent."""
-
+    def author(self) -> flwr.proto.space_pb2.SpaceParticipant: ...
     @property
-    def data(self) -> google.protobuf.struct_pb2.Struct:
-        """Producers validate target IDs and display information for the type."""
-
+    def data(self) -> google.protobuf.struct_pb2.Struct: ...
     def __init__(
         self,
         *,
@@ -721,8 +711,6 @@ global___Notification = Notification
 
 @typing.final
 class SetNotificationStateRequest(google.protobuf.message.Message):
-    """Sets the authenticated recipient's state; omitted flags leave it unchanged."""
-
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     NOTIFICATION_ID_FIELD_NUMBER: builtins.int
@@ -730,9 +718,7 @@ class SetNotificationStateRequest(google.protobuf.message.Message):
     ARCHIVED_FIELD_NUMBER: builtins.int
     notification_id: builtins.str
     read: builtins.bool
-    """True marks read; false clears read_at. The server supplies the timestamp."""
     archived: builtins.bool
-    """True archives; false clears archived_at. The server supplies the timestamp."""
     def __init__(
         self,
         *,
