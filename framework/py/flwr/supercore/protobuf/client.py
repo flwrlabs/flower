@@ -116,6 +116,7 @@ class ProtobufClient:
         retry_invoker: RetryInvoker | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
+        # Wrap caller-supplied interceptors so defaults also see errors they raise.
         self._interceptors = self._default_interceptors + tuple(interceptors)
         self._retry_invoker = retry_invoker
         self._client = httpx.Client(

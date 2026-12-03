@@ -25,11 +25,10 @@ from parameterized import parameterized
 from flwr.common.constant import NOOP_ACCOUNT_NAME, NOOP_FLWR_AID
 from flwr.proto.federation_config_pb2 import SimulationConfig  # pylint: disable=E0611
 
+from .constant import MAX_NAME_LENGTH
 from .utils import (
     MetadataLookupError,
     build_sql_in_params,
-    find_metadata_keys,
-    get_metadata_bytes,
     get_metadata_str,
     get_metadata_str_checked,
     humanize_bytes,
@@ -45,6 +44,7 @@ from .utils import (
     strict_json_loads,
     strict_json_loads_object,
     uint64_to_int64,
+    validate_federation_name,
 )
 
 
@@ -75,18 +75,6 @@ def test_build_sql_in_params_from_set() -> None:
 
     assert placeholders == ",".join(f":{key}" for key in params)
     assert set(params.values()) == {10, 20, 30}
-
-
-def test_find_metadata_keys() -> None:
-    """Return the subset of requested keys present in metadata."""
-    assert find_metadata_keys(
-        [
-            ("x-token", "value"),
-            ("x-trace-id", "abc"),
-            ("x-token", "other"),
-        ],
-        ("x-token", "missing"),
-    ) == {"x-token"}
 
 
 def test_mask_string() -> None:
@@ -188,22 +176,6 @@ def test_get_metadata_str_checked(
 
     assert value == expected_value
     assert error_type == expected_error
-
-
-@pytest.mark.parametrize(
-    ("metadata", "key", "expected"),
-    [
-        ([("x-bin", b"value")], "x-bin", b"value"),
-        ([("x-bin", b"")], "x-bin", None),
-        ([("x-bin", b"value"), ("x-bin", b"other")], "x-bin", None),
-        ([("x-bin", "value")], "x-bin", None),
-    ],
-)
-def test_get_metadata_bytes(
-    metadata: list[tuple[str, str | bytes]], key: str, expected: bytes | None
-) -> None:
-    """Return exactly one non-empty bytes value of the expected type."""
-    assert get_metadata_bytes(metadata, key) == expected
 
 
 @parameterized.expand(  # type: ignore
@@ -533,3 +505,44 @@ def test_humanize_duration(seconds: int, expected: str) -> None:
 def test_humanize_bytes(num_bytes: int, expected: str) -> None:
     """Test the humanize_bytes function."""
     assert humanize_bytes(num_bytes) == expected
+
+
+@parameterized.expand(  # type: ignore
+    [
+        ("federation123", True, ""),  # alphanumeric
+        ("test-federation", True, ""),  # hyphenated
+        ("f" * MAX_NAME_LENGTH, True, ""),  # exactly_max_length
+        (
+            "f" * (MAX_NAME_LENGTH + 1),
+            False,
+            f"Must be no longer than {MAX_NAME_LENGTH} characters.",
+        ),  # too_long
+        ("", False, "Cannot be empty."),  # empty
+        ("-federation", False, "Must start with a letter."),  # starts_with_symbol
+        (
+            "test federation",
+            False,
+            "Can only contain letters, digits, and hyphens.",
+        ),  # contains_space
+        ("Testfederation", True, ""),  # uppercase allowed
+        ("fed２", False, "Can only contain ASCII letters, digits, and hyphens."),
+        (
+            "test_federation",
+            False,
+            "Can only contain letters, digits, and hyphens.",
+        ),  # invalid_symbol
+        (
+            "Test Federation!",
+            False,
+            "Can only contain letters, digits, and hyphens.",
+        ),  # multiple_violations
+    ]
+)
+def test_validate_federation_name(
+    name: str, expected_valid: bool, expected_message: str
+) -> None:
+    """Test federation name validator function."""
+    valid, message = validate_federation_name(name)
+
+    assert valid is expected_valid
+    assert message == expected_message

@@ -11,35 +11,48 @@
 ---
 erDiagram
   agent {
-    BIGINT agent_id PK
+    CHAR(32) agent_id PK,FK
+    BIGINT config_version FK
+    CHAR(32) default_space_id FK
     VARCHAR app_spec
     TIMESTAMP created_at
-    TEXT description "nullable"
+    TIMESTAMP deleted_at "nullable"
     VARCHAR flwr_aid
+    TIMESTAMP updated_at
+  }
+
+  agent_config {
+    CHAR(32) agent_id PK,FK
+    BIGINT version PK
+    VARCHAR avatar
+    VARCHAR color
+    TIMESTAMP created_at
+    TEXT description "nullable"
     VARCHAR name
     VARCHAR title "nullable"
-    TIMESTAMP updated_at
   }
 
   automation {
     INTEGER automation_id PK
+    CHAR(32) agent_id FK "nullable"
     TIMESTAMP created_at
-    VARCHAR federation_id
+    VARCHAR federation_id "nullable"
     BIGINT fixed_interval "nullable"
     VARCHAR flwr_aid
     TIMESTAMP next_run_at
     INTEGER remaining_runs "nullable"
-    BIGINT series_id
+    BIGINT series_id "nullable"
     BLOB start_run_request "nullable"
     VARCHAR status
     TIMESTAMP stopped_at "nullable"
+    VARCHAR title
     TIMESTAMP updated_at
   }
 
   compacted_contexts {
     BIGINT id PK
+    CHAR(32) agent_id FK
     TIMESTAMP created_at
-    BIGINT series_id
     TEXT text
     BIGINT through_event_id
     BIGINT token_count
@@ -47,6 +60,7 @@ erDiagram
 
   connector {
     INTEGER connector_id PK
+    CHAR(32) agent_id FK "nullable"
     VARCHAR config_json
     VARCHAR connector_ref
     TIMESTAMP created_at
@@ -54,20 +68,29 @@ erDiagram
     VARCHAR credentials_json
     TIMESTAMP deleted_at "nullable"
     VARCHAR deleted_by "nullable"
-    VARCHAR federation_id
+    VARCHAR federation_id "nullable"
   }
 
   connector_oauth_session {
     VARCHAR oauth_session_id PK
+    CHAR(32) agent_id FK "nullable"
     TIMESTAMP completed_at "nullable"
     VARCHAR connector_ref
     TIMESTAMP created_at
     TIMESTAMP expires_at
-    VARCHAR federation_id
+    VARCHAR federation_id "nullable"
     VARCHAR flwr_aid
     VARCHAR pkce_verifier "nullable"
     VARCHAR redirect_uri
     VARCHAR state
+  }
+
+  events {
+    CHAR(32) event_id PK
+    CHAR(32) space_id FK "nullable"
+    TIMESTAMP created_at
+    JSON payload
+    TEXT type
   }
 
   fab {
@@ -181,6 +204,9 @@ erDiagram
   }
 
   run {
+    CHAR(32) agent_id FK "nullable"
+    CHAR(32) space_id FK "nullable"
+    BIGINT trigger_item_id FK "nullable"
     BIGINT bytes_recv "nullable"
     BIGINT bytes_sent "nullable"
     FLOAT clientapp_runtime "nullable"
@@ -227,6 +253,29 @@ erDiagram
     BIGINT series_id
   }
 
+  space {
+    CHAR(32) id PK
+    TIMESTAMP created_at
+    VARCHAR title
+  }
+
+  space_item {
+    BIGINT id PK
+    CHAR(32) agent_id FK "nullable"
+    CHAR(32) space_id FK
+    TEXT content
+    TIMESTAMP created_at
+    VARCHAR flwr_aid "nullable"
+    VARCHAR type
+  }
+
+  space_participant {
+    CHAR(32) agent_id FK "nullable"
+    CHAR(32) space_id FK
+    VARCHAR flwr_aid "nullable"
+    BIGINT read_through_item_id
+  }
+
   task {
     TIMESTAMP active_until "nullable"
     INTEGER connector_id "nullable"
@@ -238,6 +287,7 @@ erDiagram
     TIMESTAMP pending_at
     BIGINT run_id
     TIMESTAMP running_at "nullable"
+    CHAR(32) space_id "nullable"
     TIMESTAMP starting_at "nullable"
     VARCHAR sub_status
     BIGINT task_id UK
@@ -286,17 +336,51 @@ erDiagram
     VARCHAR usage_type
   }
 
+  user_event_feeds {
+    VARCHAR user_id PK
+    BIGINT last_seq
+  }
+
+  user_events {
+    BIGINT seq PK
+    VARCHAR user_id PK,FK
+    CHAR(32) event_id FK
+  }
+
+  agent_config ||--o| agent : agent_id
+  agent_config ||--o{ agent : config_version
+  space ||--o{ agent : default_space_id
+  agent ||--o| agent_config : agent_id
+  agent ||--o{ automation : agent_id
+  agent ||--o{ compacted_contexts : agent_id
+  agent ||--o{ connector : agent_id
+  agent ||--o{ connector_oauth_session : agent_id
+  space ||--o{ events : space_id
   message ||--o{ message : reply_to_message_id
   objects ||--o| object_children : parent_id
   objects ||--o| object_children : child_id
   object_push_sessions ||--o| object_push_session_pending : session_id
   object_push_sessions ||--o{ object_push_session_roots : session_id
+  space ||--o{ run : space_id
+  agent ||--o{ run : agent_id
+  space_item ||--o{ run : trigger_item_id
   objects ||--o| run_objects : object_id
+  space ||--o{ space_item : space_id
+  agent ||--o{ space_item : agent_id
+  space ||--o{ space_participant : space_id
+  agent ||--o{ space_participant : agent_id
   task ||--o{ task_event : task_id
   task ||--o{ task_logs : task_id
   task ||--o{ task_message : src_task_id
   task ||--o{ task_message : dst_task_id
   task ||--o{ task_usage : task_id
+  user_event_feeds ||--o| user_events : user_id
+  events ||--o{ user_events : event_id
 
 ```
 <!-- END_SQLALCHEMY_DOCS -->
+
+The `user_events` primary key is `(user_id, seq)`, so each `user_event_feeds` row
+can have many `user_events` rows. Paracelsus renders this relationship as
+zero-or-one because it treats each column in a composite primary key as
+individually unique.

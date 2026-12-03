@@ -51,6 +51,10 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     GetNodesResponse,
     GetRunSeriesEventsRequest,
     GetRunSeriesEventsResponse,
+    GetSpaceEventsRequest,
+    GetSpaceEventsResponse,
+    ListAgentConnectorsRequest,
+    ListAgentConnectorsResponse,
     ListFilesRequest,
     ListFilesResponse,
     PullAppMessagesRequest,
@@ -75,6 +79,12 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     RecordTaskUsageResponse,
     SendTaskHeartbeatRequest,
     SendTaskHeartbeatResponse,
+)
+from flwr.proto.space_pb2 import (  # pylint: disable=E0611
+    GetSpaceItemsRequest,
+    GetSpaceItemsResponse,
+    SendSpaceItemRequest,
+    SendSpaceItemResponse,
 )
 from flwr.supercore.dependencies.runtime import (
     RuntimeHandlersDependency,
@@ -255,26 +265,54 @@ def get_run_series_events(
     return handlers.get_run_series_events(request, state, task)
 
 
+@router.post("/get-space-events")
+def get_space_events(
+    request: Annotated[GetSpaceEventsRequest, PROTOBUF_REQUEST_DEPENDENCY],
+    state: RuntimeStateDependency,
+    task: TaskDependency,
+) -> GetSpaceEventsResponse:
+    """Get events from the authenticated task's Space."""
+    return core_runtime_handlers.get_space_events(request, state, task)
+
+
+@router.post("/get-space-items")
+def runtime_get_space_items(
+    request: Annotated[GetSpaceItemsRequest, PROTOBUF_REQUEST_DEPENDENCY],
+    state: RuntimeStateDependency,
+    task: TaskDependency,
+) -> GetSpaceItemsResponse:
+    """Read items from the authenticated task's Space."""
+    return core_runtime_handlers.get_space_items(request, state, task)
+
+
+@router.post("/send-space-item")
+def runtime_send_space_item(
+    request: Annotated[SendSpaceItemRequest, PROTOBUF_REQUEST_DEPENDENCY],
+    state: RuntimeStateDependency,
+    task: TaskDependency,
+) -> SendSpaceItemResponse:
+    """Publish a message item to the task's Space."""
+    return core_runtime_handlers.send_space_item(request, state, task)
+
+
 @router.post("/get-compacted-contexts")
 def get_compacted_contexts(
     request: Annotated[GetCompactedContextsRequest, PROTOBUF_REQUEST_DEPENDENCY],
     state: RuntimeStateDependency,
-    handlers: RuntimeHandlersDependency,
     task: TaskDependency,
 ) -> GetCompactedContextsResponse:
     """Get summaries from the authenticated task's run series."""
-    return handlers.get_compacted_contexts(request, state, task)
+    return core_runtime_handlers.get_compacted_contexts(request, state, task)
 
 
 @router.post("/put-compacted-context")
 def put_compacted_context(
     request: Annotated[PutCompactedContextRequest, PROTOBUF_REQUEST_DEPENDENCY],
     state: RuntimeStateDependency,
-    handlers: RuntimeHandlersDependency,
     task: TaskDependency,
 ) -> PutCompactedContextResponse:
     """Store a summary in the authenticated task's run series."""
-    return handlers.put_compacted_context(request, state, task)
+    return core_runtime_handlers.put_compacted_context(request, state, task)
 
 
 @router.post("/pull-task-message")
@@ -295,6 +333,17 @@ def record_task_usage(
 ) -> RecordTaskUsageResponse:
     """Record task usage."""
     return core_runtime_handlers.record_task_usage(request, state, task)
+
+
+@router.post("/list-agent-connectors")
+def list_agent_connectors(
+    request: Annotated[ListAgentConnectorsRequest, PROTOBUF_REQUEST_DEPENDENCY],
+    state: RuntimeStateDependency,
+    handlers: RuntimeHandlersDependency,
+    task: TaskDependency,
+) -> ListAgentConnectorsResponse:
+    """List connection metadata for the authenticated agent."""
+    return handlers.list_agent_connectors(request, state, task)
 
 
 @router.post("/get-connector")

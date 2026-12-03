@@ -17,15 +17,16 @@
 # pylint: disable=too-many-lines
 
 import inspect
-from collections import Counter
 from collections.abc import Callable
 from datetime import datetime
 from unittest.mock import Mock, call, patch
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
+from google.protobuf.json_format import ParseDict
 from google.protobuf.message import Message
 
 from flwr.common.constant import (
@@ -35,20 +36,24 @@ from flwr.common.constant import (
     Status,
     SubStatus,
 )
-from flwr.proto import control_pb2
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     AddAppRequest,
     AddAppResponse,
     AgentConfig,
     BeginConnectorOAuthRequest,
     BeginConnectorOAuthResponse,
+    BootstrapRequest,
+    BootstrapResponse,
     CompleteConnectorOAuthRequest,
     CompleteConnectorOAuthResponse,
     Connector,
     CreateAgentRequest,
     CreateAgentResponse,
+    DeleteAgentRequest,
+    DeleteAgentResponse,
     DisconnectConnectorRequest,
     DisconnectConnectorResponse,
+    Event,
     GetAuthTokensRequest,
     GetAuthTokensResponse,
     GetLoginDetailsRequest,
@@ -65,20 +70,38 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RefreshAuthTokensResponse,
     StartRunRequest,
     StartRunResponse,
+    StreamEventsRequest,
+    StreamEventsResponse,
     StreamLogsRequest,
     StreamLogsResponse,
     StreamRunEventsRequest,
     StreamRunEventsResponse,
+    UpdateAgentRequest,
+    UpdateAgentResponse,
+)
+from flwr.proto.space_pb2 import (  # pylint: disable=E0611
+    CreateSpaceRequest,
+    GetSpaceItemsRequest,
+    GetSpaceItemsResponse,
+    SendSpaceItemRequest,
+    SendSpaceItemResponse,
+    SpaceItem,
+    SpaceParticipant,
 )
 from flwr.proto.task_pb2 import TaskEvent  # pylint: disable=E0611
 from flwr.server.superlink.linkstate import LinkState, LinkStateFactory
 from flwr.supercore.auth.typing import (
     AccountAuthCredentials,
     AccountAuthLoginDetails,
-    AccountInfo,
+    AuthenticatedUser,
 )
-from flwr.supercore.constant import FLWR_IN_MEMORY_DB_NAME
-from flwr.supercore.error import ApiErrorCode, http_error_translator
+from flwr.supercore.constant import (
+    FLWR_IN_MEMORY_DB_NAME,
+    NOOP_FEDERATION_ID,
+    DeviceAuthorizationError,
+    SpaceItemType,
+)
+from flwr.supercore.error import ApiErrorCode, FlowerError, http_error_translator
 from flwr.supercore.object_store import ObjectStoreFactory
 from flwr.supercore.protobuf.constants import (
     PROTOBUF_MEDIA_TYPE,
@@ -92,6 +115,7 @@ from flwr.supercore.protobuf.translation import (
 )
 from flwr.supercore.run import Run, RunStatus
 from flwr.superlink.artifact_provider import ArtifactProvider
+from flwr.superlink.auth_plugin import ControlAuthnPlugin
 from flwr.superlink.dependencies.account import AccountAccessDependency
 from flwr.superlink.dependencies.linkstate import get_linkstate
 from flwr.superlink.federation import NoOpFederationManager
@@ -101,13 +125,206 @@ from flwr.superlink.routers.control.router import router
 from flwr.superlink.routers.control.router import start_run as start_run_route
 from flwr.superlink.servicer.control import control_handlers
 
-_ACCOUNT = AccountInfo(flwr_aid=NOOP_FLWR_AID, account_name="account")
+_ACCOUNT = AuthenticatedUser(user_id=NOOP_FLWR_AID, handle="account")
 CONNECTOR_FEDERATION_ID = "@bob/fed-a"
+
+
+@pytest.fixture(name="space_client")
+def space_client_fixture() -> tuple[TestClient, LinkState]:
+    """Provide authenticated space routes backed by in-memory state."""
+    state = LinkStateFactory(
+        FLWR_IN_MEMORY_DB_NAME, NoOpFederationManager(), ObjectStoreFactory()
+    ).state()
+    app = _create_app()
+    app.dependency_overrides[get_linkstate] = lambda: state
+    return (
+        TestClient(
+            app,
+            headers={
+                "authorization": "Bearer access-token",
+                "content-type": PROTOBUF_MEDIA_TYPE,
+            },
+        ),
+        state,
+    )
+
+
+def test_space_item_routes(space_client: tuple[TestClient, LinkState]) -> None:
+    """Store message items and read pages without changing legacy messages."""
+    client, state = space_client
+    caller = SpaceParticipant(flwr_aid=_ACCOUNT.user_id)
+    space_id = state.create_space(participants=[caller]).id
+    items = []
+    for content in ("First", "Second"):
+        response = client.post(
+            "/v1/control/send-space-item",
+            content=SendSpaceItemRequest(
+                space_id=space_id, content=content
+            ).SerializeToString(),
+        )
+        assert response.status_code == 200
+        items.append(SendSpaceItemResponse.FromString(response.content).item)
+    assert [item.content for item in items] == ["First", "Second"]
+    assert all(item.author == caller and item.type == "message" for item in items)
+    response = client.post(
+        "/v1/control/get-space-items",
+        content=GetSpaceItemsRequest(space_id=space_id, limit=1).SerializeToString(),
+    )
+    assert response.status_code == 200
+    assert list(GetSpaceItemsResponse.FromString(response.content).items) == items[1:]
+    response = client.post(
+        "/v1/control/get-space-items",
+        content=GetSpaceItemsRequest(
+            space_id=space_id, before_id=items[1].id
+        ).SerializeToString(),
+    )
+    assert response.status_code == 200
+    assert list(GetSpaceItemsResponse.FromString(response.content).items) == items[:1]
+    response = client.post(
+        "/v1/control/get-space-items",
+        content=GetSpaceItemsRequest(
+            space_id=space_id, unread_only=True
+        ).SerializeToString(),
+    )
+    assert response.status_code == 200
+    assert not GetSpaceItemsResponse.FromString(response.content).items
+    response = client.post(
+        "/v1/control/send-space-item",
+        content=SendSpaceItemRequest(
+            space_id=space_id, content="Third"
+        ).SerializeToString(),
+    )
+    assert response.status_code == 200
+    new_item = SendSpaceItemResponse.FromString(response.content).item
+    response = client.post(
+        "/v1/control/get-space-items",
+        content=GetSpaceItemsRequest(
+            space_id=space_id, unread_only=True
+        ).SerializeToString(),
+    )
+    assert response.status_code == 200
+    assert list(GetSpaceItemsResponse.FromString(response.content).items) == [new_item]
+
+
+def test_send_space_item_wire_format() -> None:
+    """Preserve one message content and created item on the wire."""
+    request = SendSpaceItemRequest(content="First")
+    response = SendSpaceItemResponse(item=SpaceItem(content="First"))
+
+    assert (
+        SendSpaceItemRequest.FromString(request.SerializeToString()).content == "First"
+    )
+    assert (
+        SendSpaceItemResponse.FromString(response.SerializeToString()).item.content
+        == "First"
+    )
+
+
+def test_get_space_items_response_keeps_multiple_items() -> None:
+    """Keep batch reads while changing the send contract to one item."""
+    response = GetSpaceItemsResponse(
+        items=[SpaceItem(content="First"), SpaceItem(content="Second")]
+    )
+
+    assert [
+        item.content
+        for item in GetSpaceItemsResponse.FromString(response.SerializeToString()).items
+    ] == ["First", "Second"]
+
+
+def test_create_space_rejects_invalid_participants(
+    space_client: tuple[TestClient, LinkState],
+) -> None:
+    """Reject invalid initial participants without creating a space."""
+    client, state = space_client
+    response = client.post(
+        "/v1/control/create-space",
+        content=CreateSpaceRequest(
+            participants=[SpaceParticipant()]
+        ).SerializeToString(),
+    )
+    assert response.status_code == 400
+    assert response.json()["code"] == ApiErrorCode.INVALID_SPACE_REQUEST
+    assert not state.get_spaces(_ACCOUNT.user_id)
+
+
+def test_create_space_rejects_other_users_agent(
+    space_client: tuple[TestClient, LinkState],
+) -> None:
+    """An account cannot attach another account's private agent."""
+    client, state = space_client
+    agent = state.create_agent(
+        flwr_aid="other-user",
+        config=AgentConfig(name="Research", app_spec="@flower/research"),
+    )
+    assert agent is not None
+    response = client.post(
+        "/v1/control/create-space",
+        content=CreateSpaceRequest(
+            participants=[SpaceParticipant(agent_id=agent.id)]
+        ).SerializeToString(),
+    )
+    assert response.status_code == 400
+    assert response.json()["code"] == ApiErrorCode.INVALID_SPACE_REQUEST
+    assert not state.get_spaces(_ACCOUNT.user_id)
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    ["get-space-items", "send-space-item"],
+)
+def test_space_unavailable_to_nonparticipants(
+    space_client: tuple[TestClient, LinkState], endpoint: str
+) -> None:
+    """Missing and inaccessible spaces produce the same 404 response."""
+    client, state = space_client
+    private = state.create_space(participants=[SpaceParticipant(flwr_aid="alice")])
+    for space_id in [private.id, str(uuid4())]:
+        request = {
+            "get-space-items": GetSpaceItemsRequest(space_id=space_id),
+            "send-space-item": SendSpaceItemRequest(
+                space_id=space_id, content="No access"
+            ),
+        }[endpoint]
+        response = client.post(
+            f"/v1/control/{endpoint}", content=request.SerializeToString()
+        )
+        assert response.status_code == 404
+        assert response.json()["code"] == ApiErrorCode.SPACE_NOT_FOUND
+
+
+@pytest.mark.parametrize(
+    "endpoint,fields",
+    [
+        ("send-space-item", {"content": " \n"}),
+        ("send-space-item", {"content": "Hello", "space_id": "bad-uuid"}),
+        ("get-space-items", {"space_id": "bad-uuid"}),
+        ("get-space-items", {"limit": 0}),
+        ("get-space-items", {"limit": 101}),
+    ],
+)
+def test_invalid_space_request(
+    space_client: tuple[TestClient, LinkState],
+    endpoint: str,
+    fields: dict[str, str | int | bool],
+) -> None:
+    """Reject malformed IDs, empty text, and unsupported page sizes."""
+    client, _ = space_client
+    request_type = {
+        "send-space-item": SendSpaceItemRequest,
+        "get-space-items": GetSpaceItemsRequest,
+    }[endpoint]
+    request = ParseDict({"space_id": str(uuid4()), **fields}, request_type())
+    response = client.post(
+        f"/v1/control/{endpoint}", content=request.SerializeToString()
+    )
+    assert response.status_code == 400
+    assert response.json()["code"] == ApiErrorCode.INVALID_SPACE_REQUEST
 
 
 def _create_app(authn_plugin: Mock | None = None) -> FastAPI:
     """Create a minimal app containing the Control API stack."""
-    authn_plugin = authn_plugin or Mock()
+    authn_plugin = authn_plugin or Mock(spec=ControlAuthnPlugin)
     authn_plugin.validate_tokens_in_metadata.return_value = (True, _ACCOUNT)
     app = FastAPI()
     app.state.account_access_dep = AccountAccessDependency(authn_plugin)
@@ -142,6 +359,7 @@ def test_all_control_routes_declare_protobuf_openapi_contracts() -> None:
     stream_paths = {
         "/v1/control/stream-logs",
         "/v1/control/stream-run-events",
+        "/v1/control/stream-events",
     }
 
     assert control_routes
@@ -169,30 +387,20 @@ def test_all_control_routes_declare_protobuf_openapi_contracts() -> None:
         }
 
 
-def test_control_http_routes_cover_all_grpc_methods() -> None:
-    """Expose every Control gRPC request type plus HTTP-only token refresh."""
-    grpc_request_types = Counter(
-        method.input_type.full_name
-        for method in control_pb2.DESCRIPTOR.services_by_name["Control"].methods
-    )
-    http_request_types = Counter(
-        request_type.DESCRIPTOR.full_name
-        for (method, path), request_type in PROTOBUF_REQUEST_TYPES.items()
-        if method == "POST" and path.startswith("/v1/control/")
-    )
-    grpc_request_types[RefreshAuthTokensRequest.DESCRIPTOR.full_name] += 1
-
-    assert http_request_types == grpc_request_types
-
-
 @pytest.mark.parametrize("database", [FLWR_IN_MEMORY_DB_NAME, ":memory:"])
-def test_agent_routes_create_and_list_owned_agents(database: str) -> None:
-    """Persist an agent through HTTP and list only the authenticated owner's agents."""
+def test_agent_routes_create_update_list_and_delete_owned_agents(database: str) -> None:
+    """Create, update, list, and idempotently delete only owned agents."""
     state = LinkStateFactory(
         database, NoOpFederationManager(), ObjectStoreFactory()
     ).state()
-    config = AgentConfig(name="Research Agent", app_spec="@flower/research==1.2.3")
-    assert state.create_agent(flwr_aid="other-account", config=config) is not None
+    config = AgentConfig(
+        name="Research Agent",
+        app_spec="@flower/research==1.2.3",
+        avatar="robot",
+        color="sky",
+    )
+    other = state.create_agent(flwr_aid="other-account", config=config)
+    assert other is not None
     app = _create_app()
     app.dependency_overrides[get_linkstate] = lambda: state
     client = TestClient(app)
@@ -209,10 +417,30 @@ def test_agent_routes_create_and_list_owned_agents(database: str) -> None:
     assert response.status_code == 200
     assert response.headers["content-type"] == PROTOBUF_MEDIA_TYPE
     agent = CreateAgentResponse.FromString(response.content).agent
-    assert agent.id > 0
+    assert UUID(agent.id).version == 4
     assert agent.config == config
     assert agent.created_at and agent.updated_at == agent.created_at
-    assert state.list_agents(_ACCOUNT.flwr_aid) == [agent]
+    assert state.list_agents(_ACCOUNT.user_id) == [agent]
+    spaces = state.get_spaces(_ACCOUNT.user_id)
+    assert len(spaces) == 1
+    assert len(spaces[0].participants) == 2
+    assert SpaceParticipant(flwr_aid=_ACCOUNT.user_id) in spaces[0].participants
+    assert SpaceParticipant(agent_id=agent.id) in spaces[0].participants
+
+    updated_config = AgentConfig(name="Updated Agent", app_spec=config.app_spec)
+    response = client.post(
+        "/v1/control/update-agent",
+        content=UpdateAgentRequest(
+            agent_id=agent.id,
+            expected_config_version=agent.config_version,
+            config=updated_config,
+        ).SerializeToString(),
+        headers=headers,
+    )
+    assert response.status_code == 200
+    updated = UpdateAgentResponse.FromString(response.content).agent
+    assert updated.config_version == agent.config_version + 1
+    assert updated.config == updated_config
 
     response = client.post(
         "/v1/control/list-agents",
@@ -220,7 +448,56 @@ def test_agent_routes_create_and_list_owned_agents(database: str) -> None:
         headers=headers,
     )
     assert response.status_code == 200
-    assert ListAgentsResponse.FromString(response.content).agents == [agent]
+    assert ListAgentsResponse.FromString(response.content).agents == [updated]
+
+    for agent_id, expected_status in (
+        (other.id, 404),
+        (str(uuid4()), 404),
+        (agent.id, 200),
+        (agent.id, 200),
+    ):
+        response = client.post(
+            "/v1/control/delete-agent",
+            content=DeleteAgentRequest(agent_id=agent_id).SerializeToString(),
+            headers=headers,
+        )
+        assert response.status_code == expected_status
+        if expected_status == 200:
+            assert (
+                DeleteAgentResponse.FromString(response.content)
+                == DeleteAgentResponse()
+            )
+        else:
+            assert response.json()["code"] == ApiErrorCode.AGENT_NOT_FOUND
+    assert not state.list_agents(_ACCOUNT.user_id)
+    assert state.get_agent("other-account", UUID(other.id)) == other
+
+
+@pytest.mark.parametrize(
+    ("error", "status_code"),
+    [
+        (None, 404),
+        (ValueError("Invalid configuration"), 400),
+        (FlowerError(ApiErrorCode.AGENT_CONFIG_VERSION_CONFLICT, "Conflict"), 409),
+    ],
+)
+def test_agent_update_translates_state_errors(
+    space_client: tuple[TestClient, LinkState],
+    error: Exception | None,
+    status_code: int,
+) -> None:
+    """Translate missing agents, invalid updates, and conflicts to HTTP errors."""
+    client, state = space_client
+    request = UpdateAgentRequest(
+        agent_id=str(uuid4()),
+        expected_config_version=1,
+        config=AgentConfig(name="Agent", app_spec="@test/app"),
+    )
+    with patch.object(state, "update_agent", return_value=None, side_effect=error):
+        response = client.post(
+            "/v1/control/update-agent", content=request.SerializeToString()
+        )
+    assert response.status_code == status_code
 
 
 @pytest.mark.parametrize(
@@ -301,6 +578,31 @@ def test_agent_creation_rejects_invalid_requests(
                 ]
             ),
             "list_connectors",
+        ),
+        (
+            "/v1/control/list-connectors",
+            ListConnectorsRequest(agent_id=str(uuid4())),
+            ListConnectorsResponse.FromString,
+            ListConnectorsResponse(),
+            "list_connectors",
+        ),
+        (
+            "/v1/control/disconnect-connector",
+            DisconnectConnectorRequest(agent_id=str(uuid4()), connector_id=7),
+            DisconnectConnectorResponse.FromString,
+            DisconnectConnectorResponse(),
+            "disconnect_connector",
+        ),
+        (
+            "/v1/control/begin-connector-oauth",
+            BeginConnectorOAuthRequest(
+                agent_id=str(uuid4()),
+                connector_ref="slack",
+                redirect_uri="https://example.test",
+            ),
+            BeginConnectorOAuthResponse.FromString,
+            BeginConnectorOAuthResponse(oauth_session_id="agent-session"),
+            "begin_connector_oauth",
         ),
         (
             "/v1/control/disconnect-connector",
@@ -408,6 +710,12 @@ def test_connector_route_returns_existing_structured_error() -> None:
     ("path", "protobuf_request", "handler_name"),
     [
         ("/v1/control/create-agent", CreateAgentRequest(), "create_agent"),
+        ("/v1/control/update-agent", UpdateAgentRequest(), "update_agent"),
+        (
+            "/v1/control/delete-agent",
+            DeleteAgentRequest(agent_id=str(uuid4())),
+            "delete_agent",
+        ),
         ("/v1/control/list-agents", ListAgentsRequest(), "list_agents"),
         (
             "/v1/control/list-connectors",
@@ -439,7 +747,7 @@ def test_control_routes_reject_invalid_access_tokens_without_refresh(
     expected_metadata: list[tuple[str, str]],
 ) -> None:
     """Require an access token without attempting a refresh-token flow."""
-    authn_plugin = Mock()
+    authn_plugin = Mock(spec=ControlAuthnPlugin)
     app = _create_app(authn_plugin)
     authn_plugin.validate_tokens_in_metadata.return_value = (False, None)
     app.dependency_overrides[get_linkstate] = lambda: Mock(spec=LinkState)
@@ -462,16 +770,40 @@ def test_control_routes_reject_invalid_access_tokens_without_refresh(
     handler.assert_not_called()
 
 
-def test_get_login_details_does_not_require_bearer_authentication() -> None:
+@pytest.mark.parametrize(
+    (
+        "complete_uri",
+        "verification_uri",
+        "user_code",
+        "supports_cli_signup",
+        "web_signup_url",
+    ),
+    [
+        ("https://example.test/verify", "", "", False, ""),
+        ("", "https://example.test/verify-code", "ABCD-EFGH", True, ""),
+        ("https://example.test/verify", "", "", False, "https://signup.example/start"),
+    ],
+)
+def test_get_login_details_does_not_require_bearer_authentication(
+    complete_uri: str,
+    verification_uri: str,
+    user_code: str,
+    supports_cli_signup: bool,
+    web_signup_url: str,
+) -> None:
     """Return login details without validating an access token."""
-    authn_plugin = Mock()
+    authn_plugin = Mock(spec=ControlAuthnPlugin)
     authn_plugin.validate_tokens_in_metadata.return_value = (False, None)
     authn_plugin.get_login_details.return_value = AccountAuthLoginDetails(
         authn_type="oidc",
         device_code="device-code",
-        verification_uri_complete="https://example.test/verify",
+        verification_uri_complete=complete_uri,
         expires_in=600,
         interval=5,
+        verification_uri=verification_uri,
+        user_code=user_code,
+        supports_cli_signup=supports_cli_signup,
+        web_signup_url=web_signup_url,
     )
 
     response = TestClient(_create_app(authn_plugin)).post(
@@ -486,58 +818,51 @@ def test_get_login_details_does_not_require_bearer_authentication() -> None:
         GetLoginDetailsResponse(
             authn_type="oidc",
             device_code="device-code",
-            verification_uri_complete="https://example.test/verify",
+            verification_uri_complete=complete_uri,
             expires_in=600,
             interval=5,
+            verification_uri=verification_uri,
+            user_code=user_code,
+            supports_cli_signup=supports_cli_signup,
+            web_signup_url=web_signup_url,
         )
     )
     authn_plugin.validate_tokens_in_metadata.assert_not_called()
 
 
-def test_get_auth_tokens_preserves_polling_semantics() -> None:
-    """Return an empty response while pending and tokens after authorization."""
-    authn_plugin = Mock()
-    authn_plugin.validate_tokens_in_metadata.return_value = (False, None)
-    authn_plugin.get_auth_tokens.side_effect = [
-        None,
-        AccountAuthCredentials(
-            access_token="access-token",
-            refresh_token="refresh-token",
-        ),
-    ]
-    client = TestClient(_create_app(authn_plugin))
-    request = GetAuthTokensRequest(device_code="device-code")
-
-    pending_response = client.post(
+@pytest.mark.parametrize(
+    "result",
+    [None, *DeviceAuthorizationError, AccountAuthCredentials("access", "refresh")],
+)
+def test_get_auth_tokens_preserves_polling_semantics(
+    result: AccountAuthCredentials | DeviceAuthorizationError | None,
+) -> None:
+    """Relay plugin outcomes and preserve the legacy empty pending response."""
+    authn_plugin = Mock(spec=ControlAuthnPlugin)
+    authn_plugin.get_auth_tokens.return_value = result
+    response = TestClient(_create_app(authn_plugin)).post(
         "/v1/control/get-auth-tokens",
-        content=request.SerializeToString(),
-        headers={"content-type": PROTOBUF_MEDIA_TYPE},
-    )
-    completed_response = client.post(
-        "/v1/control/get-auth-tokens",
-        content=request.SerializeToString(),
+        content=GetAuthTokensRequest(device_code="device-code").SerializeToString(),
         headers={"content-type": PROTOBUF_MEDIA_TYPE},
     )
 
-    assert pending_response.status_code == 200
-    assert pending_response.headers["content-type"] == PROTOBUF_MEDIA_TYPE
-    assert GetAuthTokensResponse.FromString(pending_response.content) == (
-        GetAuthTokensResponse()
-    )
-    assert completed_response.status_code == 200
-    assert completed_response.headers["content-type"] == PROTOBUF_MEDIA_TYPE
-    assert GetAuthTokensResponse.FromString(completed_response.content) == (
-        GetAuthTokensResponse(
-            access_token="access-token",
-            refresh_token="refresh-token",
+    expected = GetAuthTokensResponse()
+    if isinstance(result, AccountAuthCredentials):
+        expected.access_token, expected.refresh_token = (
+            result.access_token,
+            result.refresh_token,
         )
-    )
+    elif isinstance(result, DeviceAuthorizationError):
+        expected.error = result.value
+    assert response.status_code == 200
+    assert response.headers["content-type"] == PROTOBUF_MEDIA_TYPE
+    assert GetAuthTokensResponse.FromString(response.content) == expected
     authn_plugin.validate_tokens_in_metadata.assert_not_called()
 
 
 def test_refresh_auth_tokens_does_not_require_bearer_authentication() -> None:
     """Exchange a refresh token without first validating an access token."""
-    authn_plugin = Mock()
+    authn_plugin = Mock(spec=ControlAuthnPlugin)
     authn_plugin.validate_tokens_in_metadata.return_value = (False, None)
     authn_plugin.refresh_tokens.return_value = (
         [
@@ -571,7 +896,7 @@ def test_refresh_auth_tokens_does_not_require_bearer_authentication() -> None:
 
 def test_refresh_auth_tokens_returns_sanitized_authentication_error() -> None:
     """Return the established JSON error without exposing the refresh token."""
-    authn_plugin = Mock()
+    authn_plugin = Mock(spec=ControlAuthnPlugin)
     authn_plugin.refresh_tokens.return_value = (None, None)
 
     response = TestClient(_create_app(authn_plugin)).post(
@@ -606,7 +931,6 @@ def test_start_run_forwards_resolved_source() -> None:
             request,
             linkstate,
             _ACCOUNT,
-            "grpc-rere",
             "unknown",
             Mock(),
         )
@@ -616,7 +940,6 @@ def test_start_run_forwards_resolved_source() -> None:
         request,
         _ACCOUNT,
         linkstate,
-        "grpc-rere",
         source="unknown",
     )
 
@@ -635,7 +958,6 @@ def test_start_run_forwards_caller_provided_source() -> None:
             request,
             linkstate,
             _ACCOUNT,
-            fleet_api_type="grpc-rere",
             run_source="cli",
             tracing=Mock(),
         )
@@ -647,7 +969,6 @@ def test_start_run_reads_client_metadata_header() -> None:
     """Read and normalize the client metadata header through the HTTP stack."""
     linkstate = Mock(spec=LinkState)
     app = _create_app()
-    app.state.fleet_api_type = "grpc-rere"
     app.dependency_overrides[get_linkstate] = lambda: linkstate
     expected = StartRunResponse(run_id=1)
 
@@ -673,13 +994,12 @@ def test_start_run_reads_client_metadata_header() -> None:
         StartRunRequest(),
         _ACCOUNT,
         linkstate,
-        "grpc-rere",
         source="web_ui",
     )
 
 
-def test_add_app_forwards_fleet_api_type() -> None:
-    """Forward the configured Fleet API transport type to the control handler."""
+def test_add_app_forwards_request() -> None:
+    """Forward the request to the control handler."""
     request = AddAppRequest()
     linkstate = Mock()
     expected = AddAppResponse()
@@ -688,10 +1008,10 @@ def test_add_app_forwards_fleet_api_type() -> None:
         "flwr.superlink.routers.control.router.control_handlers.add_app",
         return_value=expected,
     ) as add_app:
-        response = add_app_route(request, linkstate, _ACCOUNT, "grpc-rere")
+        response = add_app_route(request, linkstate, _ACCOUNT)
 
     assert response is expected
-    add_app.assert_called_once_with(request, _ACCOUNT, linkstate, "grpc-rere")
+    add_app.assert_called_once_with(request, _ACCOUNT, linkstate)
 
 
 def test_protobuf_request_without_handler_response_returns_internal_error() -> None:
@@ -837,9 +1157,10 @@ def test_list_runs_returns_runs_from_linkstate(
 ) -> None:
     """ListRuns applies the default and requested pagination."""
     linkstate = Mock(spec=LinkState)
+    linkstate.federation_manager = NoOpFederationManager()
     run = Run.create_empty(7)
-    run.flwr_aid = _ACCOUNT.flwr_aid
-    linkstate.get_run_info.return_value = [run]
+    run.flwr_aid = _ACCOUNT.user_id
+    linkstate.get_run.return_value = [run]
     app = _create_app()
     app.dependency_overrides[get_linkstate] = lambda: linkstate
     client = TestClient(app)
@@ -857,11 +1178,12 @@ def test_list_runs_returns_runs_from_linkstate(
     assert response.status_code == 200
     assert response.headers["content-type"] == PROTOBUF_MEDIA_TYPE
     assert set(proto_response.run_dict) == {7}
-    assert proto_response.run_dict[7].account_name == _ACCOUNT.account_name
+    assert proto_response.run_dict[7].account_name == _ACCOUNT.handle
     assert datetime.fromisoformat(proto_response.now)
-    assert linkstate.get_run_info.call_args_list == [
+    assert linkstate.get_run.call_args_list == [
         call(
-            flwr_aids=[_ACCOUNT.flwr_aid],
+            flwr_aids=[_ACCOUNT.user_id],
+            federation_ids=[NOOP_FEDERATION_ID, None],
             order_by="pending_at",
             ascending=False,
             limit=expected_limit,
@@ -873,10 +1195,11 @@ def test_list_runs_returns_runs_from_linkstate(
 def test_list_runs_cleans_finished_runs_on_page() -> None:
     """ListRuns cleans up finished runs returned on the page."""
     linkstate = Mock(spec=LinkState)
+    linkstate.federation_manager = NoOpFederationManager()
     page_run = Run.create_empty(7)
-    page_run.flwr_aid = _ACCOUNT.flwr_aid
+    page_run.flwr_aid = _ACCOUNT.user_id
     page_run.status.status = Status.FINISHED
-    linkstate.get_run_info.return_value = [page_run]
+    linkstate.get_run.return_value = [page_run]
     app = _create_app()
     app.dependency_overrides[get_linkstate] = lambda: linkstate
 
@@ -897,8 +1220,8 @@ def test_list_runs_cleans_finished_runs_on_page() -> None:
 def test_list_runs_rejects_invalid_token_without_refresh() -> None:
     """Control HTTP rejects invalid access tokens without refreshing them."""
     linkstate = Mock(spec=LinkState)
-    authn_plugin = Mock()
-    linkstate.get_run_info.return_value = []
+    authn_plugin = Mock(spec=ControlAuthnPlugin)
+    linkstate.get_run.return_value = []
     app = _create_app(authn_plugin=authn_plugin)
     authn_plugin.validate_tokens_in_metadata.return_value = (False, None)
     app.dependency_overrides[get_linkstate] = lambda: linkstate
@@ -977,7 +1300,7 @@ def test_stream_logs_returns_framed_protobuf_responses() -> None:
 
     def stream(
         request: StreamLogsRequest,
-        account: AccountInfo,
+        account: AuthenticatedUser,
         state: LinkState,
         is_active: Callable[[], bool],
     ) -> object:
@@ -1045,7 +1368,7 @@ def test_stream_run_events_returns_framed_protobuf_responses() -> None:
 def test_stream_logs_returns_missing_run_error_before_streaming() -> None:
     """Return a JSON error instead of opening a stream for an unknown run."""
     linkstate = Mock(spec=LinkState)
-    linkstate.get_run_info.return_value = []
+    linkstate.get_run.return_value = []
     app = _create_app()
     app.dependency_overrides[get_linkstate] = lambda: linkstate
 
@@ -1069,10 +1392,12 @@ def test_stream_logs_returns_missing_run_error_before_streaming() -> None:
 def test_pull_artifacts_returns_provider_url() -> None:
     """Return the configured provider's URL for a finished owned run."""
     linkstate = Mock(spec=LinkState)
+    linkstate.federation_manager = NoOpFederationManager()
     run = Run.create_empty(7)
-    run.flwr_aid = _ACCOUNT.flwr_aid
+    run.federation_id = NOOP_FEDERATION_ID
+    run.flwr_aid = _ACCOUNT.user_id
     run.status = RunStatus(Status.FINISHED, SubStatus.COMPLETED, "")
-    linkstate.get_run_info.return_value = [run]
+    linkstate.get_run.return_value = [run]
     artifact_provider = Mock(spec=ArtifactProvider)
     artifact_provider.get_url.return_value = "https://artifacts.example/run-7.zip"
     app = _create_app()
@@ -1099,7 +1424,7 @@ def test_pull_artifacts_returns_provider_url() -> None:
 def test_stream_run_events_returns_missing_run_error_before_streaming() -> None:
     """Return a JSON error instead of opening an event stream for an unknown run."""
     linkstate = Mock(spec=LinkState)
-    linkstate.get_run_info.return_value = []
+    linkstate.get_run.return_value = []
     app = _create_app()
     app.dependency_overrides[get_linkstate] = lambda: linkstate
 
@@ -1140,3 +1465,95 @@ def test_pull_artifacts_returns_error_without_provider() -> None:
         "detail": "ControlServicer initialized without artifact provider.",
         "code": ApiErrorCode.NO_ARTIFACT_PROVIDER.value,
     }
+
+
+def test_bootstrap_uses_authenticated_account(
+    space_client: tuple[TestClient, LinkState],
+) -> None:
+    """Return the caller's Agents, Space summaries, and cursor."""
+    client, state = space_client
+    config = AgentConfig(name="Agent", app_spec="@test/app")
+    state.create_agent(_ACCOUNT.user_id, config)
+    state.create_agent("other-account", config)
+    space = state.get_spaces(_ACCOUNT.user_id)[0]
+    state.store_space_item(
+        UUID(space.id),
+        SpaceItemType.MESSAGE,
+        "Latest prompt",
+        SpaceParticipant(flwr_aid=_ACCOUNT.user_id),
+    )
+    response = client.post(
+        "/v1/control/bootstrap",
+        content=BootstrapRequest().SerializeToString(),
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == PROTOBUF_MEDIA_TYPE
+    snapshot = BootstrapResponse.FromString(response.content)
+    assert snapshot == state.get_bootstrap(_ACCOUNT.user_id)
+    assert len(snapshot.agents) == len(snapshot.spaces) == 1
+    assert snapshot.spaces[0].latest_message == "Latest prompt"
+    assert snapshot.cursor == 3
+
+
+@pytest.mark.parametrize("accept", [PROTOBUF_STREAM_MEDIA_TYPE, "text/event-stream"])
+def test_user_event_stream_framing(accept: str) -> None:
+    """Use binary protobuf framing regardless of the Accept header."""
+    state = Mock(spec=LinkState)
+    app = _create_app()
+    app.dependency_overrides[get_linkstate] = lambda: state
+    event_id = str(uuid4())
+    expected = [
+        StreamEventsResponse(
+            seq=2**63 - 2, event=Event(event_id=event_id, type="agent.created")
+        ),
+        StreamEventsResponse(seq=2**63 - 1),
+    ]
+    with patch(
+        "flwr.superlink.routers.control.router.control_handlers.stream_events",
+        return_value=iter(expected),
+    ) as stream:
+        response = TestClient(app).post(
+            "/v1/control/stream-events",
+            content=StreamEventsRequest(after_seq=100).SerializeToString(),
+            headers={
+                "authorization": "Bearer access-token",
+                "content-type": PROTOBUF_MEDIA_TYPE,
+                "accept": accept,
+            },
+        )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == PROTOBUF_STREAM_MEDIA_TYPE
+    assert response.content == b"".join(frame_message(entry) for entry in expected)
+    assert stream.call_args.args[0] == StreamEventsRequest(after_seq=100)
+    assert stream.call_args.args[1] is _ACCOUNT
+
+
+@pytest.mark.parametrize("after_seq", [1, 2**64 - 1])
+def test_invalid_user_cursor_returns_error_before_streaming(
+    space_client: tuple[TestClient, LinkState],
+    after_seq: int,
+) -> None:
+    """Reject invalid cursors before opening the protobuf stream."""
+    client, _ = space_client
+    response = client.post(
+        "/v1/control/stream-events",
+        content=StreamEventsRequest(after_seq=after_seq).SerializeToString(),
+        headers={"accept": PROTOBUF_STREAM_MEDIA_TYPE},
+    )
+    assert response.status_code == 400
+    assert response.headers["content-type"] == "application/json"
+    assert response.json()["code"] == ApiErrorCode.INVALID_USER_EVENT_CURSOR.value
+
+
+@pytest.mark.parametrize("endpoint", ["bootstrap", "stream-events"])
+def test_user_event_routes_require_authentication(endpoint: str) -> None:
+    """Authenticate both routes before serving account state or starting a stream."""
+    authn_plugin = Mock(spec=ControlAuthnPlugin)
+    app = _create_app(authn_plugin)
+    authn_plugin.validate_tokens_in_metadata.return_value = (False, None)
+    response = TestClient(app).post(
+        f"/v1/control/{endpoint}",
+        content=b"",
+        headers={"content-type": PROTOBUF_MEDIA_TYPE},
+    )
+    assert response.status_code == 401

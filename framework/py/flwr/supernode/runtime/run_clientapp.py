@@ -313,7 +313,7 @@ def push_task_output(  # pylint: disable=R0913, R0917
     sub_status: str,
     details: str,
 ) -> None:
-    """Push TaskOutput to SuperNode."""
+    """Push final task output, logging failures so cleanup can continue."""
     try:
         # Push Context and final status
         client.PushTaskOutput(
