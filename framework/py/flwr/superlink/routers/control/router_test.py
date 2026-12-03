@@ -62,6 +62,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ListAgentsResponse,
     ListConnectorsRequest,
     ListConnectorsResponse,
+    ListConnectorToolsRequest,
+    ListConnectorToolsResponse,
     ListRunsRequest,
     ListRunsResponse,
     PullArtifactsRequest,
@@ -587,6 +589,13 @@ def test_agent_creation_rejects_invalid_requests(
             "list_connectors",
         ),
         (
+            "/v1/control/list-connector-tools",
+            ListConnectorToolsRequest(connector_id=7),
+            ListConnectorToolsResponse.FromString,
+            ListConnectorToolsResponse(),
+            "list_connector_tools",
+        ),
+        (
             "/v1/control/disconnect-connector",
             DisconnectConnectorRequest(agent_id=str(uuid4()), connector_id=7),
             DisconnectConnectorResponse.FromString,
@@ -699,6 +708,27 @@ def test_connector_route_returns_existing_structured_error() -> None:
     }
 
 
+def test_list_connector_tools_is_explicitly_unimplemented() -> None:
+    """Report the stub as unavailable rather than an empty tool catalog."""
+    app = _create_app()
+    app.dependency_overrides[get_linkstate] = lambda: Mock(spec=LinkState)
+
+    response = TestClient(app).post(
+        "/v1/control/list-connector-tools",
+        content=ListConnectorToolsRequest(connector_id=7).SerializeToString(),
+        headers={
+            "authorization": "Bearer access-token",
+            "content-type": PROTOBUF_MEDIA_TYPE,
+        },
+    )
+
+    assert response.status_code == 501
+    assert response.json() == {
+        "detail": "Connector tool listing is not implemented yet.",
+        "code": ApiErrorCode.CONNECTOR_TOOLS_NOT_IMPLEMENTED.value,
+    }
+
+
 @pytest.mark.parametrize(
     ("authorization", "expected_metadata"),
     [
@@ -721,6 +751,11 @@ def test_connector_route_returns_existing_structured_error() -> None:
             "/v1/control/list-connectors",
             ListConnectorsRequest(),
             "list_connectors",
+        ),
+        (
+            "/v1/control/list-connector-tools",
+            ListConnectorToolsRequest(),
+            "list_connector_tools",
         ),
         (
             "/v1/control/disconnect-connector",

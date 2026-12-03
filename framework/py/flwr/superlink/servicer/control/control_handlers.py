@@ -100,6 +100,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ListAutomationsResponse,
     ListConnectorsRequest,
     ListConnectorsResponse,
+    ListConnectorToolsRequest,
+    ListConnectorToolsResponse,
     ListFederationsRequest,
     ListFederationsResponse,
     ListInvitationsRequest,
@@ -434,6 +436,19 @@ def list_connectors(
             )
         )
     return ListConnectorsResponse(connectors=connectors)
+
+
+def list_connector_tools(
+    _request: ListConnectorToolsRequest,
+    _account: AuthenticatedUser,
+    _state: LinkState,
+) -> ListConnectorToolsResponse:
+    """Reserve the Control API route until connector tool listing is implemented."""
+    # Fail explicitly so the stub cannot be mistaken for an empty tool catalog.
+    raise FlowerError(
+        ApiErrorCode.CONNECTOR_TOOLS_NOT_IMPLEMENTED,
+        "Connector tool listing is not implemented yet.",
+    )
 
 
 def disconnect_connector(
