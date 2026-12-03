@@ -255,6 +255,19 @@ message Connector {
 }
 message ListConnectorsResponse { repeated Connector connectors = 1; }
 
+// List the discovered actions of one configured connector.
+message ListConnectorToolsRequest { uint64 connector_id = 1; }
+message ConnectorTool {
+  // Use the adapter-normalized action name as the connection-scoped grant key.
+  string name = 1;
+  string description = 2;
+  // Intrinsic action type is "read" or "write".
+  string action_type = 3;
+  // V1 permission is "disabled" or "always_allow".
+  string permission = 4;
+}
+message ListConnectorToolsResponse { repeated ConnectorTool tools = 1; }
+
 message DisconnectConnectorRequest {
   string connector_ref = 1;
   uint64 connector_id = 2;
