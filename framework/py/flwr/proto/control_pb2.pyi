@@ -1166,7 +1166,7 @@ class ConnectorTool(google.protobuf.message.Message):
     action_type: builtins.str
     """Intrinsic action type is "read" or "write"."""
     permission: builtins.str
-    """V1 permission is "disabled" or "always"."""
+    """V1 permission is "disabled" or "allow_always"."""
     def __init__(
         self,
         *,

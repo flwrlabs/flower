@@ -761,7 +761,7 @@ def test_list_connector_tools_returns_discovered_catalog() -> None:
                     name="search_threads",
                     description="Search",
                     action_type="read",
-                    permission="always",
+                    permission="allow_always",
                 )
             ]
         )

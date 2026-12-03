@@ -489,7 +489,7 @@ def list_connector_tools(
                 name=action.name,
                 description=action.description,
                 action_type=action.access.value,
-                permission="always",
+                permission="allow_always",
             )
             for action in actions
         ]
