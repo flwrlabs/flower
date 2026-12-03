@@ -107,12 +107,18 @@ class ProviderDefinition:
 
 @dataclass(frozen=True)
 class ConnectorExecutionContext:
-    """Infrastructure supplied to one connector action execution."""
+    """Connector context; only Runtime task execution has a usage recorder."""
 
     credentials: JSONObject
     config: JSONObject
-    usage_recorder: TaskUsageRecorder
+    usage_recorder: TaskUsageRecorder | None = None
     action_name: str | None = None
+
+    def require_usage_recorder(self) -> TaskUsageRecorder:
+        """Return the task recorder required by usage-metered actions."""
+        if self.usage_recorder is None:
+            raise RuntimeError("Connector usage recording requires a Runtime task.")
+        return self.usage_recorder
 
 
 ConnectorExecutor = Callable[[JSONObject, ConnectorExecutionContext], JSONValue]

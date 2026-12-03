@@ -52,13 +52,8 @@ class GoogleMcpClient:
     ) -> AsyncIterator[ClientSession]:
         """Open a session with the access token supplied by SuperLink."""
         # pylint: disable=import-outside-toplevel
-        try:
-            from mcp import ClientSession
-            from mcp.client.streamable_http import streamable_http_client
-        except ModuleNotFoundError:
-            raise ImportError(
-                "Google MCP requires the optional 'flwr[agent]' dependencies."
-            ) from None
+        from mcp import ClientSession
+        from mcp.client.streamable_http import streamable_http_client
 
         token = context.credentials.get("access_token")
         if not isinstance(token, str) or not token:

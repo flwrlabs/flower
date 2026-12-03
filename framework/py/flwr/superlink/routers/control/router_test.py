@@ -47,6 +47,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     CompleteConnectorOAuthRequest,
     CompleteConnectorOAuthResponse,
     Connector,
+    ConnectorTool,
     CreateAgentRequest,
     CreateAgentResponse,
     DeleteAgentRequest,
@@ -116,6 +117,12 @@ from flwr.supercore.protobuf.translation import (
     get_protobuf_request,
 )
 from flwr.supercore.run import Run, RunStatus
+from flwr.supercore.task_process.connector import registry as connector_registry
+from flwr.supercore.task_process.connector.definition import (
+    ActionAccess,
+    ActionDefinition,
+)
+from flwr.supercore.typing import ConnectorRecord
 from flwr.superlink.artifact_provider import ArtifactProvider
 from flwr.superlink.auth_plugin import ControlAuthnPlugin
 from flwr.superlink.dependencies.account import AccountAccessDependency
@@ -708,25 +715,58 @@ def test_connector_route_returns_existing_structured_error() -> None:
     }
 
 
-def test_list_connector_tools_is_explicitly_unimplemented() -> None:
-    """Report the stub as unavailable rather than an empty tool catalog."""
-    app = _create_app()
-    app.dependency_overrides[get_linkstate] = lambda: Mock(spec=LinkState)
-
-    response = TestClient(app).post(
-        "/v1/control/list-connector-tools",
-        content=ListConnectorToolsRequest(connector_id=7).SerializeToString(),
-        headers={
-            "authorization": "Bearer access-token",
-            "content-type": PROTOBUF_MEDIA_TYPE,
-        },
+def test_list_connector_tools_returns_discovered_catalog() -> None:
+    """Serialize an owned connection's discovered tools without its access token."""
+    linkstate = Mock(spec=LinkState)
+    linkstate.federation_manager = Mock()
+    linkstate.federation_manager.exists.return_value = True
+    linkstate.federation_manager.has_member.return_value = True
+    linkstate.get_connector_by_id.return_value = ConnectorRecord(
+        connector_id=7,
+        federation_id=CONNECTOR_FEDERATION_ID,
+        connector_ref="slack",
+        credentials_json='{"access_token":"secret"}',
+        config_json="{}",
     )
+    app = _create_app()
+    app.dependency_overrides[get_linkstate] = lambda: linkstate
+    with (
+        patch.object(
+            control_handlers,
+            "load_connector_credentials",
+            return_value={"access_token": "secret"},
+        ),
+        patch.object(
+            connector_registry,
+            "discover_connector_actions",
+            return_value=[
+                ActionDefinition("search_threads", "Search", ActionAccess.READ, {})
+            ],
+        ),
+    ):
+        response = TestClient(app).post(
+            "/v1/control/list-connector-tools",
+            content=ListConnectorToolsRequest(connector_id=7).SerializeToString(),
+            headers={
+                "authorization": "Bearer access-token",
+                "content-type": PROTOBUF_MEDIA_TYPE,
+            },
+        )
 
-    assert response.status_code == 501
-    assert response.json() == {
-        "detail": "Connector tool listing is not implemented yet.",
-        "code": ApiErrorCode.CONNECTOR_TOOLS_NOT_IMPLEMENTED.value,
-    }
+    assert response.status_code == 200
+    assert ListConnectorToolsResponse.FromString(response.content) == (
+        ListConnectorToolsResponse(
+            tools=[
+                ConnectorTool(
+                    name="search_threads",
+                    description="Search",
+                    access="read",
+                    enabled=True,
+                )
+            ]
+        )
+    )
+    assert b"secret" not in response.content
 
 
 @pytest.mark.parametrize(

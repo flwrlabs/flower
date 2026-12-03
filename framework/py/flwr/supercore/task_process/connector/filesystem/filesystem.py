@@ -138,7 +138,7 @@ def list_directory(
     output = invoke_filesystem(
         FILESYSTEM_LIST_DIRECTORY_TOOL_NAME, {"path": path, **extra}
     )
-    context.usage_recorder.record(
+    context.require_usage_recorder().record(
         TaskUsage(usage_type=FILESYSTEM_LIST_DIRECTORY_USAGE_TYPE)
     )
     return output
@@ -152,7 +152,9 @@ def read_file(
 ) -> JSONObject:
     """Read a file through the built-in connector interface."""
     output = invoke_filesystem(FILESYSTEM_READ_FILE_TOOL_NAME, {"path": path, **extra})
-    context.usage_recorder.record(TaskUsage(usage_type=FILESYSTEM_READ_FILE_USAGE_TYPE))
+    context.require_usage_recorder().record(
+        TaskUsage(usage_type=FILESYSTEM_READ_FILE_USAGE_TYPE)
+    )
     return output
 
 

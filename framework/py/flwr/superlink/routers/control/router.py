@@ -474,7 +474,7 @@ def list_connector_tools(
     linkstate: LinkStateDependency,
     account: AccountDependency,
 ) -> ListConnectorToolsResponse:
-    """Report that connector tool listing is not available yet."""
+    """List tools available through an authenticated connection."""
     return control_handlers.list_connector_tools(request, account, linkstate)
 
 

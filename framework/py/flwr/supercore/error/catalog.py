@@ -202,10 +202,6 @@ API_ERROR_MAP: Final[dict[int, ApiErrorSpec]] = {
         http_status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         public_message="Connector operation failed.",
     ),
-    ApiErrorCode.CONNECTOR_TOOLS_NOT_IMPLEMENTED: ApiErrorSpec(
-        http_status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        public_message="Connector tool listing is not implemented yet.",
-    ),
     ApiErrorCode.LICENSE_CHECK_FAILED: ApiErrorSpec(
         http_status_code=status.HTTP_403_FORBIDDEN,
         public_message="License check failed. Please contact the SuperLink "

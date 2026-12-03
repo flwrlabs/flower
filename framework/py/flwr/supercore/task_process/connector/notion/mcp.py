@@ -86,14 +86,9 @@ async def _initialized_session(
 ) -> AsyncIterator[ClientSession]:
     """Open one transport and clean up if its connection or initialization fails."""
     # pylint: disable=import-outside-toplevel
-    try:
-        from mcp import ClientSession
-        from mcp.client.sse import sse_client
-        from mcp.client.streamable_http import streamable_http_client
-    except ModuleNotFoundError:
-        raise ImportError(
-            "Notion MCP requires the optional 'flwr[agent]' dependencies."
-        ) from None
+    from mcp import ClientSession
+    from mcp.client.sse import sse_client
+    from mcp.client.streamable_http import streamable_http_client
 
     headers = {"Authorization": f"Bearer {token}"}
     async with AsyncExitStack() as stack:

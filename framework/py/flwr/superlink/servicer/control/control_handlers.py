@@ -74,6 +74,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ConfigureSimulationFederationRequest,
     ConfigureSimulationFederationResponse,
     Connector,
+    ConnectorTool,
     CreateAgentRequest,
     CreateAgentResponse,
     CreateFederationRequest,
@@ -195,6 +196,7 @@ from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.fab import Fab
 from flwr.supercore.primitives.asymmetric import bytes_to_public_key, uses_nist_ec_curve
 from flwr.supercore.run import Run
+from flwr.supercore.servicer.connector_credentials import load_connector_credentials
 from flwr.supercore.task_process.connector import registry as connector_registry
 from flwr.supercore.task_process.connector.json_utils import connector_display_name
 from flwr.supercore.typing import (
@@ -210,6 +212,7 @@ from flwr.supercore.utils import (
     request_download_link,
     resolve_account_ids,
     strict_json_dumps,
+    strict_json_loads_object,
     validate_federation_name,
     validate_node_location,
 )
@@ -439,15 +442,57 @@ def list_connectors(
 
 
 def list_connector_tools(
-    _request: ListConnectorToolsRequest,
-    _account: AuthenticatedUser,
-    _state: LinkState,
+    request: ListConnectorToolsRequest,
+    account: AuthenticatedUser,
+    state: LinkState,
 ) -> ListConnectorToolsResponse:
-    """Reserve the Control API route until connector tool listing is implemented."""
-    # Fail explicitly so the stub cannot be mistaken for an empty tool catalog.
-    raise FlowerError(
-        ApiErrorCode.CONNECTOR_TOOLS_NOT_IMPLEMENTED,
-        "Connector tool listing is not implemented yet.",
+    """List an owned OAuth connection's current MCP actions."""
+    connector_id = request.connector_id
+    if connector_id <= 0 or connector_id > INT64_MAX_VALUE:
+        raise InvalidConnectorRequestError("connector_id is invalid")
+
+    connector = state.get_connector_by_id(connector_id)
+    if connector is None:
+        raise FlowerError(ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found.")
+    # Authorize the stored owner before loading credentials or contacting MCP.
+    if connector.agent_id is not None:
+        authorized = state.get_agent(account.user_id, connector.agent_id) is not None
+    else:
+        federation_id = connector.federation_id
+        authorized = False
+        if federation_id is not None:
+            state.federation_manager.ensure_default_federations_exist(
+                flwr_aid=account.user_id
+            )
+            authorized = state.federation_manager.exists(
+                federation_id
+            ) and state.federation_manager.has_member(account.user_id, federation_id)
+    if not authorized:
+        # Do not reveal whether another owner's connection exists.
+        raise FlowerError(ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found.")
+
+    # Reuse the Runtime refresh path while keeping tokens inside SuperLink.
+    credentials = load_connector_credentials(connector, state)
+    try:
+        config = strict_json_loads_object(connector.config_json)
+        actions = connector_registry.discover_connector_actions(
+            connector.connector_ref, credentials, config
+        )
+    # Discovery errors may include OAuth tokens or provider response bodies.
+    except Exception:  # pylint: disable=broad-exception-caught
+        raise ConnectorFailureError("tool discovery failed") from None
+
+    # All discovered actions remain available until per-tool grants are implemented.
+    return ListConnectorToolsResponse(
+        tools=[
+            ConnectorTool(
+                name=action.name,
+                description=action.description,
+                access=action.access.value,
+                enabled=True,
+            )
+            for action in actions
+        ]
     )
 
 

@@ -45,13 +45,8 @@ class SlackApiError(ConnectorApiError):
 async def _session(context: ConnectorExecutionContext) -> AsyncIterator[ClientSession]:
     """Open an authenticated MCP session using this task's bound credentials."""
     # pylint: disable=import-outside-toplevel
-    try:
-        from mcp import ClientSession
-        from mcp.client.streamable_http import streamable_http_client
-    except ModuleNotFoundError:
-        raise ImportError(
-            "Slack MCP requires the optional 'flwr[agent]' dependencies."
-        ) from None
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
 
     token = context.credentials.get("access_token")
     if not isinstance(token, str) or not token:
