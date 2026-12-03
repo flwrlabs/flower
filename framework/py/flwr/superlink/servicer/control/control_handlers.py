@@ -100,6 +100,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ListAutomationsResponse,
     ListConnectorsRequest,
     ListConnectorsResponse,
+    ListConnectorToolsRequest,
+    ListConnectorToolsResponse,
     ListFederationsRequest,
     ListFederationsResponse,
     ListInvitationsRequest,
@@ -434,6 +436,15 @@ def list_connectors(
             )
         )
     return ListConnectorsResponse(connectors=connectors)
+
+
+def list_connector_tools(
+    _request: ListConnectorToolsRequest,
+    _account: AuthenticatedUser,
+    _state: LinkState,
+) -> ListConnectorToolsResponse:
+    """Reserve the Control API route until connector tool listing is implemented."""
+    raise NotImplementedError
 
 
 def disconnect_connector(

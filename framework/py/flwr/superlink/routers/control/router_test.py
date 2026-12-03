@@ -62,6 +62,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ListAgentsResponse,
     ListConnectorsRequest,
     ListConnectorsResponse,
+    ListConnectorToolsRequest,
+    ListConnectorToolsResponse,
     ListRunsRequest,
     ListRunsResponse,
     PullArtifactsRequest,
@@ -587,6 +589,13 @@ def test_agent_creation_rejects_invalid_requests(
             "list_connectors",
         ),
         (
+            "/v1/control/list-connector-tools",
+            ListConnectorToolsRequest(connector_id=7),
+            ListConnectorToolsResponse.FromString,
+            ListConnectorToolsResponse(),
+            "list_connector_tools",
+        ),
+        (
             "/v1/control/disconnect-connector",
             DisconnectConnectorRequest(agent_id=str(uuid4()), connector_id=7),
             DisconnectConnectorResponse.FromString,
@@ -721,6 +730,11 @@ def test_connector_route_returns_existing_structured_error() -> None:
             "/v1/control/list-connectors",
             ListConnectorsRequest(),
             "list_connectors",
+        ),
+        (
+            "/v1/control/list-connector-tools",
+            ListConnectorToolsRequest(),
+            "list_connector_tools",
         ),
         (
             "/v1/control/disconnect-connector",
