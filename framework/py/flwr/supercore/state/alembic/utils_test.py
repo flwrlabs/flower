@@ -286,7 +286,7 @@ class TestAlembicRun(unittest.TestCase):
         """Preserve an archived Agent's Space, item IDs, read cursor and run history."""
         engine = self.create_engine()
         self.addCleanup(engine.dispose)
-        self.upgrade_to_revision(engine, "a274981eb53f")
+        self.upgrade_to_revision(engine, "ab0128c2c9e6")
         config = build_alembic_config(engine)
         agent, old = uuid4(), uuid4()
         values = {
@@ -348,7 +348,7 @@ class TestAlembicRun(unittest.TestCase):
                 conn.scalars(text("SELECT seq FROM user_events")).all(), [1]
             )
             conn.commit()
-            command.downgrade(config, "a274981eb53f")
+            command.downgrade(config, "ab0128c2c9e6")
             restored = conn.scalar(text("SELECT id FROM space"))
             self.assertEqual(UUID(str(restored)).version, 4)
             self.assertEqual(conn.scalar(text("SELECT space_id FROM run")), restored)

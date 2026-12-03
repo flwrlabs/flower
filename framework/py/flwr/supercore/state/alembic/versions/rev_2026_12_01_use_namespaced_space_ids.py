@@ -15,7 +15,7 @@
 """Use namespaced Space IDs.
 
 Revision ID: 220b7d39762e
-Revises: a274981eb53f
+Revises: ab0128c2c9e6
 Create Date: 2026-12-01 22:30:39.370458
 """
 from collections.abc import Sequence
@@ -30,7 +30,7 @@ from flwr.supercore.utils import resolve_account_ids
 # pylint: disable=no-member
 
 revision: str = "220b7d39762e"
-down_revision: str | Sequence[str] | None = "a274981eb53f"
+down_revision: str | Sequence[str] | None = "ab0128c2c9e6"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
