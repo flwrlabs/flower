@@ -136,8 +136,8 @@ message ListRunsResponse {
   string now = 2;
 }
 
-// Agents, Spaces and active runs. Item history is fetched through
-// GetSpaceItems.
+// Agents, Spaces, active runs and notifications.
+// Fetch item history through GetSpaceItems.
 message BootstrapRequest {}
 message BootstrapResponse {
   repeated Agent agents = 1;
@@ -145,7 +145,31 @@ message BootstrapResponse {
   // Feed head from the same snapshot as agents and spaces.
   uint64 cursor = 3;
   repeated Run active_runs = 4;
+  repeated Notification notifications = 6;
 }
+
+// Recipient-specific content shared across delivery channels. UUIDs are
+// strings; timestamps are UTC ISO 8601 strings, matching the other Control
+// messages.
+message Notification {
+  string id = 1;
+  SpaceParticipant author = 2;
+  string recipient_flwr_aid = 3;
+  string type = 4;
+  string title = 5;
+  string body = 6;
+  google.protobuf.Struct data = 7;
+  string created_at = 8;
+  optional string read_at = 9;
+  optional string archived_at = 10;
+}
+
+message SetNotificationStateRequest {
+  string notification_id = 1;
+  optional bool read = 2;
+  optional bool archived = 3;
+}
+message SetNotificationStateResponse { Notification notification = 1; }
 
 message Event {
   string event_id = 1;
@@ -237,9 +261,10 @@ message ConnectorTool {
   // Use the adapter-normalized action name as the connection-scoped grant key.
   string name = 1;
   string description = 2;
-  // Classification is "read" or "write".
-  string access = 3;
-  bool enabled = 4;
+  // Intrinsic action type is "read" or "write".
+  string action_type = 3;
+  // V1 permission is "disabled" or "always_allow".
+  string permission = 4;
 }
 message ListConnectorToolsResponse { repeated ConnectorTool tools = 1; }
 
