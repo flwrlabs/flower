@@ -42,6 +42,7 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
 from flwr.serverapp.grid import Grid
 from flwr.supercore import log
 from flwr.supercore.constant import SUPERLINK_UVICORN_DEFAULT_PORT
+from flwr.supercore.error import FlowerError, get_http_status_code
 from flwr.supercore.inflatable.inflatable_object import (
     InflatableObject,
     get_all_nested_objects,
@@ -284,8 +285,8 @@ class HttpGrid(Grid):  # pylint: disable=too-many-instance-attributes
                 # Try pushing messages and their objects
                 message_ids = self._try_push_messages(run_id, messages)
 
-        except httpx.HTTPStatusError as e:
-            if e.response.status_code == httpx.codes.REQUEST_ENTITY_TOO_LARGE:
+        except (httpx.HTTPStatusError, FlowerError) as e:
+            if get_http_status_code(e) == httpx.codes.REQUEST_ENTITY_TOO_LARGE:
                 log(ERROR, ERROR_MESSAGE_PUSH_MESSAGES_PAYLOAD_TOO_LARGE)
                 return []
             raise
@@ -363,8 +364,8 @@ class HttpGrid(Grid):  # pylint: disable=too-many-instance-attributes
 
             return inflated_msgs
 
-        except httpx.HTTPStatusError as e:
-            if e.response.status_code == httpx.codes.REQUEST_ENTITY_TOO_LARGE:
+        except (httpx.HTTPStatusError, FlowerError) as e:
+            if get_http_status_code(e) == httpx.codes.REQUEST_ENTITY_TOO_LARGE:
                 log(ERROR, ERROR_MESSAGE_PULL_MESSAGES_PAYLOAD_TOO_LARGE)
                 return []
             raise

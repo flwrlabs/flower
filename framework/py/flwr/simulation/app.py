@@ -54,6 +54,7 @@ from flwr.simulation.simulationio_connection import SimulationIoConnection
 from flwr.supercore import log
 from flwr.supercore.app_utils import start_parent_process_monitor
 from flwr.supercore.constant import NOOP_FEDERATION_ID, SUPERLINK_DEFAULT_CLIENT_ADDRESS
+from flwr.supercore.error import FlowerError
 from flwr.supercore.exit import ExitCode, flwr_exit, register_signal_handlers
 from flwr.supercore.heartbeat import HeartbeatSender, make_task_heartbeat_fn_http
 from flwr.supercore.logger import (
@@ -63,6 +64,7 @@ from flwr.supercore.logger import (
     start_log_uploader,
     stop_log_uploader,
 )
+from flwr.supercore.run import RunNotRunningException
 from flwr.supercore.superexec.dependency_installer import (
     RuntimeDependencyInstallationError,
     cleanup_app_runtime_environment,
@@ -193,7 +195,8 @@ def run_simulation_process(  # pylint: disable=R0913, R0914, R0915, R0917, W0212
         )
         try:
             conn._stub.PushTaskOutput(out_req)
-        except httpx.HTTPError as err:
+        except (httpx.HTTPError, FlowerError, RunNotRunningException) as err:
+            # Continue shutdown even if the Runtime rejects the final task output.
             log(ERROR, "Failed to push task output: %s", str(err))
 
         # Stop log uploader for this run and upload final logs

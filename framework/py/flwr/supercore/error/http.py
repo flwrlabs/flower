@@ -17,6 +17,7 @@
 
 from logging import ERROR
 
+import httpx
 from fastapi import HTTPException, Request, Response, status
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse
@@ -30,6 +31,14 @@ from .catalog import API_ERROR_MAP
 
 INTERNAL_SERVER_ERROR_MESSAGE = "Internal server error."
 NOT_AUTHENTICATED_DETAIL = "Not authenticated"
+
+
+def get_http_status_code(error: Exception) -> int | None:
+    """Return the received HTTP status, including for a translated Flower error."""
+    cause = error.__cause__ if isinstance(error, FlowerError) else error
+    return (
+        cause.response.status_code if isinstance(cause, httpx.HTTPStatusError) else None
+    )
 
 
 class BearerAuthenticationError(HTTPException):

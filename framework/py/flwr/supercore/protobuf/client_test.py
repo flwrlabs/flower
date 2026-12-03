@@ -30,7 +30,6 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
 from flwr.supercore.constant import MAX_PROTOBUF_STREAM_MESSAGE_LENGTH
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.interceptors import (
-    FlowerErrorHttpInterceptor,
     RuntimeTokenHttpInterceptor,
     RuntimeVersionHttpInterceptor,
 )
@@ -171,8 +170,8 @@ def test_unary_unary_raises_for_http_error() -> None:
         _call(ProtobufClient("http://api.example"))
 
 
-@pytest.mark.parametrize("translate_errors", [False, True])
-def test_unary_unary_uses_retry_invoker(translate_errors: bool) -> None:
+@pytest.mark.parametrize("body", [b"", b'{"code": 1005, "detail": "Unavailable"}'])
+def test_unary_unary_uses_retry_invoker(body: bytes) -> None:
     """Retry a transient HTTP response before parsing the protobuf response."""
     retry_invoker = make_simple_http_retry_invoker()
     retry_invoker.max_tries = 2
@@ -181,12 +180,14 @@ def test_unary_unary_uses_retry_invoker(translate_errors: bool) -> None:
 
     with patch(
         "flwr.supercore.protobuf.client.httpx.Client.send",
-        side_effect=[_response(503), _response(200, _RESPONSE.SerializeToString())],
+        side_effect=[
+            _response(503, body),
+            _response(200, _RESPONSE.SerializeToString()),
+        ],
     ) as send:
         result = _call(
             ProtobufClient(
                 "http://api.example",
-                interceptors=[FlowerErrorHttpInterceptor()] if translate_errors else [],
                 retry_invoker=retry_invoker,
             )
         )
@@ -209,7 +210,10 @@ def test_retry_rebuilds_request_before_applying_interceptors() -> None:
 
     with patch(
         "flwr.supercore.protobuf.client.httpx.Client.send",
-        side_effect=[_response(503), _response(200, _RESPONSE.SerializeToString())],
+        side_effect=[
+            _response(503),
+            _response(200, _RESPONSE.SerializeToString()),
+        ],
     ) as send:
         result = _call(client)
 
@@ -258,9 +262,7 @@ def test_flower_error_interceptor(stream: bool) -> None:
         [b'{"code": 3017, "detail": "File revision conflict."}'],
     )
     with (
-        ProtobufClient(
-            "http://api.example", interceptors=[FlowerErrorHttpInterceptor()]
-        ) as client,
+        ProtobufClient("http://api.example") as client,
         patch(
             "flwr.supercore.protobuf.client.httpx.Client.send", return_value=response
         ),
@@ -403,9 +405,10 @@ def test_unary_stream_does_not_open_response_before_iteration() -> None:
     response.close()
 
 
-def test_unary_stream_closes_response_for_http_error() -> None:
+@pytest.mark.parametrize("status", [302, 500])
+def test_unary_stream_closes_response_for_http_error(status: int) -> None:
     """Close a streaming response before propagating an HTTP status error."""
-    response = _stream_response(500, [])
+    response = _stream_response(status, [])
     with (
         patch(
             "flwr.supercore.protobuf.client.httpx.Client.send",

@@ -18,7 +18,7 @@ import os
 import signal
 from collections.abc import Callable
 from contextlib import nullcontext
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import httpx
 from pytest import MonkeyPatch, raises
@@ -36,6 +36,7 @@ from flwr.proto.message_pb2 import ConfirmMessageReceivedResponse
 from flwr.proto.message_pb2 import Message as ProtoMessage  # pylint: disable=E0611
 from flwr.proto.message_pb2 import ObjectTree, PullObjectResponse, PushObjectResponse
 from flwr.proto.run_pb2 import GetRunResponse  # pylint: disable=E0611
+from flwr.supercore.error import ApiErrorCode, FlowerError
 
 # pylint: enable=E0611
 from flwr.supercore.interceptors.http.runtime_version import (
@@ -107,14 +108,22 @@ def test_http_connection_provides_worker_callbacks(  # pylint: disable=R0914,R09
         assert client.SendNodeHeartbeat.call_args.args[0].node.node_id == 42
         client.SendNodeHeartbeat.side_effect = httpx.ConnectError("unavailable")
         assert heartbeat_fns[0]() is False
-        client.SendNodeHeartbeat.side_effect = httpx.HTTPStatusError(
-            "unauthorized",
+        unauthorized = httpx.Response(
+            401,
+            json={
+                "code": ApiErrorCode.ACCOUNT_AUTHENTICATION_FAILED,
+                "detail": "Unauthorized",
+            },
             request=httpx.Request("POST", "https://fleet.example"),
-            response=httpx.Response(401),
         )
         kill = Mock(side_effect=SystemExit)
         monkeypatch.setattr(os, "kill", kill)
-        with raises(SystemExit):
+        with (
+            FleetHttpClient("https://fleet.example") as fleet_client,
+            patch.object(httpx.Client, "send", return_value=unauthorized),
+            raises(SystemExit),
+        ):
+            client.SendNodeHeartbeat.side_effect = fleet_client.SendNodeHeartbeat
             heartbeat_fns[0]()
         kill.assert_called_once_with(os.getpid(), signal.SIGINT)
 
@@ -156,10 +165,8 @@ def test_http_connection_unregisters_after_failed_deactivation(
     """Unregister a self-registered node even if it is already offline."""
     client = Mock(spec=FleetHttpClient)
     client.ActivateNode.return_value = ActivateNodeResponse(node_id=42)
-    client.DeactivateNode.side_effect = httpx.HTTPStatusError(
-        "already offline",
-        request=httpx.Request("POST", "https://fleet.example/v1/fleet/deactivate-node"),
-        response=httpx.Response(400),
+    client.DeactivateNode.side_effect = FlowerError(
+        ApiErrorCode.FLEET_NODE_DEACTIVATION_FAILED, "already offline"
     )
     monkeypatch.setattr(
         FleetHttpClient, "from_server_address", Mock(return_value=nullcontext(client))

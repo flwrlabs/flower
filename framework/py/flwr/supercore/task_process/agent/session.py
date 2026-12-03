@@ -29,7 +29,6 @@ from typing import cast
 from uuid import uuid4
 
 from google.protobuf.json_format import ParseDict
-from httpx import HTTPStatusError
 
 from flwr.agentapp import (
     AgentConnectors,
@@ -59,7 +58,7 @@ from flwr.proto.task_pb2 import TaskEvent
 
 # pylint: enable=E0611
 from flwr.supercore.constant import TaskType
-from flwr.supercore.error import ApiErrorCode, FlowerError
+from flwr.supercore.error import ApiErrorCode, FlowerError, get_http_status_code
 from flwr.supercore.json_message.connector_message import (
     ConnectorRequest,
     ConnectorResponse,
@@ -570,16 +569,17 @@ class AgentRuntime:
             }
         except Exception as exc:  # pylint: disable=broad-exception-caught
             # Return confirmed validation rejections so the model can repair its call.
+            error = exc if isinstance(exc, FlowerError) else None
             if (
-                isinstance(exc, FlowerError)
-                and exc.code == ApiErrorCode.INVALID_AUTOMATION_REQUEST
-                and isinstance(exc.__cause__, HTTPStatusError)
-                and exc.__cause__.response.status_code == 400
+                error is not None
+                and error.code == ApiErrorCode.INVALID_AUTOMATION_REQUEST
+                and get_http_status_code(error) == 400
             ):
                 output = {
                     "error": {
                         "code": "invalid_automation_request",
-                        "message": exc.public_details or "Invalid automation request.",
+                        "message": error.public_details
+                        or "Invalid automation request.",
                     },
                     "automation_created": False,
                 }

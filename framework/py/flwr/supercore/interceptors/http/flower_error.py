@@ -14,17 +14,23 @@
 # ==============================================================================
 """Flower error translation for protobuf-over-HTTP clients."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import httpx
 
 from flwr.supercore.error import FlowerError
-from flwr.supercore.protobuf.client import ProtobufCall, ProtobufRequestContext
+
+if TYPE_CHECKING:
+    from flwr.supercore.protobuf.client import ProtobufCall, ProtobufRequestContext
 
 
 class FlowerErrorHttpInterceptor:
     """Raise structured HTTP errors as FlowerError instances.
 
-    Add this interceptor explicitly to a protobuf client's interceptor list.
-    Translated errors bypass the client's HTTP retry policy.
+    Protobuf clients install this by default and retain the HTTP status error
+    as the cause for callers that apply transport policies.
     """
 
     def intercept(
@@ -38,7 +44,13 @@ class FlowerErrorHttpInterceptor:
             if response.is_error:
                 response.raise_for_status()
         except httpx.HTTPStatusError as exc:
-            if error := FlowerError.from_json(exc.response.text):
+            try:
+                error = FlowerError.from_json(exc.response.text)
+            except httpx.ResponseNotRead:
+                # An inner interceptor rejected the stream before its caller owned it.
+                exc.response.close()
+                error = None
+            if error is not None:
                 raise error from exc
             raise
         return response
