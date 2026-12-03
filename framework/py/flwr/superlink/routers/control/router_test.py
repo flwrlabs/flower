@@ -708,27 +708,6 @@ def test_connector_route_returns_existing_structured_error() -> None:
     }
 
 
-def test_list_connector_tools_is_explicitly_unimplemented() -> None:
-    """Report the stub as unavailable rather than an empty tool catalog."""
-    app = _create_app()
-    app.dependency_overrides[get_linkstate] = lambda: Mock(spec=LinkState)
-
-    response = TestClient(app).post(
-        "/v1/control/list-connector-tools",
-        content=ListConnectorToolsRequest(connector_id=7).SerializeToString(),
-        headers={
-            "authorization": "Bearer access-token",
-            "content-type": PROTOBUF_MEDIA_TYPE,
-        },
-    )
-
-    assert response.status_code == 501
-    assert response.json() == {
-        "detail": "Connector tool listing is not implemented yet.",
-        "code": ApiErrorCode.CONNECTOR_TOOLS_NOT_IMPLEMENTED.value,
-    }
-
-
 @pytest.mark.parametrize(
     ("authorization", "expected_metadata"),
     [

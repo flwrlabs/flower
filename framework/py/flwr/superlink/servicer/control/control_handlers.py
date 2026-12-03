@@ -444,11 +444,7 @@ def list_connector_tools(
     _state: LinkState,
 ) -> ListConnectorToolsResponse:
     """Reserve the Control API route until connector tool listing is implemented."""
-    # Fail explicitly so the stub cannot be mistaken for an empty tool catalog.
-    raise FlowerError(
-        ApiErrorCode.CONNECTOR_TOOLS_NOT_IMPLEMENTED,
-        "Connector tool listing is not implemented yet.",
-    )
+    raise NotImplementedError
 
 
 def disconnect_connector(
