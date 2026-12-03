@@ -482,14 +482,14 @@ def list_connector_tools(
     except Exception:  # pylint: disable=broad-exception-caught
         raise ConnectorFailureError("tool discovery failed") from None
 
-    # All discovered actions remain available until per-tool grants are implemented.
+    # V1 allows every discovered action without consulting stored grants.
     return ListConnectorToolsResponse(
         tools=[
             ConnectorTool(
                 name=action.name,
                 description=action.description,
-                access=action.access.value,
-                enabled=True,
+                action_type=action.access.value,
+                permission="always",
             )
             for action in actions
         ]

@@ -89,10 +89,16 @@ def test_list_connector_tools_returns_all_discovered_actions_enabled() -> None:
     assert response == ListConnectorToolsResponse(
         tools=[
             ConnectorTool(
-                name="search_threads", description="Search", access="read", enabled=True
+                name="search_threads",
+                description="Search",
+                action_type="read",
+                permission="always",
             ),
             ConnectorTool(
-                name="send_message", description="Send", access="write", enabled=True
+                name="send_message",
+                description="Send",
+                action_type="write",
+                permission="always",
             ),
         ]
     )
