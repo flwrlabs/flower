@@ -868,6 +868,13 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                     updated_at=deleted_at,
                 )
             )
+            # Removal events include terminal schedules, matching bootstrap visibility.
+            for automation in self.list_automations(
+                agent_ids=[agent_id], order_by="created_at"
+            ):
+                self._store_automation_lifecycle_event(
+                    EventType.AUTOMATION_DELETED, automation
+                )
             self.store_event(EventType.AGENT_DELETED, agent, [flwr_aid])
             for run in self.get_run(
                 agent_ids=[agent_id],
@@ -945,6 +952,10 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         return BootstrapResponse(
             agents=agents,
             spaces=spaces,
+            # Creation order keeps status changes from moving schedules in the UI.
+            automations=self.list_automations(
+                agent_ids=[UUID(agent.id) for agent in agents], order_by="created_at"
+            ),
             active_runs=[
                 run_to_proto(run)
                 for run in self.get_run(
@@ -959,7 +970,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
     def store_event(
         self,
         event_type: str,
-        payload: Agent | Space | SpaceItem | ProtoRun | Task,
+        payload: Agent | Automation | Space | SpaceItem | ProtoRun | Task,
         recipients: Sequence[str] | None = None,
         space_id: UUID | None = None,
     ) -> UUID:
@@ -2028,8 +2039,12 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                     )
                     if active_id is None:
                         raise ValueError("Agent not found.")
-                automation = session.scalars(stmt).one()
-                return _automation_from_model(automation)
+                automation = _automation_from_model(session.scalars(stmt).one())
+                # Commit the schedule and its owner feed entry in one transaction.
+                self._store_automation_lifecycle_event(
+                    EventType.AUTOMATION_CREATED, automation
+                )
+                return automation
         except IntegrityError as exc:
             raise ValueError(f"Could not store automation: {exc}") from exc
 
@@ -2130,7 +2145,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         federations: Sequence[str] | None = None,
         statuses: Sequence[str] | None = None,
         due_before: datetime | None = None,
-        order_by: Literal["next_run_at", "updated_at"],
+        order_by: Literal["next_run_at", "updated_at", "created_at"],
         limit: int | None = None,
     ) -> Sequence[Automation]:
         """Return automations matching the given filters."""
@@ -2163,7 +2178,12 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 ),
             )
 
-        if order_by == "next_run_at":
+        if order_by == "created_at":
+            # IDs make equal creation timestamps deterministic across backends.
+            query = query.order_by(
+                AutomationModel.created_at.asc(), AutomationModel.automation_id.asc()
+            )
+        elif order_by == "next_run_at":
             query = query.order_by(
                 AutomationModel.next_run_at.asc(), AutomationModel.automation_id.asc()
             )
@@ -2194,10 +2214,17 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 updated_at=stopped_at,
                 stopped_at=stopped_at,
             )
-            .returning(AutomationModel.automation_id)
+            .returning(AutomationModel)
         )
         with self.session() as session:
-            return session.scalar(stmt) is not None
+            automation = session.scalar(stmt)
+            if automation is None:
+                return False
+            # Publish the committed metadata only when the status actually changed.
+            self._store_automation_lifecycle_event(
+                EventType.AUTOMATION_UPDATED, _automation_from_model(automation)
+            )
+            return True
 
     def advance_automation(
         self,
@@ -2244,13 +2271,20 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                     else_=0,
                 ),
             )
-            .returning(AutomationModel.automation_id)
+            .returning(AutomationModel)
         )
         if next_run_at is None:
             stmt = stmt.where(AutomationModel.remaining_runs <= 1)
 
         with self.session() as session:
-            return session.scalar(stmt) is not None
+            automation = session.scalar(stmt)
+            if automation is None:
+                return False
+            # Commit occurrence claims with their next time and remaining count event.
+            self._store_automation_lifecycle_event(
+                EventType.AUTOMATION_UPDATED, _automation_from_model(automation)
+            )
+            return True
 
     def finish_automation(
         self,
@@ -2266,13 +2300,20 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 AutomationModel.status == AutomationStatus.ACTIVE,
             )
             .values(status=status, updated_at=now())
-            .returning(AutomationModel.automation_id)
+            .returning(AutomationModel)
         )
         if status == AutomationStatus.COMPLETED:
             stmt = stmt.where(AutomationModel.remaining_runs == 0)
 
         with self.session() as session:
-            return session.scalar(stmt) is not None
+            automation = session.scalar(stmt)
+            if automation is None:
+                return False
+            # Completion and failure must reach clients even without another run.
+            self._store_automation_lifecycle_event(
+                EventType.AUTOMATION_UPDATED, _automation_from_model(automation)
+            )
+            return True
 
     def add_task_log(self, task_id: int, log_message: str) -> None:
         """Add a log entry to the task logs for the specified `task_id`."""

@@ -136,15 +136,15 @@ message ListRunsResponse {
   string now = 2;
 }
 
-// Agents, Spaces, active runs and notifications.
+// Agents, Spaces, active runs, owned Agent automations and notifications.
 // Fetch item history through GetSpaceItems.
 message BootstrapRequest {}
 message BootstrapResponse {
   repeated Agent agents = 1;
   repeated Space spaces = 2;
-  // Feed head from the same snapshot as agents and spaces.
   uint64 cursor = 3;
   repeated Run active_runs = 4;
+  repeated Automation automations = 5;
   repeated Notification notifications = 6;
 }
 

@@ -611,7 +611,7 @@ global___ListRunsResponse = ListRunsResponse
 
 @typing.final
 class BootstrapRequest(google.protobuf.message.Message):
-    """Agents, Spaces, active runs and notifications.
+    """Agents, Spaces, active runs, owned Agent automations and notifications.
     Fetch item history through GetSpaceItems.
     """
 
@@ -631,15 +631,17 @@ class BootstrapResponse(google.protobuf.message.Message):
     SPACES_FIELD_NUMBER: builtins.int
     CURSOR_FIELD_NUMBER: builtins.int
     ACTIVE_RUNS_FIELD_NUMBER: builtins.int
+    AUTOMATIONS_FIELD_NUMBER: builtins.int
     NOTIFICATIONS_FIELD_NUMBER: builtins.int
     cursor: builtins.int
-    """Feed head from the same snapshot as agents and spaces."""
     @property
     def agents(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Agent]: ...
     @property
     def spaces(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[flwr.proto.space_pb2.Space]: ...
     @property
     def active_runs(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[flwr.proto.run_pb2.Run]: ...
+    @property
+    def automations(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Automation]: ...
     @property
     def notifications(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Notification]: ...
     def __init__(
@@ -649,9 +651,10 @@ class BootstrapResponse(google.protobuf.message.Message):
         spaces: collections.abc.Iterable[flwr.proto.space_pb2.Space] | None = ...,
         cursor: builtins.int = ...,
         active_runs: collections.abc.Iterable[flwr.proto.run_pb2.Run] | None = ...,
+        automations: collections.abc.Iterable[global___Automation] | None = ...,
         notifications: collections.abc.Iterable[global___Notification] | None = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["active_runs", b"active_runs", "agents", b"agents", "cursor", b"cursor", "notifications", b"notifications", "spaces", b"spaces"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["active_runs", b"active_runs", "agents", b"agents", "automations", b"automations", "cursor", b"cursor", "notifications", b"notifications", "spaces", b"spaces"]) -> None: ...
 
 global___BootstrapResponse = BootstrapResponse
 
