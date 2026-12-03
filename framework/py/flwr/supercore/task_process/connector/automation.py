@@ -28,12 +28,14 @@ def make_start_automation_tool() -> JSONObject:
             "Create one automation per explicitly requested future execution or "
             "recurrence at a fixed elapsed interval. For recurrence, use start_at "
             "for the first run and fixed_interval for later runs; do not create "
-            "separate one-time automations. Set max_runs only for a requested limit. "
+            "separate one-time automations. Set max_runs only for a requested limit; "
+            "omit it for ongoing recurrence, never use a large placeholder count. "
             "Calendar patterns such as every weekday or every month are "
             "unsupported; ask whether a fixed elapsed interval is acceptable. "
             "Ask for a missing start time, a timezone for a local clock time, or "
-            "an interval for fixed elapsed recurrence. Do not retry if the creation "
-            "outcome is unknown."
+            "an interval for fixed elapsed recurrence. If invalid_automation_request "
+            "is returned, nothing was created: correct the arguments and try again. "
+            "Do not retry if the creation outcome is unknown."
         ),
         "parameters": {
             "type": "object",
