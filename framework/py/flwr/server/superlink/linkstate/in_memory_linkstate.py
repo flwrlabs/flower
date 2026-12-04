@@ -104,6 +104,18 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
         if notification := self._agent_activity_notification(task):
             self._notifier.create_notification(notification)
 
+    def _get_agent_activity_owner(self, task: Task) -> tuple[str, UUID] | None:
+        """Read notification metadata without running global claim cleanup."""
+        with self.lock:
+            record = self.run_ids.get(task.run_id)
+            if (
+                record is None
+                or record.run.primary_task_id != task.task_id
+                or record.run.agent_id is None
+            ):
+                return None
+            return record.run.flwr_aid, record.run.agent_id
+
     @property
     def federation_manager(self) -> FederationManager:
         """Get the FederationManager instance."""
