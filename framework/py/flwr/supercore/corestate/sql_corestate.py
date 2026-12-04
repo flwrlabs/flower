@@ -180,14 +180,14 @@ STATUS_CONDITIONS = {
 }
 
 
-def _get_notifier(state: "SqlCoreState") -> Notifier:
+def _get_notifier(state: SqlMixin) -> Notifier:
     """Load the optional SGXT notifier for SQL-backed state."""
     try:
-        # Import lazily because SGXT's notifier also imports SqlCoreState.
+        # Import lazily because SGXT's models depend on SQL state backends.
         # pylint: disable-next=import-outside-toplevel
         from flwr.sgxt.notifier import get_notifier
     except ImportError:
-        return NoOpNotifier(state)
+        return NoOpNotifier()
     return cast(Notifier, get_notifier(state))
 
 

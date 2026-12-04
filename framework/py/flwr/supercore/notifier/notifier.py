@@ -17,26 +17,13 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
 from uuid import UUID
 
 from flwr.proto.control_pb2 import Notification  # pylint: disable=E0611
 
-if TYPE_CHECKING:
-    from flwr.supercore.corestate import CoreState
-
 
 class Notifier(ABC):
-    """Manage notifications for one CoreState instance.
-
-    Parameters
-    ----------
-    state : CoreState
-        Owning state. Database access starts after state initialization.
-    """
-
-    def __init__(self, state: CoreState) -> None:
-        self.state = state
+    """Manage notification creation and recipient inbox state."""
 
     @abstractmethod
     def create_notification(self, notification: Notification) -> None:
