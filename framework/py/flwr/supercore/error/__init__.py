@@ -17,12 +17,13 @@
 
 from .base import ApiErrorCode, FlowerError
 from .exceptions import EntitlementError
-from .http import BearerAuthenticationError, http_error_translator
+from .http import BearerAuthenticationError, get_http_status_code, http_error_translator
 
 __all__ = [
     "ApiErrorCode",
     "BearerAuthenticationError",
     "EntitlementError",
     "FlowerError",
+    "get_http_status_code",
     "http_error_translator",
 ]

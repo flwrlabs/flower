@@ -94,6 +94,23 @@ def test_preserves_unstructured_http_error(
     assert caught.value is error
 
 
+def test_closes_unread_stream_rejected_by_next(context: ProtobufRequestContext) -> None:
+    """Preserve the inner interceptor's status error and release its response."""
+    response = httpx.Response(
+        302, stream=httpx.ByteStream(b""), request=context.request
+    )
+    with pytest.raises(httpx.HTTPStatusError) as original:
+        response.raise_for_status()
+
+    with pytest.raises(httpx.HTTPStatusError) as caught:
+        FlowerErrorHttpInterceptor().intercept(
+            context, Mock(side_effect=original.value)
+        )
+
+    assert caught.value is original.value
+    assert response.is_closed
+
+
 def test_preserves_transport_error(context: ProtobufRequestContext) -> None:
     """Leave failures without an HTTP response unchanged."""
     error = httpx.ConnectError("Connection refused", request=context.request)

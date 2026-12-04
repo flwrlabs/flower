@@ -29,7 +29,6 @@ from typing import cast
 from uuid import uuid4
 
 from google.protobuf.json_format import ParseDict
-from httpx import HTTPStatusError
 
 from flwr.agentapp import (
     AgentConnectors,
@@ -59,7 +58,7 @@ from flwr.proto.task_pb2 import TaskEvent
 
 # pylint: enable=E0611
 from flwr.supercore.constant import TaskType
-from flwr.supercore.error import ApiErrorCode, FlowerError
+from flwr.supercore.error import ApiErrorCode, FlowerError, get_http_status_code
 from flwr.supercore.json_message.connector_message import (
     ConnectorRequest,
     ConnectorResponse,
@@ -365,13 +364,9 @@ class AgentRuntime:
                     connector_ref, refresh=refresh, connector_id=connector_id
                 )
             )
-        except HTTPStatusError as exc:
-            error = FlowerError.from_json(exc.response.text)
-            if (
-                exc.response.status_code == 403
-                and error is not None
-                and error.code == ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE
-            ):
+        except FlowerError as error:
+            # A connector unavailable to this run contributes no tools.
+            if error.code == ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE:
                 log(
                     ERROR,
                     "Skipping tool discovery for unavailable connector %s "
@@ -574,13 +569,11 @@ class AgentRuntime:
             }
         except Exception as exc:  # pylint: disable=broad-exception-caught
             # Return confirmed validation rejections so the model can repair its call.
-            error = None
-            if isinstance(exc, HTTPStatusError):
-                if exc.response.status_code == 400:
-                    error = FlowerError.from_json(exc.response.text)
+            error = exc if isinstance(exc, FlowerError) else None
             if (
                 error is not None
                 and error.code == ApiErrorCode.INVALID_AUTOMATION_REQUEST
+                and get_http_status_code(error) == 400
             ):
                 output = {
                     "error": {

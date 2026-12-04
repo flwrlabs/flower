@@ -25,7 +25,9 @@ import pytest
 
 from flwr.proto.runtime_pb2 import SendTaskHeartbeatResponse  # pylint: disable=E0611
 
+from .error import ApiErrorCode
 from .heartbeat import HeartbeatSender, make_task_heartbeat_fn_http
+from .runtime import RuntimeHttpClient
 
 
 def _http_status_error(status_code: int) -> httpx.HTTPStatusError:
@@ -133,6 +135,20 @@ def test_http_heartbeat_returns_false_on_transient_status(status_code: int) -> N
     client.SendTaskHeartbeat.side_effect = _http_status_error(status_code)
 
     assert make_task_heartbeat_fn_http(client)() is False
+
+
+def test_http_heartbeat_retries_structured_unavailable_response() -> None:
+    """A translated Runtime error must not terminate the heartbeat sender."""
+    response = httpx.Response(
+        503,
+        json={"code": ApiErrorCode.LINKSTATE_NOT_INITIALIZED, "detail": "Unavailable"},
+        request=httpx.Request("POST", "http://runtime.example"),
+    )
+    with (
+        RuntimeHttpClient("http://runtime.example") as client,
+        patch.object(httpx.Client, "send", return_value=response),
+    ):
+        assert make_task_heartbeat_fn_http(client)() is False
 
 
 def test_http_heartbeat_raises_non_transient_status_error() -> None:

@@ -45,6 +45,7 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
 )
 from flwr.supercore import log
 from flwr.supercore.app_utils import start_parent_process_monitor
+from flwr.supercore.error import FlowerError
 from flwr.supercore.exit import ExitCode, flwr_exit, register_signal_handlers
 from flwr.supercore.fab import Fab
 from flwr.supercore.heartbeat import HeartbeatSender, make_task_heartbeat_fn_http
@@ -67,7 +68,7 @@ from flwr.supercore.interceptors import (
     RuntimeVersionHttpInterceptor,
 )
 from flwr.supercore.retry import make_simple_http_retry_invoker
-from flwr.supercore.run import Run
+from flwr.supercore.run import Run, RunNotRunningException
 from flwr.supercore.runtime import RuntimeHttpClient
 from flwr.supercore.runtime.tracing import RuntimeTracingInterceptor
 from flwr.supercore.superexec.dependency_installer import (
@@ -312,7 +313,7 @@ def push_task_output(  # pylint: disable=R0913, R0917
     sub_status: str,
     details: str,
 ) -> None:
-    """Push TaskOutput to SuperNode."""
+    """Push final task output, logging failures so cleanup can continue."""
     try:
         # Push Context and final status
         client.PushTaskOutput(
@@ -322,5 +323,5 @@ def push_task_output(  # pylint: disable=R0913, R0917
                 details=details,
             )
         )
-    except httpx.HTTPError as err:
+    except (httpx.HTTPError, FlowerError, RunNotRunningException) as err:
         log(ERROR, "Failed to push task output: %s", str(err))

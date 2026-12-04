@@ -25,7 +25,7 @@ import httpx
 from flwr.common.constant import MAX_RETRY_DELAY
 from flwr.supercore import log
 from flwr.supercore.constant import FORCE_EXIT_TIMEOUT_SECONDS
-from flwr.supercore.error import ApiErrorCode, FlowerError
+from flwr.supercore.error import ApiErrorCode, FlowerError, get_http_status_code
 from flwr.supercore.run import RunNotRunningException
 
 from .retry_invoker import RetryInvoker, RetryState, exponential
@@ -85,16 +85,15 @@ def make_simple_http_retry_invoker() -> RetryInvoker:
 
     def _should_giveup(exc: Exception) -> bool:
         nonlocal shutdown_requested
-        if isinstance(exc, httpx.HTTPStatusError):
-            status_code = exc.response.status_code
+        # Apply the same wire-status policy to translated and plain HTTP errors.
+        if isinstance(exc, (httpx.HTTPStatusError, FlowerError)):
+            status_code = get_http_status_code(exc)
             if status_code == httpx.codes.FORBIDDEN:
-                error = FlowerError.from_json(exc.response.text)
                 if (
-                    error is not None
-                    and error.code == ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE
+                    isinstance(exc, FlowerError)
+                    and exc.code == ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE
                 ):
                     # Connector authorization does not mean the run has stopped.
-                    # Preserve the HTTP error for the caller to handle.
                     return True
                 raise RunNotRunningException
             if status_code == httpx.codes.UNAUTHORIZED:
@@ -105,7 +104,7 @@ def make_simple_http_retry_invoker() -> RetryInvoker:
                 os.kill(os.getpid(), signal.SIGINT)
                 time.sleep(FORCE_EXIT_TIMEOUT_SECONDS + 1)
                 return False
-            return status_code not in _RETRYABLE_STATUS_CODES
+            return status_code is None or status_code not in _RETRYABLE_STATUS_CODES
 
         error_message = str(exc).lower()
         if any(term in error_message for term in ("certificate", "ssl", "tls")):
@@ -132,6 +131,7 @@ def make_simple_http_retry_invoker() -> RetryInvoker:
         recoverable_exceptions=(
             *_RETRYABLE_TRANSPORT_ERRORS,
             httpx.HTTPStatusError,
+            FlowerError,
         ),
         max_tries=None,
         max_time=None,

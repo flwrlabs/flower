@@ -46,9 +46,11 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
 from flwr.server.run_serverapp import run as run_
 from flwr.supercore import log
 from flwr.supercore.app_utils import start_parent_process_monitor
+from flwr.supercore.error import FlowerError
 from flwr.supercore.exit import ExitCode, flwr_exit, register_signal_handlers
 from flwr.supercore.heartbeat import HeartbeatSender, make_task_heartbeat_fn_http
 from flwr.supercore.logger import flush_logs, start_log_uploader, stop_log_uploader
+from flwr.supercore.run import RunNotRunningException
 from flwr.supercore.superexec.dependency_installer import (
     RuntimeDependencyInstallationError,
     cleanup_app_runtime_environment,
@@ -110,7 +112,8 @@ def run_serverapp(  # pylint: disable=R0912, R0913, R0914, R0915, R0917, W0212
         )
         try:
             grid._runtime_client.PushTaskOutput(pushoutput_req)
-        except httpx.HTTPError as err:
+        except (httpx.HTTPError, FlowerError, RunNotRunningException) as err:
+            # Continue shutdown even if the Runtime rejects the final task output.
             log(ERROR, "Failed to push task output: %s", str(err))
 
         # Stop log uploader for this run and upload final logs

@@ -14,12 +14,18 @@
 # ==============================================================================
 """Task-token interceptor for protobuf-over-HTTP clients."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import httpx
 
 from flwr.supercore.constant import TASK_TOKEN_HEADER
-from flwr.supercore.protobuf.client import ProtobufCall, ProtobufRequestContext
 
 from .utils import add_headers
+
+if TYPE_CHECKING:
+    from flwr.supercore.protobuf.client import ProtobufCall, ProtobufRequestContext
 
 
 class RuntimeTokenHttpInterceptor:

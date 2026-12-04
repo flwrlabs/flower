@@ -25,6 +25,7 @@ import httpx
 from google.protobuf.message import DecodeError, Message
 
 from flwr.supercore.constant import MAX_PROTOBUF_STREAM_MESSAGE_LENGTH
+from flwr.supercore.interceptors.http import FlowerErrorHttpInterceptor
 
 from .constants import (
     FRAME_HEADER_SIZE,
@@ -102,7 +103,10 @@ def _wrap_interceptor(
 
 
 class ProtobufClient:
-    """Client providing shared protobuf-over-HTTP request handling."""
+    """Client providing shared protobuf-over-HTTP request handling.
+
+    Structured API failures raise FlowerError with the HTTPStatusError as its cause.
+    """
 
     def __init__(  # pylint: disable=too-many-arguments
         self,
@@ -114,7 +118,11 @@ class ProtobufClient:
         retry_invoker: RetryInvoker | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
-        self._interceptors = tuple(interceptors)
+        # Translate after caller-supplied interceptors have inspected the response.
+        self._interceptors: tuple[ProtobufClientInterceptor, ...] = (
+            FlowerErrorHttpInterceptor(),
+            *interceptors,
+        )
         self._retry_invoker = retry_invoker
         self._client = httpx.Client(
             verify=verify,
