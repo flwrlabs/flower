@@ -164,9 +164,6 @@ message Notification {
   optional string archived_at = 10;
 }
 
-// POST /v1/control/set-notification-state updates the authenticated recipient's
-// notification. Omitted flags preserve the existing timestamps. True sets a
-// missing timestamp; false clears it to mark unread or unarchive.
 message SetNotificationStateRequest {
   string notification_id = 1;
   optional bool read = 2;
