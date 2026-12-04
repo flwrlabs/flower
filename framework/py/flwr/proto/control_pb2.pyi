@@ -714,6 +714,11 @@ global___Notification = Notification
 
 @typing.final
 class SetNotificationStateRequest(google.protobuf.message.Message):
+    """POST /v1/control/set-notification-state updates the authenticated recipient's
+    notification. Omitted flags preserve the existing timestamps. True sets a
+    missing timestamp; false clears it to mark unread or unarchive.
+    """
+
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     NOTIFICATION_ID_FIELD_NUMBER: builtins.int

@@ -29,6 +29,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     AppInfo,
     Automation,
     BootstrapResponse,
+    Notification,
     StartRunRequest,
     StreamEventsResponse,
 )
@@ -51,6 +52,7 @@ from flwr.supercore.inflatable.inflatable_object import (
     get_object_tree,
     no_object_id_recompute,
 )
+from flwr.supercore.notifier import Notifier
 from flwr.supercore.run import Run
 from flwr.supercore.typing import ConnectorOAuthSessionRecord, ConnectorRecord
 
@@ -76,6 +78,9 @@ def _validate_space_item(
 
 class CoreState(ABC):  # pylint: disable=R0904
     """Abstract base class for core state."""
+
+    # Shared notification methods use the notifier initialized by each backend.
+    _notifier: Notifier
 
     @abstractmethod
     def get_node_id(self) -> int:
@@ -445,6 +450,19 @@ class CoreState(ABC):  # pylint: disable=R0904
         They are ordered by creation time, oldest first, then automation ID.
         Concurrent changes may appear in both this response and subsequent replay.
         """
+
+    def set_notification_state(
+        self,
+        flwr_aid: str,
+        notification_id: UUID,
+        *,
+        read: bool | None = None,
+        archived: bool | None = None,
+    ) -> Notification:
+        """Delegate recipient-scoped read and archive updates to the notifier."""
+        return self._notifier.set_notification_state(
+            flwr_aid, notification_id, read=read, archived=archived
+        )
 
     @abstractmethod
     def store_event(

@@ -66,10 +66,13 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ListConnectorToolsResponse,
     ListRunsRequest,
     ListRunsResponse,
+    Notification,
     PullArtifactsRequest,
     PullArtifactsResponse,
     RefreshAuthTokensRequest,
     RefreshAuthTokensResponse,
+    SetNotificationStateRequest,
+    SetNotificationStateResponse,
     StartRunRequest,
     StartRunResponse,
     StreamEventsRequest,
@@ -103,6 +106,7 @@ from flwr.supercore.constant import (
     SpaceItemType,
 )
 from flwr.supercore.error import ApiErrorCode, FlowerError, http_error_translator
+from flwr.supercore.notifier import Notifier
 from flwr.supercore.object_store import ObjectStoreFactory
 from flwr.supercore.protobuf.constants import (
     PROTOBUF_MEDIA_TYPE,
@@ -1531,9 +1535,66 @@ def test_invalid_user_cursor_returns_error_before_streaming(
     assert response.json()["code"] == ApiErrorCode.INVALID_USER_EVENT_CURSOR.value
 
 
-@pytest.mark.parametrize("endpoint", ["bootstrap", "stream-events"])
-def test_user_event_routes_require_authentication(endpoint: str) -> None:
-    """Authenticate both routes before serving account state or starting a stream."""
+@pytest.mark.parametrize(
+    "read,archived", [(None, None), (False, None), (None, False), (True, True)]
+)
+def test_set_notification_state_preserves_field_presence(
+    space_client: tuple[TestClient, LinkState],
+    read: bool | None,
+    archived: bool | None,
+) -> None:
+    """Forward the authenticated account and distinguish omitted flags from false."""
+    client, state = space_client
+    expected = Notification(id=str(uuid4()), recipient_flwr_aid=_ACCOUNT.user_id)
+    notifier = Mock(spec=Notifier)
+    notifier.set_notification_state.return_value = expected
+    request = SetNotificationStateRequest(
+        notification_id=expected.id, read=read, archived=archived
+    )
+    with patch.object(state, "_notifier", notifier):
+        response = client.post(
+            "/v1/control/set-notification-state", content=request.SerializeToString()
+        )
+    assert response.status_code == 200
+    assert (
+        SetNotificationStateResponse.FromString(response.content).notification
+        == expected
+    )
+    notifier.set_notification_state.assert_called_once_with(
+        _ACCOUNT.user_id, UUID(expected.id), read=read, archived=archived
+    )
+
+
+@pytest.mark.parametrize(
+    "notification_id,status_code,error_code",
+    [
+        ("invalid-id", 400, ApiErrorCode.INVALID_NOTIFICATION_REQUEST),
+        (str(uuid4()), 404, ApiErrorCode.NOTIFICATION_NOT_FOUND),
+    ],
+)
+def test_set_notification_state_errors(
+    space_client: tuple[TestClient, LinkState],
+    notification_id: str,
+    status_code: int,
+    error_code: ApiErrorCode,
+) -> None:
+    """Return client errors for malformed UUIDs and unavailable notifications."""
+    client, _ = space_client
+    response = client.post(
+        "/v1/control/set-notification-state",
+        content=SetNotificationStateRequest(
+            notification_id=notification_id, read=True
+        ).SerializeToString(),
+    )
+    assert response.status_code == status_code
+    assert response.json()["code"] == error_code
+
+
+@pytest.mark.parametrize(
+    "endpoint", ["bootstrap", "stream-events", "set-notification-state"]
+)
+def test_account_state_routes_require_authentication(endpoint: str) -> None:
+    """Authenticate routes before serving or modifying account state."""
     authn_plugin = Mock(spec=ControlAuthnPlugin)
     app = _create_app(authn_plugin)
     authn_plugin.validate_tokens_in_metadata.return_value = (False, None)
