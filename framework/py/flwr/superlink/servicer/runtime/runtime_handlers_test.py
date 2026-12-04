@@ -130,7 +130,7 @@ def test_space_run_input_and_output(backend: str, tmp_path: Path) -> None:
     )
     stores = ObjectStoreFactory()
     state = LinkStateFactory(database, NoOpFederationManager(), stores).state()
-    space_id = UUID(state.create_space(participants=[]).id)
+    space_id = state.create_space(space_id="@alice/shared", participants=[]).id
     fab_hash = state.store_fab(
         Fab(hashlib.sha256(b"agentapp-fab").hexdigest(), b"agentapp-fab", {})
     )
@@ -224,12 +224,13 @@ def test_agent_task_input_includes_latest_identity(
     ).state()
     agent = state.create_agent(
         "alice",
+        "alice",
         AgentConfig(
             name="Research", app_spec="@publisher/app", description="Cite sources."
         ),
     )
     assert agent is not None
-    space_id = UUID(state.get_spaces("alice")[0].id)
+    space_id = state.get_spaces("alice")[0].id
     fab_hash = state.store_fab(
         Fab(hashlib.sha256(b"agentapp-fab").hexdigest(), b"agentapp-fab", {})
     )
@@ -400,7 +401,7 @@ def test_get_run_series_events_uses_authenticated_task_series() -> None:
 def test_get_space_events_uses_authenticated_task_space() -> None:
     """Read only events from the authenticated task's Space."""
     state = Mock(spec=LinkState)
-    space_id = UUID("12345678-1234-5678-1234-567812345678")
+    space_id = "@alice/space"
     state.get_run.return_value = [Mock(space_id=space_id)]
     expected_event = TaskEvent(id=11, run_id=123, event="message", data="{}")
     state.get_task_events.return_value = [expected_event]
@@ -460,7 +461,7 @@ def test_get_compacted_contexts_uses_authenticated_agent() -> None:
         Mock(
             series_id=456,
             agent_id=agent_id,
-            space_id=uuid4(),
+            space_id="@alice/space",
             primary_task_id=1,
         )
     ]
@@ -484,7 +485,7 @@ def test_put_compacted_context_uses_authenticated_agent() -> None:
         Mock(
             series_id=456,
             agent_id=agent_id,
-            space_id=uuid4(),
+            space_id="@alice/space",
             primary_task_id=1,
         )
     ]
@@ -507,7 +508,7 @@ def test_compacted_contexts_require_primary_agent(
     """Only the bound primary AgentApp task can access compacted contexts."""
     state = Mock(spec=LinkState)
     state.get_run.return_value = [
-        Mock(agent_id=agent_id, space_id=uuid4(), primary_task_id=1)
+        Mock(agent_id=agent_id, space_id="@alice/space", primary_task_id=1)
     ]
     task = Task(task_id=task_id, run_id=123, type=TaskType.AGENT_APP)
 
@@ -748,7 +749,7 @@ def test_start_agent_automation_from_space_run(backend: str, tmp_path: Path) -> 
         database, NoOpFederationManager(), ObjectStoreFactory()
     ).state()
     agent = state.create_agent(
-        "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
+        "alice", "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
     )
     assert agent is not None
     fab_hash = state.store_fab(
@@ -763,7 +764,7 @@ def test_start_agent_automation_from_space_run(backend: str, tmp_path: Path) -> 
         None,
         None,
         TaskType.AGENT_APP,
-        space_id=UUID(agent.default_space_id),
+        space_id=agent.default_space_id,
         agent_id=UUID(agent.id),
     )
     assert run_id
@@ -942,7 +943,7 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
     def test_acquire_task_adds_due_agent_automation_item(self) -> None:
         """A due agent automation enters its default Space once."""
         agent = self.state.create_agent(
-            NOOP_FLWR_AID, AgentConfig(name="Agent", app_spec="@publisher/app")
+            NOOP_FLWR_AID, "owner", AgentConfig(name="Agent", app_spec="@publisher/app")
         )
         assert agent is not None
         automation = self.state.store_automation(
@@ -957,7 +958,7 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
             runtime_handlers.acquire_task(AcquireTaskRequest(), self.state)
             runtime_handlers.acquire_task(AcquireTaskRequest(), self.state)
         items = self.state.get_space_items(
-            UUID(agent.default_space_id), SpaceParticipant(agent_id=agent.id)
+            agent.default_space_id, SpaceParticipant(agent_id=agent.id)
         )
         assert items is not None and len(items) == 1
         self.assertEqual(items[0].type, SpaceItemType.AUTOMATION.value)
@@ -970,7 +971,7 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
     def test_acquire_task_skips_unrepresentable_automation(self) -> None:
         """Fail a bad schedule without blocking later due automations."""
         agent = self.state.create_agent(
-            NOOP_FLWR_AID, AgentConfig(name="Agent", app_spec="@publisher/app")
+            NOOP_FLWR_AID, "owner", AgentConfig(name="Agent", app_spec="@publisher/app")
         )
         assert agent is not None
         due_at = datetime.now(tz=UTC).isoformat()
@@ -1006,7 +1007,7 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
             final.automation_id: AutomationStatus.COMPLETED,
         }
         items = self.state.get_space_items(
-            UUID(agent.default_space_id), SpaceParticipant(agent_id=agent.id)
+            agent.default_space_id, SpaceParticipant(agent_id=agent.id)
         )
         assert items is not None
         self.assertEqual([item.content for item in items], ["One shot"])
@@ -1014,7 +1015,7 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
     def test_acquire_task_fails_automation_when_claim_raises(self) -> None:
         """Mark a due automation as failed when its claim raises."""
         agent = self.state.create_agent(
-            NOOP_FLWR_AID, AgentConfig(name="Agent", app_spec="@publisher/app")
+            NOOP_FLWR_AID, "owner", AgentConfig(name="Agent", app_spec="@publisher/app")
         )
         assert agent is not None
         automation = self.state.store_automation(

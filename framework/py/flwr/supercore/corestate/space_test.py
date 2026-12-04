@@ -14,7 +14,7 @@
 # ==============================================================================
 """Space persistence tests."""
 
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 
@@ -44,10 +44,17 @@ def space_state(request: pytest.FixtureRequest) -> CoreState:
     return state
 
 
+def test_create_space_requires_namespaced_id(state: CoreState) -> None:
+    """Reject a caller-supplied ID without a namespace before inserting a Space."""
+    with pytest.raises(ValueError, match="@owner/slug"):
+        state.create_space(space_id="missing-owner", participants=[])
+
+
 def test_create_and_list_spaces(state: CoreState) -> None:
     """Store explicit participants, deduplicate them, and filter listings."""
     agent = state.create_agent(
         flwr_aid="alice",
+        handle="alice",
         config=AgentConfig(name="Research", app_spec="@flower/research"),
     )
     assert agent is not None
@@ -55,9 +62,11 @@ def test_create_and_list_spaces(state: CoreState) -> None:
     alice = SpaceParticipant(flwr_aid="alice")
     bob = SpaceParticipant(flwr_aid="bob")
     agent_participant = SpaceParticipant(agent_id=agent.id)
-    first = state.create_space(participants=[bob, agent_participant, alice, bob])
-    second = state.create_space(participants=[alice])
-    empty = state.create_space(participants=[])
+    first = state.create_space(
+        space_id="@alice/shared", participants=[bob, agent_participant, alice, bob]
+    )
+    second = state.create_space(space_id="@alice/private", participants=[alice])
+    empty = state.create_space(space_id="@alice/empty", participants=[])
     assert not empty.participants
     assert first.title == ""
     assert len(first.participants) == 3
@@ -80,7 +89,7 @@ def test_create_and_list_spaces(state: CoreState) -> None:
 def test_latest_message(state: CoreState) -> None:
     """Summarize each space's newest message item without consuming history."""
     agent = state.create_agent(
-        "alice", AgentConfig(name="Agent", app_spec="@flower/research")
+        "alice", "alice", AgentConfig(name="Agent", app_spec="@flower/research")
     )
     assert agent is not None
     personal = state.get_spaces("alice")[0]
@@ -89,9 +98,11 @@ def test_latest_message(state: CoreState) -> None:
     bob = SpaceParticipant(flwr_aid="bob")
     author = SpaceParticipant(agent_id=agent.id)
     state.store_space_item(
-        UUID(personal.id), SpaceItemType.MESSAGE, "Agent-only space", author
+        personal.id, SpaceItemType.MESSAGE, "Agent-only space", author
     )
-    space_id = UUID(state.create_space(participants=[alice, bob, author]).id)
+    space_id = state.create_space(
+        space_id="@alice/shared", participants=[alice, bob, author]
+    ).id
     assert state.get_spaces("bob")[0].latest_message == ""
     first = state.store_space_item(
         space_id, SpaceItemType.MESSAGE, "First prompt", alice
@@ -112,11 +123,11 @@ def test_latest_message(state: CoreState) -> None:
         .latest_message
         == prompt
     )
-    other = state.create_space(participants=[alice])
-    state.store_space_item(UUID(other.id), SpaceItemType.MESSAGE, "Other space", alice)
+    other = state.create_space(space_id="@alice/other", participants=[alice])
+    state.store_space_item(other.id, SpaceItemType.MESSAGE, "Other space", alice)
     assert {space.id: space.latest_message for space in state.get_spaces("alice")} == {
         personal.id: "Agent-only space",
-        str(space_id): prompt,
+        space_id: prompt,
         other.id: "Other space",
     }
     assert previous.latest_message == "First prompt"
@@ -138,6 +149,7 @@ def test_invalid_initial_participants(
     """Reject invalid membership without creating a partial space."""
     with pytest.raises(ValueError):
         state.create_space(
+            space_id="@alice/invalid",
             participants=[SpaceParticipant(flwr_aid="bob"), participant],
         )
     assert not state.get_spaces("alice")

@@ -74,9 +74,9 @@ def test_create_and_list_agents(state: CoreState) -> None:
         color="sky",
     )
     minimal_config = AgentConfig(name="Research Agent", app_spec="@flower/research")
-    first = state.create_agent(flwr_aid="alice", config=config)
-    other = state.create_agent(flwr_aid="bob", config=minimal_config)
-    second = state.create_agent(flwr_aid="alice", config=config)
+    first = state.create_agent(flwr_aid="alice", handle="alice", config=config)
+    other = state.create_agent(flwr_aid="bob", handle="bob", config=minimal_config)
+    second = state.create_agent(flwr_aid="alice", handle="alice", config=config)
 
     assert first is not None and other is not None and second is not None
     assert len({first.id, other.id, second.id}) == 3
@@ -97,35 +97,35 @@ def test_create_and_list_agents(state: CoreState) -> None:
 def test_create_agent_creates_space(state: CoreState) -> None:
     """Each new agent gets an empty Space containing only itself and its creator."""
     config = AgentConfig(name="Research", app_spec="@flower/research")
-    agents = [state.create_agent("alice", config) for _ in range(2)]
+    agents = [state.create_agent("alice", "alice-handle", config) for _ in range(2)]
     spaces = state.get_spaces("alice")
     assert len(spaces) == 2 and spaces[0].id != spaces[1].id
     for agent in agents:
         assert agent is not None
         member = SpaceParticipant(agent_id=agent.id)
         space = next(space for space in spaces if member in space.participants)
-        assert agent.default_space_id == space.id
+        assert agent.default_space_id == space.id == f"@alice-handle/{agent.id}"
         assert len(space.participants) == 2
         assert SpaceParticipant(flwr_aid="alice") in space.participants
         assert space.title == ""
-        assert (
-            state.get_space_items(UUID(space.id), SpaceParticipant(flwr_aid="alice"))
-            == []
-        )
+        assert state.get_space_items(space.id, SpaceParticipant(flwr_aid="alice")) == []
     assert state.get_spaces("bob") == []
     assert not state.get_tasks()
 
 
 def test_get_default_space_is_owner_scoped(state: CoreState) -> None:
     """Resolve the recorded default even if an agent joins another Space."""
-    agent = state.create_agent("alice", AgentConfig(name="Agent", app_spec="@test/app"))
+    agent = state.create_agent(
+        "alice", "alice", AgentConfig(name="Agent", app_spec="@test/app")
+    )
     assert agent is not None
-    default_space_id = UUID(state.get_spaces("alice")[0].id)
+    default_space_id = state.get_spaces("alice")[0].id
     state.create_space(
+        space_id="@alice/shared",
         participants=[
             SpaceParticipant(flwr_aid="alice"),
             SpaceParticipant(agent_id=agent.id),
-        ]
+        ],
     )
 
     assert state.get_default_space("alice", UUID(agent.id)) == default_space_id
@@ -148,7 +148,12 @@ def test_create_agent_rejects_empty_fields(state: CoreState, field: str) -> None
     else:
         values[field] = ""
 
-    assert state.create_agent(flwr_aid=flwr_aid, config=AgentConfig(**values)) is None
+    assert (
+        state.create_agent(
+            flwr_aid=flwr_aid, handle="owner", config=AgentConfig(**values)
+        )
+        is None
+    )
     assert state.list_agents("alice") == []
     assert state.list_agents("") == []
     assert state.get_spaces("alice") == []
@@ -158,6 +163,7 @@ def test_create_agent_rejects_empty_fields(state: CoreState, field: str) -> None
 def agent_fixture(state: CoreState) -> Agent:
     """Provide an owned agent with every editable field populated."""
     agent = state.create_agent(
+        "alice",
         "alice",
         AgentConfig(
             name="Research",
@@ -209,7 +215,7 @@ def test_delete_agent_stops_activity(
     """Stop queued or running work and schedules, removing only owned connectors."""
     agent_id = UUID(agent.id)
     assert isinstance(state, (InMemoryLinkState, SqlLinkState))
-    other = state.create_agent("bob", agent.config)
+    other = state.create_agent("bob", "bob", agent.config)
     assert other is not None
     connector_id = state.create_connector(None, "slack", "{}", "{}", "alice", agent_id)
     other_connector = state.create_connector(
@@ -233,7 +239,7 @@ def test_delete_agent_stops_activity(
         None,
         None,
         TaskType.AGENT_APP,
-        space_id=UUID(agent.default_space_id),
+        space_id=agent.default_space_id,
         agent_id=agent_id,
     )
     run_id = create_run()
@@ -284,7 +290,7 @@ def test_delete_agent_automation_replay(state: CoreState, agent: Agent) -> None:
     )
     store()
     assert state.stop_automation(store().automation_id)
-    other = state.create_agent("alice", agent.config)
+    other = state.create_agent("alice", "alice", agent.config)
     assert other is not None
     store(agent_id=UUID(other.id))
     before = state.get_bootstrap("alice")

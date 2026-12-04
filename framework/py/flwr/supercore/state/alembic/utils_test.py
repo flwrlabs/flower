@@ -22,6 +22,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import MagicMock, patch
+from uuid import UUID, uuid4
 
 from alembic import command
 from alembic.autogenerate import compare_metadata
@@ -280,6 +281,77 @@ class TestAlembicRun(unittest.TestCase):
             )
             self.assertEqual(conn.scalar(text("PRAGMA foreign_keys")), 1)
             self.assertEqual(conn.execute(text("PRAGMA foreign_key_check")).all(), [])
+
+    def test_namespaced_space_ids(self) -> None:
+        """Preserve an archived Agent's Space, item IDs, read cursor and run history."""
+        engine = self.create_engine()
+        self.addCleanup(engine.dispose)
+        self.upgrade_to_revision(engine, "ab0128c2c9e6")
+        config = build_alembic_config(engine)
+        agent, old = uuid4(), uuid4()
+        values = {
+            "agent": agent.hex,
+            "old": old.hex,
+            "event": uuid4().hex,
+            "time": "2026-12-01T00:00:00+00:00",
+        }
+        with engine.connect() as conn:
+            config.attributes["connection"] = conn
+            conn.execute(text("PRAGMA foreign_keys = ON"))
+            for sql in (
+                "INSERT INTO space (id, title, created_at) VALUES (:old, '', :time)",
+                "INSERT INTO agent (agent_id, flwr_aid, app_spec, config_version, "
+                "default_space_id, created_at, updated_at, deleted_at) "
+                "VALUES (:agent, '<id:none>', '@test/app', 1, :old, "
+                ":time, :time, :time)",
+                "INSERT INTO agent_config (agent_id, version, name, created_at) "
+                "VALUES (:agent, 1, 'agent', :time)",
+                "INSERT INTO space_participant "
+                "(space_id, flwr_aid, read_through_item_id) "
+                "VALUES (:old, '<id:none>', 17)",
+                "INSERT INTO space_item (id, space_id, type, created_at, content) "
+                "VALUES (17, :old, 'automation', :time, 'prompt')",
+                "INSERT INTO events (event_id, type, space_id, payload, created_at) "
+                "VALUES (:event, 'space.created', :old, '{}', :time)",
+                "INSERT INTO user_event_feeds (user_id, last_seq) VALUES ('reader', 1)",
+                "INSERT INTO user_events (user_id, seq, event_id) VALUES "
+                "('reader', 1, :event)",
+                "INSERT INTO run (run_id, primary_task_id, space_id, trigger_item_id) "
+                "VALUES (1, 1, :old, 17)",
+                "INSERT INTO task (task_id, type, run_id, space_id, pending_at) "
+                "VALUES (1, 'AgentApp', 1, :old, :time)",
+            ):
+                conn.execute(text(sql), values)
+            conn.commit()
+
+            command.upgrade(config, "220b7d39762e")
+            expected = f"@none/{agent}"
+            for table, column in (
+                ("space", "id"),
+                ("events", "space_id"),
+                ("agent", "default_space_id"),
+                ("space_participant", "space_id"),
+                ("space_item", "space_id"),
+                ("run", "space_id"),
+                ("task", "space_id"),
+            ):
+                self.assertEqual(
+                    conn.scalars(text(f"SELECT {column} FROM {table}")).all(),
+                    [expected],
+                )
+            self.assertEqual(
+                conn.scalar(text("SELECT read_through_item_id FROM space_participant")),
+                17,
+            )
+            self.assertEqual(conn.scalar(text("SELECT trigger_item_id FROM run")), 17)
+            self.assertEqual(
+                conn.scalars(text("SELECT seq FROM user_events")).all(), [1]
+            )
+            conn.commit()
+            command.downgrade(config, "ab0128c2c9e6")
+            restored = conn.scalar(text("SELECT id FROM space"))
+            self.assertEqual(UUID(str(restored)).version, 4)
+            self.assertEqual(conn.scalar(text("SELECT space_id FROM run")), restored)
 
     def test_participant_cursor_rename_preserves_values(self) -> None:
         """Preserve cursor positions and defaults across upgrade and downgrade."""

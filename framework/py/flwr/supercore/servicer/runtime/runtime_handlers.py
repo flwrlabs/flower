@@ -118,7 +118,7 @@ def get_space_events(
 
 def authenticate_space_agent(
     state: CoreState, task: Task
-) -> tuple[UUID, SpaceParticipant]:
+) -> tuple[str, SpaceParticipant]:
     """Require the primary AgentApp task of a Run bound to a Space and agent."""
     run = get_task_run(state, task)
     if run.space_id is None or run.agent_id is None:
