@@ -57,7 +57,7 @@ def _owner_handles(owner_ids: set[str]) -> dict[str, str]:
 
 
 def upgrade() -> None:
-    """Assign namespaced IDs to Agent default Spaces."""
+    """Assign namespaced IDs to existing Spaces."""
     _migrate(to_namespaced=True)
 
 
@@ -127,18 +127,37 @@ def _migrate(*, to_namespaced: bool) -> None:
         op.execute("PRAGMA defer_foreign_keys = OFF")
 
 
+def _namespaced_space_ids() -> list[dict[str, str]]:
+    """Keep the original Space UUID as the slug when no Agent claims the Space."""
+    spaces = op.get_bind().execute(
+        sa.text(
+            "SELECT s.id, a.agent_id, a.flwr_aid, e.payload FROM space AS s "
+            "LEFT JOIN agent AS a ON a.default_space_id = s.id "
+            "LEFT JOIN events AS e ON a.agent_id IS NULL "
+            "AND e.space_id = s.id AND e.type = 'space.created'"
+        ).columns(payload=sa.JSON())
+    )
+    targets = []
+    for old, agent, owner, payload in spaces:
+        if agent is None:
+            # Creation events record the creator first, even if membership changed.
+            participants = (payload or {}).get("participants", [])
+            if not participants or not (owner := participants[0].get("flwr_aid")):
+                raise RuntimeError(f"Missing creator in space.created for Space {old}")
+        targets.append((old, owner, UUID(str(agent or old))))
+
+    handles = _owner_handles({owner for _, owner, _ in targets})
+    return [
+        {"old": str(old), "new": f"@{handles[owner]}/{slug}"}
+        for old, owner, slug in targets
+    ]
+
+
 def _rewrite_ids(*, to_namespaced: bool) -> None:
     """Use one mapping for the primary key and every stored reference."""
     bind = op.get_bind()
     if to_namespaced:
-        agents = bind.execute(
-            sa.text("SELECT default_space_id, flwr_aid, agent_id FROM agent")
-        ).all()
-        handles = _owner_handles({owner for _, owner, _ in agents})
-        ids = [
-            {"old": str(old), "new": f"@{handles[owner]}/{UUID(str(agent))}"}
-            for old, owner, agent in agents
-        ]
+        ids = _namespaced_space_ids()
     else:
         ids = [
             {"old": old, "new": uuid4().hex}

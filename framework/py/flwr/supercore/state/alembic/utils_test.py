@@ -353,6 +353,69 @@ class TestAlembicRun(unittest.TestCase):
             self.assertEqual(UUID(str(restored)).version, 4)
             self.assertEqual(conn.scalar(text("SELECT space_id FROM run")), restored)
 
+    def test_namespaced_space_without_agent(self) -> None:
+        """Recover the creator from the creation event and retain current members."""
+        engine = self.create_engine()
+        self.addCleanup(engine.dispose)
+        self.upgrade_to_revision(engine, "ab0128c2c9e6")
+        config = build_alembic_config(engine)
+        old = uuid4()
+        with engine.connect() as conn:
+            config.attributes["connection"] = conn
+            conn.execute(text("PRAGMA foreign_keys = ON"))
+            conn.execute(
+                text(
+                    "INSERT INTO space (id, created_at, title) "
+                    "VALUES (:old, CURRENT_TIMESTAMP, '')"
+                ),
+                {"old": old.hex},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO space_participant (space_id, flwr_aid, "
+                    "read_through_item_id) VALUES (:old, :member, :cursor)"
+                ),
+                [
+                    {"old": old.hex, "member": "reader", "cursor": 17},
+                    {"old": old.hex, "member": "<id:none>", "cursor": 0},
+                ],
+            )
+            conn.commit()
+            with self.assertRaisesRegex(RuntimeError, "Missing creator"):
+                command.upgrade(config, "220b7d39762e")
+
+            # The numbered Agent in the historical event no longer has a row.
+            conn.execute(
+                text(
+                    "INSERT INTO events (event_id, type, space_id, payload, created_at)"
+                    " VALUES (:event, 'space.created', :old, :payload, "
+                    "CURRENT_TIMESTAMP)"
+                ),
+                {
+                    "event": uuid4().hex,
+                    "old": old.hex,
+                    "payload": (
+                        '{"participants":[{"flwr_aid":"<id:none>"},{"agent_id":"1"}]}'
+                    ),
+                },
+            )
+            conn.commit()
+            command.upgrade(config, "220b7d39762e")
+            expected = f"@none/{old}"
+            self.assertEqual(conn.scalar(text("SELECT id FROM space")), expected)
+            self.assertEqual(conn.scalar(text("SELECT space_id FROM events")), expected)
+            self.assertEqual(
+                conn.execute(
+                    text(
+                        "SELECT space_id, flwr_aid, agent_id, "
+                        "read_through_item_id FROM space_participant "
+                        "ORDER BY flwr_aid"
+                    )
+                ).all(),
+                [(expected, "<id:none>", None, 0), (expected, "reader", None, 17)],
+            )
+            self.assertEqual(conn.execute(text("PRAGMA foreign_key_check")).all(), [])
+
     def test_participant_cursor_rename_preserves_values(self) -> None:
         """Preserve cursor positions and defaults across upgrade and downgrade."""
         engine = self.create_engine("participant_cursor.db")
