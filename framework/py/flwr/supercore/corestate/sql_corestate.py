@@ -50,6 +50,7 @@ from flwr.common.constant import (
     FLWR_TASK_TOKEN_LENGTH,
     HEARTBEAT_DEFAULT_INTERVAL,
     HEARTBEAT_PATIENCE,
+    INT64_MAX_VALUE,
     SERIES_ID_NUM_BYTES,
     TASK_ID_NUM_BYTES,
     Status,
@@ -1375,7 +1376,8 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
 
     def get_connector_by_id(self, connector_id: int) -> ConnectorRecord | None:
         """Return a connector by ID, if present."""
-        if connector_id <= 0:
+        # Protobuf uint64 IDs above the signed SQL range cannot match a stored row.
+        if not 0 < connector_id <= INT64_MAX_VALUE:
             return None
         with self.session() as session:
             row = session.get(ConnectorModel, connector_id)

@@ -35,6 +35,7 @@ from flwr.app import Context, Message, RecordDict
 from flwr.common.constant import (
     HEARTBEAT_DEFAULT_INTERVAL,
     HEARTBEAT_PATIENCE,
+    INT64_MAX_VALUE,
     SUPERLINK_NODE_ID,
     Status,
     SubStatus,
@@ -687,6 +688,8 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             [item.connector_id for item in connectors], [first_id, second_id]
         )
         self.assertEqual(state.get_connector_by_id(second_id), connectors[1])
+        self.assertIsNone(state.get_connector_by_id(0))
+        self.assertIsNone(state.get_connector_by_id(INT64_MAX_VALUE + 1))
 
         self.assertTrue(state.delete_connector(federation_id, second_id))
         self.assertEqual(

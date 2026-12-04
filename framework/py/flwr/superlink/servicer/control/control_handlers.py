@@ -449,28 +449,19 @@ def list_connector_tools(
     state: LinkState,
 ) -> ListConnectorToolsResponse:
     """List an owned OAuth connection's current MCP actions."""
-    connector_id = request.connector_id
-    if connector_id <= 0 or connector_id > INT64_MAX_VALUE:
-        raise InvalidConnectorRequestError("connector_id is invalid")
-
-    connector = state.get_connector_by_id(connector_id)
+    connector = state.get_connector_by_id(request.connector_id)
     if connector is None:
         raise FlowerError(ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found.")
-    # Authorize the stored owner before loading credentials or contacting MCP.
-    authorized = False
-    if connector.agent_id is not None:
-        authorized = state.get_agent(account.user_id, connector.agent_id) is not None
-    elif connector.federation_id is not None:
-        federation_id = connector.federation_id
-        state.federation_manager.ensure_default_federations_exist(
-            flwr_aid=account.user_id
+
+    # Hide other owners' connections before loading credentials or contacting MCP.
+    try:
+        _validate_connector_owner(
+            state, account.user_id, connector.federation_id, connector.agent_id
         )
-        authorized = state.federation_manager.exists(
-            federation_id
-        ) and state.federation_manager.has_member(account.user_id, federation_id)
-    if not authorized:
-        # Do not reveal whether another owner's connection exists.
-        raise FlowerError(ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found.")
+    except FlowerError as exc:
+        raise FlowerError(
+            ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found."
+        ) from exc
 
     # Reuse the Runtime refresh path while keeping tokens inside SuperLink.
     credentials = load_connector_credentials(connector, state)

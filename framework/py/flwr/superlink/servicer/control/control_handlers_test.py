@@ -27,7 +27,6 @@ import pytest
 
 from flwr.common.constant import (
     ACCESS_TOKEN_KEY,
-    INT64_MAX_VALUE,
     NOOP_ACCOUNT_NAME,
     NOOP_FLWR_AID,
     REFRESH_TOKEN_KEY,
@@ -1401,18 +1400,6 @@ def test_list_connector_tools_distinguishes_empty_catalog_from_failure() -> None
 
     assert error.value.code == ApiErrorCode.CONNECTOR_FAILURE
     assert "secret" not in str(error.value)
-
-
-@pytest.mark.parametrize("connector_id", [0, INT64_MAX_VALUE + 1])
-def test_list_connector_tools_rejects_invalid_id(connector_id: int) -> None:
-    """Reject IDs outside the stored connector range before querying state."""
-    state = _connector_state(None)
-    with pytest.raises(FlowerError) as error:
-        control_handlers.list_connector_tools(
-            ListConnectorToolsRequest(connector_id=connector_id), _ACCOUNT, state
-        )
-    assert error.value.code == ApiErrorCode.INVALID_CONNECTOR_REQUEST
-    state.get_connector_by_id.assert_not_called()
 
 
 @pytest.mark.parametrize("scope", ["missing", "federation", "agent"])

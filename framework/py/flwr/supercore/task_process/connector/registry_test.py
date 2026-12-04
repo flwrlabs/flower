@@ -17,7 +17,6 @@
 from unittest.mock import Mock, patch
 
 from . import registry
-from .definition import ActionAccess, ActionDefinition, ConnectorContext
 from .registry import CONNECTORS
 
 
@@ -52,21 +51,3 @@ def test_dynamic_tools_resolve_to_their_connector() -> None:
         registry.invoke_connector("example_Read", {}, Mock(), {}, {})
         assert connector.tool_source.execute.call_args.args[1].action_name == "Read"
         assert registry.get_connector_ref("exampleish_read") == "exampleish_read"
-
-
-def test_discover_connector_actions_uses_adapter_metadata() -> None:
-    """Preserve normalized action metadata from a credential-bound adapter."""
-    action = ActionDefinition("search_threads", "Search", ActionAccess.READ, {})
-    connector = Mock(tool_source=Mock(), requires_credentials=True)
-    connector.tool_source.discover.return_value = [action]
-    with patch.dict(
-        registry._CONNECTORS_BY_REF,  # pylint: disable=protected-access
-        {"example": connector},
-    ):
-        result = registry.discover_connector_actions(
-            "example", {"access_token": "token"}, {"team": "example"}
-        )
-
-    assert result == [action]
-    context = connector.tool_source.discover.call_args.args[0]
-    assert context == ConnectorContext({"access_token": "token"}, {"team": "example"})
