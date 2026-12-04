@@ -100,6 +100,7 @@ from flwr.supercore.constant import (
 from flwr.supercore.date import now
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.fab import Fab
+from flwr.supercore.notifier import NoOpNotifier, Notifier
 from flwr.supercore.sql_mixin import SqlMixin
 from flwr.supercore.state.schema.corestate_models import Agent as AgentModel
 from flwr.supercore.state.schema.corestate_models import AgentConfig as AgentConfigModel
@@ -179,12 +180,23 @@ STATUS_CONDITIONS = {
 }
 
 
+def _get_notifier(state: SqlMixin) -> Notifier:
+    """Load the notifier for sql corestate."""
+    try:
+        # pylint: disable-next=import-outside-toplevel
+        from flwr.sgxt.notifier import get_notifier
+    except ImportError:
+        return NoOpNotifier()
+    return cast(Notifier, get_notifier(state))
+
+
 class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
     """SQLAlchemy-based CoreState implementation."""
 
     def __init__(self, database_path: str, object_store: ObjectStore) -> None:
         super().__init__(database_path)
         self._object_store = object_store
+        self._notifier = _get_notifier(self)
 
     def dialect_insert(self, table: Any) -> SQLiteInsert | PostgresInsert:
         """Return a dialect-specific insert statement for CoreState upserts."""
