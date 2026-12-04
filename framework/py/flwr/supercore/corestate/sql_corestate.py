@@ -20,6 +20,7 @@ import json
 import secrets
 from collections.abc import Callable, Collection, Sequence
 from datetime import UTC, datetime, timedelta
+from importlib import import_module
 from logging import ERROR
 from typing import Any, Literal, cast
 from uuid import UUID, uuid4
@@ -100,6 +101,7 @@ from flwr.supercore.constant import (
 from flwr.supercore.date import now
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.fab import Fab
+from flwr.supercore.notifier import NoOpNotifier, Notifier
 from flwr.supercore.sql_mixin import SqlMixin
 from flwr.supercore.state.schema.corestate_models import Agent as AgentModel
 from flwr.supercore.state.schema.corestate_models import AgentConfig as AgentConfigModel
@@ -179,12 +181,23 @@ STATUS_CONDITIONS = {
 }
 
 
+def _get_notifier(state: "SqlCoreState") -> Notifier:
+    """Load the optional SGXT notifier for SQL-backed state."""
+    try:
+        module = import_module("flwr.sgxt.notifier")
+    except ModuleNotFoundError:
+        return NoOpNotifier(state)
+    return cast(Notifier, module.get_notifier(state))
+
+
 class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
     """SQLAlchemy-based CoreState implementation."""
 
     def __init__(self, database_path: str, object_store: ObjectStore) -> None:
         super().__init__(database_path)
         self._object_store = object_store
+        # Load the optional SGXT notifier only for SQL-backed state.
+        self.notifier = _get_notifier(self)
 
     def dialect_insert(self, table: Any) -> SQLiteInsert | PostgresInsert:
         """Return a dialect-specific insert statement for CoreState upserts."""
