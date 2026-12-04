@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Notification interface and no-op implementation."""
+"""Notification interface."""
 
 from __future__ import annotations
 
@@ -94,26 +94,5 @@ class Notifier(ABC):
         ------
         LookupError
             The notification does not exist or belongs to another account.
+            Translate this to FlowerError at the control-handler boundary.
         """
-
-
-class NoOpNotifier(Notifier):
-    """Disable notification persistence."""
-
-    def create_notification(self, notification: Notification) -> None:
-        """Leave producer notifications unpersisted."""
-
-    def list_notifications(self, flwr_aid: str) -> list[Notification]:
-        """Return an empty inbox."""
-        return []
-
-    def set_notification_state(
-        self,
-        flwr_aid: str,
-        notification_id: UUID,
-        *,
-        read: bool | None = None,
-        archived: bool | None = None,
-    ) -> Notification:
-        """Treat every notification as unavailable."""
-        raise LookupError("Notification not found")

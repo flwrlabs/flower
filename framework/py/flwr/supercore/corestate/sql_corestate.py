@@ -20,7 +20,6 @@ import json
 import secrets
 from collections.abc import Callable, Collection, Sequence
 from datetime import UTC, datetime, timedelta
-from importlib import import_module
 from logging import ERROR
 from typing import Any, Literal, cast
 from uuid import UUID, uuid4
@@ -182,12 +181,14 @@ STATUS_CONDITIONS = {
 
 
 def _get_notifier(state: "SqlCoreState") -> Notifier:
-    """Load the optional SGXT notifier for SQL-backed state."""
+    """Load the optional EE notifier for SQL-backed state."""
     try:
-        module = import_module("flwr.sgxt.notifier")
-    except ModuleNotFoundError:
+        # Import lazily because EE state backends also import SqlCoreState.
+        # pylint: disable-next=import-outside-toplevel
+        from flwr.ee import get_ee_notifier
+    except ImportError:
         return NoOpNotifier(state)
-    return cast(Notifier, module.get_notifier(state))
+    return cast(Notifier, get_ee_notifier(state))
 
 
 class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
@@ -196,7 +197,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
     def __init__(self, database_path: str, object_store: ObjectStore) -> None:
         super().__init__(database_path)
         self._object_store = object_store
-        # Load the optional SGXT notifier only for SQL-backed state.
+        # Load the optional EE notifier only for SQL-backed state.
         self._notifier = _get_notifier(self)
 
     def dialect_insert(self, table: Any) -> SQLiteInsert | PostgresInsert:
