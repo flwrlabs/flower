@@ -55,6 +55,7 @@ CORESTATE_TABLE_NAMES = {
     "automation",
     "federation_app",
     "connector",
+    "connector_tool_permission",
     "connector_oauth_session",
     "run_connector",
     "task",
@@ -118,6 +119,44 @@ def test_connector_uses_incrementing_id_and_allows_multiple_provider_accounts() 
         assert table.c[column_name].nullable is False
     for column_name in ("federation_id", "agent_id", "deleted_at", "deleted_by"):
         assert table.c[column_name].nullable is True
+
+
+def test_connector_tool_permission_is_unique_per_connection_and_cascades_delete() -> (
+    None
+):
+    """Keep grants scoped to one connection and remove them with it."""
+    connector = FlwrBase.metadata.tables["connector"]
+    permission = FlwrBase.metadata.tables["connector_tool_permission"]
+    engine = create_engine("sqlite:///:memory:")
+
+    with engine.begin() as conn:
+        conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+        FlwrBase.metadata.tables["agent"].create(conn)
+        connector.create(conn)
+        permission.create(conn)
+        connector_id = conn.execute(
+            connector.insert()
+            .values(
+                federation_id="@user/fed",
+                connector_ref="gmail",
+                credentials_json="{}",
+                config_json="{}",
+                created_at=datetime.now(UTC),
+                created_by="user",
+            )
+            .returning(connector.c.connector_id)
+        ).scalar_one()
+        conn.execute(
+            permission.insert().values(connector_id=connector_id, tool_name="read")
+        )
+        with pytest.raises(IntegrityError):
+            conn.execute(
+                permission.insert().values(connector_id=connector_id, tool_name="read")
+            )
+        with pytest.raises(IntegrityError):
+            conn.execute(permission.insert().values(connector_id=-1, tool_name="read"))
+        conn.execute(connector.delete().where(connector.c.connector_id == connector_id))
+        assert conn.execute(permission.select()).all() == []
 
 
 @pytest.mark.parametrize("table_name", ["connector", "connector_oauth_session"])

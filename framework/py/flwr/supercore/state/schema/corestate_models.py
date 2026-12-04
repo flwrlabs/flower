@@ -492,6 +492,20 @@ class Connector(FlwrBase):
     deleted_by: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
+class ConnectorToolPermission(FlwrBase):
+    """Grant one tool on a configured connector; absent rows grant nothing."""
+
+    __tablename__ = "connector_tool_permission"
+
+    # Removing a connection must also remove its grants before its ID can be reused.
+    connector_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("connector.connector_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    tool_name: Mapped[str] = mapped_column(String, primary_key=True)
+
+
 class ConnectorOAuthSession(FlwrBase):
     """Represent an OAuth authorization session for a connector."""
 
