@@ -282,8 +282,8 @@ class TestAlembicRun(unittest.TestCase):
             self.assertEqual(conn.scalar(text("PRAGMA foreign_keys")), 1)
             self.assertEqual(conn.execute(text("PRAGMA foreign_key_check")).all(), [])
 
-    def test_namespaced_space_ids(self) -> None:
-        """Preserve an archived Agent's Space, item IDs, read cursor and run history."""
+    def test_namespaced_space_ids_remove_only_orphaned_spaces(self) -> None:
+        """Remove orphaned Space data and preserve an archived Agent's default Space."""
         engine = self.create_engine()
         self.addCleanup(engine.dispose)
         self.upgrade_to_revision(engine, "ab0128c2c9e6")
@@ -292,14 +292,18 @@ class TestAlembicRun(unittest.TestCase):
         values = {
             "agent": agent.hex,
             "old": old.hex,
+            "orphan": uuid4().hex,
             "event": uuid4().hex,
+            "orphan_event": uuid4().hex,
             "time": "2026-12-01T00:00:00+00:00",
         }
         with engine.connect() as conn:
             config.attributes["connection"] = conn
-            conn.execute(text("PRAGMA foreign_keys = ON"))
+            if conn.dialect.name == "sqlite":
+                conn.execute(text("PRAGMA foreign_keys = ON"))
             for sql in (
-                "INSERT INTO space (id, title, created_at) VALUES (:old, '', :time)",
+                "INSERT INTO space (id, title, created_at) VALUES "
+                "(:old, '', :time), (:orphan, '', :time)",
                 "INSERT INTO agent (agent_id, flwr_aid, app_spec, config_version, "
                 "default_space_id, created_at, updated_at, deleted_at) "
                 "VALUES (:agent, '<id:none>', '@test/app', 1, :old, "
@@ -308,18 +312,31 @@ class TestAlembicRun(unittest.TestCase):
                 "VALUES (:agent, 1, 'agent', :time)",
                 "INSERT INTO space_participant "
                 "(space_id, flwr_aid, read_through_item_id) "
-                "VALUES (:old, '<id:none>', 17)",
+                "VALUES (:old, '<id:none>', 17), (:orphan, '<id:none>', 18)",
+                "INSERT INTO space_participant (space_id, agent_id) "
+                "VALUES (:orphan, :agent)",
                 "INSERT INTO space_item (id, space_id, type, created_at, content) "
-                "VALUES (17, :old, 'automation', :time, 'prompt')",
+                "VALUES (17, :old, 'automation', :time, 'prompt'), "
+                "(18, :orphan, 'automation', :time, 'orphan prompt')",
                 "INSERT INTO events (event_id, type, space_id, payload, created_at) "
-                "VALUES (:event, 'space.created', :old, '{}', :time)",
-                "INSERT INTO user_event_feeds (user_id, last_seq) VALUES ('reader', 1)",
+                "VALUES (:event, 'space.created', :old, '{}', :time), "
+                "(:orphan_event, 'space.created', :orphan, '{}', :time)",
+                "INSERT INTO user_event_feeds (user_id, last_seq) VALUES ('reader', 2)",
                 "INSERT INTO user_events (user_id, seq, event_id) VALUES "
-                "('reader', 1, :event)",
+                "('reader', 1, :event), ('reader', 2, :orphan_event)",
                 "INSERT INTO run (run_id, primary_task_id, space_id, trigger_item_id) "
-                "VALUES (1, 1, :old, 17)",
+                "VALUES (1, 1, :old, 17), (2, 2, :orphan, 18)",
                 "INSERT INTO task (task_id, type, run_id, space_id, pending_at) "
-                "VALUES (1, 'AgentApp', 1, :old, :time)",
+                "VALUES (1, 'AgentApp', 1, :old, :time), "
+                "(2, 'AgentApp', 2, NULL, :time), (3, 'AgentApp', 3, :orphan, :time)",
+                "INSERT INTO task_logs (task_id, timestamp, log) VALUES "
+                "(1, 0, 'kept'), (2, 0, 'removed'), (3, 0, 'removed')",
+                "INSERT INTO objects (object_id, ref_count) VALUES "
+                "('parent', 0), ('shared', 1)",
+                "INSERT INTO object_children (parent_id, child_id) "
+                "VALUES ('parent', 'shared')",
+                "INSERT INTO run_objects (run_id, object_id) VALUES "
+                "(1, 'shared'), (2, 'parent'), (2, 'shared'), (3, 'shared')",
             ):
                 conn.execute(text(sql), values)
             conn.commit()
@@ -345,8 +362,24 @@ class TestAlembicRun(unittest.TestCase):
             )
             self.assertEqual(conn.scalar(text("SELECT trigger_item_id FROM run")), 17)
             self.assertEqual(
+                conn.scalars(text("SELECT log FROM task_logs")).all(), ["kept"]
+            )
+            self.assertEqual(
+                conn.execute(text("SELECT run_id, object_id FROM run_objects")).all(),
+                [(1, "shared")],
+            )
+            self.assertEqual(
+                conn.execute(text("SELECT object_id, ref_count FROM objects")).all(),
+                [("shared", 0)],
+            )
+            self.assertEqual(
                 conn.scalars(text("SELECT seq FROM user_events")).all(), [1]
             )
+            self.assertEqual(
+                conn.scalar(text("SELECT last_seq FROM user_event_feeds")), 2
+            )
+            with self.assertRaises(IntegrityError), conn.begin_nested():
+                conn.execute(text("UPDATE space_item SET space_id = '@none/missing'"))
             conn.commit()
             command.downgrade(config, "ab0128c2c9e6")
             restored = conn.scalar(text("SELECT id FROM space"))
