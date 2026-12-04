@@ -27,9 +27,14 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from flwr.agentapp import AgentApp, LoadAgentAppError
-from flwr.app import ConfigRecord, Message, RecordDict
-from flwr.common.constant import SubStatus
+from flwr.agentapp import AgentApp, AgentSession, LoadAgentAppError
+from flwr.app import ConfigRecord, Context, Message, RecordDict
+from flwr.common.constant import SUPERLINK_NODE_ID, SubStatus
+from flwr.common.serde import context_to_proto, fab_to_proto, run_to_proto
+from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
+    PullTaskInputResponse,
+    PushAppMessagesResponse,
+)
 from flwr.supercore.constant import (
     AGENT_MESSAGE_CONTENT_RECORD_KEY,
     AGENT_MESSAGE_TEXT_KEY,
@@ -343,6 +348,102 @@ def test_run_agentapp_task_constructs_lifecycle_with_keywords(
         event_type=EventType.FLWR_AGENTAPP_RUN_LEAVE,
         exit_message="Task stopped by user.",
         exit_handlers=[lifecycle.finalize],
+    )
+
+
+@pytest.mark.parametrize("node_id", [SUPERLINK_NODE_ID, 789])
+def test_agentapp_lifecycle_sends_grid_messages(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, node_id: int
+) -> None:
+    """Send instructions on SuperLink and replies on SuperNodes using the real Grid."""
+    task_context = Context(
+        run_id=456,
+        node_id=node_id,
+        node_config={},
+        state=RecordDict(),
+        run_config={},
+    )
+    run = Run.create_empty(task_context.run_id)
+    fab = Fab(hash_str="a" * 64, content=b"test-fab", verifications={})
+    client = Mock()
+    client.PullTaskInput.return_value = PullTaskInputResponse(
+        context=context_to_proto(task_context),
+        run=run_to_proto(run),
+        fab=fab_to_proto(fab),
+        task_id=123,
+    )
+    client.PushMessages.return_value = PushAppMessagesResponse(
+        message_ids=["sent-message"], session_id="test-session"
+    )
+    lifecycle = _AgentAppTaskLifecycle(
+        runtime_api_address="runtime.example:9092",
+        log_queue=Queue(),
+        token="task-token",
+        insecure=True,
+        certificates=None,
+        certificates_path=None,
+        runtime_dependency_install=False,
+        preloaded=None,
+    )
+    lifecycle._grid._client = client
+    app = AgentApp()
+
+    @app.main()
+    def main(agent: AgentSession, context: Context) -> None:
+        if context.node_id == SUPERLINK_NODE_ID:
+            agent.grid.call(
+                {
+                    "name": "push_messages",
+                    "call_id": "grid-call",
+                    "arguments": {
+                        "messages": [
+                            {
+                                "dst_node_id": "789",
+                                "payload": "request",
+                                "reply_to_message_id": None,
+                            }
+                        ]
+                    },
+                }
+            )
+        else:
+            agent.grid.call(
+                {
+                    "name": "push_reply_message",
+                    "call_id": "grid-call",
+                    "arguments": {"payload": "reply"},
+                }
+            )
+
+    instruction = _payload_message(SUPERLINK_NODE_ID)
+    monkeypatch.setattr(run_agentapp_module, "HeartbeatSender", Mock())
+    monkeypatch.setattr(run_agentapp_module, "start_log_uploader", Mock())
+    monkeypatch.setattr(run_agentapp_module, "RuntimeAgentEvents", Mock())
+    monkeypatch.setattr(
+        run_agentapp_module,
+        "pull_prompt",
+        Mock(return_value=("request", instruction.metadata)),
+    )
+    monkeypatch.setattr(
+        lifecycle, "_prepare_task_app", Mock(return_value=(tmp_path, app, None))
+    )
+    monkeypatch.setattr(
+        run_agentapp_module, "get_fused_config_from_dir", Mock(return_value={})
+    )
+    monkeypatch.setattr(run_agentapp_module, "event", Mock())
+    monkeypatch.setattr(run_agentapp_module, "_set_runtime_environment", Mock())
+
+    assert lifecycle.run() == ExitCode.SUCCESS
+
+    client.PushMessages.assert_called_once()
+    sent = client.PushMessages.call_args.args[0].messages_list[0]
+    assert sent.metadata.run_id == task_context.run_id
+    assert sent.metadata.src_node_id == node_id
+    assert sent.metadata.dst_node_id == (
+        789 if node_id == SUPERLINK_NODE_ID else SUPERLINK_NODE_ID
+    )
+    assert sent.metadata.reply_to_message_id == (
+        "" if node_id == SUPERLINK_NODE_ID else instruction.metadata.message_id
     )
 
 

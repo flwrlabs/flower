@@ -285,6 +285,8 @@ class _AgentAppTaskLifecycle:  # pylint: disable=too-many-instance-attributes,pr
             self._hash_run_id = get_sha256_hash(run.run_id)
 
             grid.set_run(run)
+            # Validate outgoing messages against the node executing this AgentApp.
+            grid.node.node_id = self._context.node_id
 
             self._log_uploader = start_log_uploader(
                 log_queue=self._log_queue,
