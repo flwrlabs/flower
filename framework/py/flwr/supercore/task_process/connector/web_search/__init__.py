@@ -75,7 +75,7 @@ def search(query: str, *, context: ConnectorExecutionContext) -> JSONObject:
         )
 
     output = provider.search(query)
-    context.require_usage_recorder().record(
+    context.usage_recorder.record(
         TaskUsage(usage_type=WEB_SEARCH_USAGE_TYPE, provider=provider.name)
     )
     return output

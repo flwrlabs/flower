@@ -22,7 +22,12 @@ from flwr.supercore.typing import JSONObject, JSONValue
 
 from . import browser_use, filesystem, web_fetch, web_search
 from .automation import START_AUTOMATION_TOOL_NAME, make_start_automation_tool
-from .definition import ActionDefinition, ConnectorDefinition, ConnectorExecutionContext
+from .definition import (
+    ActionDefinition,
+    ConnectorContext,
+    ConnectorDefinition,
+    ConnectorExecutionContext,
+)
 from .loader import load_oauth_connectors
 from .oauth import OAuthFlow
 
@@ -113,7 +118,7 @@ def discover_connector_actions(
         or not connector.tool_source
     ):
         raise ValueError(f"Unsupported dynamic connector '{connector_ref}'.")
-    context = ConnectorExecutionContext(
+    context = ConnectorContext(
         credentials=credentials,
         config=config,
     )
