@@ -17,4 +17,7 @@
 from .noop_notifier import NoOpNotifier
 from .notifier import Notifier
 
-__all__ = ["Notifier", "NoOpNotifier"]
+__all__ = [
+    "NoOpNotifier",
+    "Notifier",
+]

@@ -181,7 +181,7 @@ STATUS_CONDITIONS = {
 
 
 def _get_notifier(state: SqlMixin) -> Notifier:
-    """Load the optional SGXT notifier for SQL-backed state."""
+    """Load the notifier for sql corestate."""
     try:
         # pylint: disable-next=import-outside-toplevel
         from flwr.sgxt.notifier import get_notifier
