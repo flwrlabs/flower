@@ -50,7 +50,7 @@ def invoke_browser_use_provider(
         task,
         allowed_domains=allowed_domains,
         model=model,
-        usage_recorder=context.require_usage_recorder(),
+        usage_recorder=context.usage_recorder,
     )
 
 

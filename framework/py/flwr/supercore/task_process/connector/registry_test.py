@@ -16,10 +16,8 @@
 
 from unittest.mock import Mock, patch
 
-import pytest
-
 from . import registry
-from .definition import ActionAccess, ActionDefinition
+from .definition import ActionAccess, ActionDefinition, ConnectorContext
 from .registry import CONNECTORS
 
 
@@ -71,8 +69,4 @@ def test_discover_connector_actions_uses_adapter_metadata() -> None:
 
     assert result == [action]
     context = connector.tool_source.discover.call_args.args[0]
-    assert context.credentials == {"access_token": "token"}
-    assert context.config == {"team": "example"}
-    assert context.usage_recorder is None
-    with pytest.raises(RuntimeError, match="requires a Runtime task"):
-        context.require_usage_recorder()
+    assert context == ConnectorContext({"access_token": "token"}, {"team": "example"})

@@ -27,7 +27,12 @@ import httpx
 
 from flwr.supercore.typing import JSONObject
 
-from ..definition import ActionAccess, ActionDefinition, ConnectorExecutionContext
+from ..definition import (
+    ActionAccess,
+    ActionDefinition,
+    ConnectorContext,
+    ConnectorExecutionContext,
+)
 from ..http import ConnectorApiError
 
 if TYPE_CHECKING:
@@ -47,9 +52,7 @@ class GoogleMcpClient:
     url: str
 
     @asynccontextmanager
-    async def _session(
-        self, context: ConnectorExecutionContext
-    ) -> AsyncIterator[ClientSession]:
+    async def _session(self, context: ConnectorContext) -> AsyncIterator[ClientSession]:
         """Open a session with the access token supplied by SuperLink."""
         # pylint: disable=import-outside-toplevel
         from mcp import ClientSession
@@ -78,14 +81,12 @@ class GoogleMcpClient:
         except Exception:  # pylint: disable=broad-exception-caught
             raise GoogleMcpApiError("mcp_error") from None
 
-    def discover_tools(
-        self, context: ConnectorExecutionContext
-    ) -> list[ActionDefinition]:
+    def discover_tools(self, context: ConnectorContext) -> list[ActionDefinition]:
         """Discover all tools available to the bound Google account."""
         return asyncio.run(self._discover_tools(context))
 
     async def _discover_tools(
-        self, context: ConnectorExecutionContext
+        self, context: ConnectorContext
     ) -> list[ActionDefinition]:
         """Follow tools/list cursors while preserving native Google tool names."""
         actions: list[ActionDefinition] = []
