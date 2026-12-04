@@ -81,6 +81,7 @@ from flwr.supercore.constant import (
 from flwr.supercore.date import now
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.fab import Fab
+from flwr.supercore.notifier import NoOpNotifier
 from flwr.supercore.typing import ConnectorOAuthSessionRecord, ConnectorRecord
 
 from ..object_store import ObjectStore
@@ -247,6 +248,7 @@ class InMemoryCoreState(
         # Store root object ID to session ID mapping
         self._object_push_session_by_root: dict[str, str] = {}
         self._lock_object_push_sessions = RLock()
+        self._notifier = NoOpNotifier()
 
     @property
     def object_store(self) -> ObjectStore:
