@@ -345,7 +345,7 @@ API_ERROR_MAP: Final[dict[int, ApiErrorSpec]] = {
     ),
     ApiErrorCode.RUNTIME_AUTOMATION_CREATION_NOT_ALLOWED: ApiErrorSpec(
         http_status_code=status.HTTP_403_FORBIDDEN,
-        public_message="Only AgentApp and ServerApp tasks can create automations.",
+        public_message="Only Space AgentApps can create automations.",
     ),
     ApiErrorCode.RUNTIME_UNEXPECTED_NODE_ID: ApiErrorSpec(
         http_status_code=status.HTTP_412_PRECONDITION_FAILED,

@@ -24,7 +24,7 @@ import tempfile
 import threading
 import unittest
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock, patch
 from uuid import UUID, uuid4
@@ -97,6 +97,7 @@ from flwr.supercore.servicer.runtime import runtime_handlers as core_runtime_han
 from flwr.supercore.task_process.connector import registry as connector_registry
 from flwr.supercore.task_process.connector.oauth import OAuthFlow
 from flwr.superlink.federation import NoOpFederationManager
+from flwr.superlink.servicer.control.control_handlers import process_due_automations
 from flwr.superlink.servicer.runtime import runtime_handlers
 
 # pylint: disable=broad-except,too-many-lines
@@ -845,6 +846,62 @@ def test_start_agent_automation_from_space_run(backend: str, tmp_path: Path) -> 
     assert error.value.code == ApiErrorCode.RUNTIME_AUTOMATION_CREATION_NOT_ALLOWED
 
 
+@pytest.mark.parametrize("backend", ["memory", "sqlite"])
+def test_due_legacy_automation_does_not_block_agent(
+    backend: str, tmp_path: Path
+) -> None:
+    """Retire a late legacy schedule so the next batch reaches an agent."""
+    database = (
+        FLWR_IN_MEMORY_DB_NAME if backend == "memory" else str(tmp_path / "state.db")
+    )
+    state = LinkStateFactory(
+        database, NoOpFederationManager(), ObjectStoreFactory()
+    ).state()
+    agent = state.create_agent(
+        "alice", "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
+    )
+    assert agent is not None
+    due_at = datetime.now(tz=UTC) - timedelta(seconds=10)
+    legacy = state.store_automation(
+        federation_id=NOOP_FEDERATION_ID,
+        flwr_aid="alice",
+        start_run_request=StartRunRequest(series_id=1),
+        series_id=1,
+        next_run_at=due_at.isoformat(),
+        max_runs=1,
+        title="Legacy",
+    )
+    agent_automation = state.store_automation(
+        flwr_aid="alice",
+        agent_id=UUID(agent.id),
+        start_run_request=StartRunRequest(user_prompt="Do work"),
+        next_run_at=(due_at + timedelta(seconds=1)).isoformat(),
+        max_runs=1,
+        title="Agent",
+    )
+
+    process_due_automations(state, limit=1)
+    legacy_status = state.list_automations(
+        automation_ids=[legacy.automation_id], order_by="updated_at"
+    )[0].status
+    agent_status = state.list_automations(
+        automation_ids=[agent_automation.automation_id], order_by="updated_at"
+    )[0].status
+    assert legacy_status == AutomationStatus.STOPPED
+    assert agent_status == AutomationStatus.ACTIVE
+
+    process_due_automations(state, limit=1)
+    agent_status = state.list_automations(
+        automation_ids=[agent_automation.automation_id], order_by="updated_at"
+    )[0].status
+    assert agent_status == AutomationStatus.COMPLETED
+    items = state.get_space_items(
+        agent.default_space_id, SpaceParticipant(agent_id=agent.id)
+    )
+    assert items is not None
+    assert [item.content for item in items] == ["Do work"]
+
+
 class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902, R0904
     """SuperLink Runtime API handler tests."""
 
@@ -885,37 +942,6 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
             assert self.state.activate_task(task_id)
         if num_transitions > 2:
             assert self.state.finish_task(task_id, "", "")
-
-    def test_acquire_task_skips_legacy_federation_automation(self) -> None:
-        """A retired federation schedule must not create another run."""
-        series_id = self.state.get_run(run_ids=[self._auth_run_id])[0].series_id
-        automation = self.state.store_automation(
-            federation_id=NOOP_FEDERATION_ID,
-            flwr_aid=NOOP_FLWR_AID,
-            start_run_request=StartRunRequest(
-                app_spec="@flwr/demo",
-                federation=NOOP_FEDERATION_ID,
-                series_id=series_id,
-            ),
-            series_id=series_id,
-            next_run_at=datetime.now(tz=UTC).isoformat(),
-            max_runs=1,
-            title="Daily summary",
-        )
-
-        with patch.object(runtime_handlers, "process_pending_agent_runs"):
-            runtime_handlers.acquire_task(
-                AcquireTaskRequest(supported_task_types=[TaskType.SERVER_APP]),
-                self.state,
-            )
-
-        active = self.state.list_automations(
-            automation_ids=[automation.automation_id],
-            statuses=[AutomationStatus.ACTIVE],
-            order_by="updated_at",
-        )
-        self.assertEqual(len(active), 1)
-        self.assertEqual(active[0].automation_id, automation.automation_id)
 
     def test_acquire_task_adds_due_agent_automation_item(self) -> None:
         """A due agent automation enters its default Space once."""
