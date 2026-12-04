@@ -45,7 +45,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RefreshAuthTokensRequest,
     RemoveAppRequest,
     RemoveAppResponse,
-    StartAutomationRequest,
     StartRunRequest,
     StopAutomationRequest,
     StreamEventsRequest,
@@ -85,7 +84,6 @@ from .control_handlers import (
     process_pending_agent_runs,
     refresh_auth_tokens,
     remove_app,
-    start_automation,
     start_run,
     stop_automation,
     stream_events,
@@ -924,160 +922,6 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
 
         self.assertEqual(remove_response, RemoveAppResponse())
         self.assertEqual(self.state.list_apps(NOOP_FEDERATION_ID), [])
-
-    def test_start_automation_preserves_recurrence_and_normalizes_start_at(
-        self,
-    ) -> None:
-        """Normalize the start time and preserve a recurring interval."""
-        # Prepare
-        request = StartAutomationRequest(
-            title="  Daily summary  ",
-            start_at="2026-07-10T04:00:00-05:00",
-            fixed_interval=60,
-            max_runs=3,
-            start_run_request=StartRunRequest(
-                federation=NOOP_FEDERATION_ID,
-                series_id=1,
-            ),
-        )
-
-        # Execute
-        response = start_automation(request, self.account, self.state)
-
-        # Assert
-        automation = self.state.list_automations(
-            automation_ids=[response.automation_id],
-            order_by="updated_at",
-        )[0]
-        self.assertEqual(automation.title, "Daily summary")
-        self.assertEqual(
-            (
-                automation.series_id,
-                automation.next_run_at,
-                automation.fixed_interval,
-                automation.remaining_runs,
-            ),
-            (response.series_id, "2026-07-10T09:00:00+00:00", 60, 3),
-        )
-
-    def test_start_automation_rejects_empty_title(self) -> None:
-        """Reject empty and whitespace-only titles without storing an automation."""
-        for title in ("", " \t\n "):
-            with self.subTest(title=title):
-                request = StartAutomationRequest(
-                    title=title,
-                    start_run_request=StartRunRequest(
-                        federation=NOOP_FEDERATION_ID,
-                        series_id=1,
-                    ),
-                )
-                with self.assertRaises(FlowerError) as error:
-                    start_automation(request, self.account, self.state)
-
-                self.assertEqual(
-                    error.exception.code, ApiErrorCode.INVALID_AUTOMATION_REQUEST
-                )
-                self.assertEqual(
-                    error.exception.public_details,
-                    "The automation title must be nonempty.",
-                )
-
-        self.assertEqual(self.state.list_automations(order_by="updated_at"), [])
-
-    def test_start_automation_omits_interval_for_one_run(self) -> None:
-        """Store and list one-run automations without a recurrence interval."""
-        # Prepare
-        request = StartAutomationRequest(
-            title="Daily summary",
-            fixed_interval=60,
-            max_runs=1,
-            start_run_request=StartRunRequest(
-                federation=NOOP_FEDERATION_ID,
-                series_id=1,
-            ),
-        )
-
-        # Execute
-        response = start_automation(request, self.account, self.state)
-        stored_automation = self.state.list_automations(
-            automation_ids=[response.automation_id],
-            order_by="updated_at",
-        )[0]
-        listed_automation = list_automations(
-            ListAutomationsRequest(federation=NOOP_FEDERATION_ID),
-            self.account,
-            self.state,
-        ).automations[0]
-
-        # Assert
-        self.assertFalse(stored_automation.HasField("fixed_interval"))
-        self.assertFalse(listed_automation.HasField("fixed_interval"))
-        self.assertEqual(listed_automation.title, "Daily summary")
-
-    def test_start_automation_stores_hub_app_without_fab(self) -> None:
-        """Store Hub automations by app ID so dispatch fetches the latest FAB."""
-        fab_content = b"current Hub FAB"
-        self.state.store_app(
-            fab=Fab("", fab_content, {}),
-            federation_id=NOOP_FEDERATION_ID,
-            app_id="@flwr/agent",
-            app_type=TaskType.AGENT_APP,
-            added_by=self.account.user_id,
-            is_hub_app=True,
-        )
-        request = StartAutomationRequest(
-            title="Daily summary",
-            start_run_request=StartRunRequest(
-                federation=NOOP_FEDERATION_ID,
-                series_id=1,
-            ),
-        )
-        request.start_run_request.fab.hash_str = hashlib.sha256(fab_content).hexdigest()
-        request.start_run_request.fab.content = fab_content
-
-        with (
-            patch(
-                "flwr.superlink.servicer.control.control_handlers.get_fab_config",
-                return_value={"tool": {"flwr": {"app": {}}}},
-            ),
-            patch(
-                "flwr.superlink.servicer.control.control_handlers"
-                ".get_metadata_from_config",
-                return_value=("flwr/agent", "1.0.0"),
-            ),
-        ):
-            response = start_automation(request, self.account, self.state)
-
-        claimed = self.state.claim_automation(
-            response.automation_id,
-            previous_next_run_at=response.next_run_at,
-            next_run_at=None,
-        )
-        self.assertIsNotNone(claimed)
-        stored_request, _ = cast(tuple[StartRunRequest, str], claimed)
-        self.assertEqual(stored_request.app_spec, "@flwr/agent")
-        self.assertFalse(stored_request.HasField("fab"))
-
-    def test_start_automation_rejects_start_at_without_timezone(self) -> None:
-        """Reject a start time without timezone information."""
-        # Prepare
-        request = StartAutomationRequest(
-            title="Daily summary",
-            start_at="2026-07-10T09:00:00",
-            start_run_request=StartRunRequest(series_id=1),
-        )
-
-        # Execute
-        with self.assertRaises(FlowerError) as error:
-            start_automation(request, self.account, self.state)
-
-        # Assert
-        self.assertEqual(error.exception.code, ApiErrorCode.INVALID_AUTOMATION_REQUEST)
-        self.assertEqual(
-            error.exception.public_details,
-            "The automation start_at value must be a valid ISO 8601 "
-            "timestamp with a timezone.",
-        )
 
     def test_list_automations(self) -> None:
         """List automations for a federation."""

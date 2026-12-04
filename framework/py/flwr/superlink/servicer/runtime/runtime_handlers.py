@@ -68,7 +68,6 @@ from flwr.proto.task_pb2 import Task  # pylint: disable=E0611
 from flwr.server.superlink.linkstate import LinkState
 from flwr.server.superlink.linkstate.utils import create_run_context
 from flwr.supercore import log
-from flwr.supercore.auth.typing import AuthenticatedUser
 from flwr.supercore.constant import AUTOMATION_BATCH_LIMIT, TaskType
 from flwr.supercore.date import now
 from flwr.supercore.error import ApiErrorCode, FlowerError
@@ -81,9 +80,6 @@ from flwr.supercore.utils import strict_json_dumps, strict_json_loads_object
 from flwr.superlink.servicer.control.control_handlers import (
     process_due_automations,
     process_pending_agent_runs,
-)
-from flwr.superlink.servicer.control.control_handlers import (
-    start_automation as start_control_automation,
 )
 
 
@@ -471,10 +467,11 @@ def start_automation(
     task: Task,
 ) -> StartAutomationResponse:
     """Start an automation."""
-    if task.type not in (TaskType.AGENT_APP, TaskType.SERVER_APP):
+    # Only Space AgentApps have an agent owner for the new schedule.
+    if task.type != TaskType.AGENT_APP:
         raise FlowerError(
             ApiErrorCode.RUNTIME_AUTOMATION_CREATION_NOT_ALLOWED,
-            "Only AgentApp and ServerApp tasks can create automations.",
+            "Only Space AgentApps can create automations.",
         )
 
     run = state.get_run(run_ids=[task.run_id])[0]
@@ -485,12 +482,7 @@ def start_automation(
             "Automation title must be nonempty.",
             public_details="The automation title must be nonempty.",
         )
-    if run.space_id is not None:
-        if task.type != TaskType.AGENT_APP or run.agent_id is None:
-            raise FlowerError(
-                ApiErrorCode.RUNTIME_AUTOMATION_CREATION_NOT_ALLOWED,
-                "Only Space AgentApps can create agent automations.",
-            )
+    if run.space_id is not None and run.agent_id is not None:
         prompt = request.start_run_request.user_prompt.strip()
         if not prompt:
             raise FlowerError(
@@ -520,23 +512,9 @@ def start_automation(
             automation_id=automation.automation_id,
             next_run_at=automation.next_run_at,
         )
-    if not run.federation_id:
-        raise FlowerError(
-            ApiErrorCode.RUNTIME_AUTOMATION_CREATION_NOT_ALLOWED,
-            "Space runs do not support federation automations.",
-        )
-    del request.start_run_request.connector_refs[:]
-    del request.start_run_request.connector_ids[:]
-    request.start_run_request.connector_ids.extend(
-        state.get_run_connector_ids(run_id=run.run_id)
-    )
-    return start_control_automation(
-        request,
-        AuthenticatedUser(
-            user_id=run.flwr_aid,
-            handle=run.account_name,
-        ),
-        state,
+    raise FlowerError(
+        ApiErrorCode.RUNTIME_AUTOMATION_CREATION_NOT_ALLOWED,
+        "Only Space AgentApps can create automations.",
     )
 
 

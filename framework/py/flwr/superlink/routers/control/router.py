@@ -96,8 +96,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     SetFederationIconResponse,
     ShowFederationRequest,
     ShowFederationResponse,
-    StartAutomationRequest,
-    StartAutomationResponse,
     StartRunRequest,
     StartRunResponse,
     StopAutomationRequest,
@@ -387,16 +385,6 @@ def pull_artifacts(
         linkstate,
         artifact_provider,
     )
-
-
-@router.post("/start-automation")
-def start_automation(
-    request: Annotated[StartAutomationRequest, Depends(get_protobuf_request)],
-    linkstate: LinkStateDependency,
-    account: AccountDependency,
-) -> StartAutomationResponse:
-    """Start an automation."""
-    return control_handlers.start_automation(request, account, linkstate)
 
 
 @router.post("/list-automations")

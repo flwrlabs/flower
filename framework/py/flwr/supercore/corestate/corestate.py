@@ -1160,34 +1160,6 @@ class CoreState(ABC):  # pylint: disable=R0904
         """
 
     @abstractmethod
-    def claim_automation(
-        self,
-        automation_id: int,
-        *,
-        previous_next_run_at: str,
-        next_run_at: str | None,
-    ) -> tuple[StartRunRequest, str] | None:
-        """Claim an automation occurrence and return its unresolved run request.
-
-        Parameters
-        ----------
-        automation_id : int
-            Automation ID to claim.
-        previous_next_run_at : str
-            Previously observed due time timestamp string. The claim only succeeds
-            if the stored `next_run_at` still matches this value.
-        next_run_at : str | None
-            Next due time timestamp string. If `None`, the current occurrence is
-            treated as the last finite occurrence.
-
-        Returns
-        -------
-        tuple[StartRunRequest, str] | None
-            A copy of the stored run request and its FLWR account ID if the claim
-            succeeded, otherwise `None`.
-        """
-
-    @abstractmethod
     def claim_agent_automation(
         self,
         automation_id: int,

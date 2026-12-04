@@ -2056,44 +2056,6 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         except IntegrityError as exc:
             raise ValueError(f"Could not store automation: {exc}") from exc
 
-    def claim_automation(
-        self,
-        automation_id: int,
-        *,
-        previous_next_run_at: str,
-        next_run_at: str | None,
-    ) -> tuple[StartRunRequest, str] | None:
-        """Claim an automation occurrence and return its unresolved run request."""
-        query = select(
-            AutomationModel.start_run_request,
-            AutomationModel.flwr_aid,
-        ).where(
-            AutomationModel.automation_id == automation_id,
-            AutomationModel.status == AutomationStatus.ACTIVE,
-            AutomationModel.start_run_request.is_not(None),
-            AutomationModel.next_run_at == datetime.fromisoformat(previous_next_run_at),
-            or_(
-                AutomationModel.remaining_runs.is_(None),
-                AutomationModel.remaining_runs > 0,
-            ),
-        )
-        if next_run_at is None:
-            query = query.where(AutomationModel.remaining_runs <= 1)
-
-        with self.session() as session:
-            row = session.execute(query).first()
-            if row is None or not self.advance_automation(
-                automation_id,
-                previous_next_run_at=previous_next_run_at,
-                next_run_at=next_run_at,
-            ):
-                return None
-
-            start_run_request, flwr_aid = row
-            request = StartRunRequest()
-            request.ParseFromString(start_run_request)
-            return request, flwr_aid
-
     def claim_agent_automation(
         self,
         automation_id: int,

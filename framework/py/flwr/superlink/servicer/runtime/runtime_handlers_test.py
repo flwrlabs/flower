@@ -38,7 +38,6 @@ from flwr.common.serde import context_from_proto, context_to_proto, message_from
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     AgentConfig,
     StartAutomationRequest,
-    StartAutomationResponse,
     StartRunRequest,
 )
 from flwr.proto.message_pb2 import (  # pylint: disable=E0611
@@ -887,8 +886,8 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
         if num_transitions > 2:
             assert self.state.finish_task(task_id, "", "")
 
-    def test_acquire_task_processes_due_automations(self) -> None:
-        """A SuperExec poll should create and claim a due automation's task."""
+    def test_acquire_task_skips_legacy_federation_automation(self) -> None:
+        """A retired federation schedule must not create another run."""
         series_id = self.state.get_run(run_ids=[self._auth_run_id])[0].series_id
         automation = self.state.store_automation(
             federation_id=NOOP_FEDERATION_ID,
@@ -904,41 +903,19 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
             title="Daily summary",
         )
 
-        with (
-            patch(
-                "flwr.superlink.servicer.control.control_handlers._get_remote_fab",
-                return_value=(b"fab", {}, None),
-            ),
-            patch(
-                "flwr.superlink.servicer.control.control_handlers.get_fab_config",
-                return_value={"tool": {"flwr": {"app": {}}}},
-            ),
-            patch(
-                "flwr.superlink.servicer.control.control_handlers"
-                ".get_metadata_from_config",
-                return_value=("flwr/demo", "0.1.0"),
-            ),
-        ):
-            response = runtime_handlers.acquire_task(
+        with patch.object(runtime_handlers, "process_pending_agent_runs"):
+            runtime_handlers.acquire_task(
                 AcquireTaskRequest(supported_task_types=[TaskType.SERVER_APP]),
                 self.state,
             )
 
-        self.assertTrue(response.token)
-        run = self.state.get_run(run_ids=[response.task.run_id])[0]
-        self.assertEqual(run.series_id, automation.series_id)
-        completed = self.state.list_automations(
-            automation_ids=[automation.automation_id],
-            statuses=[AutomationStatus.COMPLETED],
-            order_by="updated_at",
-        )
-        self.assertEqual(len(completed), 1)
         active = self.state.list_automations(
             automation_ids=[automation.automation_id],
             statuses=[AutomationStatus.ACTIVE],
             order_by="updated_at",
         )
-        self.assertEqual(active, [])
+        self.assertEqual(len(active), 1)
+        self.assertEqual(active[0].automation_id, automation.automation_id)
 
     def test_acquire_task_adds_due_agent_automation_item(self) -> None:
         """A due agent automation enters its default Space once."""
@@ -1079,53 +1056,33 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
         assert task.fab_hash == "fab-hash"
 
     def test_start_automation_rejects_empty_title(self) -> None:
-        """Validate titles for both AgentApp and ServerApp callers."""
-        for task_type in (TaskType.AGENT_APP, TaskType.SERVER_APP):
-            for title in ("", "   "):
-                with self.subTest(task_type=task_type, title=title):
-                    with self.assertRaises(FlowerError) as error:
-                        runtime_handlers.start_automation(
-                            StartAutomationRequest(title=title),
-                            self.state,
-                            Task(run_id=self._auth_run_id, type=task_type),
-                        )
-                    self.assertEqual(
-                        error.exception.code, ApiErrorCode.INVALID_AUTOMATION_REQUEST
+        """Validate titles for eligible AgentApp callers."""
+        for title in ("", "   "):
+            with self.subTest(title=title):
+                with self.assertRaises(FlowerError) as error:
+                    runtime_handlers.start_automation(
+                        StartAutomationRequest(title=title),
+                        self.state,
+                        Task(run_id=self._auth_run_id, type=TaskType.AGENT_APP),
                     )
-                    self.assertIn("title must be nonempty", str(error.exception))
+                self.assertEqual(
+                    error.exception.code, ApiErrorCode.INVALID_AUTOMATION_REQUEST
+                )
+                self.assertIn("title must be nonempty", str(error.exception))
 
-    def test_start_automation_enriches_connector_ids(self) -> None:
-        """Enrich connector IDs and delegate automation creation."""
-        # Prepare
-        request = StartAutomationRequest(
-            title="  Daily summary  ",
-            start_run_request=StartRunRequest(
-                connector_ids=[999], connector_refs=["legacy"]
-            ),
-        )
-        expected = StartAutomationResponse(automation_id=1)
-
-        # Execute
-        with (
-            patch(
-                "flwr.superlink.servicer.runtime.runtime_handlers."
-                "start_control_automation",
-                return_value=expected,
-            ) as start_automation_mock,
-            patch.object(self.state, "get_run_connector_ids", return_value=[42]),
-        ):
-            response = runtime_handlers.start_automation(
-                request,
+    def test_start_automation_rejects_serverapp_task(self) -> None:
+        """ServerApp tasks cannot create retired federation automations."""
+        with self.assertRaises(FlowerError) as error:
+            runtime_handlers.start_automation(
+                StartAutomationRequest(title="Daily summary"),
                 self.state,
                 Task(run_id=self._auth_run_id, type=TaskType.SERVER_APP),
             )
 
-        # Assert
-        assert response is expected
-        assert request.title == "Daily summary"
-        assert list(request.start_run_request.connector_ids) == [42]
-        assert not request.start_run_request.connector_refs
-        assert start_automation_mock.call_args.args[0] is request
+        self.assertEqual(
+            error.exception.code,
+            ApiErrorCode.RUNTIME_AUTOMATION_CREATION_NOT_ALLOWED,
+        )
 
     def test_start_automation_rejects_clientapp_task(self) -> None:
         """ClientApp tasks cannot create automations through the Runtime API."""

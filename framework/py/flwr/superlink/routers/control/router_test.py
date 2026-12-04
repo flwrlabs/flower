@@ -316,6 +316,11 @@ def test_all_control_routes_have_protobuf_request_types() -> None:
     assert route_keys == control_request_types
 
 
+def test_federation_automation_creation_route_is_retired() -> None:
+    """Control no longer accepts federation automation creation requests."""
+    assert "/v1/control/start-automation" not in _create_app().openapi()["paths"]
+
+
 def test_all_control_routes_declare_protobuf_openapi_contracts() -> None:
     """Document every Control route as protobuf-over-HTTP."""
     schema = _create_app().openapi()

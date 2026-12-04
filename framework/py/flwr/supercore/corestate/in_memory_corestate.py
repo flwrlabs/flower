@@ -1595,30 +1595,6 @@ class InMemoryCoreState(
             self._next_automation_id += 1
             return automation
 
-    def claim_automation(
-        self,
-        automation_id: int,
-        *,
-        previous_next_run_at: str,
-        next_run_at: str | None,
-    ) -> tuple[StartRunRequest, str] | None:
-        """Claim an automation occurrence and return its unresolved run request."""
-        with self.lock_automation_store:
-            record = self.automation_store.get(automation_id)
-            if record is None:
-                return None
-            request = StartRunRequest()
-            request.CopyFrom(record.start_run_request)
-            flwr_aid = record.automation.flwr_aid
-
-            if not self.advance_automation(
-                automation_id,
-                previous_next_run_at=previous_next_run_at,
-                next_run_at=next_run_at,
-            ):
-                return None
-            return request, flwr_aid
-
     def claim_agent_automation(
         self,
         automation_id: int,
