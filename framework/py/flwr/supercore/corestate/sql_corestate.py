@@ -183,7 +183,6 @@ STATUS_CONDITIONS = {
 def _get_notifier(state: SqlMixin) -> Notifier:
     """Load the optional SGXT notifier for SQL-backed state."""
     try:
-        # Import lazily because SGXT's models depend on SQL state backends.
         # pylint: disable-next=import-outside-toplevel
         from flwr.sgxt.notifier import get_notifier
     except ImportError:
@@ -197,7 +196,6 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
     def __init__(self, database_path: str, object_store: ObjectStore) -> None:
         super().__init__(database_path)
         self._object_store = object_store
-        # Load the optional SGXT notifier only for SQL-backed state.
         self._notifier = _get_notifier(self)
 
     def dialect_insert(self, table: Any) -> SQLiteInsert | PostgresInsert:

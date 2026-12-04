@@ -248,7 +248,6 @@ class InMemoryCoreState(
         # Store root object ID to session ID mapping
         self._object_push_session_by_root: dict[str, str] = {}
         self._lock_object_push_sessions = RLock()
-        # In-memory state always uses the OSS no-op notifier.
         self._notifier = NoOpNotifier()
 
     @property
