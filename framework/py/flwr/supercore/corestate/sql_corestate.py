@@ -182,6 +182,9 @@ STATUS_CONDITIONS = {
 
 def _get_notifier(state: SqlMixin) -> Notifier:
     """Load the notifier for sql corestate."""
+    # SQLite state has no Labs notification table, even when SGXT is installed.
+    if state.database_backend == "sqlite":
+        return NoOpNotifier()
     try:
         # pylint: disable-next=import-outside-toplevel
         from flwr.sgxt.notifier import get_notifier

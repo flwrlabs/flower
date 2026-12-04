@@ -14,6 +14,7 @@
 # ==============================================================================
 """Tests for account-owned agents across CoreState implementations."""
 
+from datetime import timedelta
 from functools import partial
 from pathlib import Path
 from unittest.mock import patch
@@ -36,7 +37,9 @@ from flwr.supercore.constant import AutomationStatus, EventType, TaskType
 from flwr.supercore.date import now
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.fab import Fab
+from flwr.supercore.notifier import Notifier
 from flwr.supercore.object_store import ObjectStoreFactory
+from flwr.supercore.run import Run
 from flwr.supercore.state.schema.corestate_models import Agent as AgentModel
 from flwr.supercore.state.schema.corestate_models import AgentConfig as AgentConfigModel
 from flwr.superlink.federation import NoOpFederationManager
@@ -60,6 +63,125 @@ def corestate_fixture(request: pytest.FixtureRequest, tmp_path: Path) -> CoreSta
     )
     state.initialize()
     return state
+
+
+@pytest.fixture(name="agent_run")
+def agent_run_fixture(state: CoreState, agent: Agent) -> Run:
+    """Provide a pending Space AgentApp run owned by Alice."""
+    assert isinstance(state, (InMemoryLinkState, SqlLinkState))
+    run_id = state.create_run(
+        "test/app",
+        "1.0",
+        state.store_fab(Fab("", b"app", {})),
+        {},
+        None,
+        None,
+        None,
+        TaskType.AGENT_APP,
+        space_id=agent.default_space_id,
+        agent_id=UUID(agent.id),
+    )
+    return state.get_run(run_ids=[run_id])[0]
+
+
+@pytest.mark.parametrize(
+    "sub_status", [SubStatus.COMPLETED, SubStatus.FAILED, SubStatus.STOPPED]
+)
+def test_agent_activity_notification(
+    state: CoreState, agent_run: Run, sub_status: str
+) -> None:
+    """Notify once for primary completion/error, excluding child tasks and stops."""
+    task_id = agent_run.primary_task_id
+    assert task_id is not None
+    assert state.claim_task(task_id)
+    assert state.activate_task(task_id)
+    child_id = state.create_task(
+        TaskType.AGENT_APP, agent_run.run_id, agent_run.space_id
+    )
+    assert child_id is not None
+
+    with patch.object(state, "_notifier", spec=Notifier) as notifier:
+        assert state.finish_task(child_id, SubStatus.FAILED, "Child failed")
+        notifier.create_notification.assert_not_called()
+        assert state.finish_task(task_id, sub_status, "Internal diagnostics")
+        assert not state.finish_task(task_id, sub_status, "Retry")
+        if sub_status == SubStatus.STOPPED:
+            notifier.create_notification.assert_not_called()
+            return
+
+        notifier.create_notification.assert_called_once()
+        notification = notifier.create_notification.call_args.args[0]
+        assert notification.recipient_flwr_aid == "alice"
+        assert notification.author == SpaceParticipant(agent_id=str(agent_run.agent_id))
+        assert notification.type == (
+            "agent.activity_finished"
+            if sub_status == SubStatus.COMPLETED
+            else "agent.activity_error"
+        )
+        assert notification.title and notification.body
+        assert "Internal diagnostics" not in notification.body
+        assert dict(notification.data) == {
+            "agent_id": str(agent_run.agent_id),
+            "space_id": agent_run.space_id,
+            "run_id": str(agent_run.run_id),
+        }
+        assert not notification.HasField("read_at")
+        assert not notification.HasField("archived_at")
+
+
+@pytest.mark.parametrize("running", [False, True])
+def test_agent_activity_claim_expiry(
+    state: CoreState, agent_run: Run, running: bool
+) -> None:
+    """Expired running claims notify once; retryable launch failures do not notify."""
+    task_id = agent_run.primary_task_id
+    assert task_id is not None
+    assert state.claim_task(task_id)
+    if running:
+        assert state.activate_task(task_id)
+    module = (
+        "in_memory_corestate"
+        if isinstance(state, InMemoryLinkState)
+        else "sql_corestate"
+    )
+    with (
+        patch.object(state, "_notifier", spec=Notifier) as notifier,
+        patch(
+            f"flwr.supercore.corestate.{module}.now",
+            return_value=now() + timedelta(days=1),
+        ),
+    ):
+        task = state.get_tasks(task_ids=[task_id])[0]
+        state.get_tasks(task_ids=[task_id])
+        if running:
+            assert task.status.sub_status == SubStatus.FAILED
+            notifier.create_notification.assert_called_once()
+            assert (
+                notifier.create_notification.call_args.args[0].type
+                == "agent.activity_error"
+            )
+        else:
+            assert task.status.status == Status.PENDING
+            notifier.create_notification.assert_not_called()
+
+
+def test_agent_activity_notification_failure_rolls_back(
+    state: CoreState, agent_run: Run
+) -> None:
+    """SQL notification failures roll back the terminal task update and feed event."""
+    if not isinstance(state, SqlLinkState):
+        pytest.skip("Notifications persist transactionally only in SQL state")
+    task_id = agent_run.primary_task_id
+    assert task_id is not None
+    assert state.claim_task(task_id)
+    assert state.activate_task(task_id)
+    cursor = state.get_bootstrap("alice").cursor
+    with patch.object(state, "_notifier", spec=Notifier) as notifier:
+        notifier.create_notification.side_effect = RuntimeError("Notification failed")
+        with pytest.raises(RuntimeError, match="Notification failed"):
+            state.finish_task(task_id, SubStatus.COMPLETED, "")
+    assert state.get_tasks(task_ids=[task_id])[0].status.status == Status.RUNNING
+    assert not state.get_user_events("alice", after_seq=cursor)
 
 
 def test_create_and_list_agents(state: CoreState) -> None:

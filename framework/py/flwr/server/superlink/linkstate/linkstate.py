@@ -19,13 +19,17 @@ import abc
 from collections.abc import Collection, Sequence
 from uuid import UUID
 
+from google.protobuf.struct_pb2 import Struct  # pylint: disable=E0611
+
 from flwr.app import Message
 from flwr.app.user_config import UserConfig
-from flwr.common.constant import SUPERLINK_NODE_ID, Status
-from flwr.proto.control_pb2 import Agent  # pylint: disable=E0611
+from flwr.common.constant import SUPERLINK_NODE_ID, Status, SubStatus
+from flwr.proto.control_pb2 import Agent, Notification  # pylint: disable=E0611
 from flwr.proto.federation_config_pb2 import SimulationConfig  # pylint: disable=E0611
 from flwr.proto.node_pb2 import NodeInfo  # pylint: disable=E0611
-from flwr.proto.task_pb2 import TaskEvent  # pylint: disable=E0611
+from flwr.proto.space_pb2 import SpaceParticipant  # pylint: disable=E0611
+from flwr.proto.task_pb2 import Task, TaskEvent  # pylint: disable=E0611
+from flwr.supercore.constant import TaskType
 from flwr.supercore.corestate import CoreState
 from flwr.supercore.run import RunStatus
 from flwr.superlink.federation import FederationManager
@@ -39,6 +43,48 @@ class LinkState(CoreState):  # pylint: disable=R0904
     def get_node_id(self) -> int:
         """Return the SuperLink node ID."""
         return SUPERLINK_NODE_ID
+
+    def _agent_activity_notification(self, task: Task) -> Notification | None:
+        """Build an owner notification for a terminal Space AgentApp primary task."""
+        # Child tasks and user-requested stops do not represent completed activity.
+        if (
+            task.type != TaskType.AGENT_APP
+            or not task.space_id
+            or task.status.status != Status.FINISHED
+            or task.status.sub_status not in (SubStatus.COMPLETED, SubStatus.FAILED)
+        ):
+            return None
+        runs = self.get_run(run_ids=[task.run_id])
+        if not runs:
+            return None
+        run = runs[0]
+        if run.primary_task_id != task.task_id or not run.agent_id:
+            return None
+
+        # Struct stores numbers as doubles, so keep uint64 IDs as strings.
+        data = Struct()
+        data.update(
+            {
+                "agent_id": str(run.agent_id),
+                "space_id": task.space_id,
+                "run_id": str(task.run_id),
+            }
+        )
+
+        # Space run admission records the Agent owner as the run's account.
+        failed = task.status.sub_status == SubStatus.FAILED
+        return Notification(
+            author=SpaceParticipant(agent_id=str(run.agent_id)),
+            recipient_flwr_aid=run.flwr_aid,
+            type="agent.activity_error" if failed else "agent.activity_finished",
+            title="Agent activity error" if failed else "Agent activity finished",
+            body=(
+                "Your agent encountered an error."
+                if failed
+                else "Your agent finished its activity."
+            ),
+            data=data,
+        )
 
     @property
     @abc.abstractmethod

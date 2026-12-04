@@ -98,6 +98,12 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
         federation_manager.linkstate = self
         self._federation_manager = federation_manager
 
+    def _store_task_lifecycle_event(self, event_type: str, task: Task) -> None:
+        """Publish terminal agent activity through the configured notifier."""
+        super()._store_task_lifecycle_event(event_type, task)
+        if notification := self._agent_activity_notification(task):
+            self._notifier.create_notification(notification)
+
     @property
     def federation_manager(self) -> FederationManager:
         """Get the FederationManager instance."""
