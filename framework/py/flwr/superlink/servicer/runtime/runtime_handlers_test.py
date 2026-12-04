@@ -24,7 +24,7 @@ import tempfile
 import threading
 import unittest
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import Mock, patch
 from uuid import UUID, uuid4
@@ -97,7 +97,6 @@ from flwr.supercore.servicer.runtime import runtime_handlers as core_runtime_han
 from flwr.supercore.task_process.connector import registry as connector_registry
 from flwr.supercore.task_process.connector.oauth import OAuthFlow
 from flwr.superlink.federation import NoOpFederationManager
-from flwr.superlink.servicer.control.control_handlers import process_due_automations
 from flwr.superlink.servicer.runtime import runtime_handlers
 
 # pylint: disable=broad-except,too-many-lines
@@ -844,62 +843,6 @@ def test_start_agent_automation_from_space_run(backend: str, tmp_path: Path) -> 
             request, state, Task(run_id=run_id, type=TaskType.SERVER_APP)
         )
     assert error.value.code == ApiErrorCode.RUNTIME_AUTOMATION_CREATION_NOT_ALLOWED
-
-
-@pytest.mark.parametrize("backend", ["memory", "sqlite"])
-def test_due_legacy_automation_does_not_block_agent(
-    backend: str, tmp_path: Path
-) -> None:
-    """Retire a late legacy schedule so the next batch reaches an agent."""
-    database = (
-        FLWR_IN_MEMORY_DB_NAME if backend == "memory" else str(tmp_path / "state.db")
-    )
-    state = LinkStateFactory(
-        database, NoOpFederationManager(), ObjectStoreFactory()
-    ).state()
-    agent = state.create_agent(
-        "alice", "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
-    )
-    assert agent is not None
-    due_at = datetime.now(tz=UTC) - timedelta(seconds=10)
-    legacy = state.store_automation(
-        federation_id=NOOP_FEDERATION_ID,
-        flwr_aid="alice",
-        start_run_request=StartRunRequest(series_id=1),
-        series_id=1,
-        next_run_at=due_at.isoformat(),
-        max_runs=1,
-        title="Legacy",
-    )
-    agent_automation = state.store_automation(
-        flwr_aid="alice",
-        agent_id=UUID(agent.id),
-        start_run_request=StartRunRequest(user_prompt="Do work"),
-        next_run_at=(due_at + timedelta(seconds=1)).isoformat(),
-        max_runs=1,
-        title="Agent",
-    )
-
-    process_due_automations(state, limit=1)
-    legacy_status = state.list_automations(
-        automation_ids=[legacy.automation_id], order_by="updated_at"
-    )[0].status
-    agent_status = state.list_automations(
-        automation_ids=[agent_automation.automation_id], order_by="updated_at"
-    )[0].status
-    assert legacy_status == AutomationStatus.STOPPED
-    assert agent_status == AutomationStatus.ACTIVE
-
-    process_due_automations(state, limit=1)
-    agent_status = state.list_automations(
-        automation_ids=[agent_automation.automation_id], order_by="updated_at"
-    )[0].status
-    assert agent_status == AutomationStatus.COMPLETED
-    items = state.get_space_items(
-        agent.default_space_id, SpaceParticipant(agent_id=agent.id)
-    )
-    assert items is not None
-    assert [item.content for item in items] == ["Do work"]
 
 
 class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902, R0904

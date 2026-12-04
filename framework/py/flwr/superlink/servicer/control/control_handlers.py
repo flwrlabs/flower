@@ -1216,11 +1216,6 @@ def process_due_automations(
 
     for automation in due_automations:
         try:
-            # Stop legacy schedules created after the migration by an older replica.
-            if not automation.HasField("agent_id"):
-                state.stop_automation(automation.automation_id)
-                continue
-
             if automation.HasField("remaining_runs") and automation.remaining_runs == 1:
                 next_run_at = None
             else:
@@ -1229,6 +1224,7 @@ def process_due_automations(
                     + timedelta(seconds=automation.fixed_interval)
                 ).isoformat()
 
+            # The retirement migration stops federation schedules before dispatch.
             state.claim_agent_automation(
                 automation.automation_id,
                 previous_next_run_at=automation.next_run_at,
