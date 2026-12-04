@@ -17,7 +17,6 @@
 from unittest.mock import Mock, patch
 
 from . import registry
-from .definition import ActionAccess, ActionDefinition, ConnectorContext
 from .registry import CONNECTORS
 
 
