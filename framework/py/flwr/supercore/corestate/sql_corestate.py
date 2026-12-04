@@ -197,7 +197,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         super().__init__(database_path)
         self._object_store = object_store
         # Load the optional SGXT notifier only for SQL-backed state.
-        self.notifier = _get_notifier(self)
+        self._notifier = _get_notifier(self)
 
     def dialect_insert(self, table: Any) -> SQLiteInsert | PostgresInsert:
         """Return a dialect-specific insert statement for CoreState upserts."""

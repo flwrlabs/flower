@@ -39,18 +39,13 @@ class Notifier(ABC):
         self.state = state
 
     @abstractmethod
-    def create_notification(self, notification: Notification) -> Notification | None:
-        """Persist producer content and assign its identity and creation time.
+    def create_notification(self, notification: Notification) -> None:
+        """Persist producer content when notifications are enabled.
 
         Parameters
         ----------
         notification : Notification
             Content and recipient supplied by a trusted producer.
-
-        Returns
-        -------
-        Notification | None
-            The persisted notification, or None when notifications are disabled.
         """
 
     @abstractmethod
@@ -105,9 +100,8 @@ class Notifier(ABC):
 class NoOpNotifier(Notifier):
     """Disable notification persistence."""
 
-    def create_notification(self, notification: Notification) -> Notification | None:
+    def create_notification(self, notification: Notification) -> None:
         """Leave producer notifications unpersisted."""
-        return None
 
     def list_notifications(self, flwr_aid: str) -> list[Notification]:
         """Return an empty inbox."""

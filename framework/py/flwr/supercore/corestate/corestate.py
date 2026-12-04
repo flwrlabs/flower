@@ -51,7 +51,6 @@ from flwr.supercore.inflatable.inflatable_object import (
     get_object_tree,
     no_object_id_recompute,
 )
-from flwr.supercore.notifier import Notifier
 from flwr.supercore.run import Run
 from flwr.supercore.typing import ConnectorOAuthSessionRecord, ConnectorRecord
 
@@ -77,8 +76,6 @@ def _validate_space_item(
 
 class CoreState(ABC):  # pylint: disable=R0904
     """Abstract base class for core state."""
-
-    notifier: Notifier
 
     @abstractmethod
     def get_node_id(self) -> int:
