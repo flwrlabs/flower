@@ -17,6 +17,7 @@
 from uuid import UUID
 
 from flwr.proto.control_pb2 import Notification  # pylint: disable=E0611
+from flwr.supercore.error import ApiErrorCode, FlowerError
 
 from .notifier import Notifier
 
@@ -40,4 +41,4 @@ class NoOpNotifier(Notifier):
         archived: bool | None = None,
     ) -> Notification:
         """Treat every notification as unavailable."""
-        raise LookupError("Notification not found")
+        raise FlowerError(ApiErrorCode.NOTIFICATION_NOT_FOUND, "Notification not found")

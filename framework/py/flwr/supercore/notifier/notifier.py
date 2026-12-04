@@ -92,7 +92,6 @@ class Notifier(ABC):
 
         Raises
         ------
-        LookupError
+        FlowerError
             The notification does not exist or belongs to another account.
-            Translate this to FlowerError at the control-handler boundary.
         """
