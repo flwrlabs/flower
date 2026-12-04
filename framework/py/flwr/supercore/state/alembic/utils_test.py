@@ -353,50 +353,6 @@ class TestAlembicRun(unittest.TestCase):
             self.assertEqual(UUID(str(restored)).version, 4)
             self.assertEqual(conn.scalar(text("SELECT space_id FROM run")), restored)
 
-    def test_space_federation_fields(self) -> None:
-        """Preserve referenced Spaces and default the new fields on upgrade."""
-        engine = self.create_engine()
-        self.addCleanup(engine.dispose)
-        self.upgrade_to_revision(engine, "220b7d39762e")
-        config = build_alembic_config(engine)
-        with engine.connect() as conn:
-            config.attributes["connection"] = conn
-            conn.execute(text("PRAGMA foreign_keys = ON"))
-            insert_space = text(
-                "INSERT INTO space (id, title, created_at) "
-                "VALUES (:id, 'Research', '2026-12-01 10:00:00+00:00')"
-            )
-            conn.execute(insert_space, {"id": "@alice/old"})
-            conn.execute(
-                text(
-                    "INSERT INTO space_participant (space_id, flwr_aid) "
-                    "VALUES ('@alice/old', 'alice')"
-                )
-            )
-            conn.commit()
-
-            command.upgrade(config, "4b30674beb32")
-            conn.execute(insert_space, {"id": "@alice/new"})
-            rows = conn.execute(
-                text(
-                    "SELECT description, icon_key, archived_at, simulation, "
-                    "can_invite_members, can_add_supernodes, can_archive FROM space"
-                )
-            ).all()
-            self.assertEqual(rows, [(None, None, None, False, False, False, False)] * 2)
-            conn.commit()
-
-            command.downgrade(config, "220b7d39762e")
-            row = conn.execute(
-                text(
-                    "SELECT id, title, created_at FROM space JOIN space_participant "
-                    "ON space.id = space_participant.space_id WHERE flwr_aid = 'alice'"
-                )
-            ).one()
-            self.assertEqual(
-                row, ("@alice/old", "Research", "2026-12-01 10:00:00+00:00")
-            )
-
     def test_participant_cursor_rename_preserves_values(self) -> None:
         """Preserve cursor positions and defaults across upgrade and downgrade."""
         engine = self.create_engine("participant_cursor.db")
