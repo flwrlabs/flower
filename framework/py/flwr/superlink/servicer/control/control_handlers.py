@@ -449,11 +449,7 @@ def list_connector_tools(
     state: LinkState,
 ) -> ListConnectorToolsResponse:
     """List an owned OAuth connection's current MCP actions."""
-    connector_id = request.connector_id
-    if connector_id <= 0 or connector_id > INT64_MAX_VALUE:
-        raise InvalidConnectorRequestError("connector_id is invalid")
-
-    connector = state.get_connector_by_id(connector_id)
+    connector = state.get_connector_by_id(request.connector_id)
     if connector is None:
         raise FlowerError(ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found.")
     # Authorize the stored owner before loading credentials or contacting MCP.
