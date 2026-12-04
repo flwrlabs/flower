@@ -16,9 +16,11 @@
 
 
 import unittest
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from itertools import product
 from unittest.mock import patch
+
+import pytest
 
 from flwr.app import ConfigRecord, Context, Message, RecordDict
 from flwr.app.message_type import MessageType
@@ -32,7 +34,13 @@ from flwr.common.secure_aggregation.secaggplus_constants import (
 )
 from flwr.supercore.task_identity import TaskIdentity
 
-from .secaggplus_mod import SecAggPlusState, check_configs, secaggplus_mod
+from .secaggplus_mod import (
+    SecAggPlusState,
+    _setup,
+    _unmask,
+    check_configs,
+    secaggplus_mod,
+)
 
 
 def get_test_handler(
@@ -321,3 +329,104 @@ class TestSecAggPlusHandler(unittest.TestCase):
             set_stage(Stage.COLLECT_MASKED_VECTORS)
             with self.assertRaises(TypeError):
                 handler(invalid_configs)
+
+
+@pytest.fixture(name="task_identity")
+def fixture_task_identity() -> Iterator[None]:
+    """Set the task identity used by instruction message tests."""
+    with patch.multiple(TaskIdentity, _task_id=123, _run_id=234, _node_id=0):
+        yield
+
+
+def _make_setup_configs(threshold: int) -> dict[str, ConfigRecordValues]:
+    """Return setup stage configs that use the given reconstruction threshold."""
+    return {
+        Key.SAMPLE_NUMBER: 3,
+        Key.SHARE_NUMBER: 3,
+        Key.THRESHOLD: threshold,
+        Key.CLIPPING_RANGE: 3.0,
+        Key.TARGET_RANGE: 1 << 16,
+        Key.MOD_RANGE: 1 << 24,
+        Key.MAX_WEIGHT: 1000.0,
+    }
+
+
+def _make_state_with_shares() -> SecAggPlusState:
+    """Return a state that holds both shares of nodes 1 to 5."""
+    state = SecAggPlusState()
+    state.threshold = 2
+    state.rd_seed_share_dict = {nid: f"rd{nid}".encode() for nid in range(1, 6)}
+    state.sk1_share_dict = {nid: f"sk{nid}".encode() for nid in range(1, 6)}
+    return state
+
+
+@pytest.mark.parametrize("threshold", [-1, 0, 1])
+def test_setup_rejects_threshold_below_two(threshold: int) -> None:
+    """Test that the setup stage rejects a threshold below 2."""
+    configs = ConfigRecord(_make_setup_configs(threshold))
+    with pytest.raises(ValueError):
+        _setup(SecAggPlusState(), configs)
+
+
+def test_setup_accepts_threshold_of_two() -> None:
+    """Test that the setup stage accepts the smallest valid threshold."""
+    res = _setup(SecAggPlusState(), ConfigRecord(_make_setup_configs(2)))
+    assert Key.PUBLIC_KEY_1 in res
+    assert Key.PUBLIC_KEY_2 in res
+
+
+@pytest.mark.parametrize(
+    "active_nids, dead_nids",
+    [
+        ([1, 2, 3], [3]),  # Node 3 is listed as both active and dead
+        ([1, 2, 2], [4]),  # Duplicate active node
+        ([1, 2, 3], [4, 4]),  # Duplicate dead node
+    ],
+)
+def test_unmask_rejects_repeated_node_ids(
+    active_nids: list[int], dead_nids: list[int]
+) -> None:
+    """Test that the unmask stage releases at most one share per node."""
+    configs = ConfigRecord(
+        {Key.ACTIVE_NODE_ID_LIST: active_nids, Key.DEAD_NODE_ID_LIST: dead_nids}
+    )
+    with pytest.raises(ValueError):
+        _unmask(_make_state_with_shares(), configs)
+
+
+def test_unmask_returns_one_share_per_node() -> None:
+    """Test that disjoint lists return the matching share for each node."""
+    configs = ConfigRecord(
+        {Key.ACTIVE_NODE_ID_LIST: [1, 2, 3], Key.DEAD_NODE_ID_LIST: [4]}
+    )
+    res = _unmask(_make_state_with_shares(), configs)
+    assert res[Key.NODE_ID_LIST] == [1, 2, 3, 4]
+    assert res[Key.SHARE_LIST] == [b"rd1", b"rd2", b"rd3", b"sk4"]
+
+
+@pytest.mark.usefixtures("task_identity")
+def test_mod_rejects_setup_with_threshold_of_one() -> None:
+    """Test that the mod rejects a threshold of 1 in the setup stage."""
+    handler = get_test_handler(_make_ctxt())
+    configs = _make_setup_configs(1)
+    configs[Key.STAGE] = Stage.SETUP
+    with pytest.raises(ValueError):
+        handler(configs)
+
+
+@pytest.mark.usefixtures("task_identity")
+def test_mod_rejects_node_listed_as_active_and_dead() -> None:
+    """Test that the mod rejects an unmask request listing a node twice."""
+    ctxt = _make_ctxt()
+    state = _make_state_with_shares()
+    state.current_stage = Stage.COLLECT_MASKED_VECTORS
+    ctxt.state.config_records[RECORD_KEY_STATE] = ConfigRecord(state.to_dict())
+    handler = get_test_handler(ctxt)
+    with pytest.raises(ValueError):
+        handler(
+            {
+                Key.STAGE: Stage.UNMASK,
+                Key.ACTIVE_NODE_ID_LIST: [1, 2, 3],
+                Key.DEAD_NODE_ID_LIST: [3],
+            }
+        )
