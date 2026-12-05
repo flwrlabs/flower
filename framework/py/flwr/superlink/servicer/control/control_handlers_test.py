@@ -1432,4 +1432,5 @@ def test_list_connector_tools_hides_inaccessible_connections(scope: str) -> None
                 ListConnectorToolsRequest(connector_id=7), _ACCOUNT, state
             )
     assert error.value.code == ApiErrorCode.CONNECTOR_NOT_FOUND
+    assert error.value.public_details is None
     credentials.assert_not_called()
