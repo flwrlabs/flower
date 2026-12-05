@@ -2004,34 +2004,23 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
     def store_automation(  # pylint: disable=too-many-arguments,too-many-locals
         self,
         *,
-        federation_id: str | None = None,
         flwr_aid: str,
+        agent_id: UUID,
         start_run_request: StartRunRequest,
-        series_id: int | None = None,
         next_run_at: str,
         fixed_interval: int | None = None,
         max_runs: int | None = None,
-        agent_id: UUID | None = None,
         title: str,
     ) -> Automation:
         """Store an automation and return its metadata."""
-        if not (
-            (agent_id is not None and federation_id is None and series_id is None)
-            or (
-                agent_id is None and federation_id is not None and series_id is not None
-            )
-        ):
-            raise ValueError("Provide agent_id or both federation_id and series_id.")
-        if agent_id is not None and not start_run_request.user_prompt.strip():
+        if not start_run_request.user_prompt.strip():
             raise ValueError("Agent automation prompt must be nonempty")
         current = now()
         stmt = (
             insert(AutomationModel)
             .values(
                 title=title,
-                federation_id=federation_id,
                 status=AutomationStatus.ACTIVE,
-                series_id=series_id,
                 flwr_aid=flwr_aid,
                 start_run_request=start_run_request.SerializeToString(),
                 created_at=current,
@@ -2046,19 +2035,19 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         )
         try:
             with self.session() as session:
-                if agent_id is not None:
-                    active_id = session.scalar(
-                        update(AgentModel)
-                        .where(
-                            AgentModel.agent_id == agent_id,
-                            AgentModel.flwr_aid == flwr_aid,
-                            AgentModel.deleted_at.is_(None),
-                        )
-                        .values(updated_at=AgentModel.updated_at)
-                        .returning(AgentModel.agent_id)
+                # Verify the live owner in the same transaction as the new schedule.
+                active_id = session.scalar(
+                    update(AgentModel)
+                    .where(
+                        AgentModel.agent_id == agent_id,
+                        AgentModel.flwr_aid == flwr_aid,
+                        AgentModel.deleted_at.is_(None),
                     )
-                    if active_id is None:
-                        raise ValueError("Agent not found.")
+                    .values(updated_at=AgentModel.updated_at)
+                    .returning(AgentModel.agent_id)
+                )
+                if active_id is None:
+                    raise ValueError("Agent not found.")
                 automation = _automation_from_model(session.scalars(stmt).one())
                 # Commit the schedule and its owner feed entry in one transaction.
                 self._store_automation_lifecycle_event(

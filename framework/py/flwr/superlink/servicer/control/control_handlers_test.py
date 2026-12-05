@@ -923,34 +923,8 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         self.assertEqual(remove_response, RemoveAppResponse())
         self.assertEqual(self.state.list_apps(NOOP_FEDERATION_ID), [])
 
-    def test_list_automations(self) -> None:
-        """List automations for a federation."""
-        # Prepare
-        automation = self.state.store_automation(
-            federation_id=NOOP_FEDERATION_ID,
-            flwr_aid=self.account.user_id,
-            start_run_request=StartRunRequest(series_id=1),
-            series_id=1,
-            next_run_at="2026-07-10T09:00:00+00:00",
-            max_runs=1,
-            title="Daily summary",
-        )
-
-        # Execute
-        response = list_automations(
-            ListAutomationsRequest(federation=NOOP_FEDERATION_ID),
-            self.account,
-            self.state,
-        )
-
-        # Assert
-        self.assertEqual(
-            [item.automation_id for item in response.automations],
-            [automation.automation_id],
-        )
-
     def test_list_agent_automations(self) -> None:
-        """List owned agent automations without changing legacy list results."""
+        """List only automations owned by the requested agent."""
         agent = self.state.create_agent(
             self.account.user_id,
             "owner",
@@ -968,16 +942,6 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
             max_runs=1,
             title="Daily summary",
         )
-        legacy_automation = self.state.store_automation(
-            federation_id=NOOP_FEDERATION_ID,
-            flwr_aid=self.account.user_id,
-            start_run_request=StartRunRequest(series_id=1),
-            series_id=1,
-            next_run_at="2026-07-10T09:00:00+00:00",
-            max_runs=1,
-            title="Daily summary",
-        )
-
         request = ListAutomationsRequest(agent_id=agent.id)
         parsed = ListAutomationsRequest.FromString(request.SerializeToString())
         self.assertTrue(parsed.HasField("agent_id"))
@@ -985,13 +949,6 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         self.assertEqual(
             [item.automation_id for item in response.automations],
             [agent_automation.automation_id],
-        )
-        legacy_response = list_automations(
-            ListAutomationsRequest(), self.account, self.state
-        )
-        self.assertEqual(
-            [item.automation_id for item in legacy_response.automations],
-            [legacy_automation.automation_id],
         )
         with self.assertRaises(FlowerError) as error:
             list_automations(
@@ -1009,37 +966,6 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
                 self.state,
             )
         self.assertEqual(error.exception.code, ApiErrorCode.INVALID_AUTOMATION_REQUEST)
-
-    def test_stop_automation(self) -> None:
-        """Stop an active automation."""
-        # Prepare
-        automation = self.state.store_automation(
-            federation_id=NOOP_FEDERATION_ID,
-            flwr_aid=self.account.user_id,
-            start_run_request=StartRunRequest(series_id=1),
-            series_id=1,
-            next_run_at="2026-07-10T09:00:00+00:00",
-            max_runs=1,
-            title="Daily summary",
-        )
-
-        # Execute
-        stop_automation(
-            StopAutomationRequest(automation_id=automation.automation_id),
-            self.account,
-            self.state,
-        )
-
-        # Assert
-        stopped = self.state.list_automations(
-            automation_ids=[automation.automation_id],
-            statuses=[AutomationStatus.STOPPED],
-            order_by="updated_at",
-        )
-        self.assertEqual(
-            [item.automation_id for item in stopped],
-            [automation.automation_id],
-        )
 
     def test_stop_agent_automation_checks_owner(self) -> None:
         """Allow the owner to stop an agent automation and reject other accounts."""

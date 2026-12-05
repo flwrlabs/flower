@@ -715,32 +715,6 @@ def _resolve_run_connector_refs(
     return connector_ids
 
 
-def _get_hub_app_id(
-    state: LinkState, federation_id: str, request: StartRunRequest
-) -> str | None:
-    """Return the Hub app ID declared by a StartRun request, if any."""
-    if request.app_spec:
-        try:
-            app_id, _ = parse_app_spec(request.app_spec)
-        except ValueError:
-            return None
-    elif request.fab.content:
-        try:
-            fab_id, _ = get_metadata_from_config(get_fab_config(request.fab.content))
-            app_id = f"@{fab_id}"
-        except ValueError:
-            return None
-    else:
-        return None
-
-    if any(
-        app.app_id == app_id and app.HasField("is_hub_app") and app.is_hub_app
-        for app in state.list_apps(federation_id)
-    ):
-        return app_id
-    return None
-
-
 def _refresh_hub_app_in_thread(
     state: LinkState,
     federation_id: str,
