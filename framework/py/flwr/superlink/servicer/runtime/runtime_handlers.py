@@ -393,7 +393,6 @@ def _resolve_agent_automation_schedule(
     request: StartAutomationRequest,
 ) -> tuple[str, int | None, int | None]:
     """Validate and normalize an agent automation's schedule."""
-    # shortcut: Legacy Control creation uses the same rules until it is retired.
     try:
         start_at = (
             datetime.fromisoformat(request.start_at)
