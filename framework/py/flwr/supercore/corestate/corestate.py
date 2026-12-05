@@ -1111,28 +1111,24 @@ class CoreState(ABC):  # pylint: disable=R0904
     def store_automation(  # pylint: disable=too-many-arguments
         self,
         *,
-        federation_id: str | None = None,
         flwr_aid: str,
+        agent_id: UUID,
         start_run_request: StartRunRequest,
-        series_id: int | None = None,
         next_run_at: str,
         fixed_interval: int | None = None,
         max_runs: int | None = None,
-        agent_id: UUID | None = None,
         title: str,
     ) -> Automation:
         """Store an automation and return its metadata.
 
         Parameters
         ----------
-        federation_id : str | None (default: None)
-            Federation ID for a run-series automation; None for an agent automation.
         flwr_aid : str
-            FLWR account ID used to dispatch the automation.
+            FLWR account ID of the agent owner.
+        agent_id : UUID
+            Agent associated with the automation.
         start_run_request : StartRunRequest
-            Unresolved run request to execute for each scheduled occurrence.
-        series_id : int | None (default: None)
-            Run series ID for a run-series automation; None for an agent automation.
+            Prompt to add to the agent's Space for each scheduled occurrence.
         next_run_at : str
             Initial due time as a timestamp string. This is required when
             storing an automation. For one-shot automations, this is the
@@ -1143,8 +1139,6 @@ class CoreState(ABC):  # pylint: disable=R0904
         max_runs : int | None (default: None)
             Maximum number of runs, if finite. The value initializes the
             persisted `remaining_runs` counter.
-        agent_id : UUID | None (default: None)
-            Agent associated with the automation, if any.
         title : str
             Human-readable title describing the automation.
 
@@ -1156,35 +1150,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         Raises
         ------
         ValueError
-            If neither or both automation ownership forms are provided.
-        """
-
-    @abstractmethod
-    def claim_automation(
-        self,
-        automation_id: int,
-        *,
-        previous_next_run_at: str,
-        next_run_at: str | None,
-    ) -> tuple[StartRunRequest, str] | None:
-        """Claim an automation occurrence and return its unresolved run request.
-
-        Parameters
-        ----------
-        automation_id : int
-            Automation ID to claim.
-        previous_next_run_at : str
-            Previously observed due time timestamp string. The claim only succeeds
-            if the stored `next_run_at` still matches this value.
-        next_run_at : str | None
-            Next due time timestamp string. If `None`, the current occurrence is
-            treated as the last finite occurrence.
-
-        Returns
-        -------
-        tuple[StartRunRequest, str] | None
-            A copy of the stored run request and its FLWR account ID if the claim
-            succeeded, otherwise `None`.
+            If the prompt is empty or the agent does not belong to the account.
         """
 
     @abstractmethod

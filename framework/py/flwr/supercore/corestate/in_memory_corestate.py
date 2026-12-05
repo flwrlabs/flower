@@ -1545,28 +1545,20 @@ class InMemoryCoreState(
     def store_automation(  # pylint: disable=too-many-arguments,too-many-locals
         self,
         *,
-        federation_id: str | None = None,
         flwr_aid: str,
+        agent_id: UUID,
         start_run_request: StartRunRequest,
-        series_id: int | None = None,
         next_run_at: str,
         fixed_interval: int | None = None,
         max_runs: int | None = None,
-        agent_id: UUID | None = None,
         title: str,
     ) -> Automation:
         """Store an automation and return its metadata."""
-        if not (
-            (agent_id is not None and federation_id is None and series_id is None)
-            or (
-                agent_id is None and federation_id is not None and series_id is not None
-            )
-        ):
-            raise ValueError("Provide agent_id or both federation_id and series_id.")
-        if agent_id is not None and not start_run_request.user_prompt.strip():
+        if not start_run_request.user_prompt.strip():
             raise ValueError("Agent automation prompt must be nonempty")
         with self.lock_automation_store, self.lock_space_store:
-            if agent_id is not None and self.get_agent(flwr_aid, agent_id) is None:
+            # Only a live agent owned by this account can receive scheduled items.
+            if self.get_agent(flwr_aid, agent_id) is None:
                 raise ValueError("Agent not found.")
             current = now()
             automation_id = self._next_automation_id
@@ -1574,15 +1566,13 @@ class InMemoryCoreState(
                 automation_id=automation_id,
                 title=title,
                 status=AutomationStatus.ACTIVE,
-                federation=federation_id or "",
-                series_id=series_id or 0,
                 flwr_aid=flwr_aid,
                 created_at=current.isoformat(),
                 updated_at=current.isoformat(),
                 next_run_at=next_run_at,
                 fixed_interval=fixed_interval,
                 remaining_runs=max_runs,
-                agent_id=str(agent_id) if agent_id is not None else None,
+                agent_id=str(agent_id),
             )
 
             stored_request = StartRunRequest()
@@ -1596,30 +1586,6 @@ class InMemoryCoreState(
             )
             self._next_automation_id += 1
             return automation
-
-    def claim_automation(
-        self,
-        automation_id: int,
-        *,
-        previous_next_run_at: str,
-        next_run_at: str | None,
-    ) -> tuple[StartRunRequest, str] | None:
-        """Claim an automation occurrence and return its unresolved run request."""
-        with self.lock_automation_store:
-            record = self.automation_store.get(automation_id)
-            if record is None:
-                return None
-            request = StartRunRequest()
-            request.CopyFrom(record.start_run_request)
-            flwr_aid = record.automation.flwr_aid
-
-            if not self.advance_automation(
-                automation_id,
-                previous_next_run_at=previous_next_run_at,
-                next_run_at=next_run_at,
-            ):
-                return None
-            return request, flwr_aid
 
     def claim_agent_automation(
         self,

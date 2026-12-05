@@ -24,7 +24,7 @@ import re
 import secrets
 import time
 from collections.abc import Callable, Generator, Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from logging import ERROR, WARNING
 from threading import Thread
 from typing import Any, cast
@@ -134,8 +134,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     SetFederationIconResponse,
     ShowFederationRequest,
     ShowFederationResponse,
-    StartAutomationRequest,
-    StartAutomationResponse,
     StartRunRequest,
     StartRunResponse,
     StopAutomationRequest,
@@ -717,32 +715,6 @@ def _resolve_run_connector_refs(
     return connector_ids
 
 
-def _get_hub_app_id(
-    state: LinkState, federation_id: str, request: StartRunRequest
-) -> str | None:
-    """Return the Hub app ID declared by a StartRun request, if any."""
-    if request.app_spec:
-        try:
-            app_id, _ = parse_app_spec(request.app_spec)
-        except ValueError:
-            return None
-    elif request.fab.content:
-        try:
-            fab_id, _ = get_metadata_from_config(get_fab_config(request.fab.content))
-            app_id = f"@{fab_id}"
-        except ValueError:
-            return None
-    else:
-        return None
-
-    if any(
-        app.app_id == app_id and app.HasField("is_hub_app") and app.is_hub_app
-        for app in state.list_apps(federation_id)
-    ):
-        return app_id
-    return None
-
-
 def _refresh_hub_app_in_thread(
     state: LinkState,
     federation_id: str,
@@ -1153,181 +1125,6 @@ def _stream_run_events(  # pylint: disable=too-many-arguments,too-many-positiona
         time.sleep(poll_interval)
 
 
-def start_automation(  # pylint: disable=too-many-branches,too-many-locals
-    request: StartAutomationRequest,
-    account: AuthenticatedUser,
-    state: LinkState,
-) -> StartAutomationResponse:
-    """Create automation."""
-    request.title = request.title.strip()
-    if not request.title:
-        raise FlowerError(
-            ApiErrorCode.INVALID_AUTOMATION_REQUEST,
-            "Automation title must be nonempty.",
-            public_details="The automation title must be nonempty.",
-        )
-
-    # Validate the run series shared by all runs in this automation.
-    start_run_request = request.start_run_request
-    if not start_run_request.HasField("series_id"):
-        raise FlowerError(
-            ApiErrorCode.INVALID_AUTOMATION_REQUEST,
-            "StartAutomation requires start_run_request.series_id.",
-            public_details="The run `series_id` is required to start an automation.",
-        )
-    if len(start_run_request.fab.content) > FAB_MAX_SIZE:
-        raise FlowerError(
-            ApiErrorCode.INVALID_AUTOMATION_REQUEST,
-            "StartAutomation FAB size exceeds the maximum allowed size of "
-            f"{FAB_MAX_SIZE} bytes.",
-            public_details=(
-                f"The FAB must not exceed {FAB_MAX_SIZE} bytes when starting "
-                "an automation."
-            ),
-        )
-
-    # Resolve the first scheduled run time.
-    if request.HasField("start_at"):
-        try:
-            start_at = datetime.fromisoformat(request.start_at)
-            if start_at.tzinfo is None:
-                raise ValueError("Timezone is required.")
-            next_run_at = start_at.astimezone(UTC).isoformat()
-        except ValueError as e:
-            raise FlowerError(
-                ApiErrorCode.INVALID_AUTOMATION_REQUEST,
-                f"Invalid automation start_at value: {request.start_at}",
-                public_details=(
-                    "The automation start_at value must be a valid ISO 8601 "
-                    "timestamp with a timezone."
-                ),
-            ) from e
-    else:
-        next_run_at = now().isoformat()
-
-    # Resolve recurrence settings and the default one-shot behavior.
-    fixed_interval = (
-        request.fixed_interval if request.HasField("fixed_interval") else None
-    )
-    max_runs = (
-        request.max_runs
-        if request.HasField("max_runs")
-        else 1 if fixed_interval is None else None
-    )
-    if max_runs is not None and max_runs < 1:
-        raise FlowerError(
-            ApiErrorCode.INVALID_AUTOMATION_REQUEST,
-            "`max_runs` must be greater than zero.",
-            public_details="`max_runs` must be greater than zero.",
-        )
-    if fixed_interval is not None and fixed_interval < 1:
-        raise FlowerError(
-            ApiErrorCode.INVALID_AUTOMATION_REQUEST,
-            "`fixed_interval` must be greater than zero.",
-            public_details="`fixed_interval` must be greater than zero.",
-        )
-    if fixed_interval is not None and fixed_interval >= 2**63:
-        raise FlowerError(
-            ApiErrorCode.INVALID_AUTOMATION_REQUEST,
-            "`fixed_interval` must be less than 2**63.",
-            public_details="`fixed_interval` must be less than 2**63.",
-        )
-    if fixed_interval is None and (max_runs is None or max_runs > 1):
-        raise FlowerError(
-            ApiErrorCode.INVALID_AUTOMATION_REQUEST,
-            "`fixed_interval` is required for automations with multiple runs.",
-            public_details=(
-                "`fixed_interval` is required for automations with multiple runs."
-            ),
-        )
-
-    # One-run automations do not recur, so an interval is not meaningful.
-    if max_runs == 1:
-        fixed_interval = None
-
-    # Resolve the account-scoped federation and run configuration.
-    flwr_aid = account.user_id
-    state.federation_manager.ensure_default_federations_exist(flwr_aid=flwr_aid)
-    federation_id = _resolve_federation_id(state, account, start_run_request.federation)
-    stored_start_run_request = StartRunRequest()
-    stored_start_run_request.CopyFrom(start_run_request)
-    stored_start_run_request.federation = federation_id
-    app_id = _get_hub_app_id(state, federation_id, stored_start_run_request)
-    if app_id is not None:
-        # Store Hub automations by unversioned app ID. Each dispatch then resolves
-        # the latest compatible version instead of pinning the current run's FAB.
-        stored_start_run_request.app_spec = app_id
-        stored_start_run_request.ClearField("fab")
-
-    # Persist the unresolved run request so dispatch uses the StartRun workflow.
-    try:
-        automation = state.store_automation(
-            title=request.title,
-            federation_id=federation_id,
-            flwr_aid=flwr_aid,
-            start_run_request=stored_start_run_request,
-            series_id=start_run_request.series_id,
-            next_run_at=next_run_at,
-            fixed_interval=fixed_interval,
-            max_runs=max_runs,
-        )
-    except ValueError as e:
-        raise FlowerError(
-            ApiErrorCode.FAILED_TO_CREATE_RUN,
-            "Failed to create automation for "
-            f"flwr_aid={flwr_aid}, federation_id={federation_id}, "
-            f"series_id={start_run_request.series_id}.",
-        ) from e
-
-    return StartAutomationResponse(
-        automation_id=automation.automation_id,
-        series_id=automation.series_id,
-        next_run_at=automation.next_run_at,
-    )
-
-
-def dispatch_automation(
-    state: LinkState,
-    automation_id: int,
-    *,
-    previous_next_run_at: str,
-    next_run_at: str | None,
-) -> None:
-    """Claim an automation occurrence and execute it through StartRun."""
-    claimed = state.claim_automation(
-        automation_id,
-        previous_next_run_at=previous_next_run_at,
-        next_run_at=next_run_at,
-    )
-    if claimed is None:
-        return
-
-    request, flwr_aid = claimed
-    try:
-        response = start_run(
-            request,
-            AuthenticatedUser(user_id=flwr_aid, handle=""),
-            state,
-            source="automation",
-        )
-    except Exception as exc:  # pylint: disable=broad-exception-caught
-        state.finish_automation(
-            automation_id,
-            status=AutomationStatus.FAILED,
-        )
-        log(ERROR, "Failing automation %d: %s", automation_id, exc)
-        return
-
-    state.finish_automation(
-        automation_id,
-        status=(
-            AutomationStatus.COMPLETED
-            if response.HasField("run_id")
-            else AutomationStatus.FAILED
-        ),
-    )
-
-
 def process_pending_agent_runs(
     state: LinkState, *, limit: int = AGENT_RUN_BATCH_LIMIT
 ) -> None:
@@ -1401,19 +1198,12 @@ def process_due_automations(
                     + timedelta(seconds=automation.fixed_interval)
                 ).isoformat()
 
-            if automation.HasField("agent_id"):
-                state.claim_agent_automation(
-                    automation.automation_id,
-                    previous_next_run_at=automation.next_run_at,
-                    next_run_at=next_run_at,
-                )
-            else:
-                dispatch_automation(
-                    state,
-                    automation.automation_id,
-                    previous_next_run_at=automation.next_run_at,
-                    next_run_at=next_run_at,
-                )
+            # The retirement migration stops federation schedules before dispatch.
+            state.claim_agent_automation(
+                automation.automation_id,
+                previous_next_run_at=automation.next_run_at,
+                next_run_at=next_run_at,
+            )
         except Exception as exc:  # pylint: disable=broad-exception-caught
             log(ERROR, "Failing automation %d: %s", automation.automation_id, exc)
             state.finish_automation(
