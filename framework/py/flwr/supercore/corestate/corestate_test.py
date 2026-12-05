@@ -42,7 +42,6 @@ from flwr.common.constant import (
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Agent,
     AgentConfig,
-    Automation,
     StartRunRequest,
     StreamEventsResponse,
 )
@@ -931,28 +930,6 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             )
         )
 
-    def store_automation(
-        self,
-        state: CoreState,
-        *,
-        agent_id: UUID,
-        flwr_aid: str = "aid-a",
-        next_run_at: str | None = None,
-        fixed_interval: int | None = None,
-        max_runs: int | None = 1,
-        title: str,
-    ) -> Automation:
-        """Store a minimal automation."""
-        return state.store_automation(
-            title=title,
-            flwr_aid=flwr_aid,
-            agent_id=agent_id,
-            start_run_request=StartRunRequest(user_prompt="Do work"),
-            next_run_at=next_run_at or now().isoformat(),
-            fixed_interval=fixed_interval,
-            max_runs=max_runs,
-        )
-
     def test_preregister_object_tree(self) -> None:
         """Preregistering an object tree returns its missing objects."""
         state = self.state_factory()
@@ -1322,24 +1299,30 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         current = now()
         due_at = (current - timedelta(seconds=60)).isoformat()
 
-        due = self.store_automation(
-            state,
+        due = state.store_automation(
             agent_id=agent_id,
             title="Daily summary",
+            flwr_aid="aid-a",
+            start_run_request=StartRunRequest(user_prompt="Do work"),
             next_run_at=due_at,
             fixed_interval=60,
+            max_runs=1,
         )
-        future = self.store_automation(
-            state,
+        future = state.store_automation(
             agent_id=agent_id,
+            flwr_aid="aid-a",
+            start_run_request=StartRunRequest(user_prompt="Do work"),
             next_run_at=(current + timedelta(seconds=60)).isoformat(),
             title="Daily summary",
+            max_runs=1,
         )
-        other = self.store_automation(
-            state,
+        other = state.store_automation(
             agent_id=UUID(other_agent.id),
+            flwr_aid="aid-a",
+            start_run_request=StartRunRequest(user_prompt="Do work"),
             next_run_at=(current - timedelta(seconds=30)).isoformat(),
             title="Daily summary",
+            max_runs=1,
         )
 
         self.assertEqual(due.next_run_at, due_at)
@@ -1414,9 +1397,10 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         # Create a recurring automation with two finite occurrences.
         previous_next_run_at = (current - timedelta(seconds=30)).isoformat()
         next_run_at = (current + timedelta(seconds=30)).isoformat()
-        recurring = self.store_automation(
-            state,
+        recurring = state.store_automation(
             agent_id=agent_id,
+            flwr_aid="aid-a",
+            start_run_request=StartRunRequest(user_prompt="Do work"),
             next_run_at=previous_next_run_at,
             fixed_interval=60,
             max_runs=2,
@@ -1472,11 +1456,13 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
 
         # Mark an advanced automation as failed when execution cannot proceed.
         failed_previous_next_run_at = (current - timedelta(seconds=15)).isoformat()
-        failing = self.store_automation(
-            state,
+        failing = state.store_automation(
             agent_id=agent_id,
+            flwr_aid="aid-a",
+            start_run_request=StartRunRequest(user_prompt="Do work"),
             next_run_at=failed_previous_next_run_at,
             title="Daily summary",
+            max_runs=1,
         )
         self.assertTrue(
             state.advance_automation(
