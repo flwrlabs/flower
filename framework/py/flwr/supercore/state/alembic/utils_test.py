@@ -284,6 +284,14 @@ class TestAlembicRun(unittest.TestCase):
 
     def test_namespaced_space_ids_remove_only_orphaned_spaces(self) -> None:
         """Remove orphaned Space data and preserve an archived Agent's default Space."""
+        self.check_namespaced_space_ids(foreign_keys=True)
+
+    def test_namespaced_space_ids_without_foreign_keys(self) -> None:
+        """Remove orphaned execution records with SQLite foreign keys disabled."""
+        self.check_namespaced_space_ids(foreign_keys=False)
+
+    def check_namespaced_space_ids(self, *, foreign_keys: bool) -> None:
+        """Exercise the same populated upgrade and downgrade in both SQLite modes."""
         engine = self.create_engine()
         self.addCleanup(engine.dispose)
         self.upgrade_to_revision(engine, "ab0128c2c9e6")
@@ -300,7 +308,8 @@ class TestAlembicRun(unittest.TestCase):
         with engine.connect() as conn:
             config.attributes["connection"] = conn
             if conn.dialect.name == "sqlite":
-                conn.execute(text("PRAGMA foreign_keys = ON"))
+                conn.execute(text(f"PRAGMA foreign_keys = {int(foreign_keys)}"))
+                self.assertEqual(conn.scalar(text("PRAGMA foreign_keys")), foreign_keys)
             for sql in (
                 "INSERT INTO space (id, title, created_at) VALUES "
                 "(:old, '', :time), (:orphan, '', :time)",
@@ -331,6 +340,16 @@ class TestAlembicRun(unittest.TestCase):
                 "(2, 'AgentApp', 2, NULL, :time), (3, 'AgentApp', 3, :orphan, :time)",
                 "INSERT INTO task_logs (task_id, timestamp, log) VALUES "
                 "(1, 0, 'kept'), (2, 0, 'removed'), (3, 0, 'removed')",
+                # Isolate stale Run IDs from orphan Task IDs, including either endpoint.
+                "INSERT INTO task_event (event, run_id, task_id, timestamp, data) "
+                "VALUES ('kept', 1, 1, :time, '{}'), ('run', 2, 1, :time, '{}'), "
+                "('task', 1, 2, :time, '{}')",
+                "INSERT INTO task_usage (usage_type, run_id, task_id, created_at) "
+                "SELECT event, run_id, task_id, timestamp FROM task_event",
+                "INSERT INTO task_message (message_id, run_id, src_task_id, "
+                "dst_task_id, created_at, ttl, message_type) VALUES "
+                "('kept', 1, 1, 1, 0, 60, 'test'), ('run', 2, 1, 1, 0, 60, 'test'), "
+                "('src', 1, 2, 1, 0, 60, 'test'), ('dst', 1, 1, 3, 0, 60, 'test')",
                 "INSERT INTO objects (object_id, ref_count) VALUES "
                 "('parent', 0), ('shared', 1)",
                 "INSERT INTO object_children (parent_id, child_id) "
@@ -361,9 +380,17 @@ class TestAlembicRun(unittest.TestCase):
                 17,
             )
             self.assertEqual(conn.scalar(text("SELECT trigger_item_id FROM run")), 17)
-            self.assertEqual(
-                conn.scalars(text("SELECT log FROM task_logs")).all(), ["kept"]
-            )
+            for table, column in (
+                ("task_logs", "log"),
+                ("task_event", "event"),
+                ("task_usage", "usage_type"),
+                ("task_message", "message_id"),
+            ):
+                self.assertEqual(
+                    conn.scalars(text(f"SELECT {column} FROM {table}")).all(),
+                    ["kept"],
+                    table,
+                )
             self.assertEqual(
                 conn.execute(text("SELECT run_id, object_id FROM run_objects")).all(),
                 [(1, "shared")],
@@ -378,8 +405,11 @@ class TestAlembicRun(unittest.TestCase):
             self.assertEqual(
                 conn.scalar(text("SELECT last_seq FROM user_event_feeds")), 2
             )
-            with self.assertRaises(IntegrityError), conn.begin_nested():
-                conn.execute(text("UPDATE space_item SET space_id = '@none/missing'"))
+            if foreign_keys:
+                with self.assertRaises(IntegrityError), conn.begin_nested():
+                    conn.execute(
+                        text("UPDATE space_item SET space_id = '@none/missing'")
+                    )
             conn.commit()
             command.downgrade(config, "ab0128c2c9e6")
             restored = conn.scalar(text("SELECT id FROM space"))
