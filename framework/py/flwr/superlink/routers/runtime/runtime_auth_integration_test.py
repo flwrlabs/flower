@@ -86,15 +86,19 @@ def fixture_client(state: LinkState) -> TestClient:
 
 
 @pytest.fixture(name="agent")
-def fixture_agent(state: LinkState) -> tuple[int, str, str]:
+def fixture_agent(state: LinkState) -> tuple[UUID, str, str]:
     """Create the shared Space agent and return its IDs and task token."""
-    agent = state.create_agent("alice", AgentConfig(name="Agent", app_spec="@flwr/app"))
-    assert agent is not None
-    space = state.create_space(participants=[SpaceParticipant(agent_id=agent.id)])
-    token = _create_running_task(
-        state, TaskType.AGENT_APP, space_id=UUID(space.id), agent_id=agent.id
+    agent = state.create_agent(
+        "alice", "alice", AgentConfig(name="Agent", app_spec="@flwr/app")
     )
-    return agent.id, space.id, token
+    assert agent is not None
+    space = state.create_space(
+        space_id="@alice/shared", participants=[SpaceParticipant(agent_id=agent.id)]
+    )
+    token = _create_running_task(
+        state, TaskType.AGENT_APP, space_id=space.id, agent_id=UUID(agent.id)
+    )
+    return UUID(agent.id), space.id, token
 
 
 def _post(
@@ -118,8 +122,8 @@ def _create_running_task(
     state: LinkState,
     primary_task_type: str = TaskType.SERVER_APP,
     *,
-    space_id: UUID | None = None,
-    agent_id: int | None = None,
+    space_id: str | None = None,
+    agent_id: UUID | None = None,
 ) -> str:
     """Create and activate a primary task, returning its token."""
     run_id = state.create_run(
@@ -221,8 +225,8 @@ def test_get_space_events_reads_only_authenticated_space(
     client: TestClient, state: LinkState
 ) -> None:
     """A task token only grants access to events in its run's Space."""
-    space_id = UUID(state.create_space(participants=[]).id)
-    other_space_id = UUID(state.create_space(participants=[]).id)
+    space_id = state.create_space(space_id="@alice/first", participants=[]).id
+    other_space_id = state.create_space(space_id="@alice/second", participants=[]).id
     run_ids = [
         state.create_run(
             "",
@@ -271,7 +275,7 @@ def test_get_space_events_reads_only_authenticated_space(
 
 def test_space_item_endpoints_use_authenticated_run(
     client: TestClient,
-    agent: tuple[int, str, str],
+    agent: tuple[UUID, str, str],
 ) -> None:
     """Read and publish items using the task's Space and agent identity."""
     agent_id, space_id, token = agent
@@ -292,7 +296,7 @@ def test_space_item_endpoints_use_authenticated_run(
         items.append(SendSpaceItemResponse.FromString(response.content).item)
     assert all(
         item.space_id == space_id
-        and item.author == SpaceParticipant(agent_id=agent_id)
+        and item.author == SpaceParticipant(agent_id=str(agent_id))
         and item.type == "message"
         for item in items
     )
@@ -325,7 +329,7 @@ def test_space_item_endpoints_use_authenticated_run(
 
 
 def test_agent_connector_discovery_and_credentials(
-    client: TestClient, state: LinkState, agent: tuple[int, str, str]
+    client: TestClient, state: LinkState, agent: tuple[UUID, str, str]
 ) -> None:
     """List agent connections and use the selected connector task's credentials."""
     agent_id, space_id, token = agent
@@ -358,13 +362,15 @@ def test_agent_connector_discovery_and_credentials(
 
 
 def test_agent_connector_rejects_foreign_connection(
-    client: TestClient, state: LinkState, agent: tuple[int, str, str]
+    client: TestClient, state: LinkState, agent: tuple[UUID, str, str]
 ) -> None:
     """Hide another agent's connection and deny its use."""
     _, _, token = agent
-    other = state.create_agent("bob", AgentConfig(name="Other", app_spec="@test/app"))
+    other = state.create_agent(
+        "bob", "bob", AgentConfig(name="Other", app_spec="@test/app")
+    )
     assert other is not None
-    foreign = state.create_connector(None, "slack", "{}", "{}", "bob", other.id)
+    foreign = state.create_connector(None, "slack", "{}", "{}", "bob", UUID(other.id))
     assert foreign is not None
     listed = _post(client, "list-agent-connectors", ListAgentConnectorsRequest(), token)
     assert listed.status_code == 200

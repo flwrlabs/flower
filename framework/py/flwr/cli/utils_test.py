@@ -27,7 +27,6 @@ import click
 import httpx
 import pytest
 import typer
-from parameterized import parameterized
 
 from flwr.cli.constant import (
     LOCAL_SUPERLINK_ADDRESS_MAGIC_VALUE,
@@ -39,7 +38,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RefreshAuthTokensRequest,
     RefreshAuthTokensResponse,
 )
-from flwr.supercore.constant import MAX_DIR_DEPTH, MAX_NAME_LENGTH
+from flwr.supercore.constant import MAX_DIR_DEPTH
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.interceptors import RuntimeVersionHttpInterceptor
 
@@ -61,7 +60,6 @@ from .utils import (
     get_sha256_hash,
     init_http_client_from_connection,
     load_gitignore_patterns,
-    validate_federation_name,
 )
 
 
@@ -578,44 +576,3 @@ def test_filter_paths_for_publish_max_depth_exceeded(
 def test_filter_paths_for_publish_empty() -> None:
     """Empty input returns empty output."""
     assert not filter_paths_for_publish({})
-
-
-@parameterized.expand(  # type: ignore
-    [
-        ("federation123", True, ""),  # alphanumeric
-        ("test-federation", True, ""),  # hyphenated
-        ("f" * MAX_NAME_LENGTH, True, ""),  # exactly_max_length
-        (
-            "f" * (MAX_NAME_LENGTH + 1),
-            False,
-            f"Must be no longer than {MAX_NAME_LENGTH} characters.",
-        ),  # too_long
-        ("", False, "Cannot be empty."),  # empty
-        ("-federation", False, "Must start with a letter."),  # starts_with_symbol
-        (
-            "test federation",
-            False,
-            "Can only contain letters, digits, and hyphens.",
-        ),  # contains_space
-        ("Testfederation", True, ""),  # uppercase allowed
-        ("fed２", False, "Can only contain ASCII letters, digits, and hyphens."),
-        (
-            "test_federation",
-            False,
-            "Can only contain letters, digits, and hyphens.",
-        ),  # invalid_symbol
-        (
-            "Test Federation!",
-            False,
-            "Can only contain letters, digits, and hyphens.",
-        ),  # multiple_violations
-    ]
-)
-def test_validate_federation_name(
-    name: str, expected_valid: bool, expected_message: str
-) -> None:
-    """Test federation name validator function."""
-    valid, message = validate_federation_name(name)
-
-    assert valid is expected_valid
-    assert message == expected_message

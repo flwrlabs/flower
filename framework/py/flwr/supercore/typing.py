@@ -18,6 +18,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TypeAlias
+from uuid import UUID
 
 from flwr.supercore.constant import RunTime
 
@@ -36,7 +37,7 @@ class ConnectorRecord:
     connector_ref: str
     credentials_json: str
     config_json: str
-    agent_id: int | None = None
+    agent_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -53,7 +54,7 @@ class ConnectorOAuthSessionRecord:  # pylint: disable=too-many-instance-attribut
     created_at: str
     expires_at: str
     completed_at: str | None
-    agent_id: int | None = None
+    agent_id: UUID | None = None
 
 
 @dataclass(frozen=True)

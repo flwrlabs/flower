@@ -19,6 +19,7 @@
 from datetime import UTC, datetime, timedelta
 from itertools import chain
 from logging import DEBUG, ERROR, INFO
+from uuid import UUID
 
 from flwr.common.constant import SUPERLINK_NODE_ID
 from flwr.common.serde import (
@@ -232,7 +233,7 @@ def list_agent_connectors(
     """Return connection metadata for the primary Space AgentApp."""
     _, participant = core_runtime_handlers.authenticate_space_agent(state, task)
     connectors = []
-    for connector in state.get_agent_connectors(participant.agent_id):
+    for connector in state.get_agent_connectors(UUID(participant.agent_id)):
         flow = connector_registry.OAUTH_FLOWS.get(connector.connector_ref)
         connectors.append(
             Connector(
@@ -448,7 +449,16 @@ def _resolve_agent_automation_schedule(
             occurrences = max_runs - 1 if max_runs is not None else 1
             _ = start_at + timedelta(seconds=fixed_interval * occurrences)
     except OverflowError as exc:
-        error = "The next automation occurrence is outside the supported date range."
+        # Explain the date limit and how to repair an intended ongoing schedule.
+        error = (
+            "The automation start time or recurrence exceeds the supported UTC "
+            "date range (years 1 through 9999). `fixed_interval` is measured in "
+            "seconds. For a finite schedule, the last run is "
+            "`start_at + fixed_interval * (max_runs - 1)`. If the user requested "
+            "ongoing recurrence, omit `max_runs` instead of using a large number "
+            "to mean forever, then retry. If the user explicitly requested a "
+            "finite schedule that cannot fit, ask them to revise it."
+        )
         raise FlowerError(
             ApiErrorCode.INVALID_AUTOMATION_REQUEST, error, public_details=error
         ) from exc

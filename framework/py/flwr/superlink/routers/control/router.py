@@ -62,6 +62,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ListAutomationsResponse,
     ListConnectorsRequest,
     ListConnectorsResponse,
+    ListConnectorToolsRequest,
+    ListConnectorToolsResponse,
     ListFederationsRequest,
     ListFederationsResponse,
     ListInvitationsRequest,
@@ -116,8 +118,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     UpdateRunSeriesDescriptionResponse,
 )
 from flwr.proto.space_pb2 import (  # pylint: disable=E0611
-    CreateSpaceRequest,
-    CreateSpaceResponse,
     GetSpaceItemsRequest,
     GetSpaceItemsResponse,
     ListSpacesRequest,
@@ -257,16 +257,6 @@ def list_runs(
 ) -> ListRunsResponse:
     """List runs."""
     return control_handlers.list_runs(request, account, linkstate)
-
-
-@router.post("/create-space")
-def create_space(
-    request: Annotated[CreateSpaceRequest, Depends(get_protobuf_request)],
-    linkstate: LinkStateDependency,
-    account: AccountDependency,
-) -> CreateSpaceResponse:
-    """Create space."""
-    return control_handlers.create_space(request, account, linkstate)
 
 
 @router.post("/list-spaces")
@@ -464,6 +454,16 @@ def list_connectors(
 ) -> ListConnectorsResponse:
     """List OAuth connectors available to the authenticated account."""
     return control_handlers.list_connectors(request, account, linkstate)
+
+
+@router.post("/list-connector-tools")
+def list_connector_tools(
+    request: Annotated[ListConnectorToolsRequest, Depends(get_protobuf_request)],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+) -> ListConnectorToolsResponse:
+    """Report that connector tool listing is not available yet."""
+    return control_handlers.list_connector_tools(request, account, linkstate)
 
 
 @router.post("/disconnect-connector")

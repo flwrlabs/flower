@@ -608,25 +608,3 @@ def filter_paths_for_publish(
             raise AppPathDepthError(rel_pth, MAX_DIR_DEPTH)
         ret_files[rel_pth] = files[rel_pth]
     return ret_files
-
-
-def validate_federation_name(name: str) -> tuple[bool, str]:
-    """Validate a federation name based on specific security and formatting rules.
-
-    Federation names use the project-name syntax and must be ASCII.
-
-    Parameters
-    ----------
-    name : str
-        The federation name to validate.
-
-    Returns
-    -------
-        tuple: (bool, str)
-               - A boolean indicating if the name is valid (True/False).
-               - A string containing a success message or a detailed error message.
-    """
-    # Use characters that work directly in URL paths and in CLI federation IDs.
-    if not name.isascii():
-        return False, "Can only contain ASCII letters, digits, and hyphens."
-    return is_valid_name(name)

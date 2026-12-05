@@ -33,12 +33,12 @@ class SpaceParticipant(google.protobuf.message.Message):
     FLWR_AID_FIELD_NUMBER: builtins.int
     AGENT_ID_FIELD_NUMBER: builtins.int
     flwr_aid: builtins.str
-    agent_id: builtins.int
+    agent_id: builtins.str
     def __init__(
         self,
         *,
         flwr_aid: builtins.str = ...,
-        agent_id: builtins.int = ...,
+        agent_id: builtins.str = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["agent_id", b"agent_id", "flwr_aid", b"flwr_aid", "participant", b"participant"]) -> builtins.bool: ...
     def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "flwr_aid", b"flwr_aid", "participant", b"participant"]) -> None: ...
@@ -73,39 +73,6 @@ class Space(google.protobuf.message.Message):
     def ClearField(self, field_name: typing.Literal["created_at", b"created_at", "id", b"id", "latest_message", b"latest_message", "participants", b"participants", "title", b"title"]) -> None: ...
 
 global___Space = Space
-
-@typing.final
-class CreateSpaceRequest(google.protobuf.message.Message):
-    DESCRIPTOR: google.protobuf.descriptor.Descriptor
-
-    PARTICIPANTS_FIELD_NUMBER: builtins.int
-    @property
-    def participants(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___SpaceParticipant]: ...
-    def __init__(
-        self,
-        *,
-        participants: collections.abc.Iterable[global___SpaceParticipant] | None = ...,
-    ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["participants", b"participants"]) -> None: ...
-
-global___CreateSpaceRequest = CreateSpaceRequest
-
-@typing.final
-class CreateSpaceResponse(google.protobuf.message.Message):
-    DESCRIPTOR: google.protobuf.descriptor.Descriptor
-
-    SPACE_FIELD_NUMBER: builtins.int
-    @property
-    def space(self) -> global___Space: ...
-    def __init__(
-        self,
-        *,
-        space: global___Space | None = ...,
-    ) -> None: ...
-    def HasField(self, field_name: typing.Literal["space", b"space"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["space", b"space"]) -> None: ...
-
-global___CreateSpaceResponse = CreateSpaceResponse
 
 @typing.final
 class ListSpacesRequest(google.protobuf.message.Message):

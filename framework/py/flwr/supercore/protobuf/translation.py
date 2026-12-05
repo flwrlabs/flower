@@ -46,6 +46,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ListAppsRequest,
     ListAutomationsRequest,
     ListConnectorsRequest,
+    ListConnectorToolsRequest,
     ListFederationsRequest,
     ListInvitationsRequest,
     ListNodesRequest,
@@ -115,7 +116,6 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     SendTaskHeartbeatRequest,
 )
 from flwr.proto.space_pb2 import (  # pylint: disable=E0611
-    CreateSpaceRequest,
     GetSpaceItemsRequest,
     ListSpacesRequest,
     SendSpaceItemRequest,
@@ -154,7 +154,6 @@ PROTOBUF_REQUEST_TYPES: dict[RouteKey, type[Message]] = {
     ("POST", "/v1/control/update-agent"): UpdateAgentRequest,
     ("POST", "/v1/control/delete-agent"): DeleteAgentRequest,
     ("POST", "/v1/control/list-agents"): ListAgentsRequest,
-    ("POST", "/v1/control/create-space"): CreateSpaceRequest,
     ("POST", "/v1/control/list-spaces"): ListSpacesRequest,
     ("POST", "/v1/control/get-space-items"): GetSpaceItemsRequest,
     ("POST", "/v1/control/send-space-item"): SendSpaceItemRequest,
@@ -175,6 +174,7 @@ PROTOBUF_REQUEST_TYPES: dict[RouteKey, type[Message]] = {
     ("POST", "/v1/control/get-auth-tokens"): GetAuthTokensRequest,
     ("POST", "/v1/control/refresh-auth-tokens"): RefreshAuthTokensRequest,
     ("POST", "/v1/control/list-connectors"): ListConnectorsRequest,
+    ("POST", "/v1/control/list-connector-tools"): ListConnectorToolsRequest,
     ("POST", "/v1/control/disconnect-connector"): DisconnectConnectorRequest,
     ("POST", "/v1/control/begin-connector-oauth"): BeginConnectorOAuthRequest,
     ("POST", "/v1/control/complete-connector-oauth"): CompleteConnectorOAuthRequest,

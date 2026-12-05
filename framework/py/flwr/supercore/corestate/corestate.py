@@ -86,8 +86,8 @@ class CoreState(ABC):  # pylint: disable=R0904
         self,
         *,
         run_ids: Sequence[int] | None = None,
-        space_ids: Sequence[UUID] | None = None,
-        agent_ids: Sequence[int] | None = None,
+        space_ids: Sequence[str] | None = None,
+        agent_ids: Sequence[UUID] | None = None,
         statuses: Sequence[str] | None = None,
         flwr_aids: Sequence[str] | None = None,
         federation_ids: Sequence[str | None] | None = None,
@@ -107,9 +107,9 @@ class CoreState(ABC):  # pylint: disable=R0904
         ----------
         run_ids : Optional[Sequence[int]] (default: None)
             Sequence of run IDs to filter by.
-        space_ids : Optional[Sequence[UUID]] (default: None)
+        space_ids : Optional[Sequence[str]] (default: None)
             Sequence of Space IDs to filter by.
-        agent_ids : Optional[Sequence[int]] (default: None)
+        agent_ids : Optional[Sequence[UUID]] (default: None)
             Sequence of agent IDs to filter by.
         statuses : Optional[Sequence[str]] (default: None)
             Sequence of run status values to filter by.
@@ -136,7 +136,14 @@ class CoreState(ABC):  # pylint: disable=R0904
     def _store_task_lifecycle_event(self, event_type: str, task: Task) -> None:
         """Store a task snapshot for participants of its Space."""
         if task.space_id:
-            self.store_event(event_type, task, space_id=UUID(task.space_id))
+            self.store_event(event_type, task, space_id=task.space_id)
+
+    def _store_automation_lifecycle_event(
+        self, event_type: str, automation: Automation
+    ) -> None:
+        """Publish Agent automation metadata to its owner, excluding federations."""
+        if automation.HasField("agent_id"):
+            self.store_event(event_type, automation, [automation.flwr_aid])
 
     @property
     @abstractmethod
@@ -316,17 +323,20 @@ class CoreState(ABC):  # pylint: disable=R0904
     def create_agent(
         self,
         flwr_aid: str,
+        handle: str,
         config: AgentConfig,
     ) -> Agent | None:
         """Create an agent and its initial Space atomically.
 
         The untitled Space contains the agent and its owning account, and is
-        recorded as the agent's default Space.
+        recorded as the agent's default Space under @handle/agent-uuid.
 
         Parameters
         ----------
         flwr_aid : str
             Account ID owning the agent.
+        handle : str
+            Immutable account handle used to name the default Space.
         config : AgentConfig
             Agent name, app specification, and optional title and description.
             Duplicate names are allowed. Optional fields must be nonempty when set.
@@ -335,7 +345,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         -------
         Agent | None
             The agent with a generated ID and matching UTC creation and update
-            timestamps as ISO-formatted strings, or None if the account ID, a
+            timestamps as ISO-formatted strings, or None if the account ID or handle, a
             required configuration field, or a set optional field is empty.
             Ownership is stored separately and is not part of the returned message.
         """
@@ -344,7 +354,7 @@ class CoreState(ABC):  # pylint: disable=R0904
     def update_agent(
         self,
         flwr_aid: str,
-        agent_id: int,
+        agent_id: UUID,
         expected_config_version: int,
         config: AgentConfig,
     ) -> Agent | None:
@@ -354,7 +364,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         ----------
         flwr_aid : str
             Account ID owning the agent.
-        agent_id : int
+        agent_id : UUID
             Agent to update.
         expected_config_version : int
             Current configuration version, which must match to accept the update.
@@ -381,19 +391,20 @@ class CoreState(ABC):  # pylint: disable=R0904
         """
 
     @abstractmethod
-    def delete_agent(self, flwr_aid: str, agent_id: int) -> bool:
+    def delete_agent(self, flwr_aid: str, agent_id: UUID) -> bool:
         """Soft-delete an owned agent.
 
         Stop active automations and unfinished runs, prevent new runs, and remove
         owned connectors and their credentials. Preserve historical agent data.
-        Deletion is idempotent and emits agent.deleted on the first successful
-        deletion.
+        Deletion is idempotent. On the first successful deletion, emit
+        automation.deleted for every owned schedule before agent.deleted so replay
+        removes the same schedules excluded from bootstrap.
 
         Parameters
         ----------
         flwr_aid : str
             Account ID owning the agent.
-        agent_id : int
+        agent_id : UUID
             ID of the agent to delete.
 
         Returns
@@ -404,16 +415,16 @@ class CoreState(ABC):  # pylint: disable=R0904
         """
 
     @abstractmethod
-    def get_agent(self, flwr_aid: str, agent_id: int) -> Agent | None:
+    def get_agent(self, flwr_aid: str, agent_id: UUID) -> Agent | None:
         """Return an owned active agent, or None if unavailable."""
 
     @abstractmethod
-    def get_default_space(self, flwr_aid: str, agent_id: int) -> UUID | None:
+    def get_default_space(self, flwr_aid: str, agent_id: UUID) -> str | None:
         """Return an owned active agent's default Space ID, or None if unavailable."""
 
     @abstractmethod
     def list_agents(self, flwr_aid: str) -> Sequence[Agent]:
-        """List an account's agents in ascending agent ID order.
+        """List an account's agents in creation order.
 
         Parameters
         ----------
@@ -428,8 +439,10 @@ class CoreState(ABC):  # pylint: disable=R0904
 
     @abstractmethod
     def get_bootstrap(self, flwr_aid: str) -> BootstrapResponse:
-        """Read the feed cursor before fetching owned Agents and participating Spaces.
+        """Read the feed cursor before fetching visible state and Agent automations.
 
+        Automations include all statuses for the account's active Agents.
+        They are ordered by creation time, oldest first, then automation ID.
         Concurrent changes may appear in both this response and subsequent replay.
         """
 
@@ -437,9 +450,9 @@ class CoreState(ABC):  # pylint: disable=R0904
     def store_event(
         self,
         event_type: str,
-        payload: Agent | Space | SpaceItem | ProtoRun | Task,
+        payload: Agent | Automation | Space | SpaceItem | ProtoRun | Task,
         recipients: Sequence[str] | None = None,
-        space_id: UUID | None = None,
+        space_id: str | None = None,
     ) -> UUID:
         """Store a shared event and its ordered deliveries, returning its UUID.
 
@@ -567,7 +580,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         credentials_json: str,
         config_json: str,
         created_by: str,
-        agent_id: int | None = None,
+        agent_id: UUID | None = None,
     ) -> int | None:
         """Create a connector owned by exactly one federation or agent.
 
@@ -583,7 +596,7 @@ class CoreState(ABC):  # pylint: disable=R0904
             Serialized connector configuration.
         created_by : str
             Account ID creating the connector.
-        agent_id : int | None (default: None)
+        agent_id : UUID | None (default: None)
             Agent owning the connector. Must belong to ``created_by`` and requires
             ``federation_id=None``.
 
@@ -618,12 +631,12 @@ class CoreState(ABC):  # pylint: disable=R0904
         """Return a connector by ID, if present."""
 
     @abstractmethod
-    def get_agent_connectors(self, agent_id: int) -> Sequence[ConnectorRecord]:
+    def get_agent_connectors(self, agent_id: UUID) -> Sequence[ConnectorRecord]:
         """List an agent's connectors in ascending connector ID order.
 
         Parameters
         ----------
-        agent_id : int
+        agent_id : UUID
             Agent ID owning the connectors.
 
         Returns
@@ -651,7 +664,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         self,
         federation_id: str | None,
         connector_id: int,
-        agent_id: int | None = None,
+        agent_id: UUID | None = None,
     ) -> bool:
         """Delete a connector belonging to the specified federation or agent.
 
@@ -661,7 +674,7 @@ class CoreState(ABC):  # pylint: disable=R0904
             Federation ID owning the connector, or ``None`` for an agent owner.
         connector_id : int
             ID of the connector to delete.
-        agent_id : int | None (default: None)
+        agent_id : UUID | None (default: None)
             Agent ID owning the connector. Requires ``federation_id=None``.
 
         Returns
@@ -689,7 +702,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         redirect_uri: str,
         pkce_verifier: str | None,
         expires_at: datetime,
-        agent_id: int | None = None,
+        agent_id: UUID | None = None,
     ) -> ConnectorOAuthSessionRecord | None:
         """Create and return a connector OAuth session.
 
@@ -711,7 +724,7 @@ class CoreState(ABC):  # pylint: disable=R0904
             PKCE verifier used for the authorization code exchange, if present.
         expires_at : datetime
             Timezone-aware expiration timestamp, normalized to UTC before storage.
-        agent_id : int | None (default: None)
+        agent_id : UUID | None (default: None)
             Agent receiving the connector. Must belong to ``flwr_aid`` and requires
             ``federation_id=None``.
 
@@ -893,6 +906,7 @@ class CoreState(ABC):  # pylint: disable=R0904
     def create_space(
         self,
         *,
+        space_id: str,
         participants: Sequence[SpaceParticipant],
     ) -> Space:
         """Create a space and its initial membership atomically."""
@@ -904,7 +918,7 @@ class CoreState(ABC):  # pylint: disable=R0904
     @abstractmethod
     def store_space_item(
         self,
-        space_id: UUID,
+        space_id: str,
         item_type: SpaceItemType,
         content: str,
         author: SpaceParticipant | None = None,
@@ -918,7 +932,7 @@ class CoreState(ABC):  # pylint: disable=R0904
     @abstractmethod
     def get_space_items(  # pylint: disable=too-many-arguments
         self,
-        space_id: UUID,
+        space_id: str,
         participant: SpaceParticipant,
         *,
         limit: int = 50,
@@ -930,7 +944,7 @@ class CoreState(ABC):  # pylint: disable=R0904
 
         Parameters
         ----------
-        space_id : UUID
+        space_id : str
             Space containing the items.
         participant : SpaceParticipant
             User or agent reading the items.
@@ -1030,14 +1044,14 @@ class CoreState(ABC):  # pylint: disable=R0904
 
     @abstractmethod
     def get_compacted_contexts(
-        self, agent_id: int, limit: int = 1, before_context_id: int | None = None
+        self, agent_id: UUID, limit: int = 1, before_context_id: int | None = None
     ) -> Sequence[CompactedContext]:
         """Return an agent's summaries newest first, before an optional ID."""
 
     @abstractmethod
     def store_compacted_context(
         self,
-        agent_id: int,
+        agent_id: UUID,
         through_event_id: int,
         text: str,
         token_count: int,
@@ -1104,7 +1118,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         next_run_at: str,
         fixed_interval: int | None = None,
         max_runs: int | None = None,
-        agent_id: int | None = None,
+        agent_id: UUID | None = None,
         title: str,
     ) -> Automation:
         """Store an automation and return its metadata.
@@ -1129,7 +1143,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         max_runs : int | None (default: None)
             Maximum number of runs, if finite. The value initializes the
             persisted `remaining_runs` counter.
-        agent_id : int | None (default: None)
+        agent_id : UUID | None (default: None)
             Agent associated with the automation, if any.
         title : str
             Human-readable title describing the automation.
@@ -1191,11 +1205,11 @@ class CoreState(ABC):  # pylint: disable=R0904
         self,
         *,
         automation_ids: Sequence[int] | None = None,
-        agent_ids: Sequence[int] | None = None,
+        agent_ids: Sequence[UUID] | None = None,
         federations: Sequence[str] | None = None,
         statuses: Sequence[str] | None = None,
         due_before: datetime | None = None,
-        order_by: Literal["next_run_at", "updated_at"],
+        order_by: Literal["next_run_at", "updated_at", "created_at"],
         limit: int | None = None,
     ) -> Sequence[Automation]:
         """Return automations matching the given filters.
@@ -1204,7 +1218,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         ----------
         automation_ids : Sequence[int] | None (default: None)
             Automation IDs to filter by.
-        agent_ids : Sequence[int] | None (default: None)
+        agent_ids : Sequence[UUID] | None (default: None)
             Agent IDs to filter by.
         federations : Sequence[str] | None (default: None)
             Federation IDs to filter by.
@@ -1213,9 +1227,9 @@ class CoreState(ABC):  # pylint: disable=R0904
         due_before : datetime | None (default: None)
             If set, return only automations with `next_run_at` at or before this
             timestamp.
-        order_by : Literal["next_run_at", "updated_at"]
-            Field used to order the result. `next_run_at` orders ascending;
-            `updated_at` orders descending.
+        order_by : Literal["next_run_at", "updated_at", "created_at"]
+            Field used to order the result. `next_run_at` and `created_at` order
+            ascending; `updated_at` orders descending.
         limit : int | None (default: None)
             Maximum number of automation records to return.
 
@@ -1332,7 +1346,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         self,
         task_type: str,
         run_id: int,
-        space_id: UUID | None,
+        space_id: str | None,
         fab_hash: str | None = None,
         model_ref: str | None = None,
         connector_ref: str | None = None,
@@ -1347,7 +1361,7 @@ class CoreState(ABC):  # pylint: disable=R0904
             The executor type of the task to create.
         run_id : int
             The run ID this task belongs to.
-        space_id : Optional[UUID]
+        space_id : Optional[str]
             The run's Space ID, or None for a federation run.
         fab_hash : Optional[str] (default: None)
             FAB hash associated with the task, if applicable.
@@ -1617,7 +1631,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         self,
         *,
         run_ids: Sequence[int] | None = None,
-        space_id: UUID | None = None,
+        space_id: str | None = None,
         task_ids: Sequence[int] | None = None,
         after_task_event_id: int | None = None,
         before_task_event_id: int | None = None,
@@ -1631,7 +1645,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         run_ids : Optional[Sequence[int]] (default: None)
             If set, return only events for these runs. If set to `None`, return
             events for all runs.
-        space_id : Optional[UUID] (default: None)
+        space_id : Optional[str] (default: None)
             If set, return only events from runs in this space.
         task_ids : Optional[Sequence[int]] (default: None)
             If set, return only events produced by these tasks.
@@ -1653,7 +1667,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         """
 
     # pylint: disable=unused-argument
-    def _get_run_ids_for_space(self, space_id: UUID) -> Sequence[int]:
+    def _get_run_ids_for_space(self, space_id: str) -> Sequence[int]:
         """Return run IDs associated with a space, if this state stores runs."""
         return []
 

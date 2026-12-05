@@ -32,7 +32,6 @@ from uuid import UUID
 
 import requests
 
-from flwr.cli.utils import validate_federation_name
 from flwr.common.config import (
     flatten_dict,
     fuse_dicts,
@@ -101,6 +100,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ListAutomationsResponse,
     ListConnectorsRequest,
     ListConnectorsResponse,
+    ListConnectorToolsRequest,
+    ListConnectorToolsResponse,
     ListFederationsRequest,
     ListFederationsResponse,
     ListInvitationsRequest,
@@ -159,8 +160,6 @@ from flwr.proto.federation_pb2 import Federation  # pylint: disable=E0611
 from flwr.proto.node_pb2 import NodeInfo  # pylint: disable=E0611
 from flwr.proto.runseries_pb2 import RunSeries  # pylint: disable=E0611
 from flwr.proto.space_pb2 import (  # pylint: disable=E0611
-    CreateSpaceRequest,
-    CreateSpaceResponse,
     GetSpaceItemsRequest,
     GetSpaceItemsResponse,
     ListSpacesRequest,
@@ -209,6 +208,7 @@ from flwr.supercore.utils import (
     request_download_link,
     resolve_account_ids,
     strict_json_dumps,
+    validate_federation_name,
     validate_node_location,
 )
 from flwr.superlink import extensions
@@ -298,7 +298,11 @@ def create_agent(
     except ValueError as exc:
         raise InvalidAgentRequestError(str(exc)) from exc
 
-    agent = state.create_agent(flwr_aid=account.user_id, config=config)
+    agent = state.create_agent(
+        flwr_aid=account.user_id,
+        handle=_require_user_handle(account),
+        config=config,
+    )
     if agent is None:
         raise InvalidAgentRequestError(
             "Unable to create agent with the supplied values."
@@ -313,7 +317,7 @@ def update_agent(
     try:
         agent = state.update_agent(
             flwr_aid=account.user_id,
-            agent_id=request.agent_id,
+            agent_id=UUID(request.agent_id),
             expected_config_version=request.expected_config_version,
             config=request.config,
         )
@@ -328,7 +332,7 @@ def delete_agent(
     request: DeleteAgentRequest, account: AuthenticatedUser, state: LinkState
 ) -> DeleteAgentResponse:
     """Delete an owned agent, including repeated deletion requests."""
-    if not state.delete_agent(account.user_id, request.agent_id):
+    if not state.delete_agent(account.user_id, UUID(request.agent_id)):
         raise FlowerError(
             ApiErrorCode.AGENT_NOT_FOUND,
             "Agent not found or account is not the owner.",
@@ -367,7 +371,7 @@ def _validate_connector_owner(
     state: LinkState,
     flwr_aid: str,
     federation_id: str | None,
-    agent_id: int | None,
+    agent_id: UUID | None,
 ) -> None:
     """Authorize exactly one connector owner for the authenticated account."""
     if (federation_id is None) == (agent_id is None):
@@ -389,7 +393,7 @@ def list_connectors(
 ) -> ListConnectorsResponse:
     """List OAuth connectors available to the requested federation or agent."""
     federation_id = request.federation.strip() or None
-    agent_id = request.agent_id or None
+    agent_id = UUID(request.agent_id) if request.agent_id else None
     if federation_id is None and agent_id is None:
         return ListConnectorsResponse()
 
@@ -436,6 +440,15 @@ def list_connectors(
     return ListConnectorsResponse(connectors=connectors)
 
 
+def list_connector_tools(
+    _request: ListConnectorToolsRequest,
+    _account: AuthenticatedUser,
+    _state: LinkState,
+) -> ListConnectorToolsResponse:
+    """Reserve the Control API route until connector tool listing is implemented."""
+    raise NotImplementedError
+
+
 def disconnect_connector(
     request: DisconnectConnectorRequest,
     account: AuthenticatedUser,
@@ -444,7 +457,7 @@ def disconnect_connector(
     """Delete one connector belonging to the requested federation or agent."""
     connector_id = request.connector_id
     federation_id = request.federation.strip() or None
-    agent_id = request.agent_id or None
+    agent_id = UUID(request.agent_id) if request.agent_id else None
     _validate_connector_owner(state, account.user_id, federation_id, agent_id)
     # SQLite INTEGER cannot represent the full protobuf uint64 range.
     if connector_id > INT64_MAX_VALUE:
@@ -471,7 +484,7 @@ def begin_connector_oauth(  # pylint: disable=too-many-locals
     """Create an OAuth session for the requested federation or agent."""
     connector_ref = request.connector_ref.strip().lower()
     federation_id = request.federation.strip() or None
-    agent_id = request.agent_id or None
+    agent_id = UUID(request.agent_id) if request.agent_id else None
     _validate_connector_owner(state, account.user_id, federation_id, agent_id)
     if not connector_ref:
         raise InvalidConnectorRequestError("connector_ref is required")
@@ -1349,7 +1362,7 @@ def process_pending_agent_runs(
                 flwr_aid=None,
                 primary_task_type=TaskType.AGENT_APP,
                 space_id=space_id,
-                agent_id=agent.id,
+                agent_id=UUID(agent.id),
                 trigger_item_id=trigger_item_id,
             )
             if run_id:
@@ -1358,7 +1371,7 @@ def process_pending_agent_runs(
             # A failed candidate must not prevent other eligible agents from starting.
             log(
                 ERROR,
-                "Unable to start agent %d in Space %s: %s",
+                "Unable to start agent %s in Space %s: %s",
                 agent.id,
                 space_id,
                 exc,
@@ -1419,11 +1432,12 @@ def list_automations(
             raise FlowerError(
                 ApiErrorCode.INVALID_AUTOMATION_REQUEST, reason, public_details=reason
             )
-        if state.get_agent(flwr_aid, request.agent_id) is None:
+        agent_id = UUID(request.agent_id)
+        if state.get_agent(flwr_aid, agent_id) is None:
             raise FlowerError(ApiErrorCode.AGENT_NOT_FOUND, "Agent not found.")
         return ListAutomationsResponse(
             automations=state.list_automations(
-                agent_ids=[request.agent_id], order_by="updated_at"
+                agent_ids=[agent_id], order_by="updated_at"
             )
         )
 
@@ -1537,33 +1551,6 @@ class InvalidSpaceRequestError(FlowerError):
         )
 
 
-def create_space(
-    request: CreateSpaceRequest, account: AuthenticatedUser, state: LinkState
-) -> CreateSpaceResponse:
-    """Create an untitled space and enroll the authenticated account."""
-    agent_ids = {
-        participant.agent_id
-        for participant in request.participants
-        if participant.agent_id
-    }
-    if agent_ids and not agent_ids.issubset(
-        {agent.id for agent in state.list_agents(account.user_id)}
-    ):
-        raise InvalidSpaceRequestError(
-            "Agent participants must belong to your account."
-        )
-    try:
-        space = state.create_space(
-            participants=[
-                SpaceParticipant(flwr_aid=account.user_id),
-                *request.participants,
-            ]
-        )
-    except ValueError as exc:
-        raise InvalidSpaceRequestError(str(exc)) from exc
-    return CreateSpaceResponse(space=space)
-
-
 def list_spaces(
     request: ListSpacesRequest, account: AuthenticatedUser, state: LinkState
 ) -> ListSpacesResponse:
@@ -1581,7 +1568,7 @@ def get_space_items(
         raise InvalidSpaceRequestError(f"limit must be at most {MAX_SPACE_PAGE_SIZE}.")
     try:
         items = state.get_space_items(
-            UUID(request.space_id),
+            request.space_id,
             SpaceParticipant(flwr_aid=account.user_id),
             limit=limit,
             before_id=request.before_id if request.HasField("before_id") else None,
@@ -1603,7 +1590,7 @@ def send_space_item(
     """Persist a message item authored by the authenticated account."""
     try:
         item = state.store_space_item(
-            UUID(request.space_id),
+            request.space_id,
             SpaceItemType.MESSAGE,
             request.content,
             SpaceParticipant(flwr_aid=account.user_id),
@@ -1793,6 +1780,7 @@ def get_login_details(
         verification_uri=details.verification_uri,
         user_code=details.user_code,
         supports_cli_signup=details.supports_cli_signup,
+        web_signup_url=details.web_signup_url,
     )
 
 

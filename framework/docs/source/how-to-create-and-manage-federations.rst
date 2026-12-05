@@ -183,6 +183,10 @@ Create federations:
         --description "<federation-description>" \
         --simulation
 
+With a federation name alone, the SuperLink uses your personal namespace. To select a
+namespace explicitly, use ``flwr federation create @<namespace>/<federation-name>
+supergrid``.
+
 List federations and show federation details:
 
 .. code-block:: shell

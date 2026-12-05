@@ -19,7 +19,7 @@ import hashlib
 from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from parameterized import parameterized
 
@@ -35,6 +35,9 @@ from flwr.supercore.object_store import ObjectStoreFactory
 from flwr.supercore.run import Run
 
 from . import InMemoryNodeState, NodeState
+
+_FILTER_SPACE_ID = "@alice/space"
+_FILTER_AGENT_ID = uuid4()
 
 
 class StateTest(CoreStateTest):  # pylint: disable=R0904
@@ -113,14 +116,14 @@ class StateTest(CoreStateTest):  # pylint: disable=R0904
             ({}, [1, 2, 3]),
             ({"run_ids": [1, 3, 3]}, [1, 3]),
             ({"run_ids": []}, []),
-            ({"space_ids": [UUID(int=1)]}, [3]),
+            ({"space_ids": [_FILTER_SPACE_ID]}, [3]),
             ({"space_ids": []}, []),
-            ({"space_ids": [UUID(int=1)], "flwr_aids": ["bob"]}, []),
+            ({"space_ids": [_FILTER_SPACE_ID], "flwr_aids": ["bob"]}, []),
             ({"agent_ids": []}, []),
-            ({"agent_ids": [42]}, [3]),
-            ({"agent_ids": [43]}, []),
-            ({"agent_ids": [43, 42]}, [3]),
-            ({"agent_ids": [42], "statuses": [Status.PENDING]}, []),
+            ({"agent_ids": [_FILTER_AGENT_ID]}, [3]),
+            ({"agent_ids": [uuid4()]}, []),
+            ({"agent_ids": [uuid4(), _FILTER_AGENT_ID]}, [3]),
+            ({"agent_ids": [_FILTER_AGENT_ID], "statuses": [Status.PENDING]}, []),
             ({"statuses": [Status.RUNNING]}, [2, 3]),
             ({"statuses": []}, []),
             ({"flwr_aids": ["alice"]}, [1, 3]),
@@ -147,8 +150,8 @@ class StateTest(CoreStateTest):  # pylint: disable=R0904
             run = Run.create_empty(run_id)
             run.flwr_aid = owner
             run.federation_id = federation
-            run.space_id = None if federation else UUID(int=1)
-            run.agent_id = 42 if not federation else None
+            run.space_id = None if federation else _FILTER_SPACE_ID
+            run.agent_id = _FILTER_AGENT_ID if not federation else None
             run.status.status = status
             run.pending_at = f"2026-01-01T00:00:0{run_id}+00:00"
             self.state.store_run(run)
@@ -157,8 +160,8 @@ class StateTest(CoreStateTest):  # pylint: disable=R0904
 
     def test_get_task_events_filters_by_local_space(self) -> None:
         """Read only local events from runs assigned to the requested Space."""
-        space_id = uuid4()
-        other_space_id = uuid4()
+        space_id = "@alice/space"
+        other_space_id = "@bob/space"
         for run_id, assigned_space_id in (
             (1, space_id),
             (2, other_space_id),
@@ -177,7 +180,7 @@ class StateTest(CoreStateTest):  # pylint: disable=R0904
         events = self.state.get_task_events(space_id=space_id)
         self.assertEqual([event.run_id for event in events], [1, 3])
         self.assertEqual(self.state.get_task_events(space_id=space_id, run_ids=[2]), [])
-        self.assertEqual(self.state.get_task_events(space_id=uuid4()), [])
+        self.assertEqual(self.state.get_task_events(space_id="@alice/missing"), [])
 
     def test_store_and_get_fab(self) -> None:
         """Test storing and retrieving a FAB."""

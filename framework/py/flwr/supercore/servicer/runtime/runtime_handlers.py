@@ -118,7 +118,7 @@ def get_space_events(
 
 def authenticate_space_agent(
     state: CoreState, task: Task
-) -> tuple[UUID, SpaceParticipant]:
+) -> tuple[str, SpaceParticipant]:
     """Require the primary AgentApp task of a Run bound to a Space and agent."""
     run = get_task_run(state, task)
     if run.space_id is None or run.agent_id is None:
@@ -131,7 +131,7 @@ def authenticate_space_agent(
             ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE,
             "Only the primary AgentApp task can access this endpoint.",
         )
-    return run.space_id, SpaceParticipant(agent_id=run.agent_id)
+    return run.space_id, SpaceParticipant(agent_id=str(run.agent_id))
 
 
 def get_space_items(
@@ -189,7 +189,7 @@ def get_compacted_contexts(
             "Limit must be positive.",
         )
     contexts = state.get_compacted_contexts(
-        participant.agent_id,
+        UUID(participant.agent_id),
         limit=limit,
         before_context_id=(
             request.before_context_id if request.HasField("before_context_id") else None
@@ -217,7 +217,7 @@ def put_compacted_context(
         )
     try:
         state.store_compacted_context(
-            agent_id,
+            UUID(agent_id),
             context.through_event_id,
             context.text,
             context.token_count,
