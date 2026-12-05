@@ -3,7 +3,14 @@
 from typing import cast
 
 import torch
-from flwr.app import ArrayRecord, Context, Message, MetricRecord, RecordDict
+from flwr.app import (
+    ArrayRecord,
+    ConfigRecord,
+    Context,
+    Message,
+    MetricRecord,
+    RecordDict,
+)
 from flwr.clientapp import ClientApp
 
 from .dataset import federation, loader
@@ -11,6 +18,13 @@ from .model import make_model
 from .utils import resolve_device
 
 app = ClientApp()
+
+
+@app.query("partition_id")
+def get_partition_id(message: Message, context: Context) -> Message:
+    """Report the logical partition assigned to this node before training."""
+    config = ConfigRecord({"partition-id": context.node_config["partition-id"]})
+    return Message(RecordDict({"config": config}), reply_to=message)
 
 
 @app.train()
@@ -24,8 +38,8 @@ def train(message: Message, context: Context) -> Message:
     if count != settings["num-clients"]:
         raise ValueError("The simulation and ServerApp must use the same client count.")
 
-    # Use the original zero-based round for decay and seed each logical client
-    # consistently when Flower schedules it in a different worker process.
+    # Use the zero-based training index so each logical client gets the same seed
+    # across simulation workers and decay starts in Flower round 2.
     round_index = cast(int, settings["server-round"]) - 1
     seed = int(cfg["seed"])
     torch.manual_seed(seed + round_index * count + cid)
@@ -36,9 +50,7 @@ def train(message: Message, context: Context) -> Message:
     fds = federation(name, count, float(cfg["alpha"]), seed)
     batches = loader(fds, name, cid, int(cfg["batch-size"]), train=True)
 
-    learning_rate = float(cfg["client-lr"]) * float(cfg["lr-decay"]) ** max(
-        round_index - 1, 0
-    )
+    learning_rate = float(cfg["client-lr"]) * float(cfg["lr-decay"]) ** round_index
     optimizer = torch.optim.SGD(model.parameters(), lr=learning_rate)
     for _ in range(int(cfg["local-epochs"])):
         for batch in batches:

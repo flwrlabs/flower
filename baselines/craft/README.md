@@ -35,8 +35,9 @@ The source code for CRAFT is available at [https://github.com/tum-pbs/CRAFT](htt
 ## About this baseline
 
 **What's implemented:** The CRAFT runs from [Table 1](https://arxiv.org/html/2605.21317#S5.T1)
-for CIFAR-10 with ResNet-20 and FEMNIST with an MLP. Flower handles client
-sampling and message transport. The model, partition protocol, and aggregation
+for CIFAR-10 with ResNet-20 and FEMNIST with an MLP. CRAFT uses the run seed to
+sample logical client partitions and Flower delivers messages to their nodes.
+The model, partition protocol, and aggregation
 are adapted from the [authors&#39; implementation](https://github.com/tum-pbs/CRAFT/tree/ae0bccb1e3be77b0cdedf6c71a7aba9b6080b87e).
 
 **Datasets:** CIFAR-10 and FEMNIST. [Flower Datasets](https://flower.ai/docs/datasets/)

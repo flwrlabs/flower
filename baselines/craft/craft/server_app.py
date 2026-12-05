@@ -1,9 +1,16 @@
 """Flower ServerApp for CRAFT training and evaluation."""
 
-import random
+from typing import cast
 
 import torch
-from flwr.app import ArrayRecord, ConfigRecord, Context, MetricRecord
+from flwr.app import (
+    ArrayRecord,
+    ConfigRecord,
+    Context,
+    Message,
+    MetricRecord,
+    RecordDict,
+)
 from flwr.serverapp import Grid, ServerApp
 from flwr.serverapp.strategy.strategy_utils import sample_nodes
 
@@ -16,12 +23,40 @@ from .utils import client_accuracy_metrics, resolve_device
 app = ServerApp()
 
 
+def _discover_partitions(grid: Grid, nodes: list[int]) -> dict[int, int]:
+    """Map each logical partition to its node for this simulation run."""
+    # Ask each node once before sampling so routing addresses stay out of the RNG.
+    requests = [
+        Message(RecordDict(), message_type="query.partition_id", dst_node_id=node)
+        for node in nodes
+    ]
+    replies = list(grid.send_and_receive(requests, timeout=300))
+
+    # Require one reply from every node and exactly one node per partition.
+    if len(replies) != len(nodes) or any(reply.has_error() for reply in replies):
+        raise RuntimeError(
+            "Partition discovery requires a successful reply from every node."
+        )
+    node_by_partition = {
+        cast(int, reply.content.config_records["config"]["partition-id"]): (
+            reply.metadata.src_node_id
+        )
+        for reply in replies
+    }
+    if node_by_partition.keys() != set(range(len(nodes))) or set(
+        node_by_partition.values()
+    ) != set(nodes):
+        raise RuntimeError(
+            "Partition discovery requires a unique node for each partition."
+        )
+    return node_by_partition
+
+
 @app.main()
 def main(grid: Grid, context: Context) -> None:
     """Run CRAFT training and evaluate the global model on client holdouts."""
     cfg = context.run_config
     seed = int(cfg["seed"])
-    random.seed(seed)
     torch.manual_seed(seed)
     torch.set_num_threads(2)
 
@@ -43,8 +78,6 @@ def main(grid: Grid, context: Context) -> None:
     name = str(cfg["dataset"])
     device = resolve_device(str(cfg["device"]))
     model = make_model(name, str(cfg["model"])).to(device)
-    strategy = Craft(model, float(cfg["server-lr"]), count, active)
-
     rounds = int(cfg["num-server-rounds"])
     every = int(cfg["eval-every"])
     merged_batch_size = int(cfg.get("eval-merged-batch-size", 1024))
@@ -54,6 +87,10 @@ def main(grid: Grid, context: Context) -> None:
         )
     if merged_batch_size < 0:
         raise ValueError("eval-merged-batch-size must be nonnegative.")
+
+    # Resolve node addresses for this run before handing sampling to the strategy.
+    node_by_partition = _discover_partitions(grid, nodes)
+    strategy = Craft(model, float(cfg["server-lr"]), node_by_partition, active, seed)
     fds = federation(name, count, float(cfg["alpha"]), seed)
     evaluator = make_model(name, str(cfg["model"])).to(device).eval()
     evaluation_data: EvaluationData | None = None
