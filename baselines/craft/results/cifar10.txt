@@ -1,0 +1,4134 @@
+INFO :      Starting Flower Simulation
+WARNING :   Since flwr 1.32, default simulated SuperNodes changed from 10 to 2.
+INFO :      Federation `@none/default` (1000 simulated SuperNodes)
+INFO :      To change federation size, use the following command:
+INFO :      	flwr federation simulation-config @none/default <superlink> --num-supernodes <N>
+Successfully installed craft to <HPC_HOME>/.flwr/apps/flwrlabs.craft.0.1.0.a36a16a4.
+WARNING :   Skipping `flwr` dependency from app requirements to avoid replacing the running Flower installation.
+INFO :      Created env for run in: <HPC_HOME>/.flwr/runtime-envs/13722716056752701194
+INFO :      Installing application dependencies...
+INFO :      uv sync took 39.1 seconds.
+INFO :      Installed: [aiohappyeyeballs==2.7.1, aiohttp==3.14.5, aiosignal==1.4.0, alembic==1.20.1, annotated-doc==0.0.7, annotated-types==0.8.0, anyio==4.16.0, attrs==26.1.0, certifi==2026.11.20, cffi==2.1.1, charset-normalizer==3.5.3, click==8.5.1, contourpy==1.4.0, cryptography==50.0.2, cycler==0.12.1, datasets==4.8.5, dill==0.4.1, fastapi==0.138.2, filelock==4.3.3, flwr-datasets==0.6.1, fonttools==4.69.1, frozenlist==1.8.0, fsspec==2026.2.0, greenlet==3.5.6, grpcio==1.86.0, h11==0.16.0, hf-xet==1.8.0, httpcore==1.0.9, httptools==0.9.0, httpx==0.29.0, huggingface-hub==1.33.0, idna==3.21, iterators==0.0.2, jinja2==3.1.6, jsonschema-specifications==2025.9.1, jsonschema==4.26.0, kiwisolver==1.5.1, mako==1.4.3, markdown-it-py==4.3.0, markupsafe==3.0.4, matplotlib==3.11.2, mdurl==0.1.2, mpmath==1.3.0, msgpack==1.2.4, multidict==7.2.1, multiprocess==0.70.19, networkx==3.7, numpy==2.5.5, nvidia-cublas-cu12==12.6.4.1, nvidia-cuda-cupti-cu12==12.6.80, nvidia-cuda-nvrtc-cu12==12.6.77, nvidia-cuda-runtime-cu12==12.6.77, nvidia-cudnn-cu12==9.5.1.17, nvidia-cufft-cu12==11.3.0.4, nvidia-cufile-cu12==1.11.1.6, nvidia-curand-cu12==10.3.7.77, nvidia-cusolver-cu12==11.7.1.2, nvidia-cusparse-cu12==12.5.4.2, nvidia-cusparselt-cu12==0.6.3, nvidia-nccl-cu12==2.26.2, nvidia-nvjitlink-cu12==12.6.85, nvidia-nvtx-cu12==12.6.77, packaging==26.4, pandas==3.1.2, pathspec==1.1.1, pillow==13.0.0, prompt-toolkit==3.0.53, propcache==0.5.4, protobuf==6.33.6, pyarrow==26.0.1, pycparser==3.12, pycryptodome==3.24.1, pydantic-core==2.50.5, pydantic==2.14.4, pygments==2.21.0, pyparsing==3.3.3, python-dateutil==4.0.0, python-dotenv==1.2.4, pyyaml==6.0.4, ray==2.56.0, referencing==0.37.0, requests==2.34.2, rich==14.3.4, rpds-py==2026.9.1, seaborn==0.13.2, setuptools==84.2.1, shellingham==1.5.4, sqlalchemy==2.1.9, starlette==1.3.1, sympy==1.14.0, tomli-w==1.2.0, tomli==2.5.0, torch==2.7.1, torchvision==0.22.1, tqdm==4.70.1, triton==3.3.1, typer==0.20.1, typing-extensions==4.16.0, typing-inspection==0.4.5, tzdata==2026.6, urllib3==2.8.0, uv==0.13.13, uvicorn==0.49.0, uvloop==0.23.0, watchfiles==1.3.0, wcwidth==0.9.6, websockets==17.4, xxhash==4.1.0, yarl==1.25.1]
+INFO :      App dependencies installed successfully via uv sync.
+WARNING :   fraction_evaluate is set to 0.0. Federated evaluation will be skipped.
+INFO :      Starting Craft strategy:
+INFO :      	├── Number of rounds: 500
+INFO :      	├── ArrayRecord (1.04 MB)
+INFO :      	├── ConfigRecord (train): {'num-clients': 1000}
+INFO :      	├── ConfigRecord (evaluate): (empty!)
+INFO :      	├──> Sampling:
+INFO :      	│	├──Fraction: train (0.10) | evaluate ( 0.00)
+INFO :      	│	├──Minimum nodes: train (100) | evaluate (0)
+INFO :      	│	└──Minimum available nodes: 1000
+INFO :      	└──> Keys in records:
+INFO :      		├── Weighted by: 'num-examples'
+INFO :      		├── ArrayRecord key: 'arrays'
+INFO :      		└── ConfigRecord key: 'config'
+INFO :
+INFO :      Initial global evaluation results: {'mean': 0.09610009625027474, 'best-10pct': 0.6480233278797022, 'worst-10pct': 0.0, 'std': 0.20949033206928963}
+INFO :
+INFO :      [ROUND 1/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4669}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.1002274405454963, 'best-10pct': 0.6530590790222643, 'worst-10pct': 0.0, 'std': 0.21045401546727946}
+INFO :
+INFO :      [ROUND 2/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4978}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 3/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4903}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 4/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4842}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 5/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4558}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 6/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 3845}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 7/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4992}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 8/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4359}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 9/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4907}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 10/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4686}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 11/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4693}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 12/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4640}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 13/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4433}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 14/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4408}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 15/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4827}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 16/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4763}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 17/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4786}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 18/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4776}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 19/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4414}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 20/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4125}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 21/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4588}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 22/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5084}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 23/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5082}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 24/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4714}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 25/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4828}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.1552605962332975, 'best-10pct': 0.7401973041474517, 'worst-10pct': 0.0, 'std': 0.24248276805999694}
+INFO :
+INFO :      [ROUND 26/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4609}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 27/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4350}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 28/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4981}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 29/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4736}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 30/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5119}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 31/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4350}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 32/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4753}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 33/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4100}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 34/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4854}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 35/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4989}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 36/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5309}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 37/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5153}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 38/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4551}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 39/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4621}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 40/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4750}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 41/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4643}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 42/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4122}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 43/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4099}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 44/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4796}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 45/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5014}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 46/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4666}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 47/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4570}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 48/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4514}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 49/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4345}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 50/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4954}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.3002118025031098, 'best-10pct': 0.7799262203612298, 'worst-10pct': 0.0, 'std': 0.24086956727635686}
+INFO :
+INFO :      [ROUND 51/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4706}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 52/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5021}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 53/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4439}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 54/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4962}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 55/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4888}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 56/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4587}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 57/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4488}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 58/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4995}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 59/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4844}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 60/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4305}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 61/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5276}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 62/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4882}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 63/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4681}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 64/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4260}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 65/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4810}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 66/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4843}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 67/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4466}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 68/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4331}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 69/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4798}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 70/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4800}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 71/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4932}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 72/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4799}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 73/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5118}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 74/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4258}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 75/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4884}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.513417332733441, 'best-10pct': 0.8664207992957138, 'worst-10pct': 0.15481942893707598, 'std': 0.2086839889775321}
+INFO :
+INFO :      [ROUND 76/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4753}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 77/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5147}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 78/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4445}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 79/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5286}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 80/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4804}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 81/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4271}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 82/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4263}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 83/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5274}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 84/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4505}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 85/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 3519}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 86/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4917}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 87/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 3924}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 88/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4511}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 89/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4878}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 90/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4588}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 91/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4964}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 92/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4792}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 93/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4897}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 94/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5091}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 95/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4845}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 96/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5133}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 97/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4844}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 98/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5043}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 99/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5355}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 100/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4152}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.6007284527329197, 'best-10pct': 0.9498168631935658, 'worst-10pct': 0.20174152667256118, 'std': 0.21079921250913222}
+INFO :
+INFO :      [ROUND 101/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4810}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 102/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4599}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 103/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4613}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 104/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5289}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 105/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5182}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 106/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4863}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 107/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4349}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 108/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4364}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 109/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4438}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 110/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4604}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 111/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4811}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 112/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5773}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 113/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4949}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 114/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4389}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 115/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5146}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 116/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4173}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 117/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4223}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 118/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4976}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 119/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5298}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 120/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4378}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 121/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4790}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 122/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4314}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 123/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4404}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 124/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5174}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 125/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4339}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.649634526757453, 'best-10pct': 0.9870612738778961, 'worst-10pct': 0.2840173882704842, 'std': 0.19458567672963256}
+INFO :
+INFO :      [ROUND 126/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4728}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 127/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4960}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 128/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4861}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 129/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4506}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 130/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5167}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 131/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4893}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 132/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5478}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 133/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4955}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 134/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4791}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 135/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4215}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 136/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4292}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 137/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4203}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 138/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4766}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 139/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4171}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 140/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4757}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 141/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4516}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 142/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4646}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 143/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5227}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 144/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4958}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 145/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4558}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 146/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5057}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 147/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4242}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 148/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4470}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 149/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4104}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 150/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5646}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.6876143872309235, 'best-10pct': 1.0, 'worst-10pct': 0.3064995980076528, 'std': 0.19892068415822148}
+INFO :
+INFO :      [ROUND 151/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4295}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 152/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4130}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 153/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5925}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 154/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5091}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 155/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4869}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 156/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4849}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 157/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4777}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 158/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4621}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 159/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4627}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 160/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4970}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 161/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5662}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 162/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4739}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 163/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5224}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 164/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4613}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 165/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4643}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 166/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4983}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 167/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4627}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 168/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4648}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 169/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4604}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 170/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4500}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 171/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4225}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 172/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4754}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 173/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4569}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 174/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4862}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 175/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4765}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.702649529311235, 'best-10pct': 1.0, 'worst-10pct': 0.3413288378781443, 'std': 0.1896594289267183}
+INFO :
+INFO :      [ROUND 176/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5453}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 177/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4818}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 178/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4388}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 179/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4727}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 180/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5161}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 181/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4718}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 182/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4581}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 183/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4843}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 184/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5267}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 185/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4837}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 186/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4805}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 187/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4398}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 188/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4466}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 189/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4722}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 190/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4588}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 191/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5023}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 192/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5228}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 193/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4424}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 194/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4973}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 195/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4651}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 196/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4773}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 197/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5188}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 198/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5030}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 199/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5004}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 200/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5267}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.7263949923319166, 'best-10pct': 1.0, 'worst-10pct': 0.3773989833774717, 'std': 0.1871424339937187}
+INFO :
+INFO :      [ROUND 201/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4879}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 202/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4749}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 203/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5663}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 204/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5162}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 205/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4642}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 206/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5357}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 207/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4415}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 208/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4685}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 209/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4539}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 210/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4843}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 211/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4477}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 212/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4553}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 213/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4704}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 214/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4230}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 215/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4627}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 216/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4861}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 217/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4580}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 218/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4307}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 219/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4809}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 220/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4873}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 221/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4780}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 222/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5176}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 223/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4484}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 224/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5476}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 225/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4869}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.7399348488843028, 'best-10pct': 1.0, 'worst-10pct': 0.4019560705537116, 'std': 0.1801565927301522}
+INFO :
+INFO :      [ROUND 226/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4811}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 227/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4420}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 228/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4442}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 229/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4831}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 230/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4571}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 231/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5217}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 232/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4192}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 233/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4607}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 234/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4762}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 235/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4933}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 236/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4835}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 237/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4912}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 238/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4947}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 239/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4350}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 240/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4855}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 241/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5082}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 242/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5039}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 243/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 3941}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 244/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4497}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 245/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4412}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 246/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4614}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 247/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4628}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 248/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4736}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 249/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5121}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 250/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4656}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.7478234452606539, 'best-10pct': 1.0, 'worst-10pct': 0.38890565042113023, 'std': 0.18606281604746688}
+INFO :
+INFO :      [ROUND 251/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4615}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 252/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4676}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 253/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4478}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 254/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4803}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 255/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4920}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 256/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4699}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 257/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4900}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 258/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4737}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 259/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4486}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 260/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4196}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 261/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5084}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 262/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5163}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 263/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5127}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 264/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4704}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 265/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4728}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 266/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4736}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 267/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4700}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 268/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4543}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 269/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4227}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 270/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5021}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 271/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4992}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 272/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5142}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 273/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4752}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 274/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5070}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 275/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4380}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.7635336048550403, 'best-10pct': 1.0, 'worst-10pct': 0.42603916311474527, 'std': 0.17453528057283874}
+INFO :
+INFO :      [ROUND 276/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4667}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 277/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 3893}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 278/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4378}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 279/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4794}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 280/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4935}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 281/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4938}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 282/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5128}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 283/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4963}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 284/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5198}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 285/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4520}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 286/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4756}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 287/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5025}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 288/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4591}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 289/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4267}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 290/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5617}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 291/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4252}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 292/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4668}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 293/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4351}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 294/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4826}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 295/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5093}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 296/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5119}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 297/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4701}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 298/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5084}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 299/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4695}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 300/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4465}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.7724824404344145, 'best-10pct': 1.0, 'worst-10pct': 0.4204485217299863, 'std': 0.17623709610774815}
+INFO :
+INFO :      [ROUND 301/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4683}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 302/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4716}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 303/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5127}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 304/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4782}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 305/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4839}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 306/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4932}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 307/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5208}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 308/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4234}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 309/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4783}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 310/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4750}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 311/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4777}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 312/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5325}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 313/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5161}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 314/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5208}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 315/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4643}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 316/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5761}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 317/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4684}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 318/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4469}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 319/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5289}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 320/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4384}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 321/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4976}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 322/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5898}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 323/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4680}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 324/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5078}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 325/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5154}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.7882113996980213, 'best-10pct': 1.0, 'worst-10pct': 0.452341408225536, 'std': 0.16323721781475356}
+INFO :
+INFO :      [ROUND 326/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5155}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 327/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4468}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 328/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5032}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 329/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5845}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 330/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4798}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 331/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4239}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 332/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5315}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 333/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4948}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 334/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4881}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 335/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4715}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 336/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4365}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 337/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4674}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 338/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4832}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 339/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5162}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 340/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5212}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 341/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4802}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 342/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4740}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 343/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4992}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 344/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4963}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 345/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4893}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 346/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5022}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 347/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4743}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 348/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4246}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 349/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4833}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 350/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4744}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.78517797645971, 'best-10pct': 1.0, 'worst-10pct': 0.445789669480846, 'std': 0.16717418886076174}
+INFO :
+INFO :      [ROUND 351/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4542}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 352/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4750}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 353/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4501}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 354/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4460}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 355/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5007}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 356/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4967}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 357/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5179}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 358/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4224}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 359/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4365}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 360/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4600}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 361/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4984}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 362/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4990}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 363/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4573}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 364/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4440}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 365/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5501}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 366/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4248}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 367/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4455}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 368/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4251}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 369/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4605}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 370/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4653}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 371/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5068}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 372/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4302}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 373/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5393}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 374/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5116}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 375/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4477}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.7913900693335997, 'best-10pct': 1.0, 'worst-10pct': 0.45071666980362646, 'std': 0.16452187691356}
+INFO :
+INFO :      [ROUND 376/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 3725}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 377/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5588}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 378/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5026}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 379/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4025}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 380/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4834}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 381/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4726}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 382/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5445}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 383/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4875}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 384/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4816}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 385/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5811}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 386/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5482}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 387/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4693}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 388/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4661}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 389/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5114}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 390/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4215}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 391/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4299}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 392/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4576}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 393/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4600}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 394/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4453}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 395/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4672}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 396/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4800}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 397/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4316}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 398/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4937}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 399/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4357}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 400/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5304}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.7940604599907831, 'best-10pct': 1.0, 'worst-10pct': 0.4523579198579199, 'std': 0.16391790142355406}
+INFO :
+INFO :      [ROUND 401/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5037}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 402/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4824}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 403/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4164}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 404/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5074}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 405/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4129}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 406/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5049}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 407/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4436}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 408/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5144}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 409/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4363}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 410/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4579}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 411/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4333}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 412/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4685}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 413/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5240}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 414/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5324}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 415/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4376}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 416/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4762}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 417/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4484}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 418/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5149}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 419/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4362}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 420/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5432}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 421/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 3871}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 422/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4420}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 423/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4314}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 424/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4554}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 425/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5278}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.8036230396841102, 'best-10pct': 1.0, 'worst-10pct': 0.47811210854152014, 'std': 0.15744655510144187}
+INFO :
+INFO :      [ROUND 426/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4433}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 427/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5057}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 428/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4409}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 429/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4426}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 430/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4635}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 431/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4216}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 432/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4551}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 433/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4656}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 434/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4395}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 435/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4075}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 436/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4639}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 437/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4205}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 438/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4072}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 439/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5001}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 440/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4825}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 441/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5181}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 442/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4387}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 443/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4909}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 444/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4936}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 445/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4976}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 446/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4520}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 447/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4431}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 448/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4317}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 449/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5226}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 450/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5100}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.8078837474010482, 'best-10pct': 1.0, 'worst-10pct': 0.4935435664755752, 'std': 0.15185083090503254}
+INFO :
+INFO :      [ROUND 451/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4443}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 452/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5429}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 453/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4410}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 454/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4637}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 455/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4900}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 456/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4778}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 457/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5384}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 458/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4599}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 459/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4596}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 460/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4072}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 461/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4646}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 462/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4748}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 463/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5128}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 464/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4536}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 465/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5110}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 466/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5275}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 467/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4970}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 468/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4841}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 469/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4520}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 470/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4635}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 471/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4445}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 472/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4818}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 473/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4373}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 474/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5317}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 475/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4890}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.8086907930651038, 'best-10pct': 1.0, 'worst-10pct': 0.48954452519780967, 'std': 0.15509412149978924}
+INFO :
+INFO :      [ROUND 476/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5767}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 477/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4653}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 478/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4903}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 479/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4953}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 480/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5031}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 481/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4620}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 482/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4207}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 483/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4896}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 484/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4933}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 485/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5214}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 486/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4765}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 487/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5352}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 488/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4493}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 489/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4793}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 490/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4617}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 491/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5059}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 492/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5103}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 493/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4606}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 494/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4639}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 495/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4641}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 496/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4212}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 497/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5087}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 498/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4228}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 499/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 4934}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: None
+INFO :
+INFO :      [ROUND 500/500]
+INFO :      configure_train: Sampled 100 nodes (out of 1000)
+INFO :      aggregate_train: Received 100 results and 0 failures
+INFO :      	└──> Aggregated MetricRecord: {'num-examples': 5156}
+INFO :      Global evaluation
+INFO :      	└──> MetricRecord: {'mean': 0.8121927931236348, 'best-10pct': 1.0, 'worst-10pct': 0.4742485632480162, 'std': 0.15923704582239953}
+INFO :
+INFO :      Strategy execution finished in 2326.34s
+INFO :
+INFO :      Final results:
+INFO :
+INFO :      	Global Arrays:
+INFO :      		ArrayRecord (1.036 MB)
+INFO :
+INFO :      	Aggregated ClientApp-side Train Metrics:
+INFO :      	{ 1: {'num-examples': '4669'},
+INFO :      	  2: {'num-examples': '4978'},
+INFO :      	  3: {'num-examples': '4903'},
+INFO :      	  4: {'num-examples': '4842'},
+INFO :      	  5: {'num-examples': '4558'},
+INFO :      	  6: {'num-examples': '3845'},
+INFO :      	  7: {'num-examples': '4992'},
+INFO :      	  8: {'num-examples': '4359'},
+INFO :      	  9: {'num-examples': '4907'},
+INFO :      	  10: {'num-examples': '4686'},
+INFO :      	  11: {'num-examples': '4693'},
+INFO :      	  12: {'num-examples': '4640'},
+INFO :      	  13: {'num-examples': '4433'},
+INFO :      	  14: {'num-examples': '4408'},
+INFO :      	  15: {'num-examples': '4827'},
+INFO :      	  16: {'num-examples': '4763'},
+INFO :      	  17: {'num-examples': '4786'},
+INFO :      	  18: {'num-examples': '4776'},
+INFO :      	  19: {'num-examples': '4414'},
+INFO :      	  20: {'num-examples': '4125'},
+INFO :      	  21: {'num-examples': '4588'},
+INFO :      	  22: {'num-examples': '5084'},
+INFO :      	  23: {'num-examples': '5082'},
+INFO :      	  24: {'num-examples': '4714'},
+INFO :      	  25: {'num-examples': '4828'},
+INFO :      	  26: {'num-examples': '4609'},
+INFO :      	  27: {'num-examples': '4350'},
+INFO :      	  28: {'num-examples': '4981'},
+INFO :      	  29: {'num-examples': '4736'},
+INFO :      	  30: {'num-examples': '5119'},
+INFO :      	  31: {'num-examples': '4350'},
+INFO :      	  32: {'num-examples': '4753'},
+INFO :      	  33: {'num-examples': '4100'},
+INFO :      	  34: {'num-examples': '4854'},
+INFO :      	  35: {'num-examples': '4989'},
+INFO :      	  36: {'num-examples': '5309'},
+INFO :      	  37: {'num-examples': '5153'},
+INFO :      	  38: {'num-examples': '4551'},
+INFO :      	  39: {'num-examples': '4621'},
+INFO :      	  40: {'num-examples': '4750'},
+INFO :      	  41: {'num-examples': '4643'},
+INFO :      	  42: {'num-examples': '4122'},
+INFO :      	  43: {'num-examples': '4099'},
+INFO :      	  44: {'num-examples': '4796'},
+INFO :      	  45: {'num-examples': '5014'},
+INFO :      	  46: {'num-examples': '4666'},
+INFO :      	  47: {'num-examples': '4570'},
+INFO :      	  48: {'num-examples': '4514'},
+INFO :      	  49: {'num-examples': '4345'},
+INFO :      	  50: {'num-examples': '4954'},
+INFO :      	  51: {'num-examples': '4706'},
+INFO :      	  52: {'num-examples': '5021'},
+INFO :      	  53: {'num-examples': '4439'},
+INFO :      	  54: {'num-examples': '4962'},
+INFO :      	  55: {'num-examples': '4888'},
+INFO :      	  56: {'num-examples': '4587'},
+INFO :      	  57: {'num-examples': '4488'},
+INFO :      	  58: {'num-examples': '4995'},
+INFO :      	  59: {'num-examples': '4844'},
+INFO :      	  60: {'num-examples': '4305'},
+INFO :      	  61: {'num-examples': '5276'},
+INFO :      	  62: {'num-examples': '4882'},
+INFO :      	  63: {'num-examples': '4681'},
+INFO :      	  64: {'num-examples': '4260'},
+INFO :      	  65: {'num-examples': '4810'},
+INFO :      	  66: {'num-examples': '4843'},
+INFO :      	  67: {'num-examples': '4466'},
+INFO :      	  68: {'num-examples': '4331'},
+INFO :      	  69: {'num-examples': '4798'},
+INFO :      	  70: {'num-examples': '4800'},
+INFO :      	  71: {'num-examples': '4932'},
+INFO :      	  72: {'num-examples': '4799'},
+INFO :      	  73: {'num-examples': '5118'},
+INFO :      	  74: {'num-examples': '4258'},
+INFO :      	  75: {'num-examples': '4884'},
+INFO :      	  76: {'num-examples': '4753'},
+INFO :      	  77: {'num-examples': '5147'},
+INFO :      	  78: {'num-examples': '4445'},
+INFO :      	  79: {'num-examples': '5286'},
+INFO :      	  80: {'num-examples': '4804'},
+INFO :      	  81: {'num-examples': '4271'},
+INFO :      	  82: {'num-examples': '4263'},
+INFO :      	  83: {'num-examples': '5274'},
+INFO :      	  84: {'num-examples': '4505'},
+INFO :      	  85: {'num-examples': '3519'},
+INFO :      	  86: {'num-examples': '4917'},
+INFO :      	  87: {'num-examples': '3924'},
+INFO :      	  88: {'num-examples': '4511'},
+INFO :      	  89: {'num-examples': '4878'},
+INFO :      	  90: {'num-examples': '4588'},
+INFO :      	  91: {'num-examples': '4964'},
+INFO :      	  92: {'num-examples': '4792'},
+INFO :      	  93: {'num-examples': '4897'},
+INFO :      	  94: {'num-examples': '5091'},
+INFO :      	  95: {'num-examples': '4845'},
+INFO :      	  96: {'num-examples': '5133'},
+INFO :      	  97: {'num-examples': '4844'},
+INFO :      	  98: {'num-examples': '5043'},
+INFO :      	  99: {'num-examples': '5355'},
+INFO :      	  100: {'num-examples': '4152'},
+INFO :      	  101: {'num-examples': '4810'},
+INFO :      	  102: {'num-examples': '4599'},
+INFO :      	  103: {'num-examples': '4613'},
+INFO :      	  104: {'num-examples': '5289'},
+INFO :      	  105: {'num-examples': '5182'},
+INFO :      	  106: {'num-examples': '4863'},
+INFO :      	  107: {'num-examples': '4349'},
+INFO :      	  108: {'num-examples': '4364'},
+INFO :      	  109: {'num-examples': '4438'},
+INFO :      	  110: {'num-examples': '4604'},
+INFO :      	  111: {'num-examples': '4811'},
+INFO :      	  112: {'num-examples': '5773'},
+INFO :      	  113: {'num-examples': '4949'},
+INFO :      	  114: {'num-examples': '4389'},
+INFO :      	  115: {'num-examples': '5146'},
+INFO :      	  116: {'num-examples': '4173'},
+INFO :      	  117: {'num-examples': '4223'},
+INFO :      	  118: {'num-examples': '4976'},
+INFO :      	  119: {'num-examples': '5298'},
+INFO :      	  120: {'num-examples': '4378'},
+INFO :      	  121: {'num-examples': '4790'},
+INFO :      	  122: {'num-examples': '4314'},
+INFO :      	  123: {'num-examples': '4404'},
+INFO :      	  124: {'num-examples': '5174'},
+INFO :      	  125: {'num-examples': '4339'},
+INFO :      	  126: {'num-examples': '4728'},
+INFO :      	  127: {'num-examples': '4960'},
+INFO :      	  128: {'num-examples': '4861'},
+INFO :      	  129: {'num-examples': '4506'},
+INFO :      	  130: {'num-examples': '5167'},
+INFO :      	  131: {'num-examples': '4893'},
+INFO :      	  132: {'num-examples': '5478'},
+INFO :      	  133: {'num-examples': '4955'},
+INFO :      	  134: {'num-examples': '4791'},
+INFO :      	  135: {'num-examples': '4215'},
+INFO :      	  136: {'num-examples': '4292'},
+INFO :      	  137: {'num-examples': '4203'},
+INFO :      	  138: {'num-examples': '4766'},
+INFO :      	  139: {'num-examples': '4171'},
+INFO :      	  140: {'num-examples': '4757'},
+INFO :      	  141: {'num-examples': '4516'},
+INFO :      	  142: {'num-examples': '4646'},
+INFO :      	  143: {'num-examples': '5227'},
+INFO :      	  144: {'num-examples': '4958'},
+INFO :      	  145: {'num-examples': '4558'},
+INFO :      	  146: {'num-examples': '5057'},
+INFO :      	  147: {'num-examples': '4242'},
+INFO :      	  148: {'num-examples': '4470'},
+INFO :      	  149: {'num-examples': '4104'},
+INFO :      	  150: {'num-examples': '5646'},
+INFO :      	  151: {'num-examples': '4295'},
+INFO :      	  152: {'num-examples': '4130'},
+INFO :      	  153: {'num-examples': '5925'},
+INFO :      	  154: {'num-examples': '5091'},
+INFO :      	  155: {'num-examples': '4869'},
+INFO :      	  156: {'num-examples': '4849'},
+INFO :      	  157: {'num-examples': '4777'},
+INFO :      	  158: {'num-examples': '4621'},
+INFO :      	  159: {'num-examples': '4627'},
+INFO :      	  160: {'num-examples': '4970'},
+INFO :      	  161: {'num-examples': '5662'},
+INFO :      	  162: {'num-examples': '4739'},
+INFO :      	  163: {'num-examples': '5224'},
+INFO :      	  164: {'num-examples': '4613'},
+INFO :      	  165: {'num-examples': '4643'},
+INFO :      	  166: {'num-examples': '4983'},
+INFO :      	  167: {'num-examples': '4627'},
+INFO :      	  168: {'num-examples': '4648'},
+INFO :      	  169: {'num-examples': '4604'},
+INFO :      	  170: {'num-examples': '4500'},
+INFO :      	  171: {'num-examples': '4225'},
+INFO :      	  172: {'num-examples': '4754'},
+INFO :      	  173: {'num-examples': '4569'},
+INFO :      	  174: {'num-examples': '4862'},
+INFO :      	  175: {'num-examples': '4765'},
+INFO :      	  176: {'num-examples': '5453'},
+INFO :      	  177: {'num-examples': '4818'},
+INFO :      	  178: {'num-examples': '4388'},
+INFO :      	  179: {'num-examples': '4727'},
+INFO :      	  180: {'num-examples': '5161'},
+INFO :      	  181: {'num-examples': '4718'},
+INFO :      	  182: {'num-examples': '4581'},
+INFO :      	  183: {'num-examples': '4843'},
+INFO :      	  184: {'num-examples': '5267'},
+INFO :      	  185: {'num-examples': '4837'},
+INFO :      	  186: {'num-examples': '4805'},
+INFO :      	  187: {'num-examples': '4398'},
+INFO :      	  188: {'num-examples': '4466'},
+INFO :      	  189: {'num-examples': '4722'},
+INFO :      	  190: {'num-examples': '4588'},
+INFO :      	  191: {'num-examples': '5023'},
+INFO :      	  192: {'num-examples': '5228'},
+INFO :      	  193: {'num-examples': '4424'},
+INFO :      	  194: {'num-examples': '4973'},
+INFO :      	  195: {'num-examples': '4651'},
+INFO :      	  196: {'num-examples': '4773'},
+INFO :      	  197: {'num-examples': '5188'},
+INFO :      	  198: {'num-examples': '5030'},
+INFO :      	  199: {'num-examples': '5004'},
+INFO :      	  200: {'num-examples': '5267'},
+INFO :      	  201: {'num-examples': '4879'},
+INFO :      	  202: {'num-examples': '4749'},
+INFO :      	  203: {'num-examples': '5663'},
+INFO :      	  204: {'num-examples': '5162'},
+INFO :      	  205: {'num-examples': '4642'},
+INFO :      	  206: {'num-examples': '5357'},
+INFO :      	  207: {'num-examples': '4415'},
+INFO :      	  208: {'num-examples': '4685'},
+INFO :      	  209: {'num-examples': '4539'},
+INFO :      	  210: {'num-examples': '4843'},
+INFO :      	  211: {'num-examples': '4477'},
+INFO :      	  212: {'num-examples': '4553'},
+INFO :      	  213: {'num-examples': '4704'},
+INFO :      	  214: {'num-examples': '4230'},
+INFO :      	  215: {'num-examples': '4627'},
+INFO :      	  216: {'num-examples': '4861'},
+INFO :      	  217: {'num-examples': '4580'},
+INFO :      	  218: {'num-examples': '4307'},
+INFO :      	  219: {'num-examples': '4809'},
+INFO :      	  220: {'num-examples': '4873'},
+INFO :      	  221: {'num-examples': '4780'},
+INFO :      	  222: {'num-examples': '5176'},
+INFO :      	  223: {'num-examples': '4484'},
+INFO :      	  224: {'num-examples': '5476'},
+INFO :      	  225: {'num-examples': '4869'},
+INFO :      	  226: {'num-examples': '4811'},
+INFO :      	  227: {'num-examples': '4420'},
+INFO :      	  228: {'num-examples': '4442'},
+INFO :      	  229: {'num-examples': '4831'},
+INFO :      	  230: {'num-examples': '4571'},
+INFO :      	  231: {'num-examples': '5217'},
+INFO :      	  232: {'num-examples': '4192'},
+INFO :      	  233: {'num-examples': '4607'},
+INFO :      	  234: {'num-examples': '4762'},
+INFO :      	  235: {'num-examples': '4933'},
+INFO :      	  236: {'num-examples': '4835'},
+INFO :      	  237: {'num-examples': '4912'},
+INFO :      	  238: {'num-examples': '4947'},
+INFO :      	  239: {'num-examples': '4350'},
+INFO :      	  240: {'num-examples': '4855'},
+INFO :      	  241: {'num-examples': '5082'},
+INFO :      	  242: {'num-examples': '5039'},
+INFO :      	  243: {'num-examples': '3941'},
+INFO :      	  244: {'num-examples': '4497'},
+INFO :      	  245: {'num-examples': '4412'},
+INFO :      	  246: {'num-examples': '4614'},
+INFO :      	  247: {'num-examples': '4628'},
+INFO :      	  248: {'num-examples': '4736'},
+INFO :      	  249: {'num-examples': '5121'},
+INFO :      	  250: {'num-examples': '4656'},
+INFO :      	  251: {'num-examples': '4615'},
+INFO :      	  252: {'num-examples': '4676'},
+INFO :      	  253: {'num-examples': '4478'},
+INFO :      	  254: {'num-examples': '4803'},
+INFO :      	  255: {'num-examples': '4920'},
+INFO :      	  256: {'num-examples': '4699'},
+INFO :      	  257: {'num-examples': '4900'},
+INFO :      	  258: {'num-examples': '4737'},
+INFO :      	  259: {'num-examples': '4486'},
+INFO :      	  260: {'num-examples': '4196'},
+INFO :      	  261: {'num-examples': '5084'},
+INFO :      	  262: {'num-examples': '5163'},
+INFO :      	  263: {'num-examples': '5127'},
+INFO :      	  264: {'num-examples': '4704'},
+INFO :      	  265: {'num-examples': '4728'},
+INFO :      	  266: {'num-examples': '4736'},
+INFO :      	  267: {'num-examples': '4700'},
+INFO :      	  268: {'num-examples': '4543'},
+INFO :      	  269: {'num-examples': '4227'},
+INFO :      	  270: {'num-examples': '5021'},
+INFO :      	  271: {'num-examples': '4992'},
+INFO :      	  272: {'num-examples': '5142'},
+INFO :      	  273: {'num-examples': '4752'},
+INFO :      	  274: {'num-examples': '5070'},
+INFO :      	  275: {'num-examples': '4380'},
+INFO :      	  276: {'num-examples': '4667'},
+INFO :      	  277: {'num-examples': '3893'},
+INFO :      	  278: {'num-examples': '4378'},
+INFO :      	  279: {'num-examples': '4794'},
+INFO :      	  280: {'num-examples': '4935'},
+INFO :      	  281: {'num-examples': '4938'},
+INFO :      	  282: {'num-examples': '5128'},
+INFO :      	  283: {'num-examples': '4963'},
+INFO :      	  284: {'num-examples': '5198'},
+INFO :      	  285: {'num-examples': '4520'},
+INFO :      	  286: {'num-examples': '4756'},
+INFO :      	  287: {'num-examples': '5025'},
+INFO :      	  288: {'num-examples': '4591'},
+INFO :      	  289: {'num-examples': '4267'},
+INFO :      	  290: {'num-examples': '5617'},
+INFO :      	  291: {'num-examples': '4252'},
+INFO :      	  292: {'num-examples': '4668'},
+INFO :      	  293: {'num-examples': '4351'},
+INFO :      	  294: {'num-examples': '4826'},
+INFO :      	  295: {'num-examples': '5093'},
+INFO :      	  296: {'num-examples': '5119'},
+INFO :      	  297: {'num-examples': '4701'},
+INFO :      	  298: {'num-examples': '5084'},
+INFO :      	  299: {'num-examples': '4695'},
+INFO :      	  300: {'num-examples': '4465'},
+INFO :      	  301: {'num-examples': '4683'},
+INFO :      	  302: {'num-examples': '4716'},
+INFO :      	  303: {'num-examples': '5127'},
+INFO :      	  304: {'num-examples': '4782'},
+INFO :      	  305: {'num-examples': '4839'},
+INFO :      	  306: {'num-examples': '4932'},
+INFO :      	  307: {'num-examples': '5208'},
+INFO :      	  308: {'num-examples': '4234'},
+INFO :      	  309: {'num-examples': '4783'},
+INFO :      	  310: {'num-examples': '4750'},
+INFO :      	  311: {'num-examples': '4777'},
+INFO :      	  312: {'num-examples': '5325'},
+INFO :      	  313: {'num-examples': '5161'},
+INFO :      	  314: {'num-examples': '5208'},
+INFO :      	  315: {'num-examples': '4643'},
+INFO :      	  316: {'num-examples': '5761'},
+INFO :      	  317: {'num-examples': '4684'},
+INFO :      	  318: {'num-examples': '4469'},
+INFO :      	  319: {'num-examples': '5289'},
+INFO :      	  320: {'num-examples': '4384'},
+INFO :      	  321: {'num-examples': '4976'},
+INFO :      	  322: {'num-examples': '5898'},
+INFO :      	  323: {'num-examples': '4680'},
+INFO :      	  324: {'num-examples': '5078'},
+INFO :      	  325: {'num-examples': '5154'},
+INFO :      	  326: {'num-examples': '5155'},
+INFO :      	  327: {'num-examples': '4468'},
+INFO :      	  328: {'num-examples': '5032'},
+INFO :      	  329: {'num-examples': '5845'},
+INFO :      	  330: {'num-examples': '4798'},
+INFO :      	  331: {'num-examples': '4239'},
+INFO :      	  332: {'num-examples': '5315'},
+INFO :      	  333: {'num-examples': '4948'},
+INFO :      	  334: {'num-examples': '4881'},
+INFO :      	  335: {'num-examples': '4715'},
+INFO :      	  336: {'num-examples': '4365'},
+INFO :      	  337: {'num-examples': '4674'},
+INFO :      	  338: {'num-examples': '4832'},
+INFO :      	  339: {'num-examples': '5162'},
+INFO :      	  340: {'num-examples': '5212'},
+INFO :      	  341: {'num-examples': '4802'},
+INFO :      	  342: {'num-examples': '4740'},
+INFO :      	  343: {'num-examples': '4992'},
+INFO :      	  344: {'num-examples': '4963'},
+INFO :      	  345: {'num-examples': '4893'},
+INFO :      	  346: {'num-examples': '5022'},
+INFO :      	  347: {'num-examples': '4743'},
+INFO :      	  348: {'num-examples': '4246'},
+INFO :      	  349: {'num-examples': '4833'},
+INFO :      	  350: {'num-examples': '4744'},
+INFO :      	  351: {'num-examples': '4542'},
+INFO :      	  352: {'num-examples': '4750'},
+INFO :      	  353: {'num-examples': '4501'},
+INFO :      	  354: {'num-examples': '4460'},
+INFO :      	  355: {'num-examples': '5007'},
+INFO :      	  356: {'num-examples': '4967'},
+INFO :      	  357: {'num-examples': '5179'},
+INFO :      	  358: {'num-examples': '4224'},
+INFO :      	  359: {'num-examples': '4365'},
+INFO :      	  360: {'num-examples': '4600'},
+INFO :      	  361: {'num-examples': '4984'},
+INFO :      	  362: {'num-examples': '4990'},
+INFO :      	  363: {'num-examples': '4573'},
+INFO :      	  364: {'num-examples': '4440'},
+INFO :      	  365: {'num-examples': '5501'},
+INFO :      	  366: {'num-examples': '4248'},
+INFO :      	  367: {'num-examples': '4455'},
+INFO :      	  368: {'num-examples': '4251'},
+INFO :      	  369: {'num-examples': '4605'},
+INFO :      	  370: {'num-examples': '4653'},
+INFO :      	  371: {'num-examples': '5068'},
+INFO :      	  372: {'num-examples': '4302'},
+INFO :      	  373: {'num-examples': '5393'},
+INFO :      	  374: {'num-examples': '5116'},
+INFO :      	  375: {'num-examples': '4477'},
+INFO :      	  376: {'num-examples': '3725'},
+INFO :      	  377: {'num-examples': '5588'},
+INFO :      	  378: {'num-examples': '5026'},
+INFO :      	  379: {'num-examples': '4025'},
+INFO :      	  380: {'num-examples': '4834'},
+INFO :      	  381: {'num-examples': '4726'},
+INFO :      	  382: {'num-examples': '5445'},
+INFO :      	  383: {'num-examples': '4875'},
+INFO :      	  384: {'num-examples': '4816'},
+INFO :      	  385: {'num-examples': '5811'},
+INFO :      	  386: {'num-examples': '5482'},
+INFO :      	  387: {'num-examples': '4693'},
+INFO :      	  388: {'num-examples': '4661'},
+INFO :      	  389: {'num-examples': '5114'},
+INFO :      	  390: {'num-examples': '4215'},
+INFO :      	  391: {'num-examples': '4299'},
+INFO :      	  392: {'num-examples': '4576'},
+INFO :      	  393: {'num-examples': '4600'},
+INFO :      	  394: {'num-examples': '4453'},
+INFO :      	  395: {'num-examples': '4672'},
+INFO :      	  396: {'num-examples': '4800'},
+INFO :      	  397: {'num-examples': '4316'},
+INFO :      	  398: {'num-examples': '4937'},
+INFO :      	  399: {'num-examples': '4357'},
+INFO :      	  400: {'num-examples': '5304'},
+INFO :      	  401: {'num-examples': '5037'},
+INFO :      	  402: {'num-examples': '4824'},
+INFO :      	  403: {'num-examples': '4164'},
+INFO :      	  404: {'num-examples': '5074'},
+INFO :      	  405: {'num-examples': '4129'},
+INFO :      	  406: {'num-examples': '5049'},
+INFO :      	  407: {'num-examples': '4436'},
+INFO :      	  408: {'num-examples': '5144'},
+INFO :      	  409: {'num-examples': '4363'},
+INFO :      	  410: {'num-examples': '4579'},
+INFO :      	  411: {'num-examples': '4333'},
+INFO :      	  412: {'num-examples': '4685'},
+INFO :      	  413: {'num-examples': '5240'},
+INFO :      	  414: {'num-examples': '5324'},
+INFO :      	  415: {'num-examples': '4376'},
+INFO :      	  416: {'num-examples': '4762'},
+INFO :      	  417: {'num-examples': '4484'},
+INFO :      	  418: {'num-examples': '5149'},
+INFO :      	  419: {'num-examples': '4362'},
+INFO :      	  420: {'num-examples': '5432'},
+INFO :      	  421: {'num-examples': '3871'},
+INFO :      	  422: {'num-examples': '4420'},
+INFO :      	  423: {'num-examples': '4314'},
+INFO :      	  424: {'num-examples': '4554'},
+INFO :      	  425: {'num-examples': '5278'},
+INFO :      	  426: {'num-examples': '4433'},
+INFO :      	  427: {'num-examples': '5057'},
+INFO :      	  428: {'num-examples': '4409'},
+INFO :      	  429: {'num-examples': '4426'},
+INFO :      	  430: {'num-examples': '4635'},
+INFO :      	  431: {'num-examples': '4216'},
+INFO :      	  432: {'num-examples': '4551'},
+INFO :      	  433: {'num-examples': '4656'},
+INFO :      	  434: {'num-examples': '4395'},
+INFO :      	  435: {'num-examples': '4075'},
+INFO :      	  436: {'num-examples': '4639'},
+INFO :      	  437: {'num-examples': '4205'},
+INFO :      	  438: {'num-examples': '4072'},
+INFO :      	  439: {'num-examples': '5001'},
+INFO :      	  440: {'num-examples': '4825'},
+INFO :      	  441: {'num-examples': '5181'},
+INFO :      	  442: {'num-examples': '4387'},
+INFO :      	  443: {'num-examples': '4909'},
+INFO :      	  444: {'num-examples': '4936'},
+INFO :      	  445: {'num-examples': '4976'},
+INFO :      	  446: {'num-examples': '4520'},
+INFO :      	  447: {'num-examples': '4431'},
+INFO :      	  448: {'num-examples': '4317'},
+INFO :      	  449: {'num-examples': '5226'},
+INFO :      	  450: {'num-examples': '5100'},
+INFO :      	  451: {'num-examples': '4443'},
+INFO :      	  452: {'num-examples': '5429'},
+INFO :      	  453: {'num-examples': '4410'},
+INFO :      	  454: {'num-examples': '4637'},
+INFO :      	  455: {'num-examples': '4900'},
+INFO :      	  456: {'num-examples': '4778'},
+INFO :      	  457: {'num-examples': '5384'},
+INFO :      	  458: {'num-examples': '4599'},
+INFO :      	  459: {'num-examples': '4596'},
+INFO :      	  460: {'num-examples': '4072'},
+INFO :      	  461: {'num-examples': '4646'},
+INFO :      	  462: {'num-examples': '4748'},
+INFO :      	  463: {'num-examples': '5128'},
+INFO :      	  464: {'num-examples': '4536'},
+INFO :      	  465: {'num-examples': '5110'},
+INFO :      	  466: {'num-examples': '5275'},
+INFO :      	  467: {'num-examples': '4970'},
+INFO :      	  468: {'num-examples': '4841'},
+INFO :      	  469: {'num-examples': '4520'},
+INFO :      	  470: {'num-examples': '4635'},
+INFO :      	  471: {'num-examples': '4445'},
+INFO :      	  472: {'num-examples': '4818'},
+INFO :      	  473: {'num-examples': '4373'},
+INFO :      	  474: {'num-examples': '5317'},
+INFO :      	  475: {'num-examples': '4890'},
+INFO :      	  476: {'num-examples': '5767'},
+INFO :      	  477: {'num-examples': '4653'},
+INFO :      	  478: {'num-examples': '4903'},
+INFO :      	  479: {'num-examples': '4953'},
+INFO :      	  480: {'num-examples': '5031'},
+INFO :      	  481: {'num-examples': '4620'},
+INFO :      	  482: {'num-examples': '4207'},
+INFO :      	  483: {'num-examples': '4896'},
+INFO :      	  484: {'num-examples': '4933'},
+INFO :      	  485: {'num-examples': '5214'},
+INFO :      	  486: {'num-examples': '4765'},
+INFO :      	  487: {'num-examples': '5352'},
+INFO :      	  488: {'num-examples': '4493'},
+INFO :      	  489: {'num-examples': '4793'},
+INFO :      	  490: {'num-examples': '4617'},
+INFO :      	  491: {'num-examples': '5059'},
+INFO :      	  492: {'num-examples': '5103'},
+INFO :      	  493: {'num-examples': '4606'},
+INFO :      	  494: {'num-examples': '4639'},
+INFO :      	  495: {'num-examples': '4641'},
+INFO :      	  496: {'num-examples': '4212'},
+INFO :      	  497: {'num-examples': '5087'},
+INFO :      	  498: {'num-examples': '4228'},
+INFO :      	  499: {'num-examples': '4934'},
+INFO :      	  500: {'num-examples': '5156'}}
+INFO :
+INFO :      	Aggregated ClientApp-side Evaluate Metrics:
+INFO :      	{}
+INFO :
+INFO :      	ServerApp-side Evaluate Metrics:
+INFO :      	{ 0: { 'best-10pct': '6.4802e-01',
+INFO :      	       'mean': '9.6100e-02',
+INFO :      	       'std': '2.0949e-01',
+INFO :      	       'worst-10pct': '0.0000e+00'},
+INFO :      	  1: { 'best-10pct': '6.5306e-01',
+INFO :      	       'mean': '1.0023e-01',
+INFO :      	       'std': '2.1045e-01',
+INFO :      	       'worst-10pct': '0.0000e+00'},
+INFO :      	  25: { 'best-10pct': '7.4020e-01',
+INFO :      	        'mean': '1.5526e-01',
+INFO :      	        'std': '2.4248e-01',
+INFO :      	        'worst-10pct': '0.0000e+00'},
+INFO :      	  50: { 'best-10pct': '7.7993e-01',
+INFO :      	        'mean': '3.0021e-01',
+INFO :      	        'std': '2.4087e-01',
+INFO :      	        'worst-10pct': '0.0000e+00'},
+INFO :      	  75: { 'best-10pct': '8.6642e-01',
+INFO :      	        'mean': '5.1342e-01',
+INFO :      	        'std': '2.0868e-01',
+INFO :      	        'worst-10pct': '1.5482e-01'},
+INFO :      	  100: { 'best-10pct': '9.4982e-01',
+INFO :      	         'mean': '6.0073e-01',
+INFO :      	         'std': '2.1080e-01',
+INFO :      	         'worst-10pct': '2.0174e-01'},
+INFO :      	  125: { 'best-10pct': '9.8706e-01',
+INFO :      	         'mean': '6.4963e-01',
+INFO :      	         'std': '1.9459e-01',
+INFO :      	         'worst-10pct': '2.8402e-01'},
+INFO :      	  150: { 'best-10pct': '1.0000e+00',
+INFO :      	         'mean': '6.8761e-01',
+INFO :      	         'std': '1.9892e-01',
+INFO :      	         'worst-10pct': '3.0650e-01'},
+INFO :      	  175: { 'best-10pct': '1.0000e+00',
+INFO :      	         'mean': '7.0265e-01',
+INFO :      	         'std': '1.8966e-01',
+INFO :      	         'worst-10pct': '3.4133e-01'},
+INFO :      	  200: { 'best-10pct': '1.0000e+00',
+INFO :      	         'mean': '7.2639e-01',
+INFO :      	         'std': '1.8714e-01',
+INFO :      	         'worst-10pct': '3.7740e-01'},
+INFO :      	  225: { 'best-10pct': '1.0000e+00',
+INFO :      	         'mean': '7.3993e-01',
+INFO :      	         'std': '1.8016e-01',
+INFO :      	         'worst-10pct': '4.0196e-01'},
+INFO :      	  250: { 'best-10pct': '1.0000e+00',
+INFO :      	         'mean': '7.4782e-01',
+INFO :      	         'std': '1.8606e-01',
+INFO :      	         'worst-10pct': '3.8891e-01'},
+INFO :      	  275: { 'best-10pct': '1.0000e+00',
+INFO :      	         'mean': '7.6353e-01',
+INFO :      	         'std': '1.7454e-01',
+INFO :      	         'worst-10pct': '4.2604e-01'},
+INFO :      	  300: { 'best-10pct': '1.0000e+00',
+INFO :      	         'mean': '7.7248e-01',
+INFO :      	         'std': '1.7624e-01',
+INFO :      	         'worst-10pct': '4.2045e-01'},
+INFO :      	  325: { 'best-10pct': '1.0000e+00',
+INFO :      	         'mean': '7.8821e-01',
+INFO :      	         'std': '1.6324e-01',
+INFO :      	         'worst-10pct': '4.5234e-01'},
+INFO :      	  350: { 'best-10pct': '1.0000e+00',
+INFO :      	         'mean': '7.8518e-01',
+INFO :      	         'std': '1.6717e-01',
+INFO :      	         'worst-10pct': '4.4579e-01'},
+INFO :      	  375: { 'best-10pct': '1.0000e+00',
+INFO :      	         'mean': '7.9139e-01',
+INFO :      	         'std': '1.6452e-01',
+INFO :      	         'worst-10pct': '4.5072e-01'},
+INFO :      	  400: { 'best-10pct': '1.0000e+00',
+INFO :      	         'mean': '7.9406e-01',
+INFO :      	         'std': '1.6392e-01',
+INFO :      	         'worst-10pct': '4.5236e-01'},
+INFO :      	  425: { 'best-10pct': '1.0000e+00',
+INFO :      	         'mean': '8.0362e-01',
+INFO :      	         'std': '1.5745e-01',
+INFO :      	         'worst-10pct': '4.7811e-01'},
+INFO :      	  450: { 'best-10pct': '1.0000e+00',
+INFO :      	         'mean': '8.0788e-01',
+INFO :      	         'std': '1.5185e-01',
+INFO :      	         'worst-10pct': '4.9354e-01'},
+INFO :      	  475: { 'best-10pct': '1.0000e+00',
+INFO :      	         'mean': '8.0869e-01',
+INFO :      	         'std': '1.5509e-01',
+INFO :      	         'worst-10pct': '4.8954e-01'},
+INFO :      	  500: { 'best-10pct': '1.0000e+00',
+INFO :      	         'mean': '8.1219e-01',
+INFO :      	         'std': '1.5924e-01',
+INFO :      	         'worst-10pct': '4.7425e-01'}}
+INFO :
+(ClientAppActor pid=1926948) WARNING :   Manually terminating ClientAppActor
+(ClientAppActor pid=1926947) WARNING :   Manually terminating ClientAppActor [repeated 9x across cluster] (Ray deduplicates logs by default. Set RAY_DEDUP_LOGS=0 to disable log deduplication, or see https://docs.ray.io/en/master/ray-observability/user-guides/configure-logging.html#log-deduplication for more options.)
+INFO :
