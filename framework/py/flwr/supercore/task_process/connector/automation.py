@@ -37,6 +37,8 @@ def make_start_automation_tool() -> JSONObject:
             "is returned, nothing was created: correct the arguments and try again. "
             "Do not retry if the creation outcome is unknown."
         ),
+        # Preserve omitted scheduling fields when used with the Responses API.
+        "strict": False,
         "parameters": {
             "type": "object",
             "properties": {
