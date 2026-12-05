@@ -1,0 +1,152 @@
+# =====================================================================
+# For a full TOML configuration guide, check the Flower docs:
+# https://flower.ai/docs/framework/how-to-configure-pyproject-toml.html
+# =====================================================================
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "craft"
+version = "0.1.0"
+description = "CRAFT: Conflict-Resolved Aggregation for Federated Training"
+license = "Apache-2.0"
+requires-python = ">=3.12,<3.13"
+# Dependencies for your Flower App
+dependencies = [
+    "flwr[simulation]==1.45.0",
+    "flwr-datasets[vision]==0.6.1",
+    "datasets==4.8.5",
+    "numpy==2.5.5",
+    "torch==2.7.1",
+    "torchvision==0.22.1",
+]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[project.optional-dependencies]
+dev = [
+    "isort==5.13.2",
+    "black==24.2.0",
+    "mypy==1.8.0",
+    "pylint==3.3.1",
+    "pytest==7.4.4",
+    "pytest-watch==4.2.0",
+    "ruff==0.4.5",
+    "types-requests==2.31.0.20240125",
+]
+
+[tool.isort]
+profile = "black"
+
+[tool.black]
+line-length = 88
+target-version = ["py312"]
+
+[tool.pytest.ini_options]
+minversion = "6.2"
+addopts = "-qq"
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+strict = false
+
+[tool.pylint."MESSAGES CONTROL"]
+disable = "duplicate-code,too-few-public-methods,useless-import-alias"
+good-names = "i,j,k,_,x,y,X,Y,K,N"
+max-args = 10
+max-attributes = 15
+max-locals = 36
+max-branches = 20
+max-statements = 55
+
+[tool.pylint.typecheck]
+generated-members = "numpy.*, torch.*, tensorflow.*"
+
+[[tool.mypy.overrides]]
+module = [
+    "importlib.metadata.*",
+    "importlib_metadata.*",
+]
+follow_imports = "skip"
+follow_imports_for_stubs = true
+disallow_untyped_calls = false
+
+[[tool.mypy.overrides]]
+module = ["torch.*", "sqlalchemy.*"]
+# SQLAlchemy uses error codes that the template's mypy 1.8 cannot read.
+follow_imports = "skip"
+follow_imports_for_stubs = true
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+exclude = [
+    ".bzr",
+    ".direnv",
+    ".eggs",
+    ".git",
+    ".hg",
+    ".mypy_cache",
+    ".nox",
+    ".pants.d",
+    ".pytype",
+    ".ruff_cache",
+    ".svn",
+    ".tox",
+    ".venv",
+    "__pypackages__",
+    "_build",
+    "buck-out",
+    "build",
+    "dist",
+    "node_modules",
+    "venv",
+    "proto",
+]
+
+[tool.ruff.lint]
+select = ["D", "E", "F", "W", "B", "ISC", "C4", "UP"]
+fixable = ["D", "E", "F", "W", "B", "ISC", "C4", "UP"]
+ignore = ["B024", "B027", "D205", "D209"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.hatch.build.targets.wheel]
+packages = ["craft"]
+
+[tool.flwr.app]
+publisher = "flwrlabs"
+
+# Ship the app and experiment profiles without bundling local caches.
+fab-include = ["/craft/**/*.py", "/conf/*.toml", "/README.md", "/LICENSE"]
+
+# Point to your ServerApp and ClientApp objects
+# Format: "<module>:<object>"
+[tool.flwr.app.components]
+serverapp = "craft.server_app:app"
+clientapp = "craft.client_app:app"
+
+# Run a single FEMNIST round on CPU as a quick start.
+[tool.flwr.app.config]
+dataset = "femnist"
+# Resolve to ResNet-20 for CIFAR and the paper's MLP for FEMNIST.
+model = "auto"
+device = "cpu"
+num-server-rounds = 1
+# Use the local federation size unless an experiment profile fixes it.
+num-clients = 0
+active-clients = 2
+alpha = 0.1
+seed = 77
+client-lr = 0.01
+server-lr = 0.1
+lr-decay = 0.999
+local-epochs = 1
+batch-size = 50
+eval-every = 1
+eval-merged-batch-size = 1024
