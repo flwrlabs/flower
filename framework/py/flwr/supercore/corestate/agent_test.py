@@ -62,6 +62,55 @@ def corestate_fixture(request: pytest.FixtureRequest, tmp_path: Path) -> CoreSta
     return state
 
 
+@pytest.mark.parametrize(
+    "sub_status", [SubStatus.COMPLETED, SubStatus.FAILED, SubStatus.STOPPED]
+)
+def test_agent_activity_notification(
+    state: CoreState, agent: Agent, sub_status: str
+) -> None:
+    """Notify once for primary completion/error, excluding child tasks and stops."""
+    assert isinstance(state, (InMemoryLinkState, SqlLinkState))
+    run_id = state.create_run(
+        "test/app",
+        "1.0",
+        state.store_fab(Fab("", b"app", {})),
+        {},
+        None,
+        None,
+        None,
+        TaskType.AGENT_APP,
+        space_id=agent.default_space_id,
+        agent_id=UUID(agent.id),
+    )
+    task_id = state.get_run(run_ids=[run_id])[0].primary_task_id
+    assert task_id is not None
+    assert state.claim_task(task_id) and state.activate_task(task_id)
+    child_id = state.create_task(TaskType.AGENT_APP, run_id, agent.default_space_id)
+    assert child_id is not None
+    with patch.object(state, "_notifier") as notifier:
+        assert state.finish_task(child_id, SubStatus.FAILED, "")
+        notifier.create_notification.assert_not_called()
+        assert state.finish_task(task_id, sub_status, "")
+        assert not state.finish_task(task_id, sub_status, "")
+        if sub_status == SubStatus.STOPPED:
+            notifier.create_notification.assert_not_called()
+            return
+        notifier.create_notification.assert_called_once()
+        notification = notifier.create_notification.call_args.args[0]
+        assert notification.recipient_flwr_aid == "alice"
+        assert notification.author.agent_id == agent.id
+        assert notification.type == (
+            "agent.activity_error"
+            if sub_status == SubStatus.FAILED
+            else "agent.activity_finished"
+        )
+        assert dict(notification.data) == {
+            "agent_id": agent.id,
+            "space_id": agent.default_space_id,
+            "run_id": str(run_id),
+        }
+
+
 def test_create_and_list_agents(state: CoreState) -> None:
     """Store configuration and timestamps, allow duplicate names, and isolate owners."""
     assert state.list_agents("alice") == []

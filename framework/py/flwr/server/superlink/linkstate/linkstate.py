@@ -21,11 +21,12 @@ from uuid import UUID
 
 from flwr.app import Message
 from flwr.app.user_config import UserConfig
-from flwr.common.constant import SUPERLINK_NODE_ID, Status
-from flwr.proto.control_pb2 import Agent  # pylint: disable=E0611
+from flwr.common.constant import SUPERLINK_NODE_ID, Status, SubStatus
+from flwr.proto.control_pb2 import Agent, Notification  # pylint: disable=E0611
 from flwr.proto.federation_config_pb2 import SimulationConfig  # pylint: disable=E0611
 from flwr.proto.node_pb2 import NodeInfo  # pylint: disable=E0611
-from flwr.proto.task_pb2 import TaskEvent  # pylint: disable=E0611
+from flwr.proto.space_pb2 import SpaceParticipant  # pylint: disable=E0611
+from flwr.proto.task_pb2 import Task, TaskEvent  # pylint: disable=E0611
 from flwr.supercore.corestate import CoreState
 from flwr.supercore.run import RunStatus
 from flwr.superlink.federation import FederationManager
@@ -39,6 +40,46 @@ class LinkState(CoreState):  # pylint: disable=R0904
     def get_node_id(self) -> int:
         """Return the SuperLink node ID."""
         return SUPERLINK_NODE_ID
+
+    def _agent_activity_notification(self, task: Task) -> Notification | None:
+        """Build an owner notification for a terminal Space AgentApp primary task."""
+        # Completion/error sub-statuses are terminal; Space runs use AgentApp primaries.
+        if not task.space_id or task.status.sub_status not in (
+            SubStatus.COMPLETED,
+            SubStatus.FAILED,
+        ):
+            return None
+        owner = self._get_agent_activity_owner(task)
+        if owner is None:
+            return None
+        flwr_aid, agent_id = owner
+
+        # Space run admission records the Agent owner as the run's account.
+        failed = task.status.sub_status == SubStatus.FAILED
+        notification = Notification(
+            author=SpaceParticipant(agent_id=str(agent_id)),
+            recipient_flwr_aid=flwr_aid,
+            type="agent.activity_error" if failed else "agent.activity_finished",
+            title="Agent activity error" if failed else "Agent activity finished",
+            body=(
+                "Your agent encountered an error."
+                if failed
+                else "Your agent finished its activity."
+            ),
+        )
+        # Struct stores numbers as doubles, so keep uint64 IDs as strings.
+        notification.data.update(
+            {
+                "agent_id": str(agent_id),
+                "space_id": task.space_id,
+                "run_id": str(task.run_id),
+            }
+        )
+        return notification
+
+    @abc.abstractmethod
+    def _get_agent_activity_owner(self, task: Task) -> tuple[str, UUID] | None:
+        """Return the owner and Agent ID for a primary task without expiring claims."""
 
     @property
     @abc.abstractmethod

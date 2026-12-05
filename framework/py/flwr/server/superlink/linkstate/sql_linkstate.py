@@ -94,6 +94,25 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
         federation_manager.linkstate = self
         self._federation_manager = federation_manager
 
+    def _store_task_lifecycle_event(self, event_type: str, task: Task) -> None:
+        """Persist terminal agent notifications in the task transition's transaction."""
+        super()._store_task_lifecycle_event(event_type, task)
+        if notification := self._agent_activity_notification(task):
+            self._notifier.create_notification(notification)
+
+    def _get_agent_activity_owner(self, task: Task) -> tuple[str, UUID] | None:
+        """Read notification metadata without running global claim cleanup."""
+        with self.session() as session:
+            row = session.execute(
+                select(RunModel.flwr_aid, RunModel.agent_id).where(
+                    RunModel.run_id == task.run_id,
+                    RunModel.primary_task_id == task.task_id,
+                )
+            ).one_or_none()
+            if row is None or row.agent_id is None:
+                return None
+            return row.flwr_aid or "", row.agent_id
+
     def _get_run_ids_for_space(self, space_id: str) -> Sequence[int]:
         """Return IDs of runs associated with the given space."""
         with self.session() as session:
