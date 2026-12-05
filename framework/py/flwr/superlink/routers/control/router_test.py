@@ -47,6 +47,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     CompleteConnectorOAuthRequest,
     CompleteConnectorOAuthResponse,
     Connector,
+    ConnectorTool,
     CreateAgentRequest,
     CreateAgentResponse,
     DeleteAgentRequest,
@@ -556,7 +557,9 @@ def test_agent_creation_rejects_invalid_requests(
             "/v1/control/list-connector-tools",
             ListConnectorToolsRequest(connector_id=7),
             ListConnectorToolsResponse.FromString,
-            ListConnectorToolsResponse(),
+            ListConnectorToolsResponse(
+                tools=[ConnectorTool(name="search_threads", permission="allow_always")]
+            ),
             "list_connector_tools",
         ),
         (

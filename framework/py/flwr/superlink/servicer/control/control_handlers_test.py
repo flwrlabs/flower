@@ -27,6 +27,7 @@ import pytest
 
 from flwr.common.constant import (
     ACCESS_TOKEN_KEY,
+    INT64_MAX_VALUE,
     NOOP_ACCOUNT_NAME,
     NOOP_FLWR_AID,
     REFRESH_TOKEN_KEY,
@@ -36,10 +37,13 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     AddAppResponse,
     AgentConfig,
     AppInfo,
+    ConnectorTool,
     ListAppAssociationsRequest,
     ListAppsRequest,
     ListAppsResponse,
     ListAutomationsRequest,
+    ListConnectorToolsRequest,
+    ListConnectorToolsResponse,
     ListRunSeriesEventsRequest,
     ListRunsRequest,
     RefreshAuthTokensRequest,
@@ -70,6 +74,12 @@ from flwr.supercore.constant import (
 )
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.fab import Fab
+from flwr.supercore.task_process.connector import registry as connector_registry
+from flwr.supercore.task_process.connector.definition import (
+    ActionAccess,
+    ActionDefinition,
+)
+from flwr.supercore.typing import ConnectorRecord
 from flwr.superlink.auth_plugin import ControlAuthnPlugin
 from flwr.superlink.extensions import RESULT_DELIVERY_CHANNEL_CHAT
 from flwr.superlink.federation import NoOpFederationManager
@@ -93,6 +103,26 @@ from .control_handlers import (
 )
 
 _ACCOUNT = AuthenticatedUser(user_id="alice", handle="Alice")
+
+
+def _connector_state(connector: ConnectorRecord | None) -> Mock:
+    state = Mock(spec=LinkState)
+    state.get_connector_by_id.return_value = connector
+    state.federation_manager = Mock()
+    state.federation_manager.exists.return_value = True
+    state.federation_manager.has_member.return_value = True
+    return state
+
+
+def _connector_record(agent_id: UUID | None = None) -> ConnectorRecord:
+    return ConnectorRecord(
+        connector_id=7,
+        federation_id=None if agent_id else "@alice/federation",
+        connector_ref="slack",
+        credentials_json='{"access_token":"secret"}',
+        config_json='{"team":"example"}',
+        agent_id=agent_id,
+    )
 
 
 class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
@@ -1298,3 +1328,109 @@ def test_stream_events_rejects_invalid_poll_interval(
     with pytest.raises(ValueError, match="FLWR_USER_EVENTS_STREAM_INTERVAL"):
         stream_events(StreamEventsRequest(), _ACCOUNT, state, lambda: True)
     state.get_user_events.assert_not_called()
+
+
+@pytest.mark.parametrize("scope", ["federation", "agent"])
+def test_list_connector_tools_returns_discovered_actions(scope: str) -> None:
+    """Return owned actions while keeping OAuth credentials server-side."""
+    connector = _connector_record(agent_id=UUID(int=1) if scope == "agent" else None)
+    state = _connector_state(connector)
+    state.get_agent.return_value = Mock()
+    actions = [
+        ActionDefinition("search_threads", "Search", ActionAccess.READ, {}),
+        ActionDefinition("send_message", "Send", ActionAccess.WRITE, {}),
+    ]
+    with (
+        patch.object(
+            control_handlers,
+            "load_connector_credentials",
+            return_value={"access_token": "secret"},
+        ) as credentials,
+        patch.object(
+            connector_registry,
+            "discover_connector_actions",
+            return_value=actions,
+        ) as discover,
+    ):
+        response = control_handlers.list_connector_tools(
+            ListConnectorToolsRequest(connector_id=7), _ACCOUNT, state
+        )
+
+    assert response == ListConnectorToolsResponse(
+        tools=[
+            ConnectorTool(
+                name="search_threads",
+                description="Search",
+                action_type="read",
+                permission="allow_always",
+            ),
+            ConnectorTool(
+                name="send_message",
+                description="Send",
+                action_type="write",
+                permission="allow_always",
+            ),
+        ]
+    )
+    assert b"secret" not in response.SerializeToString()
+    credentials.assert_called_once_with(connector, state)
+    discover.assert_called_once_with(
+        "slack", {"access_token": "secret"}, {"team": "example"}
+    )
+
+
+def test_list_connector_tools_distinguishes_empty_catalog_from_failure() -> None:
+    """Keep a successful empty catalog distinct from a sanitized discovery error."""
+    state = _connector_state(_connector_record())
+    with (
+        patch.object(control_handlers, "load_connector_credentials", return_value={}),
+        patch.object(connector_registry, "discover_connector_actions") as discover,
+    ):
+        discover.return_value = []
+        assert (
+            control_handlers.list_connector_tools(
+                ListConnectorToolsRequest(connector_id=7), _ACCOUNT, state
+            )
+            == ListConnectorToolsResponse()
+        )
+        discover.side_effect = RuntimeError("secret token")
+        with pytest.raises(FlowerError) as error:
+            control_handlers.list_connector_tools(
+                ListConnectorToolsRequest(connector_id=7), _ACCOUNT, state
+            )
+
+    assert error.value.code == ApiErrorCode.CONNECTOR_FAILURE
+    assert "secret" not in str(error.value)
+
+
+@pytest.mark.parametrize("connector_id", [0, INT64_MAX_VALUE + 1])
+def test_list_connector_tools_rejects_invalid_id(connector_id: int) -> None:
+    """Reject IDs outside the stored connector range before querying state."""
+    state = _connector_state(None)
+    with pytest.raises(FlowerError) as error:
+        control_handlers.list_connector_tools(
+            ListConnectorToolsRequest(connector_id=connector_id), _ACCOUNT, state
+        )
+    assert error.value.code == ApiErrorCode.INVALID_CONNECTOR_REQUEST
+    state.get_connector_by_id.assert_not_called()
+
+
+@pytest.mark.parametrize("scope", ["missing", "federation", "agent"])
+def test_list_connector_tools_hides_inaccessible_connections(scope: str) -> None:
+    """Return the same error without loading credentials for unowned connections."""
+    connector = (
+        None
+        if scope == "missing"
+        else _connector_record(agent_id=UUID(int=1) if scope == "agent" else None)
+    )
+    state = _connector_state(connector)
+    state.federation_manager.has_member.return_value = False
+    state.get_agent.return_value = None
+    with patch.object(control_handlers, "load_connector_credentials") as credentials:
+        with pytest.raises(FlowerError) as error:
+            control_handlers.list_connector_tools(
+                ListConnectorToolsRequest(connector_id=7), _ACCOUNT, state
+            )
+    assert error.value.code == ApiErrorCode.CONNECTOR_NOT_FOUND
+    assert error.value.public_details is None
+    credentials.assert_not_called()

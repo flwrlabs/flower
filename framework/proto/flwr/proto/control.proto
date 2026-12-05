@@ -263,7 +263,7 @@ message ConnectorTool {
   string description = 2;
   // Intrinsic action type is "read" or "write".
   string action_type = 3;
-  // V1 permission is "disabled" or "always_allow".
+  // V1 permission is "disabled" or "allow_always".
   string permission = 4;
 }
 message ListConnectorToolsResponse { repeated ConnectorTool tools = 1; }
