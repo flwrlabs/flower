@@ -101,8 +101,8 @@ def train(msg: Message, context: Context) -> Message:
     states = Path(cfg.fl.output_dir) / "client_states"
     if r == 0:
         # Round 0 starts from the pretrained policy, so snapshots already in
-        # the folder are those of an earlier run. Left in place they would
-        # outrank this run's snapshots, which are kept by highest round.
+        # the folder are those of an earlier run; remove them even when this
+        # run saves none.
         remove_client_checkpoints(states, cid)
     state = _client_state(cfg, context.run_id, cid, r)
     # Keep the learning-rate schedule on the run's step count if rounds were missed.

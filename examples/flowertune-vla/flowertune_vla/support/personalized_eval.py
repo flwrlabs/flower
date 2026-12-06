@@ -110,6 +110,7 @@ def run_personalized_eval(
     """
     from flowertune_vla import libero
     from flowertune_vla.libero import LIBEROBenchmark
+    from flowertune_vla.support.builders import resolve_device
     from flowertune_vla.support.checkpoints import (
         client_checkpoints,
         latest_server_checkpoint,
@@ -214,6 +215,7 @@ def run_personalized_eval(
             "n_action_steps": cfg.eval.n_action_steps,
             "eval_config_hash": eval_config_hash,
             "rollout_revision": libero.ROLLOUT_REVISION,
+            "device": resolve_device(cfg.device).type,
             "task_filter": task_filter,
         }
         client_path = clients_dir / f"{cid}.json"

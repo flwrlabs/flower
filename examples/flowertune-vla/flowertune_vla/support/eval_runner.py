@@ -147,6 +147,13 @@ def run_eval(
     policy = backend.build_policy()
     apply_action_horizon(policy, cfg.eval.n_action_steps)
     benchmark = LIBEROBenchmark.from_config(cfg.eval.benchmark)
+    # Read the held-out task list before the rollouts, so a wrong entry fails early.
+    held_out = None
+    if cfg.data.held_out:
+        from flowertune_vla.support.partitioning import load_heldout_json
+
+        held_out = load_heldout_json(cfg.data.held_out)
+        libero.check_held_out(held_out.tasks)
 
     # Resume completed suites only when their checkpoint and settings match.
     eval_dir = Path(cfg.eval.output_dir or (output_dir / "eval"))
@@ -161,6 +168,8 @@ def run_eval(
         "n_episodes_per_task": cfg.eval.n_episodes_per_task,
         "eval_config_hash": _eval_config_hash(cfg),
         "rollout_revision": libero.ROLLOUT_REVISION,
+        # `device: auto` resolves per host, and a policy's numerics follow the device.
+        "device": device.type,
     }
     suites: dict[str, dict] = {}
     # Results, cache files and held-out tagging all use the canonical suite name, so a
@@ -217,12 +226,9 @@ def run_eval(
 
     # Tag every per-task entry seen/held_out. Without a held-out
     # spec, everything is "seen".
-    if cfg.data.held_out:
-        from flowertune_vla.support.partitioning import load_heldout_json
-
-        spec = load_heldout_json(cfg.data.held_out)
+    if held_out is not None:
         heldout_eval_ids = {
-            s: spec.eval_ids_for_suite(s) for s in {t.suite for t in spec.tasks}
+            s: held_out.eval_ids_for_suite(s) for s in {t.suite for t in held_out.tasks}
         }
     else:
         heldout_eval_ids = {}

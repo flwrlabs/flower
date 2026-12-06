@@ -29,15 +29,15 @@ def _client(cid="c0"):
     )
 
 
-def test_snapshots_of_an_earlier_run_outrank_a_new_run(tmp_path):
-    """Why round 0 clears the folder: snapshots are kept by highest round."""
+def test_snapshots_of_later_rounds_do_not_outrank_the_round_just_saved(tmp_path):
+    """Snapshots are kept by highest round, so rounds after the saved one are removed first."""
     state = _client()
     for stale_round in (98, 99):
         save_client_state(tmp_path, state, stale_round, keep=2)
 
     save_client_state(tmp_path, state, 0, keep=2)
 
-    assert [r for r, _ in client_checkpoints(tmp_path, "c0")] == [98, 99]
+    assert [r for r, _ in client_checkpoints(tmp_path, "c0")] == [0]
 
 
 def test_new_run_keeps_its_own_snapshots_after_clearing(tmp_path):
@@ -109,3 +109,17 @@ def test_snapshot_of_the_newest_server_checkpoint_is_retained(tmp_path):
     assert rounds() == [9, 18, 19]
     save_client_state(tmp_path, state, 20, keep=2, server_every=10)
     assert rounds() == [19, 20]
+
+
+def test_snapshots_of_later_rounds_are_removed_when_a_run_resumes(tmp_path):
+    """The server stopped after round 9 was checkpointed and clients had saved round 13."""
+    state = _client()
+    for r in range(14):
+        save_client_state(tmp_path, state, r, keep=2, server_every=10)
+
+    # The resumed run repeats round 10; its snapshot must not lose to rounds 12 and 13.
+    save_client_state(tmp_path, state, 10, keep=2, server_every=10)
+    assert [r for r, _ in client_checkpoints(tmp_path, "c0")] == [9, 10]
+
+    save_client_state(tmp_path, state, 11, keep=2, server_every=10)
+    assert [r for r, _ in client_checkpoints(tmp_path, "c0")] == [9, 10, 11]

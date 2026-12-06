@@ -58,6 +58,12 @@ def save_client_state(
     # the copied weights stay on the GPU into the next round.
     del blob
     gc.collect()
+    # A snapshot of a later round was written before the run was resumed from an
+    # earlier server checkpoint. It can never be restored, and it would outrank
+    # the snapshots of the resumed rounds below.
+    for later_round, later in client_checkpoints(ckpt_dir, state.client_id):
+        if later_round > round_idx:
+            later.unlink(missing_ok=True)
     if keep is not None and keep > 0:
         saved = client_checkpoints(ckpt_dir, state.client_id)
         retained = {p for _, p in saved[-keep:]}

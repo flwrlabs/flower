@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 import torch
 
-from flowertune_vla.libero import seed_episode
+from flowertune_vla.libero import check_held_out, seed_episode
+from flowertune_vla.support.partitioning import HeldOutTask
 
 
 def _draw(*episode):
@@ -31,3 +33,28 @@ def test_seed_suite_task_and_episode_each_change_the_noise():
         (7, "libero_goal", 3, 2),
     ):
         assert not torch.equal(_draw(*other)[0], base)
+
+
+def _held_out(suite="libero_goal", eval_task_id=3):
+    return HeldOutTask(
+        suite=suite, dataset_task_index=13, eval_task_id=eval_task_id, task_name="t"
+    )
+
+
+def test_held_out_task_of_the_benchmark_is_accepted():
+    check_held_out([_held_out(), _held_out("libero_10", 9)])
+
+
+@pytest.mark.parametrize(
+    ("task", "message"),
+    [
+        (_held_out(suite="libero_gaol"), "names suite 'libero_gaol'"),
+        (_held_out(suite="goal"), "names suite 'goal'"),
+        (_held_out(eval_task_id=10), "has eval_task_id 10"),
+        (_held_out(eval_task_id=-1), "has eval_task_id -1"),
+    ],
+)
+def test_held_out_task_outside_the_benchmark_is_rejected(task, message):
+    """It would tag nothing, and the task it meant would be reported as seen."""
+    with pytest.raises(ValueError, match=message):
+        check_held_out([task])

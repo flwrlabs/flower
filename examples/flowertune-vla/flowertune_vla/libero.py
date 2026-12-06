@@ -33,6 +33,26 @@ from flowertune_vla.support.results import (
 ROLLOUT_REVISION = 2
 
 
+def check_held_out(tasks) -> None:
+    """Reject a held-out task that names no suite or task of the benchmark.
+
+    Such an entry tags nothing, so the task it was meant for would be reported
+    as seen. `tasks` are the `HeldOutTask` entries of a held-out task list.
+    """
+    for task in tasks:
+        if task.suite not in KNOWN_SUITES:
+            raise ValueError(
+                f"held-out task {task.task_name!r} names suite {task.suite!r}; "
+                f"use one of {KNOWN_SUITES}"
+            )
+        if not 0 <= task.eval_task_id < TASKS_PER_SUITE:
+            raise ValueError(
+                f"held-out task {task.task_name!r} has eval_task_id "
+                f"{task.eval_task_id}; {task.suite} has tasks 0 to "
+                f"{TASKS_PER_SUITE - 1}"
+            )
+
+
 def seed_episode(seed: int, suite: str, task_id: int, episode: int) -> None:
     """Seed the generators a policy draws its action noise from, for one episode.
 
@@ -72,6 +92,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 KNOWN_SUITES = ("libero_spatial", "libero_object", "libero_goal", "libero_10")
+TASKS_PER_SUITE = 10  # of each of the four suites
 _ALIASES = {
     "spatial": "libero_spatial",
     "object": "libero_object",

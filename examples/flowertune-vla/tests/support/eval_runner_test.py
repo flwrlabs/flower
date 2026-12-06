@@ -6,6 +6,8 @@ import dataclasses
 import json
 import time
 
+import pytest
+
 from flowertune_vla import libero
 from flowertune_vla.config import (
     BackendConfig,
@@ -117,3 +119,31 @@ def test_cached_suites_are_evaluated_again_after_a_rollout_change(
     monkeypatch.setattr(libero, "ROLLOUT_REVISION", libero.ROLLOUT_REVISION + 1)
     evaluate()
     assert benchmark.evaluated == ["libero_goal", "libero_goal"]
+
+
+def test_wrong_held_out_list_fails_before_any_rollout(tmp_path, monkeypatch):
+    benchmark = _Benchmark()
+    monkeypatch.setattr(
+        eval_runner.LIBEROBenchmark, "from_config", lambda cfg: benchmark
+    )
+    held_out = tmp_path / "held_out.json"
+    task = {
+        "suite": "libero_gaol",
+        "dataset_task_index": 13,
+        "eval_task_id": 3,
+        "task_name": "t",
+    }
+    held_out.write_text(json.dumps({"tasks": [task]}))
+    cfg = RunConfig(
+        name="run",
+        device="cpu",
+        backend=BackendConfig(name="mock"),
+        data=DataConfig(held_out=str(held_out)),
+        eval=EvalConfig(output_dir=str(tmp_path / "eval")),
+    )
+
+    with pytest.raises(ValueError, match="names suite 'libero_gaol'"):
+        eval_runner.run_eval(
+            cfg, _Backend(), None, tmp_path, now_iso(), time.time(), {}
+        )
+    assert benchmark.evaluated == []

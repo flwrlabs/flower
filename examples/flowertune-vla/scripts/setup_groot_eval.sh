@@ -14,6 +14,11 @@ GROOT_DIR=third_party/Isaac-GR00T
 VENV=.venv-groot-eval
 TORCH_INDEX=https://download.pytorch.org/whl/cu128
 
+if [ "$(uname -m)" != aarch64 ] && grep -q "linux_aarch64.whl" scripts/groot_eval_requirements.txt; then
+    echo "scripts/groot_eval_requirements.txt pins aarch64 wheels of flash-attn and torchcodec;" >&2
+    echo "on $(uname -m), replace those two lines with builds for this machine first" >&2
+    exit 2
+fi
 if [ ! -d "$GROOT_DIR/.git" ]; then
     echo "run scripts/setup_groot.sh first: it clones $GROOT_DIR" >&2
     exit 2
