@@ -110,6 +110,17 @@ def test_training_config_of_a_run_yaml_resolves_against_the_site(site_workdir):
     )
 
 
+def test_held_out_task_list_of_a_run_yaml_resolves_against_the_site(site_workdir):
+    cfg = recipes.load_config({**DEFAULTS, "policy": "smolvla"})
+    raw = yaml.safe_load((Path(cfg.fl.output_dir) / "run.yaml").read_text())
+    raw["data"]["held_out"] = "configs/held_out.json"
+    (site_workdir / "edited.yaml").write_text(yaml.safe_dump(raw))
+
+    edited = recipes.load_config({**DEFAULTS, "config-path": "edited.yaml"})
+
+    assert Path(edited.data.held_out) == site_workdir / "configs" / "held_out.json"
+
+
 def test_unknown_policy_and_mock_lora_are_rejected():
     with pytest.raises(ValueError, match="policy="):
         recipes.load_config({**DEFAULTS, "policy": "act"})

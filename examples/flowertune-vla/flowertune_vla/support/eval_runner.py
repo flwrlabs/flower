@@ -6,13 +6,13 @@ import dataclasses
 import hashlib
 import json
 import logging
-import os
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import torch
 
+from flowertune_vla import libero
 from flowertune_vla.libero import LIBEROBenchmark
 from flowertune_vla.support.builders import resolve_device
 from flowertune_vla.support.results import (
@@ -160,6 +160,7 @@ def run_eval(
         "seed": cfg.eval.seed,
         "n_episodes_per_task": cfg.eval.n_episodes_per_task,
         "eval_config_hash": _eval_config_hash(cfg),
+        "rollout_revision": libero.ROLLOUT_REVISION,
     }
     suites: dict[str, dict] = {}
     # Results, cache files and held-out tagging all use the canonical suite name, so a
@@ -248,7 +249,7 @@ def run_eval(
         "n_action_steps_requested": cfg.eval.n_action_steps,
         "n_action_steps_effective": effective_action_horizon(policy),
         "eval_config_hash": provenance["eval_config_hash"],
-        "config_path": config_path or os.environ.get("DECENT_VLA_CONFIG"),
+        "config_path": config_path,
     }
     results = RunResults(
         schema_version=SCHEMA_VERSION,

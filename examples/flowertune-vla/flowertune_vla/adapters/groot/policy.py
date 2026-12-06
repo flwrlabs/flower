@@ -122,7 +122,10 @@ class GrootPolicy:
         )
         messages = [{"type": MessageType.EPISODE_STEP.value, "content": vla}]
         collated = self._processor.collator([self._processor(messages)])
-        collated = _prepare(collated, self._device, torch.bfloat16)
+        # Without autocast the weights compute in fp32, and so must the inputs.
+        collated = _prepare(
+            collated, self._device, self._autocast_dtype or torch.float32
+        )
 
         with torch.inference_mode():
             if self._autocast_dtype is not None:

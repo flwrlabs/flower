@@ -4,10 +4,25 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import time
 
-from flowertune_vla.config import BackendConfig, DataConfig, EvalConfig, RunConfig
+from flowertune_vla import libero
+from flowertune_vla.config import (
+    BackendConfig,
+    BenchmarkConfig,
+    DataConfig,
+    EvalConfig,
+    RunConfig,
+)
+from flowertune_vla.support import eval_runner
 from flowertune_vla.support.eval_runner import _eval_config_hash
-from flowertune_vla.support.results import config_hash
+from flowertune_vla.support.results import (
+    BenchmarkResult,
+    BenchmarkSuiteResult,
+    TaskResult,
+    config_hash,
+    now_iso,
+)
 
 
 def _cfg(client_repo_ids=None):
@@ -44,3 +59,61 @@ def test_runs_without_client_repo_ids_keep_their_key():
     payload = json.dumps(key, sort_keys=True, separators=(",", ":"), default=str)
 
     assert _eval_config_hash(cfg) == config_hash(payload)
+
+
+class _Backend:
+    name = "fake"
+
+    def build_policy(self):
+        return object()
+
+
+class _Benchmark:
+    """Counts the suites it rolls out; every episode succeeds."""
+
+    name = "libero"
+
+    def __init__(self):
+        self.evaluated = []
+
+    def evaluate(self, policy, suites, n_episodes_per_task, seed):
+        self.evaluated += suites
+        task = TaskResult(
+            task_id=0, task_name="t", n_episodes=1, n_success=1, success_rate=1.0
+        )
+        suite = BenchmarkSuiteResult(
+            n_episodes=1, n_success=1, success_rate=1.0, per_task=[task]
+        )
+        return BenchmarkResult(suites={suites[0]: suite})
+
+
+def test_cached_suites_are_evaluated_again_after_a_rollout_change(
+    tmp_path, monkeypatch
+):
+    benchmark = _Benchmark()
+    monkeypatch.setattr(
+        eval_runner.LIBEROBenchmark, "from_config", lambda cfg: benchmark
+    )
+    cfg = RunConfig(
+        name="run",
+        device="cpu",
+        backend=BackendConfig(name="mock"),
+        data=DataConfig(),
+        eval=EvalConfig(
+            benchmark=BenchmarkConfig(suites=["libero_goal"]),
+            output_dir=str(tmp_path / "eval"),
+        ),
+    )
+
+    def evaluate():
+        eval_runner.run_eval(
+            cfg, _Backend(), None, tmp_path, now_iso(), time.time(), {}
+        )
+
+    evaluate()
+    evaluate()
+    assert benchmark.evaluated == ["libero_goal"]  # the second run used the cache
+
+    monkeypatch.setattr(libero, "ROLLOUT_REVISION", libero.ROLLOUT_REVISION + 1)
+    evaluate()
+    assert benchmark.evaluated == ["libero_goal", "libero_goal"]

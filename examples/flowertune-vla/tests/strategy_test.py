@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+import torch
 from flwr.app import Array, ArrayRecord, ConfigRecord, Message, MetricRecord, RecordDict
 
 from flowertune_vla.config import build_run_config
@@ -163,3 +164,33 @@ def test_fedadam_steps_the_fp32_model_and_restores_its_state():
     np.testing.assert_array_equal(resumed.m_t["w"], strategy.m_t["w"])
     with pytest.raises(ValueError, match="optimizer state"):
         _strategy("fedadam").load_server_optimizer_state(None)
+
+
+def test_fedadam_checkpoint_holds_only_tensors(tmp_path):
+    """The evaluation code loads server checkpoints with `weights_only=True`."""
+    strategy = _strategy(
+        "fedadam", server_lr=0.1, server_betas=[0.9, 0.99], server_eps=0.001
+    )
+    assert strategy.server_optimizer_state() is None  # before the first round
+    messages = list(strategy.configure_train(1, _global(), ConfigRecord(), _Grid()))
+    arrays, _ = strategy.aggregate_train(1, _replies(messages, deltas=(1.0, 1.0)))
+    blob = {
+        "state": arrays.to_torch_state_dict(),
+        "round": 0,
+        "optimizer": strategy.server_optimizer_state(),
+    }
+    torch.save(blob, tmp_path / "server_round_0001.pt")
+
+    loaded = torch.load(tmp_path / "server_round_0001.pt", weights_only=True)
+
+    resumed = _strategy(
+        "fedadam",
+        start_round=1,
+        server_lr=0.1,
+        server_betas=[0.9, 0.99],
+        server_eps=0.001,
+    )
+    resumed.load_server_optimizer_state(loaded["optimizer"])
+    assert isinstance(resumed.m_t["w"], np.ndarray)
+    np.testing.assert_array_equal(resumed.m_t["w"], strategy.m_t["w"])
+    np.testing.assert_array_equal(resumed.v_t["w"], strategy.v_t["w"])

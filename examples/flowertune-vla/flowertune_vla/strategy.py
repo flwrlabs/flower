@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 import numpy as np
+import torch
 from flwr.app import Array, ArrayRecord, ConfigRecord, Message, MetricRecord
 from flwr.serverapp import Grid
 from flwr.serverapp.strategy import FedAdam, FedAvg, FedProx
@@ -151,14 +152,26 @@ class VLAFedAdam(FedAdam, VLAFedAvg):
         return arrays, metrics
 
     def server_optimizer_state(self) -> dict | None:
-        """First and second moments of the server optimizer."""
-        return {"m_t": self.m_t, "v_t": self.v_t}
+        """First and second moments of the server optimizer, as tensors.
+
+        A checkpoint that holds only tensors loads with `weights_only=True`,
+        which the evaluation code uses.
+        """
+        if self.m_t is None or self.v_t is None:
+            return None
+        return {
+            key: {name: torch.from_numpy(np.asarray(v)) for name, v in moments.items()}
+            for key, moments in (("m_t", self.m_t), ("v_t", self.v_t))
+        }
 
     def load_server_optimizer_state(self, state: dict | None) -> None:
         """Restore the moments saved by `server_optimizer_state`."""
         if not state or state.get("m_t") is None:
             raise ValueError("FedAdam resume needs a checkpoint with optimizer state")
-        self.m_t, self.v_t = state["m_t"], state["v_t"]
+        self.m_t, self.v_t = (
+            {name: np.asarray(value) for name, value in state[key].items()}
+            for key in ("m_t", "v_t")
+        )
 
 
 def make_strategy(cfg, start_round: int) -> VLAFedAvg:

@@ -297,9 +297,12 @@ def load_config(run_config: Mapping[str, Any]) -> RunConfig:
         if holder.get(key):
             holder[key] = [_site_path(path) for path in holder[key]]
 
-    # A run YAML may name its own LeRobot training config, relative to the site.
+    # A run YAML may name its own LeRobot training config and held-out task
+    # list, relative to the site.
     if extra.get("train_config_path"):
         extra["train_config_path"] = _site_path(extra["train_config_path"])
+    if raw["data"].get("held_out"):
+        raw["data"]["held_out"] = _site_path(raw["data"]["held_out"])
     # LeRobot reads its training config from a file, so each process writes its copy.
     if raw["backend"]["name"] == "lerobot" and not extra.get("train_config_path"):
         policy, tuning = str(run_config["policy"]), str(run_config["tuning"])

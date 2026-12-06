@@ -108,6 +108,7 @@ def run_personalized_eval(
     Per-client results are provenance-cached like the generic eval: a crashed
     eval re-runs only the missing clients.
     """
+    from flowertune_vla import libero
     from flowertune_vla.libero import LIBEROBenchmark
     from flowertune_vla.support.checkpoints import (
         client_checkpoints,
@@ -212,6 +213,7 @@ def run_personalized_eval(
             "n_episodes_per_task": cfg.eval.n_episodes_per_task,
             "n_action_steps": cfg.eval.n_action_steps,
             "eval_config_hash": eval_config_hash,
+            "rollout_revision": libero.ROLLOUT_REVISION,
             "task_filter": task_filter,
         }
         client_path = clients_dir / f"{cid}.json"

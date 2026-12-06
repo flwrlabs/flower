@@ -27,6 +27,11 @@ from flowertune_vla.support.results import (
     TaskResult,
 )
 
+# Raise this when a change alters what a rollout does: cached suite results
+# record it and are evaluated again when it differs.
+# 2: the policy's action noise is seeded per episode.
+ROLLOUT_REVISION = 2
+
 
 def seed_episode(seed: int, suite: str, task_id: int, episode: int) -> None:
     """Seed the generators a policy draws its action noise from, for one episode.
