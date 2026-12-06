@@ -42,7 +42,15 @@ def _client_state(cfg, run_id: int, cid: str, round_idx: int) -> ClientState:
     # A process can outlive a run, and a later run may write to the same output
     # folder; its clients must not inherit this one's optimizer state.
     key = (run_id, cid)
-    if _resident is not None and _resident[0] == key:
+    # The simulation may have run this client's last round on another worker,
+    # which leaves this copy a round behind the saved state: reuse it only if
+    # it has trained every round before this one.
+    current = round_idx * cfg.fl.local_steps
+    if (
+        _resident is not None
+        and _resident[0] == key
+        and _resident[1].global_step == current
+    ):
         return _resident[1]
     # Free the previous client's policy before loading this one on the same GPU.
     _resident = None

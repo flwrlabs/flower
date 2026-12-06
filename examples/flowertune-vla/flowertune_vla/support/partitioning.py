@@ -9,12 +9,20 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
 from flowertune_vla.support.results import config_hash
+
+_SEPARATORS = re.compile(r"[\s_]+")
+
+
+def normalize_task_name(name: str) -> str:
+    """Task name as compared between a dataset, a benchmark and a task list."""
+    return _SEPARATORS.sub(" ", name.strip().lower())
 
 
 @dataclass(frozen=True)
@@ -128,6 +136,19 @@ def partition_episodes(
         raise ValueError(
             f"held_out spec references task indices absent from the dataset: {sorted(missing)}"
         )
+    # An index that exists but belongs to another task would drop that task
+    # from training while evaluation tags the named one as held out.
+    for task in held_out.tasks if held_out else ():
+        names = {
+            normalize_task_name(e.task_name)
+            for e in episodes
+            if e.task_index == task.dataset_task_index
+        }
+        if normalize_task_name(task.task_name) not in names:
+            raise ValueError(
+                f"held_out task {task.task_name!r} lists dataset_task_index "
+                f"{task.dataset_task_index}, which is {sorted(names)} in the dataset"
+            )
     held_names = sorted({t.task_name for t in held_out.tasks}) if held_out else []
     pool = [e for e in episodes if e.task_index not in held_idx]
 

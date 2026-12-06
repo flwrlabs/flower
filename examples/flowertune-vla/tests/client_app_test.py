@@ -87,3 +87,24 @@ def test_a_client_kept_in_memory_continues_within_a_run(run_config):
 
     assert client_app._resident is resident  # pylint: disable=protected-access
     assert _snapshot_rounds(run_config) == [0, 1]
+
+
+def test_a_resident_client_behind_the_saved_state_is_rebuilt(run_config):
+    """The simulation ran one of the client's rounds on another worker."""
+    steps = run_config["local-steps"]
+    _train(run_config, run_id=1, server_round=1)
+    behind = client_app._resident  # pylint: disable=protected-access
+
+    # Round 2 runs in another worker process, which saves the client's state.
+    client_app._resident = None  # pylint: disable=protected-access
+    _train(run_config, run_id=1, server_round=2)
+
+    # Round 3 comes back to the first worker, whose copy has not trained round 2.
+    client_app._resident = behind  # pylint: disable=protected-access
+    assert behind[1].global_step == steps
+    _train(run_config, run_id=1, server_round=3)
+
+    resident = client_app._resident  # pylint: disable=protected-access
+    assert resident is not behind
+    assert resident[1].global_step == 3 * steps
+    assert behind[1].global_step == steps

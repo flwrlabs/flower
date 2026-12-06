@@ -96,7 +96,7 @@ def apply_action_horizon(policy, n_action_steps):
     """Set the action replanning interval; return (old, new) when changed.
 
     None preserves the policy default. Policies without this setting reject
-    an explicit request; GR00T uses backend.extra.replan_steps instead.
+    an explicit request; GR00T uses backend.extra.eval_replan_steps instead.
     """
     if n_action_steps is None:
         return None
@@ -106,7 +106,7 @@ def apply_action_horizon(policy, n_action_steps):
             f"eval.n_action_steps={n_action_steps} was requested but "
             f"{type(policy).__name__} exposes no integer config.n_action_steps; "
             "refusing to run at an unknown action horizon. n_action_steps is a "
-            "lerobot knob — GR00T's equivalent is backend.extra.replan_steps "
+            "lerobot knob — GR00T's equivalent is backend.extra.eval_replan_steps "
             "(default: its full 16-step chunk horizon), which is what every "
             "existing GR00T result was measured at; leave eval.n_action_steps "
             "unset for GR00T."
@@ -153,7 +153,7 @@ def run_eval(
         from flowertune_vla.support.partitioning import load_heldout_json
 
         held_out = load_heldout_json(cfg.data.held_out)
-        libero.check_held_out(held_out.tasks)
+        libero.check_held_out(held_out.tasks, getattr(benchmark, "task_names", None))
 
     # Resume completed suites only when their checkpoint and settings match.
     eval_dir = Path(cfg.eval.output_dir or (output_dir / "eval"))

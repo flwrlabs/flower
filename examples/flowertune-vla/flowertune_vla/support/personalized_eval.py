@@ -15,11 +15,12 @@ import dataclasses
 import gc
 import json
 import logging
-import re
 from pathlib import Path
 from typing import Any
 
 import torch
+
+from flowertune_vla.support.partitioning import normalize_task_name
 
 logger = logging.getLogger(__name__)
 
@@ -48,13 +49,6 @@ def assemble_personalized_state(
     backend.set_state(server_shared, scope="shared")
 
 
-_WS = re.compile(r"[\s_]+")
-
-
-def _norm(name: str) -> str:
-    return _WS.sub(" ", name.strip().lower())
-
-
 def pool_client_results(per_client: dict[str, dict[str, Any]]) -> dict[str, Any]:
     """Pool per-client episode counts into the personalized aggregate."""
     n_eps = sum(c["n_episodes"] for c in per_client.values())
@@ -76,7 +70,7 @@ def _client_task_filter(
             (suite, tid)
             for suite, tasks in name_maps.items()
             for tid, lang in tasks.items()
-            if _norm(lang) == _norm(n)
+            if normalize_task_name(lang) == normalize_task_name(n)
         ]
         if not hits:
             raise ValueError(

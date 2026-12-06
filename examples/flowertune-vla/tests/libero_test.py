@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 import numpy as np
 import pytest
 import torch
@@ -58,3 +60,18 @@ def test_held_out_task_outside_the_benchmark_is_rejected(task, message):
     """It would tag nothing, and the task it meant would be reported as seen."""
     with pytest.raises(ValueError, match=message):
         check_held_out([task])
+
+
+def test_held_out_id_of_another_task_is_rejected():
+    names = {"libero_goal": {3: "Open the  drawer", 4: "push the plate"}}
+
+    check_held_out([_held_out()], lambda suite: {3: "t"})
+    task = HeldOutTask(
+        suite="libero_goal",
+        dataset_task_index=13,
+        eval_task_id=4,
+        task_name="open_the_drawer",
+    )
+    with pytest.raises(ValueError, match="which is 'push the plate' in libero_goal"):
+        check_held_out([task], names.__getitem__)
+    check_held_out([dataclasses.replace(task, eval_task_id=3)], names.__getitem__)

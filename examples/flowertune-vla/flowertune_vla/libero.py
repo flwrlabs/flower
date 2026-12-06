@@ -33,12 +33,16 @@ from flowertune_vla.support.results import (
 ROLLOUT_REVISION = 2
 
 
-def check_held_out(tasks) -> None:
-    """Reject a held-out task that names no suite or task of the benchmark.
+def check_held_out(tasks, task_names=None) -> None:
+    """Reject a held-out task that does not name its task of the benchmark.
 
-    Such an entry tags nothing, so the task it was meant for would be reported
-    as seen. `tasks` are the `HeldOutTask` entries of a held-out task list.
+    An unknown suite or task id tags nothing, and an id of another task tags
+    that one, so the task that was held out would be reported as seen. `tasks`
+    are the `HeldOutTask` entries of a held-out task list; `task_names` maps a
+    suite to its {task id: instruction}, as `LIBEROBenchmark.task_names` does.
     """
+    from flowertune_vla.support.partitioning import normalize_task_name
+
     for task in tasks:
         if task.suite not in KNOWN_SUITES:
             raise ValueError(
@@ -51,6 +55,13 @@ def check_held_out(tasks) -> None:
                 f"{task.eval_task_id}; {task.suite} has tasks 0 to "
                 f"{TASKS_PER_SUITE - 1}"
             )
+        if task_names is not None:
+            name = task_names(task.suite)[task.eval_task_id]
+            if normalize_task_name(name) != normalize_task_name(task.task_name):
+                raise ValueError(
+                    f"held-out task {task.task_name!r} has eval_task_id "
+                    f"{task.eval_task_id}, which is {name!r} in {task.suite}"
+                )
 
 
 def seed_episode(seed: int, suite: str, task_id: int, episode: int) -> None:
