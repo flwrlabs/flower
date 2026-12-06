@@ -63,3 +63,56 @@ def test_proximal_term_keeps_the_model_closer_to_the_global_state():
     assert _distance_after_training(proximal_mu=10.0) < _distance_after_training(
         proximal_mu=0.0
     )
+
+
+def _mock():
+    torch.manual_seed(0)
+    backend = MockBackend.from_config(BackendConfig(name="mock"), torch.device("cpu"))
+    optimizer, scheduler = backend.build_optimizer(OptimConfig(name="adamw", lr=1e-2))
+    return backend, optimizer, scheduler
+
+
+@pytest.mark.parametrize("normalize", [True, False])
+def test_proximal_gradient_equals_the_gradient_of_the_proximal_loss(normalize):
+    """train_steps adds mu * (w - w_global) itself; autograd on the loss is the reference."""
+    mu, steps = 0.5, 5
+    backend, optimizer, scheduler = _mock()
+    global_state = {
+        k: v.detach().clone() + 0.1 for k, v in backend.get_state("shared").items()
+    }
+    loss, _ = train_steps(
+        backend,
+        backend.build_dataloader(DataConfig(batch_size=8), None),
+        optimizer,
+        scheduler,
+        global_state,
+        steps=steps,
+        proximal_mu=mu,
+        normalize_proximal=normalize,
+    )
+
+    reference, optimizer, _ = _mock()
+    loader = reference.build_dataloader(DataConfig(batch_size=8), None)
+    shared = [
+        (p, global_state[n])
+        for n, p in reference.model.named_parameters()
+        if p.requires_grad and n in global_state
+    ]
+    assert shared
+    count = sum(p.numel() for p, _ in shared)
+    reference_loss = 0.0
+    for _ in range(steps):
+        term = sum((p - g).pow(2).sum() for p, g in shared)
+        total = reference.compute_loss(next(loader))["loss"] + 0.5 * mu * (
+            term / count if normalize else term
+        )
+        total.backward()
+        optimizer.step()
+        optimizer.zero_grad(set_to_none=True)
+        reference_loss += float(total.detach()) / steps
+
+    assert loss == pytest.approx(reference_loss, rel=1e-6)
+    for name, value in reference.get_state("shared").items():
+        torch.testing.assert_close(
+            backend.get_state("shared")[name], value, rtol=1e-6, atol=1e-7
+        )

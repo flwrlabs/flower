@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
-import tomllib
+import sys
 from pathlib import Path
 
 import pytest
 import yaml
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:  # the GR00T environment; Flower depends on tomli
+    import tomli as tomllib
 
 from flowertune_vla import recipes
 from flowertune_vla.config import load_run_config
@@ -89,6 +94,19 @@ def test_written_run_yaml_reloads_and_can_replace_the_recipe(site_workdir):
     assert (
         recipes.load_config({**DEFAULTS, "config-path": "edited.yaml"}).fl.num_rounds
         == 3
+    )
+
+
+def test_training_config_of_a_run_yaml_resolves_against_the_site(site_workdir):
+    cfg = recipes.load_config({**DEFAULTS, "policy": "smolvla"})
+    raw = yaml.safe_load((Path(cfg.fl.output_dir) / "run.yaml").read_text())
+    raw["backend"]["extra"]["train_config_path"] = "configs/train.yaml"
+    (site_workdir / "edited.yaml").write_text(yaml.safe_dump(raw))
+
+    edited = recipes.load_config({**DEFAULTS, "config-path": "edited.yaml"})
+
+    assert Path(edited.backend.extra["train_config_path"]) == (
+        site_workdir / "configs" / "train.yaml"
     )
 
 

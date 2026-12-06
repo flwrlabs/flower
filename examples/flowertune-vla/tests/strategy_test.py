@@ -117,6 +117,19 @@ def test_two_replies_from_one_partition_fail_the_round():
         strategy.aggregate_train(1, replies)
 
 
+def test_an_update_of_another_shape_fails_the_round():
+    strategy = _strategy()
+    messages = list(strategy.configure_train(1, _global(), ConfigRecord(), _Grid()))
+    replies = _replies(messages, deltas=(1.0, 3.0))
+    # One value would broadcast over the three weights of the parameter.
+    replies[1].content["arrays"] = ArrayRecord(
+        {"w": Array(np.ones(1, dtype=np.float16))}
+    )
+
+    with pytest.raises(RuntimeError, match=r"shape \(1,\), the global model \(3,\)"):
+        strategy.aggregate_train(1, replies)
+
+
 def test_fedprox_sends_the_proximal_coefficient():
     strategy = _strategy("fedprox", mu=0.01)
 

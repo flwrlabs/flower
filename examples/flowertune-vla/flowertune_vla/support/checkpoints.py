@@ -21,12 +21,19 @@ def _round_re(cid: str) -> re.Pattern[str]:
 
 
 def save_client_state(
-    ckpt_dir: str | Path, state, round_idx: int, keep: int | None = None
+    ckpt_dir: str | Path,
+    state,
+    round_idx: int,
+    keep: int | None = None,
+    server_every: int | None = None,
 ) -> Path:
     """Atomically save client weights, optimizer/scheduler state and global step.
 
     ``keep`` retains only the highest-round files for this client after a
-    successful write; ``None`` keeps all checkpoints.
+    successful write; ``None`` keeps all checkpoints. ``server_every`` is the
+    server's checkpoint interval: the snapshot of the newest round the server
+    has checkpointed is retained as well, because a resumed run continues from
+    that round and restores the client state saved in it.
     """
     ckpt_dir = Path(ckpt_dir)
     ckpt_dir.mkdir(parents=True, exist_ok=True)
@@ -52,8 +59,18 @@ def save_client_state(
     del blob
     gc.collect()
     if keep is not None and keep > 0:
-        for _, old in client_checkpoints(ckpt_dir, state.client_id)[:-keep]:
-            old.unlink(missing_ok=True)
+        saved = client_checkpoints(ckpt_dir, state.client_id)
+        retained = {p for _, p in saved[-keep:]}
+        if server_every:
+            # The server checkpoints a round after its clients saved it, so the
+            # newest round known to be checkpointed is one before this round.
+            checkpointed = [
+                p for r, p in saved if r < round_idx and (r + 1) % server_every == 0
+            ]
+            retained.update(checkpointed[-1:])
+        for _, old in saved:
+            if old not in retained:
+                old.unlink(missing_ok=True)
     return path
 
 

@@ -329,7 +329,8 @@ class GrootBackend:
             r=lora_cfg.r,
             lora_alpha=lora_cfg.alpha,
             lora_dropout=lora_cfg.dropout,
-            target_modules=list(targets),
+            # A string is a regular expression over module names; keep it whole.
+            target_modules=targets if isinstance(targets, str) else list(targets),
             bias=lora_cfg.bias,
             task_type=lora_cfg.task_type,  # left None for a VLA backbone
         )

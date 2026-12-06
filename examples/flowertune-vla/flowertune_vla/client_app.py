@@ -134,7 +134,13 @@ def train(msg: Message, context: Context) -> Message:
     del global_state
 
     if cfg.fl.persist_client_state:
-        save_client_state(states, state, r, cfg.fl.client_state_keep)
+        save_client_state(
+            states,
+            state,
+            r,
+            cfg.fl.client_state_keep,
+            cfg.fl.save_every_n_rounds,
+        )
 
     # The aggregation weight is the number of samples trained on this round,
     # or the partition's frame count when the backend reports it; clients with

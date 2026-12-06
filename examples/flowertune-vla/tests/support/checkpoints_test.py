@@ -73,3 +73,39 @@ def test_removed_server_checkpoints_cannot_be_resumed(tmp_path):
 
     assert latest_server_checkpoint(tmp_path) is None
     assert [p.name for p in tmp_path.iterdir()] == ["notes.txt"]
+
+
+def test_snapshot_of_the_newest_server_checkpoint_is_retained(tmp_path):
+    """The server saves every 10 rounds; a resumed run restarts after its newest save."""
+    state = _client()
+
+    def rounds():
+        return [r for r, _ in client_checkpoints(tmp_path, "c0")]
+
+    for r in range(14):
+        save_client_state(tmp_path, state, r, keep=2, server_every=10)
+    assert rounds() == [9, 12, 13]
+
+    # A run resumed from the checkpoint of round 9 restores that round's client state.
+    state.global_step = 123
+    save_client_state(tmp_path, state, 9, keep=3, server_every=10)
+    resumed = build_client_state(
+        "c0",
+        lambda: MockBackend.from_config(
+            BackendConfig(name="mock"), torch.device("cpu")
+        ),
+        DataConfig(batch_size=8),
+        OptimConfig(name="adamw", lr=1e-2),
+        None,
+        start_round=10,
+        local_steps=1,
+        client_ckpt_dir=tmp_path,
+    )
+    assert resumed.global_step == 123
+
+    # Round 19 is not checkpointed by the server until its clients have replied.
+    for r in range(14, 20):
+        save_client_state(tmp_path, state, r, keep=2, server_every=10)
+    assert rounds() == [9, 18, 19]
+    save_client_state(tmp_path, state, 20, keep=2, server_every=10)
+    assert rounds() == [19, 20]

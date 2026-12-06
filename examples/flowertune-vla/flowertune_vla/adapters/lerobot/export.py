@@ -127,6 +127,8 @@ def export_pretrained(backend, ckpt_path: str | Path, output_dir: str | Path) ->
     ckpt_path = Path(ckpt_path)
     blob = torch.load(ckpt_path, map_location="cpu", weights_only=False)
     step = int(blob.get("round", -1)) + 1 if isinstance(blob, dict) else 0
+    # Only the round is needed here; the backend loads the weights itself.
+    del blob
 
     backend.load_checkpoint(str(ckpt_path))
     policy = backend.model

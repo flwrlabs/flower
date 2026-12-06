@@ -76,7 +76,17 @@ class VLAFedAvg(FedAvg):
             weight = float(metric[self.weighted_by_key]) / total
             delta_record = msg.content.pop(self.arrayrecord_key)
             for name in list(delta_record):
-                delta = delta_record.pop(name).numpy().astype(np.float32) * weight
+                array = delta_record.pop(name)
+                # NumPy would broadcast a delta of another shape over the parameter.
+                reference = self.global_arrays.get(name)
+                if reference is not None and tuple(array.shape) != tuple(
+                    reference.shape
+                ):
+                    raise RuntimeError(
+                        f"round {server_round}: update of {name!r} has shape "
+                        f"{tuple(array.shape)}, the global model {tuple(reference.shape)}"
+                    )
+                delta = array.numpy().astype(np.float32) * weight
                 if name in mean_delta:
                     mean_delta[name] += delta
                 else:

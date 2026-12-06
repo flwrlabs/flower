@@ -67,6 +67,8 @@ def main(grid: Grid, context: Context) -> None:
         blob = torch.load(checkpoint, map_location="cpu", weights_only=False)
         start_round = int(blob["round"]) + 1
         state, optimizer_state = blob["state"], blob.get("optimizer")
+        # Drop the container, so that `del state` below frees the loaded model.
+        del blob
         curve_path = out / "training_curve.json"
         if curve_path.exists():
             curve = [

@@ -50,18 +50,34 @@ def cycle_loader(loader):
             )
 
 
-def _proximal_term(model, snapshot):
-    """Squared distance of the live shared parameters to the round's global state.
+@torch.no_grad()
+def _add_proximal_gradient(model, snapshot, proximal_mu, normalize) -> float:
+    """Add the gradient of the FedProx term to `.grad` and return the term's value.
 
-    Reference tensors move to each parameter's device one at a time, so no
-    second copy of the model is held on the GPU.
+    The term is (mu / 2) * ||w - w_global||^2 over the shared parameters, so its
+    gradient is mu * (w - w_global). Adding that directly, one parameter at a
+    time, keeps a single difference tensor alive; taking it through autograd
+    would hold a difference for every parameter until the backward pass.
     """
-    total, count = 0.0, 0
-    for name, param in model.named_parameters():
-        if param.requires_grad and name in snapshot:
-            total = total + (param - snapshot[name].to(param)).pow(2).sum()
-            count += param.numel()
-    return total, count
+    shared = [
+        (param, snapshot[name])
+        for name, param in model.named_parameters()
+        if param.requires_grad and name in snapshot
+    ]
+    count = sum(param.numel() for param, _ in shared)
+    if not count:
+        return 0.0
+    coefficient = proximal_mu / count if normalize else proximal_mu
+    squared_distance = torch.zeros((), dtype=torch.float64)
+    for param, reference in shared:
+        difference = param - reference.to(param)
+        norm = torch.linalg.vector_norm(difference.float())
+        squared_distance = squared_distance.to(norm.device) + norm.double().square()
+        if param.grad is None:
+            param.grad = coefficient * difference
+        else:
+            param.grad.add_(difference, alpha=coefficient)
+    return 0.5 * coefficient * float(squared_distance)
 
 
 def train_steps(
@@ -95,13 +111,14 @@ def train_steps(
                 f"dataloader exhausted after {step} of {steps} planned steps"
             ) from exc
         loss = backend.compute_loss(batch)["loss"]
-        if snapshot:
-            prox, count = _proximal_term(backend.model, snapshot)
-            if count:
-                if normalize_proximal:
-                    prox = prox / count
-                loss = loss + (0.5 * proximal_mu * prox).to(loss.dtype)
         loss.backward()
+        proximal = (
+            _add_proximal_gradient(
+                backend.model, snapshot, proximal_mu, normalize_proximal
+            )
+            if snapshot
+            else 0.0
+        )
         if grad_clip_norm is not None and grad_clip_norm > 0:
             torch.nn.utils.clip_grad_norm_(
                 [p for g in optimizer.param_groups for p in g["params"]], grad_clip_norm
@@ -110,7 +127,7 @@ def train_steps(
         optimizer.zero_grad(set_to_none=True)
         if scheduler is not None:
             scheduler.step()
-        loss_sum += float(loss.detach())
+        loss_sum += float(loss.detach()) + proximal
         samples += next(
             (
                 int(v.shape[0])
