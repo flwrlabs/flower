@@ -1,0 +1,96 @@
+"""Server checkpoint selection and optional client training-state persistence.
+
+Client snapshots use ``fl.persist_client_state`` and ``fl.save_every_n_rounds``.
+They live at ``<output_dir>/client_states/<cid>_round_NNNN.pt``. RNG and
+data-iterator progress are not included, so this is not complete swap state.
+"""
+
+from __future__ import annotations
+
+import gc
+import os
+import re
+from pathlib import Path
+
+import torch
+
+_CLIENT_CKPT_GLOB = "{cid}_round_*.pt"
+
+
+def resume_disabled() -> bool:
+    """Single source of truth for DECENT_VLA_NO_RESUME on BOTH sides.
+
+    '' and '0' mean resume normally; anything else disables restore. The
+    server and client MUST agree — a split reading (server resumes, client
+    skips restore) silently resets every personal parameter.
+    """
+    return os.environ.get("DECENT_VLA_NO_RESUME", "") not in ("", "0")
+
+
+def _round_re(cid: str) -> re.Pattern[str]:
+    return re.compile(rf"^{re.escape(cid)}_round_(\d+)\.pt$")
+
+
+def save_client_state(
+    ckpt_dir: str | Path, state, round_idx: int, keep: int | None = None
+) -> Path:
+    """Atomically save client weights, optimizer/scheduler state and global step.
+
+    ``keep`` retains only the highest-round files for this client after a
+    successful write; ``None`` keeps all checkpoints.
+    """
+    ckpt_dir = Path(ckpt_dir)
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+    sched = getattr(state, "scheduler", None)
+    blob = {
+        "client_id": state.client_id,
+        "round": round_idx,
+        "global_step": state.global_step,
+        "weights": state.backend.get_state("all"),
+        "optimizer": state.optimizer.state_dict(),
+        "scheduler": (
+            sched.state_dict()
+            if (sched is not None and hasattr(sched, "state_dict"))
+            else None
+        ),
+    }
+    path = ckpt_dir / f"{state.client_id}_round_{round_idx:04d}.pt"
+    tmp = path.with_name(path.name + ".tmp")
+    torch.save(blob, tmp)
+    tmp.rename(path)
+    # torch.save leaves its payload in a reference cycle; without a collection
+    # the copied weights stay on the GPU into the next round.
+    del blob
+    gc.collect()
+    if keep is not None and keep > 0:
+        for _, old in client_checkpoints(ckpt_dir, state.client_id)[:-keep]:
+            old.unlink(missing_ok=True)
+    return path
+
+
+def client_checkpoints(ckpt_dir: str | Path, cid: str) -> list[tuple[int, Path]]:
+    """All ``<cid>_round_NNNN.pt`` files, sorted by round ascending."""
+    ckpt_dir = Path(ckpt_dir)
+    if not ckpt_dir.is_dir():
+        return []
+    rx = _round_re(cid)
+    out: list[tuple[int, Path]] = []
+    for p in ckpt_dir.glob(_CLIENT_CKPT_GLOB.format(cid=cid)):
+        m = rx.match(p.name)
+        if m:
+            out.append((int(m.group(1)), p))
+    return sorted(out)
+
+
+def load_client_state(path: str | Path) -> dict:
+    """Load a client checkpoint blob (contains non-tensor state -> not weights_only)."""
+    return torch.load(path, map_location="cpu", weights_only=False)
+
+
+def latest_server_checkpoint(ckpt_dir: Path) -> Path | None:
+    paths = [
+        p
+        for p in Path(ckpt_dir).glob("server_round_*.pt")
+        if p.stem.rsplit("_", 1)[-1].isdigit()
+    ]
+    return max(paths, key=lambda p: int(p.stem.rsplit("_", 1)[-1]), default=None)

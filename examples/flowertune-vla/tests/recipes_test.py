@@ -1,0 +1,99 @@
+"""Every recipe must compose into a valid run configuration with the paper's federation size."""
+
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+
+import pytest
+import yaml
+
+from flowertune_vla import recipes
+from flowertune_vla.config import load_run_config
+
+DEFAULTS = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())[
+    "tool"
+]["flwr"]["app"]["config"]
+
+
+@pytest.fixture(autouse=True)
+def site_workdir(tmp_path, monkeypatch):
+    monkeypatch.setenv(recipes.WORKDIR_ENV, str(tmp_path))
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("policy", "rounds", "batch_sizes"),
+    [("pi05", 100, (32, 32)), ("smolvla", 160, (32, 64)), ("groot", 140, (16, 32))],
+)
+def test_full_recipes_use_eight_clients_and_the_paper_budgets(
+    policy, rounds, batch_sizes
+):
+    for tuning, batch_size in zip(("fullft", "lora"), batch_sizes):
+        cfg = recipes.load_config({**DEFAULTS, "policy": policy, "tuning": tuning})
+
+        assert (cfg.data.num_clients, cfg.fl.num_rounds, cfg.fl.local_steps) == (
+            8,
+            rounds,
+            250,
+        )
+        assert cfg.data.batch_size == batch_size
+        assert (cfg.backend.lora is not None) == (tuning == "lora")
+
+
+def test_smoke_recipe_is_two_clients_two_rounds_twenty_steps():
+    cfg = recipes.load_config(
+        {**DEFAULTS, "policy": "smolvla", "tuning": "lora", "smoke": True}
+    )
+
+    assert cfg.name == "smolvla_libero_lora_flwr_smoke"
+    assert (cfg.data.num_clients, cfg.fl.num_rounds, cfg.fl.local_steps) == (2, 2, 20)
+
+
+def test_run_config_overrides_replace_recipe_values():
+    overrides = {
+        "policy": "pi05",
+        "num-clients": 3,
+        "num-server-rounds": 5,
+        "local-steps": 7,
+        "batch-size": 4,
+    }
+
+    cfg = recipes.load_config({**DEFAULTS, **overrides, "num-workers": 0})
+
+    assert (cfg.data.num_clients, cfg.fl.num_rounds, cfg.fl.local_steps) == (3, 5, 7)
+    assert (cfg.data.batch_size, cfg.data.num_workers) == (4, 0)
+
+
+def test_paths_resolve_against_the_site_work_folder(site_workdir):
+    cfg = recipes.load_config({**DEFAULTS, "policy": "groot"})
+
+    out = site_workdir / "outputs" / "groot_libero_fullft_flwr"
+    assert Path(cfg.fl.output_dir) == out
+    assert all(
+        Path(path).parent == site_workdir / "data" / "groot-libero"
+        for path in cfg.data.extra["dataset_paths"]
+    )
+
+
+def test_written_run_yaml_reloads_and_can_replace_the_recipe(site_workdir):
+    cfg = recipes.load_config({**DEFAULTS, "policy": "smolvla", "algorithm": "fedprox"})
+    run_yaml = Path(cfg.fl.output_dir) / "run.yaml"
+
+    assert load_run_config(run_yaml).fl.strategy.mu == 0.01
+    assert Path(cfg.backend.extra["train_config_path"]).is_file()
+
+    raw = yaml.safe_load(run_yaml.read_text())
+    raw["fl"]["num_rounds"] = 3
+    (site_workdir / "edited.yaml").write_text(yaml.safe_dump(raw))
+    assert (
+        recipes.load_config({**DEFAULTS, "config-path": "edited.yaml"}).fl.num_rounds
+        == 3
+    )
+
+
+def test_unknown_policy_and_mock_lora_are_rejected():
+    with pytest.raises(ValueError, match="policy="):
+        recipes.load_config({**DEFAULTS, "policy": "act"})
+    with pytest.raises(ValueError, match="mock uses full tuning"):
+        recipes.load_config({**DEFAULTS, "tuning": "lora"})
