@@ -41,14 +41,14 @@ from flwr.proto.message_pb2 import (  # pylint: disable=E0611
 from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     AcquireTaskRequest,
     AcquireTaskResponse,
-    GetCompactedContextsRequest,
-    GetCompactedContextsResponse,
     GetConnectorRequest,
     GetConnectorResponse,
     GetNodesRequest,
     GetNodesResponse,
     GetRunSeriesEventsRequest,
     GetRunSeriesEventsResponse,
+    ListAgentConnectorsRequest,
+    ListAgentConnectorsResponse,
     PullAppMessagesRequest,
     PullAppMessagesResponse,
     PullTaskInputRequest,
@@ -57,8 +57,6 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     PushAppMessagesResponse,
     PushTaskOutputRequest,
     PushTaskOutputResponse,
-    PutCompactedContextRequest,
-    PutCompactedContextResponse,
 )
 from flwr.proto.task_pb2 import Task  # pylint: disable=E0611
 from flwr.supercore import log
@@ -85,12 +83,7 @@ def pull_task_input(
     run_id = task.run_id
 
     # Retrieve run, context, and FAB for this run
-    run = state.get_run(run_id)
-    if run is None:
-        raise FlowerError(
-            ApiErrorCode.RUN_ID_NOT_FOUND,
-            f"Run {run_id} not found in NodeState.",
-        )
+    run = core_runtime_handlers.get_task_run(state, task)
     series_context = state.get_run_series_context(run.series_id)
     if series_context is None:
         raise FlowerError(
@@ -149,10 +142,10 @@ def push_task_output(
         log(DEBUG, "Finished task %d of run %s", task.task_id, run_id)
         # Save the context to the state
         if request.HasField("context"):
-            run = state.get_run(run_id)
-            if run is not None:
+            runs = state.get_run(run_ids=[run_id])
+            if runs:
                 state.set_run_series_context(
-                    run.series_id,
+                    runs[0].series_id,
                     context_from_proto(request.context),
                 )
     else:
@@ -265,19 +258,13 @@ def get_run_series_events(
 ) -> GetRunSeriesEventsResponse:
     """Get locally available AgentApp events from the authenticated run series."""
     log(DEBUG, "Runtime.GetRunSeriesEvents")
-    run = state.get_run(task.run_id)
-    if run is None:
-        raise FlowerError(
-            ApiErrorCode.RUN_ID_NOT_FOUND,
-            f"Run {task.run_id} not found in NodeState.",
-        )
-
+    run = core_runtime_handlers.get_task_run(state, task)
     agent_task_ids = []
     for candidate in state.get_tasks():
         if candidate.type != TaskType.AGENT_APP:
             continue
-        candidate_run = state.get_run(candidate.run_id)
-        if candidate_run is not None and candidate_run.series_id == run.series_id:
+        candidate_runs = state.get_run(run_ids=[candidate.run_id])
+        if candidate_runs and candidate_runs[0].series_id == run.series_id:
             agent_task_ids.append(candidate.task_id)
 
     events = state.get_task_events(
@@ -294,30 +281,6 @@ def get_run_series_events(
     return GetRunSeriesEventsResponse(events=events)
 
 
-def get_compacted_contexts(
-    request: GetCompactedContextsRequest, state: NodeState, task: Task
-) -> GetCompactedContextsResponse:
-    """Get summaries for the authenticated task's run series."""
-    run = state.get_run(task.run_id)
-    if run is None:
-        raise FlowerError(
-            ApiErrorCode.RUN_ID_NOT_FOUND, f"Run {task.run_id} not found."
-        )
-    return core_runtime_handlers.get_compacted_contexts(request, state, run.series_id)
-
-
-def put_compacted_context(
-    request: PutCompactedContextRequest, state: NodeState, task: Task
-) -> PutCompactedContextResponse:
-    """Store a summary for the authenticated task's run series."""
-    run = state.get_run(task.run_id)
-    if run is None:
-        raise FlowerError(
-            ApiErrorCode.RUN_ID_NOT_FOUND, f"Run {task.run_id} not found."
-        )
-    return core_runtime_handlers.put_compacted_context(request, state, run.series_id)
-
-
 def start_automation(
     request: StartAutomationRequest,
     state: NodeState,
@@ -328,6 +291,16 @@ def start_automation(
     raise FlowerError(
         ApiErrorCode.RUNTIME_AUTOMATION_CREATION_NOT_ALLOWED,
         "Only AgentApp and ServerApp tasks can create automations.",
+    )
+
+
+def list_agent_connectors(
+    request: ListAgentConnectorsRequest, state: NodeState, task: Task
+) -> ListAgentConnectorsResponse:
+    """Reject connection discovery outside the agent's SuperLink."""
+    raise FlowerError(
+        ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE,
+        "Agent connectors are only available on SuperLink.",
     )
 
 

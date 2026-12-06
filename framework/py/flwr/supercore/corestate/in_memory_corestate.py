@@ -19,13 +19,16 @@ import hashlib
 import secrets
 from bisect import bisect_right
 from collections.abc import Callable, Collection, Sequence
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from logging import ERROR
+from operator import attrgetter
 from threading import Lock, RLock
 from typing import Literal, cast
 from uuid import UUID, uuid4
+
+from google.protobuf.json_format import MessageToDict
 
 from flwr.app import Context, Message
 from flwr.app.metadata import Metadata
@@ -38,21 +41,28 @@ from flwr.common.constant import (
     Status,
     SubStatus,
 )
+from flwr.common.serde import run_to_proto
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Agent,
     AgentConfig,
     AppInfo,
     Automation,
-    Space,
-    SpaceMessage,
-    SpaceParticipant,
+    BootstrapResponse,
+    Event,
     StartRunRequest,
+    StreamEventsResponse,
 )
 from flwr.proto.file_pb2 import File, FileMetadata  # pylint: disable=E0611
 from flwr.proto.message_pb2 import ObjectTree  # pylint: disable=E0611
+from flwr.proto.run_pb2 import Run as ProtoRun  # pylint: disable=E0611
 from flwr.proto.runseries_pb2 import (  # pylint: disable=E0611
     CompactedContext,
     RunSeries,
+)
+from flwr.proto.space_pb2 import (  # pylint: disable=E0611
+    Space,
+    SpaceItem,
+    SpaceParticipant,
 )
 from flwr.proto.task_pb2 import (  # pylint: disable=E0611
     Task,
@@ -65,17 +75,22 @@ from flwr.supercore.constant import (
     FLOWER_AGENT_APP_ID,
     OBJECT_PUSH_SESSION_TTL_SECONDS,
     AutomationStatus,
+    EventType,
+    SpaceItemType,
 )
 from flwr.supercore.date import now
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.fab import Fab
+from flwr.supercore.notifier import NoOpNotifier
 from flwr.supercore.typing import ConnectorOAuthSessionRecord, ConnectorRecord
 
 from ..object_store import ObjectStore
-from .corestate import CoreState
+from .corestate import CoreState, _validate_space_item
 from .utils import (
     generate_rand_int_from_bytes,
+    validate_event_cursor,
     validate_message_metadata,
+    validate_space_id,
     validate_task_event_data,
     validate_task_message,
 )
@@ -178,9 +193,12 @@ class InMemoryCoreState(
         self.message_store: dict[str, MessageRecord] = {}
         self.pending_message_ids_by_dst: dict[int, set[str]] = {}
         self.lock_message_store = RLock()
-        self.agent_store: dict[str, dict[int, Agent]] = {}
-        self.agent_id_counter = 0
-        self.lock_agent_store = Lock()
+        self.agent_store: dict[str, dict[UUID, Agent]] = {}
+        self.agent_config_store: dict[tuple[UUID, int], AgentConfig] = {}
+        self.deleted_agent_store: dict[UUID, datetime] = {}
+        self.lock_agent_store = RLock()
+        self.event_store: dict[UUID, Event] = {}
+        self.user_event_store: dict[str, list[UUID]] = {}
         self.fab_store: dict[str, Fab] = {}
         self.lock_fab_store = Lock()
         self.federation_app_store: dict[tuple[str, str], FederationAppRecord] = {}
@@ -197,10 +215,11 @@ class InMemoryCoreState(
         self.run_series_store: dict[int, RunSeries] = {}
         self.agent_run_series_ids: set[int] = set()
         self.lock_run_series_store = Lock()
-        self.space_store: dict[UUID, Space] = {}
-        self.space_message_store: dict[UUID, list[SpaceMessage]] = {}
-        self.space_message_id_counter = 0
-        self.lock_space_store = Lock()
+        self.space_store: dict[str, Space] = {}
+        self.space_item_store: dict[str, list[SpaceItem]] = {}
+        self.space_item_id_counter = 0
+        self.lock_space_store = RLock()
+        self.space_participant_item_cursors: dict[tuple[str, str | UUID], int] = {}
         self.run_series_context_store: dict[int, Context] = {}
         self.lock_run_series_context_store = Lock()
         self.compacted_context_store: dict[int, CompactedContext] = {}
@@ -229,6 +248,7 @@ class InMemoryCoreState(
         # Store root object ID to session ID mapping
         self._object_push_session_by_root: dict[str, str] = {}
         self._lock_object_push_sessions = RLock()
+        self._notifier = NoOpNotifier()
 
     @property
     def object_store(self) -> ObjectStore:
@@ -585,36 +605,253 @@ class InMemoryCoreState(
     def create_agent(
         self,
         flwr_aid: str,
+        handle: str,
         config: AgentConfig,
     ) -> Agent | None:
-        """Create and return an account's agent."""
-        if not flwr_aid or not config.name or not config.app_spec:
+        """Create an agent and its initial Space together."""
+        if not flwr_aid or not handle or not config.name or not config.app_spec:
             return None
         if (config.HasField("title") and not config.title) or (
             config.HasField("description") and not config.description
         ):
             return None
-        with self.lock_agent_store:
-            self.agent_id_counter += 1
+        with self.lock_space_store, self.lock_agent_store:
             created_at = now().isoformat()
-            agent = Agent(
-                id=self.agent_id_counter,
-                config=config,
-                created_at=created_at,
-                updated_at=created_at,
-            )
-            self.agent_store.setdefault(flwr_aid, {})[agent.id] = agent
+            agent_id = uuid4()
+            space_id = f"@{handle}/{agent_id}"
+            if space_id in self.space_store:
+                raise ValueError("Space ID already exists")
+            feed = self.user_event_store.setdefault(flwr_aid, [])
+            feed_start = len(feed)
+            try:
+                # Create the Space first so the agent can record it as its default.
+                space = Space(id=space_id, created_at=created_at)
+                self.space_store[space_id] = space
+                self.space_item_store[space_id] = []
+                agent = Agent(
+                    id=str(agent_id),
+                    config=config,
+                    created_at=created_at,
+                    updated_at=created_at,
+                    default_space_id=space_id,
+                    config_version=1,
+                )
+                self.agent_store.setdefault(flwr_aid, {})[agent_id] = agent
+                self.agent_config_store[(agent_id, 1)] = agent.config
+                space.participants.extend(
+                    [
+                        SpaceParticipant(flwr_aid=flwr_aid),
+                        SpaceParticipant(agent_id=str(agent_id)),
+                    ]
+                )
+                # Emit events after membership is complete, preserving their order.
+                self.store_event(EventType.AGENT_CREATED, agent, [flwr_aid])
+                self.store_event(
+                    EventType.SPACE_CREATED, space, [flwr_aid], space_id=space_id
+                )
+            except Exception:
+                for event_id in feed[feed_start:]:
+                    del self.event_store[event_id]
+                del feed[feed_start:]
+                self.agent_store.get(flwr_aid, {}).pop(agent_id, None)
+                self.agent_config_store.pop((agent_id, 1), None)
+                self.space_store.pop(space_id, None)
+                self.space_item_store.pop(space_id, None)
+                raise
             return agent
 
+    def update_agent(
+        self,
+        flwr_aid: str,
+        agent_id: UUID,
+        expected_config_version: int,
+        config: AgentConfig,
+    ) -> Agent | None:
+        """Publish a configuration snapshot and event under the state locks."""
+        if not config.name.strip():
+            raise ValueError("Agent name must be nonempty.")
+        with self.lock_space_store, self.lock_agent_store:
+            current = self.agent_store.get(flwr_aid, {}).get(agent_id)
+            if current is None or agent_id in self.deleted_agent_store:
+                return None
+            if current.config.app_spec != config.app_spec:
+                raise ValueError("AgentApp specification cannot be changed.")
+            if current.config_version != expected_config_version:
+                raise FlowerError(
+                    ApiErrorCode.AGENT_CONFIG_VERSION_CONFLICT,
+                    "Agent configuration version precondition failed.",
+                )
+            agent = Agent(
+                id=current.id,
+                config=config,
+                config_version=current.config_version + 1,
+                default_space_id=current.default_space_id,
+                created_at=current.created_at,
+                updated_at=now().isoformat(),
+            )
+            if not config.title:
+                agent.config.ClearField("title")
+            if not config.description:
+                agent.config.ClearField("description")
+            self.store_event(EventType.AGENT_UPDATED, agent, [flwr_aid])
+            self.agent_config_store[(agent_id, agent.config_version)] = agent.config
+            self.agent_store[flwr_aid][agent_id] = agent
+            return agent
+
+    def delete_agent(self, flwr_aid: str, agent_id: UUID) -> bool:
+        """Archive an agent and clean up its activity and connectors under locks."""
+        with (
+            self.lock_task_store,
+            self.lock_automation_store,
+            self.lock_space_store,
+            self.lock_agent_store,
+        ):
+            current = self.agent_store.get(flwr_aid, {}).get(agent_id)
+            if current is None:
+                return False
+            if agent_id in self.deleted_agent_store:
+                return True
+            deleted_at = now()
+            agent = Agent()
+            agent.CopyFrom(current)
+            agent.updated_at = deleted_at.isoformat()
+            # Remove active and terminal schedules before the Agent's deletion event.
+            for record in self.automation_store.values():
+                automation = record.automation
+                if automation.agent_id != str(agent_id):
+                    continue
+                if automation.status == AutomationStatus.ACTIVE:
+                    automation.status = AutomationStatus.STOPPED
+                    automation.updated_at = deleted_at.isoformat()
+                    automation.stopped_at = deleted_at.isoformat()
+                self._store_automation_lifecycle_event(
+                    EventType.AUTOMATION_DELETED, automation
+                )
+            self.store_event(EventType.AGENT_DELETED, agent, [flwr_aid])
+            self.deleted_agent_store[agent_id] = deleted_at
+            self.agent_store[flwr_aid][agent_id] = agent
+            for run in self.get_run(
+                agent_ids=[agent_id],
+                statuses=[Status.PENDING, Status.STARTING, Status.RUNNING],
+            ):
+                self.finish_task(
+                    cast(int, run.primary_task_id),
+                    SubStatus.STOPPED,
+                    "Agent was deleted",
+                )
+            for connector in self.get_agent_connectors(agent_id):
+                self.delete_connector(None, connector.connector_id, agent_id=agent_id)
+            return True
+
+    def get_agent(self, flwr_aid: str, agent_id: UUID) -> Agent | None:
+        """Return an owned active agent, or None if unavailable."""
+        with self.lock_agent_store:
+            if agent_id in self.deleted_agent_store:
+                return None
+            return self.agent_store.get(flwr_aid, {}).get(agent_id)
+
+    def get_default_space(self, flwr_aid: str, agent_id: UUID) -> str | None:
+        """Return the default Space ID of an owned active agent."""
+        with self.lock_agent_store:
+            agent = self.agent_store.get(flwr_aid, {}).get(agent_id)
+            if (
+                agent is None
+                or not agent.default_space_id
+                or agent_id in self.deleted_agent_store
+            ):
+                return None
+            return agent.default_space_id
+
     def list_agents(self, flwr_aid: str) -> Sequence[Agent]:
-        """List an account's agents in ascending agent ID order."""
+        """List an account's agents in creation order."""
         if not flwr_aid:
             return []
         with self.lock_agent_store:
-            return sorted(
-                self.agent_store.get(flwr_aid, {}).values(),
-                key=lambda agent: agent.id,
-            )
+            # Preserve creation order across configuration updates and soft deletion.
+            return [
+                agent
+                for agent_id, agent in self.agent_store.get(flwr_aid, {}).items()
+                if agent_id not in self.deleted_agent_store
+            ]
+
+    def get_bootstrap(self, flwr_aid: str) -> BootstrapResponse:
+        """Read the feed cursor before fetching visible state."""
+        with self.lock_space_store:
+            head = len(self.user_event_store.get(flwr_aid, []))
+        agents = self.list_agents(flwr_aid)
+        spaces = self.get_spaces(flwr_aid)
+        return BootstrapResponse(
+            agents=agents,
+            spaces=spaces,
+            # Creation order keeps status changes from moving schedules in the UI.
+            automations=self.list_automations(
+                agent_ids=[UUID(agent.id) for agent in agents], order_by="created_at"
+            ),
+            active_runs=[
+                run_to_proto(run)
+                for run in self.get_run(
+                    space_ids=[space.id for space in spaces],
+                    statuses=[Status.PENDING, Status.STARTING, Status.RUNNING],
+                )
+                if run.agent_id is not None
+            ],
+            cursor=head,
+        )
+
+    def store_event(
+        self,
+        event_type: str,
+        payload: Agent | Automation | Space | SpaceItem | ProtoRun | Task,
+        recipients: Sequence[str] | None = None,
+        space_id: str | None = None,
+    ) -> UUID:
+        """Create an event and its deliveries, returning its UUID."""
+        event_id = uuid4()
+        event = Event(
+            event_id=str(event_id), type=event_type, created_at=now().isoformat()
+        )
+        event.payload.update(MessageToDict(payload, preserving_proto_field_name=True))
+        event.payload.SetInParent()
+        if space_id is not None:
+            event.space_id = space_id
+        with self.lock_space_store:
+            if space_id is not None and space_id not in self.space_store:
+                raise ValueError("Event Space does not exist")
+            if recipients is None:
+                if space_id is None:
+                    raise ValueError("Provide recipients or a space_id")
+                recipients = [
+                    p.flwr_aid
+                    for p in self.space_store[space_id].participants
+                    if p.flwr_aid
+                ]
+            self.event_store[event_id] = event
+            for user_id in sorted(set(recipients)):
+                self.user_event_store.setdefault(user_id, []).append(event_id)
+        return event_id
+
+    def get_user_events(
+        self, flwr_aid: str, after_seq: int = 0, *, limit: int = 100
+    ) -> Sequence[StreamEventsResponse]:
+        """Return a non-consuming page, filtering current Space access."""
+        with self.lock_space_store:
+            feed = self.user_event_store.get(flwr_aid, [])
+            head = len(feed)
+            validate_event_cursor(after_seq, head, limit)
+            viewer = SpaceParticipant(flwr_aid=flwr_aid)
+            results = []
+            for seq in range(after_seq + 1, head + 1):
+                event = self.event_store[feed[seq - 1]]
+                if event.HasField("space_id"):
+                    space = self.space_store.get(event.space_id)
+                    if space is None or viewer not in space.participants:
+                        continue
+                results.append(StreamEventsResponse(seq=seq, event=event))
+                if len(results) == limit:
+                    break
+            if not results and head > after_seq:
+                results.append(StreamEventsResponse(seq=head))
+            return results
 
     def store_fab(self, fab: Fab) -> str:
         """Store a FAB."""
@@ -806,21 +1043,27 @@ class InMemoryCoreState(
 
     def create_connector(  # pylint: disable=too-many-arguments,too-many-positional-arguments
         self,
-        federation_id: str,
+        federation_id: str | None,
         connector_ref: str,
         credentials_json: str,
         config_json: str,
         created_by: str,
+        agent_id: UUID | None = None,
     ) -> int | None:
-        """Create a connector for a federation."""
-        if not federation_id or not connector_ref or not created_by:
+        """Create a connector owned by a federation or an existing agent."""
+        if not connector_ref or not created_by:
             return None
-        with self.lock_connector_store:
+        if (federation_id is None) == (agent_id is None) or federation_id == "":
+            return None
+        with self.lock_agent_store, self.lock_connector_store:
+            if agent_id is not None and self.get_agent(created_by, agent_id) is None:
+                return None
             self.connector_id_counter += 1
             connector_id = self.connector_id_counter
             connector = ConnectorRecord(
                 connector_id=connector_id,
                 federation_id=federation_id,
+                agent_id=agent_id,
                 connector_ref=connector_ref,
                 credentials_json=credentials_json,
                 config_json=config_json,
@@ -850,6 +1093,18 @@ class InMemoryCoreState(
         with self.lock_connector_store:
             return self.connector_store.get(connector_id)
 
+    def get_agent_connectors(self, agent_id: UUID) -> Sequence[ConnectorRecord]:
+        """List an agent's connectors in ascending connector ID order."""
+        with self.lock_connector_store:
+            return sorted(
+                (
+                    connector
+                    for connector in self.connector_store.values()
+                    if connector.agent_id == agent_id
+                ),
+                key=lambda connector: connector.connector_id,
+            )
+
     def update_connector_credentials(
         self,
         connector_id: int,
@@ -869,13 +1124,26 @@ class InMemoryCoreState(
             )
             return credentials_json
 
-    def delete_connector(self, federation_id: str, connector_id: int) -> bool:
-        """Delete a federation's connector if it exists."""
-        if not federation_id or connector_id <= 0:
+    def delete_connector(
+        self,
+        federation_id: str | None,
+        connector_id: int,
+        agent_id: UUID | None = None,
+    ) -> bool:
+        """Delete a connector belonging to the specified federation or agent."""
+        if (
+            (federation_id is None) == (agent_id is None)
+            or federation_id == ""
+            or connector_id <= 0
+        ):
             return False
         with self.lock_connector_store:
             connector = self.connector_store.get(connector_id)
-            if connector is None or connector.federation_id != federation_id:
+            if (
+                connector is None
+                or connector.federation_id != federation_id
+                or connector.agent_id != agent_id
+            ):
                 return False
             del self.connector_store[connector_id]
             return True
@@ -897,27 +1165,32 @@ class InMemoryCoreState(
         self,
         oauth_session_id: str,
         flwr_aid: str,
-        federation_id: str,
+        federation_id: str | None,
         connector_ref: str,
         state: str,
         redirect_uri: str,
         pkce_verifier: str | None,
         expires_at: datetime,
+        agent_id: UUID | None = None,
     ) -> ConnectorOAuthSessionRecord | None:
         """Create and return a connector OAuth session."""
         if (
             not oauth_session_id
             or not flwr_aid
-            or not federation_id
             or not connector_ref
             or expires_at.utcoffset() is None
         ):
+            return None
+        if (federation_id is None) == (agent_id is None) or federation_id == "":
+            return None
+        if agent_id is not None and self.get_agent(flwr_aid, agent_id) is None:
             return None
         expires_at = expires_at.astimezone(UTC)
         session = ConnectorOAuthSessionRecord(
             oauth_session_id=oauth_session_id,
             flwr_aid=flwr_aid,
             federation_id=federation_id,
+            agent_id=agent_id,
             connector_ref=connector_ref,
             state=state,
             redirect_uri=redirect_uri,
@@ -968,96 +1241,141 @@ class InMemoryCoreState(
     def create_space(
         self,
         *,
+        space_id: str,
         participants: Sequence[SpaceParticipant],
     ) -> Space:
         """Create a space and its initial membership atomically."""
+        validate_space_id(space_id)
         members: list[SpaceParticipant] = []
         for participant in participants:
             if not (participant.flwr_aid or participant.agent_id):
                 raise ValueError("Space participants must have a nonempty identity")
             if participant not in members:
                 members.append(participant)
-        with self.lock_agent_store:
+        with self.lock_space_store, self.lock_agent_store:
             known_agent_ids = {
-                agent_id for agents in self.agent_store.values() for agent_id in agents
+                str(agent_id)
+                for agents in self.agent_store.values()
+                for agent_id in agents
+                if agent_id not in self.deleted_agent_store
             }
             if any(
                 member.agent_id and member.agent_id not in known_agent_ids
                 for member in members
             ):
                 raise ValueError("Agent participant does not exist")
-        with self.lock_space_store:
-            space_id = uuid4()
             if space_id in self.space_store:
                 raise ValueError("Space ID already exists")
             space = Space(
-                id=str(space_id),
+                id=space_id,
                 created_at=now().isoformat(),
                 participants=members,
             )
             self.space_store[space_id] = space
-            self.space_message_store[space_id] = []
+            self.space_item_store[space_id] = []
+            try:
+                self.store_event(
+                    EventType.SPACE_CREATED,
+                    space,
+                    [member.flwr_aid for member in members if member.flwr_aid],
+                    space_id=space_id,
+                )
+            except Exception:
+                del self.space_store[space_id]
+                del self.space_item_store[space_id]
+                raise
             return space
 
     def get_spaces(self, flwr_aid: str) -> Sequence[Space]:
-        """Return participating spaces, newest first."""
+        """List participating spaces newest first, including their latest message."""
         viewer = SpaceParticipant(flwr_aid=flwr_aid)
-        with self.lock_space_store:
-            spaces = [
-                space
-                for space in self.space_store.values()
-                if viewer in space.participants
-            ]
+        with self.lock_space_store, self.lock_agent_store:
+            hidden_spaces = {
+                agent.default_space_id
+                for agents in self.agent_store.values()
+                for agent_id, agent in agents.items()
+                if agent_id in self.deleted_agent_store
+            }
+            spaces = []
+            for space_id, space in self.space_store.items():
+                if viewer not in space.participants or space.id in hidden_spaces:
+                    continue
+                result = Space()
+                result.CopyFrom(space)
+                result.latest_message = next(
+                    (
+                        item.content
+                        for item in reversed(self.space_item_store[space_id])
+                        if item.type == SpaceItemType.MESSAGE.value
+                    ),
+                    "",
+                )
+                spaces.append(result)
             spaces.sort(key=lambda item: item.created_at, reverse=True)
             return spaces
 
-    def create_space_message(
-        self, space_id: UUID, author: SpaceParticipant, content: str
-    ) -> SpaceMessage | None:
-        """Store a participant's message atomically with its membership check."""
-        if not content.strip():
-            raise ValueError("Message content must be nonempty")
+    def store_space_item(
+        self,
+        space_id: str,
+        item_type: SpaceItemType,
+        content: str,
+        author: SpaceParticipant | None = None,
+    ) -> SpaceItem | None:
+        """Store a typed item in a Space."""
+        _validate_space_item(item_type, content, author)
         with self.lock_space_store:
             space = self.space_store.get(space_id)
-            if space is None or author not in space.participants:
+            if space is None or (
+                author is not None and author not in space.participants
+            ):
                 return None
-            self.space_message_id_counter += 1
-            message = SpaceMessage(
-                id=self.space_message_id_counter,
-                space_id=str(space_id),
-                author=author,
+            item = SpaceItem(
+                id=self.space_item_id_counter + 1,
+                space_id=space_id,
                 created_at=now().isoformat(),
                 content=content,
+                type=item_type.value,
             )
-            self.space_message_store[space_id].append(message)
-            return message
+            if author is not None:
+                item.author.CopyFrom(author)
+            self.store_event(EventType.ITEM_CREATED, item, space_id=space_id)
+            self.space_item_store[space_id].append(item)
+            self.space_item_id_counter = item.id
+            return item
 
-    def get_space_messages(  # pylint: disable=too-many-arguments
+    def get_space_items(  # pylint: disable=too-many-arguments
         self,
-        space_id: UUID,
-        flwr_aid: str,
+        space_id: str,
+        participant: SpaceParticipant,
         *,
         limit: int = 50,
         before_id: int | None = None,
         after_id: int | None = None,
-    ) -> Sequence[SpaceMessage] | None:
-        """Return a participating user's history page in ascending ID order."""
+        unread_only: bool = False,
+    ) -> Sequence[SpaceItem] | None:
+        """Read items and advance the participant's read cursor."""
         if limit <= 0:
             raise ValueError("limit must be positive")
         if before_id is not None and after_id is not None and after_id >= before_id:
             raise ValueError("after_id must be less than before_id")
-        viewer = SpaceParticipant(flwr_aid=flwr_aid)
         with self.lock_space_store:
             space = self.space_store.get(space_id)
-            if space is None or viewer not in space.participants:
+            if space is None or participant not in space.participants:
                 return None
-            messages = [
-                message
-                for message in self.space_message_store[space_id]
-                if (before_id is None or message.id < before_id)
-                and (after_id is None or message.id > after_id)
+            key = (space_id, participant.flwr_aid or UUID(participant.agent_id))
+            cursor = self.space_participant_item_cursors.get(key, 0)
+            if unread_only:
+                after_id = max(cursor, after_id or 0)
+            items = [
+                item
+                for item in self.space_item_store[space_id]
+                if (before_id is None or item.id < before_id)
+                and (after_id is None or item.id > after_id)
             ]
-            return messages[:limit] if after_id is not None else messages[-limit:]
+            page = items[:limit] if after_id is not None else items[-limit:]
+            if page:
+                self.space_participant_item_cursors[key] = max(cursor, page[-1].id)
+            return page
 
     def get_run_series(  # pylint: disable=too-many-arguments
         self,
@@ -1121,16 +1439,16 @@ class InMemoryCoreState(
             return self.run_series_context_store.get(series_id)
 
     def get_compacted_contexts(
-        self, series_id: int, limit: int = 1, before_context_id: int | None = None
+        self, agent_id: UUID, limit: int = 1, before_context_id: int | None = None
     ) -> Sequence[CompactedContext]:
-        """Return a series's summaries newest first, before an optional ID."""
+        """Return an agent's summaries newest first, before an optional ID."""
         if limit <= 0:
             raise ValueError("limit must be positive")
         with self.lock_compacted_context_store:
             contexts = [
                 context
                 for context in self.compacted_context_store.values()
-                if context.series_id == series_id
+                if context.agent_id == str(agent_id)
                 and (before_context_id is None or context.id < before_context_id)
             ]
             return sorted(contexts, key=lambda context: context.id, reverse=True)[
@@ -1139,7 +1457,7 @@ class InMemoryCoreState(
 
     def store_compacted_context(
         self,
-        series_id: int,
+        agent_id: UUID,
         through_event_id: int,
         text: str,
         token_count: int,
@@ -1147,7 +1465,7 @@ class InMemoryCoreState(
         """Store a new summary."""
         with self.lock_compacted_context_store:
             if any(
-                context.series_id == series_id
+                context.agent_id == str(agent_id)
                 and context.through_event_id == through_event_id
                 for context in self.compacted_context_store.values()
             ):
@@ -1155,7 +1473,7 @@ class InMemoryCoreState(
 
             context = CompactedContext(
                 id=self._next_compacted_context_id,
-                series_id=series_id,
+                agent_id=str(agent_id),
                 through_event_id=through_event_id,
                 text=text,
                 token_count=token_count,
@@ -1227,37 +1545,56 @@ class InMemoryCoreState(
     def store_automation(  # pylint: disable=too-many-arguments,too-many-locals
         self,
         *,
-        federation_id: str,
+        federation_id: str | None = None,
         flwr_aid: str,
         start_run_request: StartRunRequest,
-        series_id: int,
+        series_id: int | None = None,
         next_run_at: str,
         fixed_interval: int | None = None,
         max_runs: int | None = None,
+        agent_id: UUID | None = None,
+        title: str,
     ) -> Automation:
         """Store an automation and return its metadata."""
-        with self.lock_automation_store:
+        if not (
+            (agent_id is not None and federation_id is None and series_id is None)
+            or (
+                agent_id is None and federation_id is not None and series_id is not None
+            )
+        ):
+            raise ValueError("Provide agent_id or both federation_id and series_id.")
+        if agent_id is not None and not start_run_request.user_prompt.strip():
+            raise ValueError("Agent automation prompt must be nonempty")
+        with self.lock_automation_store, self.lock_space_store:
+            if agent_id is not None and self.get_agent(flwr_aid, agent_id) is None:
+                raise ValueError("Agent not found.")
             current = now()
             automation_id = self._next_automation_id
-            self._next_automation_id += 1
             automation = Automation(
                 automation_id=automation_id,
+                title=title,
                 status=AutomationStatus.ACTIVE,
-                federation=federation_id,
-                series_id=series_id,
+                federation=federation_id or "",
+                series_id=series_id or 0,
                 flwr_aid=flwr_aid,
                 created_at=current.isoformat(),
                 updated_at=current.isoformat(),
                 next_run_at=next_run_at,
                 fixed_interval=fixed_interval,
                 remaining_runs=max_runs,
+                agent_id=str(agent_id) if agent_id is not None else None,
             )
 
             stored_request = StartRunRequest()
             stored_request.CopyFrom(start_run_request)
+            # Publish before committing the record so event failures leave no schedule.
+            self._store_automation_lifecycle_event(
+                EventType.AUTOMATION_CREATED, automation
+            )
             self.automation_store[automation_id] = AutomationRecord(
                 automation=automation, start_run_request=stored_request
             )
+            self._next_automation_id += 1
             return automation
 
     def claim_automation(
@@ -1284,14 +1621,62 @@ class InMemoryCoreState(
                 return None
             return request, flwr_aid
 
+    def claim_agent_automation(
+        self,
+        automation_id: int,
+        *,
+        previous_next_run_at: str,
+        next_run_at: str | None,
+    ) -> SpaceItem | None:
+        """Claim an occurrence and append its item under the same locks."""
+        with self.lock_automation_store, self.lock_space_store, self.lock_agent_store:
+            record = self.automation_store.get(automation_id)
+            if record is None or not record.automation.HasField("agent_id"):
+                return None
+            agent = self.get_agent(
+                record.automation.flwr_aid, UUID(record.automation.agent_id)
+            )
+            if agent is None:
+                return None
+            space_id = agent.default_space_id
+            if space_id not in self.space_store:
+                return None
+            content = record.start_run_request.user_prompt
+            if not content.strip():
+                raise ValueError("Agent automation prompt must be nonempty")
+            item = SpaceItem(
+                id=self.space_item_id_counter + 1,
+                space_id=agent.default_space_id,
+                type=SpaceItemType.AUTOMATION.value,
+                created_at=now().isoformat(),
+                content=content,
+            )
+            # Append the claimed item, then complete finite schedules with no runs left.
+            if not self.advance_automation(
+                automation_id,
+                previous_next_run_at=previous_next_run_at,
+                next_run_at=next_run_at,
+            ):
+                return None
+            self.store_event(EventType.ITEM_CREATED, item, space_id=space_id)
+            self.space_item_store[space_id].append(item)
+            self.space_item_id_counter = item.id
+            if (
+                record.automation.HasField("remaining_runs")
+                and record.automation.remaining_runs == 0
+            ):
+                self.finish_automation(automation_id, status=AutomationStatus.COMPLETED)
+            return item
+
     def list_automations(  # pylint: disable=too-many-arguments,too-many-boolean-expressions
         self,
         *,
         automation_ids: Sequence[int] | None = None,
+        agent_ids: Sequence[UUID] | None = None,
         federations: Sequence[str] | None = None,
         statuses: Sequence[str] | None = None,
         due_before: datetime | None = None,
-        order_by: Literal["next_run_at", "updated_at"],
+        order_by: Literal["next_run_at", "updated_at", "created_at"],
         limit: int | None = None,
     ) -> Sequence[Automation]:
         """Return automations matching the given filters."""
@@ -1300,6 +1685,7 @@ class InMemoryCoreState(
         if (
             limit == 0
             or (automation_ids is not None and not automation_ids)
+            or (agent_ids is not None and not agent_ids)
             or (federations is not None and not federations)
             or (statuses is not None and not statuses)
         ):
@@ -1307,23 +1693,28 @@ class InMemoryCoreState(
 
         status_set = set(statuses) if statuses is not None else None
         federation_set = set(federations) if federations is not None else None
+        agent_id_set = (
+            {str(value) for value in agent_ids} if agent_ids is not None else None
+        )
         cutoff = due_before.isoformat() if due_before is not None else None
         with self.lock_automation_store:
             if automation_ids is None:
-                records = list(self.automation_store.values())
+                candidates = [
+                    record.automation for record in self.automation_store.values()
+                ]
             else:
-                records = [
-                    self.automation_store[automation_id]
+                candidates = [
+                    self.automation_store[automation_id].automation
                     for automation_id in dict.fromkeys(automation_ids)
                     if automation_id in self.automation_store
                 ]
 
             automations: list[Automation] = []
-            for record in records:
-                automation = record.automation
-
-                # Apply federation filter.
+            for automation in candidates:
+                # Apply agent and federation filters.
                 if (
+                    agent_id_set is not None and automation.agent_id not in agent_id_set
+                ) or (
                     federation_set is not None
                     and automation.federation not in federation_set
                 ):
@@ -1346,28 +1737,33 @@ class InMemoryCoreState(
 
                 automations.append(automation)
 
-            if order_by == "updated_at":
-                automations.sort(
-                    key=lambda automation: automation.updated_at,
-                    reverse=True,
-                )
-            else:
-                automations.sort(key=lambda automation: automation.next_run_at)
+            # Match SQL's ID tie-breaker; only updates sort newest first.
+            automations.sort(
+                key=attrgetter(order_by, "automation_id"),
+                reverse=order_by == "updated_at",
+            )
             if limit is not None:
                 automations = automations[:limit]
-            return automations
+            # Keep later claims from changing the due times seen by this caller.
+            return [copy(automation) for automation in automations]
 
     def stop_automation(self, automation_id: int) -> bool:
         """Stop an active automation."""
-        with self.lock_automation_store:
+        with self.lock_automation_store, self.lock_space_store:
             record = self.automation_store.get(automation_id)
             if record is None or record.automation.status != AutomationStatus.ACTIVE:
                 return False
 
             stopped_at = now().isoformat()
-            record.automation.status = AutomationStatus.STOPPED
-            record.automation.updated_at = stopped_at
-            record.automation.stopped_at = stopped_at
+            # Stage metadata until its event is saved under the same locks.
+            automation = copy(record.automation)
+            automation.status = AutomationStatus.STOPPED
+            automation.updated_at = stopped_at
+            automation.stopped_at = stopped_at
+            self._store_automation_lifecycle_event(
+                EventType.AUTOMATION_UPDATED, automation
+            )
+            record.automation.CopyFrom(automation)
             return True
 
     def advance_automation(
@@ -1378,7 +1774,7 @@ class InMemoryCoreState(
         next_run_at: str | None,
     ) -> bool:
         """Advance an active automation occurrence."""
-        with self.lock_automation_store:
+        with self.lock_automation_store, self.lock_space_store:
             record = self.automation_store.get(automation_id)
             if (
                 record is None
@@ -1397,15 +1793,19 @@ class InMemoryCoreState(
             ):
                 return False
 
-            record.automation.updated_at = now().isoformat()
+            # Publish the claimed occurrence's next time and remaining count together.
+            automation = copy(record.automation)
+            automation.updated_at = now().isoformat()
 
-            if record.automation.HasField("remaining_runs"):
-                record.automation.remaining_runs = max(
-                    record.automation.remaining_runs - 1, 0
-                )
+            if automation.HasField("remaining_runs"):
+                automation.remaining_runs = max(automation.remaining_runs - 1, 0)
 
             if next_run_at is not None:
-                record.automation.next_run_at = next_run_at
+                automation.next_run_at = next_run_at
+            self._store_automation_lifecycle_event(
+                EventType.AUTOMATION_UPDATED, automation
+            )
+            record.automation.CopyFrom(automation)
             return True
 
     def finish_automation(
@@ -1415,7 +1815,7 @@ class InMemoryCoreState(
         status: Literal[AutomationStatus.COMPLETED, AutomationStatus.FAILED],
     ) -> bool:
         """Finish an active automation with a terminal status."""
-        with self.lock_automation_store:
+        with self.lock_automation_store, self.lock_space_store:
             record = self.automation_store.get(automation_id)
             if record is None or record.automation.status != AutomationStatus.ACTIVE:
                 return False
@@ -1425,8 +1825,14 @@ class InMemoryCoreState(
             ):
                 return False
 
-            record.automation.status = status
-            record.automation.updated_at = now().isoformat()
+            # Keep terminal metadata and its feed update visible together.
+            automation = copy(record.automation)
+            automation.status = status
+            automation.updated_at = now().isoformat()
+            self._store_automation_lifecycle_event(
+                EventType.AUTOMATION_UPDATED, automation
+            )
+            record.automation.CopyFrom(automation)
             return True
 
     def add_task_log(self, task_id: int, log_message: str) -> None:
@@ -1461,6 +1867,7 @@ class InMemoryCoreState(
         self,
         task_type: str,
         run_id: int,
+        space_id: str | None,
         fab_hash: str | None = None,
         model_ref: str | None = None,
         connector_ref: str | None = None,
@@ -1483,6 +1890,7 @@ class InMemoryCoreState(
                 task_id=task_id,
                 type=task_type,
                 run_id=run_id,
+                space_id=space_id or "",
                 status=TaskStatus(status=Status.PENDING, sub_status="", details=""),
                 pending_at=now().isoformat(),
                 fab_hash=fab_hash,
@@ -1492,6 +1900,7 @@ class InMemoryCoreState(
             )
 
             self.task_store[task_id] = task
+            self._store_task_lifecycle_event(EventType.TASK_CREATED, task)
             return task_id
 
     def get_tasks(  # pylint: disable=too-many-arguments
@@ -1627,6 +2036,7 @@ class InMemoryCoreState(
                 active_until=claimed_at + timedelta(seconds=HEARTBEAT_DEFAULT_INTERVAL),
             )
             self.task_token_to_task_id[token] = task_id
+            self._store_task_lifecycle_event(EventType.TASK_UPDATED, task)
             return token
 
     def activate_task(self, task_id: int) -> bool:
@@ -1650,6 +2060,7 @@ class InMemoryCoreState(
                 record.active_until = activated_at + timedelta(
                     seconds=HEARTBEAT_PATIENCE * HEARTBEAT_DEFAULT_INTERVAL
                 )
+            self._store_task_lifecycle_event(EventType.TASK_UPDATED, task)
             return True
 
     def finish_task(self, task_id: int, sub_status: str, details: str) -> bool:
@@ -1683,6 +2094,7 @@ class InMemoryCoreState(
             # Revoke any existing task token now that the task is finished.
             if (record := self.task_token_store.pop(task_id, None)) is not None:
                 self.task_token_to_task_id.pop(record.token, None)
+            self._store_task_lifecycle_event(EventType.TASK_UPDATED, task)
             return True
 
     def acknowledge_task_heartbeat(self, task_id: int) -> bool:
@@ -1839,6 +2251,7 @@ class InMemoryCoreState(
         self,
         *,
         run_ids: Sequence[int] | None = None,
+        space_id: str | None = None,
         task_ids: Sequence[int] | None = None,
         after_task_event_id: int | None = None,
         before_task_event_id: int | None = None,
@@ -1848,6 +2261,13 @@ class InMemoryCoreState(
         """Return task-produced run events matching the filters."""
         if last_n is not None and last_n < 0:
             raise ValueError("last_n must be non-negative")
+        if space_id is not None:
+            space_run_ids = set(self._get_run_ids_for_space(space_id))
+            run_ids = list(
+                space_run_ids
+                if run_ids is None
+                else space_run_ids.intersection(run_ids)
+            )
         cursor = after_task_event_id if after_task_event_id is not None else 0
         with self.lock_task_event_store:
             if run_ids is not None and not run_ids:
@@ -1889,6 +2309,7 @@ class InMemoryCoreState(
         """
         current = now()
         expired_tasks: list[Task] = []
+        pending_tasks: list[Task] = []
         for task_id, record in list(self.task_token_store.items()):
             if record.active_until < current:
                 task = self.task_store.get(task_id)
@@ -1897,6 +2318,7 @@ class InMemoryCoreState(
                     task.status.CopyFrom(
                         TaskStatus(status=Status.PENDING, sub_status="", details="")
                     )
+                    pending_tasks.append(task)
                 elif task and task.status.status == Status.RUNNING:
                     task.finished_at = record.active_until.isoformat()
                     task.status.CopyFrom(
@@ -1912,6 +2334,8 @@ class InMemoryCoreState(
                 del self.task_token_store[task_id]
                 self.task_token_to_task_id.pop(record.token, None)
 
+        for task in pending_tasks + expired_tasks:
+            self._store_task_lifecycle_event(EventType.TASK_UPDATED, task)
         if expired_tasks:
             self._on_task_tokens_expired(expired_tasks)
 

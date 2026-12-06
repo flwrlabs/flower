@@ -34,6 +34,8 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     GetNodesResponse,
     GetRunSeriesEventsRequest,
     GetRunSeriesEventsResponse,
+    GetSpaceEventsRequest,
+    GetSpaceEventsResponse,
     PutCompactedContextRequest,
     PutCompactedContextResponse,
 )
@@ -53,6 +55,7 @@ from flwr.supercore.protobuf.translation import (
     ProtobufTranslationMiddleware,
 )
 from flwr.supercore.routers.runtime import router
+from flwr.supercore.servicer.runtime import runtime_handlers as core_runtime_handlers
 from flwr.superlink.servicer.runtime import runtime_handlers
 
 _SUPEREXEC_PATHS = {
@@ -210,6 +213,25 @@ def test_get_run_series_events_delegates_with_authenticated_task(
     handler.assert_called_once_with(request, state, task)
 
 
+def test_get_space_events_delegates_with_authenticated_task(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    """Space event requests pass the authenticated task to the handler."""
+    state = Mock(spec=LinkState)
+    task = Task(task_id=123)
+    expected = GetSpaceEventsResponse()
+    handler = Mock(return_value=expected)
+    monkeypatch.setattr(core_runtime_handlers, "get_space_events", handler)
+    client = TestClient(_create_app(state, task=task))
+    request = GetSpaceEventsRequest()
+
+    response = _post(client, "/v1/runtime/get-space-events", request)
+
+    assert response.status_code == 200
+    assert GetSpaceEventsResponse.FromString(response.content) == expected
+    handler.assert_called_once_with(request, state, task)
+
+
 def test_get_compacted_contexts_delegates_with_authenticated_task(
     monkeypatch: MonkeyPatch,
 ) -> None:
@@ -220,7 +242,7 @@ def test_get_compacted_contexts_delegates_with_authenticated_task(
     request = GetCompactedContextsRequest()
     expected = GetCompactedContextsResponse()
     handler = Mock(return_value=expected)
-    monkeypatch.setattr(runtime_handlers, "get_compacted_contexts", handler)
+    monkeypatch.setattr(core_runtime_handlers, "get_compacted_contexts", handler)
 
     response = _post(client, "/v1/runtime/get-compacted-contexts", request)
 
@@ -240,7 +262,7 @@ def test_put_compacted_context_delegates_with_authenticated_task(
         context=CompactedContext(through_event_id=9, text="Summary")
     )
     handler = Mock(return_value=PutCompactedContextResponse())
-    monkeypatch.setattr(runtime_handlers, "put_compacted_context", handler)
+    monkeypatch.setattr(core_runtime_handlers, "put_compacted_context", handler)
 
     response = _post(client, "/v1/runtime/put-compacted-context", request)
 

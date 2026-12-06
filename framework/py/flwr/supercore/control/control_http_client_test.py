@@ -22,7 +22,10 @@ from flwr.supercore.control import ControlHttpClient
 from flwr.supercore.protobuf.client import ProtobufClient
 
 _UNARY_UNARY_ENDPOINTS = (
+    "bootstrap",
     "create-agent",
+    "update-agent",
+    "delete-agent",
     "list-agents",
     "start-run",
     "stop-run",
@@ -31,10 +34,9 @@ _UNARY_UNARY_ENDPOINTS = (
     "stop-automation",
     "list-runs",
     "list-run-series",
-    "create-space",
     "list-spaces",
-    "get-space-messages",
-    "send-space-message",
+    "get-space-items",
+    "send-space-item",
     "get-run-series",
     "update-run-series-description",
     "list-run-series-events",
@@ -42,6 +44,7 @@ _UNARY_UNARY_ENDPOINTS = (
     "get-auth-tokens",
     "refresh-auth-tokens",
     "list-connectors",
+    "list-connector-tools",
     "disconnect-connector",
     "begin-connector-oauth",
     "complete-connector-oauth",
@@ -95,7 +98,9 @@ def test_unary_unary_method(endpoint: str) -> None:
     assert call.call_args.kwargs["response_type"].__name__ == f"{method_name}Response"
 
 
-@pytest.mark.parametrize("endpoint", ("stream-logs", "stream-run-events"))
+@pytest.mark.parametrize(
+    "endpoint", ("stream-logs", "stream-run-events", "stream-events")
+)
 def test_unary_stream_method(endpoint: str) -> None:
     """Delegate a Control unary-stream method to the shared HTTP client."""
     method_name = endpoint.title().replace("-", "")

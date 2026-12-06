@@ -37,14 +37,18 @@ from flwr.supercore.date import now
 def validate_run_scope(  # pylint: disable=too-many-arguments
     *,
     federation_id: str | None,
-    space_id: UUID | None,
+    space_id: str | None,
     series_id: int | None,
     federation_config: SimulationConfig | None,
     series_description: str | None,
     connector_ids: Sequence[int],
     primary_task_type: str,
+    agent_id: UUID | None = None,
 ) -> None:
     """Require either a federation run or a Space AgentApp run."""
+    if agent_id is not None:
+        if space_id is None:
+            raise ValueError("agent_id requires a Space run.")
     if space_id is None:
         if not federation_id:
             raise ValueError("A run requires a federation_id or space_id.")

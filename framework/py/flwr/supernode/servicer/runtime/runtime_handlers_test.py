@@ -16,6 +16,7 @@
 
 import unittest
 from unittest.mock import Mock
+from uuid import uuid4
 
 from parameterized import parameterized
 
@@ -37,6 +38,8 @@ from flwr.proto.runtime_pb2 import (  # pylint:disable=E0611
     GetNodesRequest,
     GetRunSeriesEventsRequest,
     GetRunSeriesEventsResponse,
+    GetSpaceEventsRequest,
+    GetSpaceEventsResponse,
     PullAppMessagesRequest,
     PullTaskInputRequest,
     PullTaskInputResponse,
@@ -51,6 +54,7 @@ from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.fab import Fab
 from flwr.supercore.inflatable.inflatable_object import get_object_tree
 from flwr.supercore.run import Run
+from flwr.supercore.servicer.runtime import runtime_handlers as core_runtime_handlers
 
 from . import runtime_handlers
 
@@ -63,36 +67,74 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
         self.maker = RecordMaker()
         self.state = Mock()
 
-    def test_get_compacted_contexts_uses_authenticated_series(self) -> None:
-        """Summary requests derive the series from the authenticated run."""
-        self.state.get_run.return_value = Run.create_empty(run_id=123)
-        self.state.get_run.return_value.series_id = 456
+    def test_get_compacted_contexts_uses_authenticated_agent(self) -> None:
+        """Summary requests derive the agent from the authenticated run."""
+        self.state.get_run.return_value = [Run.create_empty(run_id=123)]
+        agent_id = uuid4()
+        self.state.get_run.return_value[0].series_id = 456
+        self.state.get_run.return_value[0].space_id = "@alice/space"
+        self.state.get_run.return_value[0].agent_id = agent_id
+        self.state.get_run.return_value[0].primary_task_id = 1
         self.state.get_compacted_contexts.return_value = []
-        task = Task(run_id=123)
+        task = Task(task_id=1, run_id=123, type=TaskType.AGENT_APP)
 
-        runtime_handlers.get_compacted_contexts(
+        core_runtime_handlers.get_compacted_contexts(
             GetCompactedContextsRequest(), self.state, task
         )
 
         self.state.get_compacted_contexts.assert_called_once_with(
-            456, limit=1, before_context_id=None
+            agent_id, limit=1, before_context_id=None
         )
 
-    def test_put_compacted_context_uses_authenticated_series(self) -> None:
-        """Summary writes derive the series from the authenticated run."""
-        self.state.get_run.return_value = Run.create_empty(run_id=123)
-        self.state.get_run.return_value.series_id = 456
+    def test_put_compacted_context_uses_authenticated_agent(self) -> None:
+        """Summary writes derive the agent from the authenticated run."""
+        self.state.get_run.return_value = [Run.create_empty(run_id=123)]
+        agent_id = uuid4()
+        self.state.get_run.return_value[0].series_id = 456
+        self.state.get_run.return_value[0].space_id = "@alice/space"
+        self.state.get_run.return_value[0].agent_id = agent_id
+        self.state.get_run.return_value[0].primary_task_id = 1
         request = PutCompactedContextRequest(
             context=CompactedContext(
                 through_event_id=9, text="Summary", token_count=123
             )
         )
 
-        runtime_handlers.put_compacted_context(request, self.state, Task(run_id=123))
+        core_runtime_handlers.put_compacted_context(
+            request,
+            self.state,
+            Task(task_id=1, run_id=123, type=TaskType.AGENT_APP),
+        )
 
         self.state.store_compacted_context.assert_called_once_with(
-            456, 9, "Summary", 123
+            agent_id, 9, "Summary", 123
         )
+
+    def test_compacted_contexts_require_agent_id(self) -> None:
+        """A run without an agent cannot access compacted contexts."""
+        self.state.get_run.return_value = [Run.create_empty(run_id=123)]
+        self.state.get_run.return_value[0].space_id = "@alice/space"
+        self.state.get_run.return_value[0].primary_task_id = 1
+        task = Task(task_id=1, run_id=123, type=TaskType.AGENT_APP)
+
+        with self.assertRaises(FlowerError) as error:
+            core_runtime_handlers.get_compacted_contexts(
+                GetCompactedContextsRequest(), self.state, task
+            )
+        self.assertEqual(
+            error.exception.code, ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE
+        )
+
+        with self.assertRaises(FlowerError) as error:
+            core_runtime_handlers.put_compacted_context(
+                PutCompactedContextRequest(), self.state, task
+            )
+        self.assertEqual(
+            error.exception.code, ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE
+        )
+
+        self.state.get_compacted_contexts.assert_not_called()
+        self.state.store_compacted_context.assert_not_called()
 
     def test_pull_task_input_activates_task(self) -> None:
         """PullTaskInput should activate the authenticated task."""
@@ -111,7 +153,7 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
         )
         fab = Fab("fab-hash", b"fab-content", {"sig": "value"})
         task = Task(task_id=123, run_id=run.run_id)
-        self.state.get_run.return_value = run
+        self.state.get_run.return_value = [run]
         self.state.get_run_series_context.return_value = app_context
         self.state.get_fab.return_value = fab
         self.state.activate_task.return_value = True
@@ -160,7 +202,7 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
         run.fab_hash = "fab-hash"
         run.series_id = 777
         task = Task(task_id=123, run_id=run.run_id)
-        self.state.get_run.return_value = run if run_exists else None
+        self.state.get_run.return_value = [run] if run_exists else []
         self.state.get_run_series_context.return_value = (
             Mock() if context_exists else None
         )
@@ -191,7 +233,7 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
             context=context_to_proto(app_context), sub_status=SubStatus.COMPLETED
         )
         self.state.finish_task.return_value = True
-        self.state.get_run.return_value = run
+        self.state.get_run.return_value = [run]
 
         response = runtime_handlers.push_task_output(request, self.state, task)
 
@@ -336,7 +378,9 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
             )
         ]
         runs = {10: current_run, 11: same_series_run, 12: other_series_run}
-        self.state.get_run.side_effect = runs.get
+        self.state.get_run.side_effect = lambda *, run_ids: [
+            runs[run_id] for run_id in run_ids if run_id in runs
+        ]
         self.state.get_tasks.return_value = tasks
         self.state.get_task_events.return_value = expected_events
 
@@ -375,7 +419,7 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
 
     def test_get_run_series_events_rejects_unknown_run(self) -> None:
         """GetRunSeriesEvents should reject an unknown authenticated run."""
-        self.state.get_run.return_value = None
+        self.state.get_run.return_value = []
 
         with self.assertRaises(FlowerError) as error:
             runtime_handlers.get_run_series_events(
@@ -384,6 +428,56 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
 
         self.assertEqual(error.exception.code, ApiErrorCode.RUN_ID_NOT_FOUND)
         self.state.get_tasks.assert_not_called()
+        self.state.get_task_events.assert_not_called()
+
+    def test_get_space_events_uses_authenticated_run_space(self) -> None:
+        """Read only local events from the authenticated run's Space."""
+        space_id = "@alice/space"
+        run = Run.create_empty(run_id=10)
+        run.space_id = space_id
+        self.state.get_run.return_value = [run]
+        event = TaskEvent(id=11, run_id=10, event="message", data="{}")
+        self.state.get_task_events.return_value = [event]
+        request = GetSpaceEventsRequest(
+            after_event_id=5, last_n=1, event_types=["message"]
+        )
+
+        response = core_runtime_handlers.get_space_events(
+            request, self.state, Task(run_id=10)
+        )
+
+        self.assertEqual(response, GetSpaceEventsResponse(events=[event]))
+        self.state.get_run.assert_called_once_with(run_ids=[10])
+        self.state.get_task_events.assert_called_once_with(
+            space_id=space_id,
+            event_types=["message"],
+            after_task_event_id=5,
+            before_task_event_id=None,
+            last_n=1,
+        )
+
+    def test_get_space_events_rejects_non_space_run(self) -> None:
+        """A federation task cannot read Space events."""
+        self.state.get_run.return_value = [Run.create_empty(run_id=10)]
+        with self.assertRaises(FlowerError) as error:
+            core_runtime_handlers.get_space_events(
+                GetSpaceEventsRequest(), self.state, Task(run_id=10)
+            )
+
+        self.assertEqual(
+            error.exception.code, ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE
+        )
+        self.state.get_task_events.assert_not_called()
+
+    def test_get_space_events_rejects_unknown_run(self) -> None:
+        """An unknown authenticated run cannot read Space events."""
+        self.state.get_run.return_value = []
+        with self.assertRaises(FlowerError) as error:
+            core_runtime_handlers.get_space_events(
+                GetSpaceEventsRequest(), self.state, Task(run_id=10)
+            )
+
+        self.assertEqual(error.exception.code, ApiErrorCode.RUN_ID_NOT_FOUND)
         self.state.get_task_events.assert_not_called()
 
     def test_push_object_uses_state(self) -> None:

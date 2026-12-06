@@ -19,6 +19,7 @@ import random
 import string
 from collections.abc import Callable
 from typing import Any, TypeVar, cast
+from uuid import uuid4
 
 import pytest
 
@@ -125,10 +126,11 @@ def test_agent_messages_proto_roundtrip() -> None:
     )
     request = CreateAgentRequest(config=config)
     agent = ProtoAgent(
-        id=42,
+        id=str(uuid4()),
         config=config,
         created_at="2026-10-29T08:00:00Z",
         updated_at="2026-10-29T09:00:00Z",
+        default_space_id="a513879f-6f39-4e53-9515-f7d5d36865ab",
     )
     create_response = CreateAgentResponse(agent=agent)
     list_response = ListAgentsResponse(agents=[agent])
@@ -549,6 +551,9 @@ def test_run_serialization_deserialization() -> None:
         primary_task_type=TaskType.SIMULATION,
         series_id=123,
         account_name="test-account",
+        space_id="@alice/space",
+        agent_id=uuid4(),
+        trigger_item_id=123,
     )
 
     # Execute
@@ -557,4 +562,13 @@ def test_run_serialization_deserialization() -> None:
 
     # Assert
     assert isinstance(proto, ProtoRun)
+    assert proto.space_id == original.space_id
+    assert proto.agent_id == str(original.agent_id)
+    assert proto.trigger_item_id == original.trigger_item_id
     assert original == deserialized
+    assert not run_to_proto(Run.create_empty(2)).HasField("space_id")
+    assert run_from_proto(ProtoRun()).space_id is None
+    assert not run_to_proto(Run.create_empty(2)).HasField("agent_id")
+    assert run_from_proto(ProtoRun()).agent_id is None
+    assert not run_to_proto(Run.create_empty(2)).HasField("trigger_item_id")
+    assert run_from_proto(ProtoRun()).trigger_item_id is None
