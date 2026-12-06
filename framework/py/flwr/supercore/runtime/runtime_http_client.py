@@ -82,6 +82,7 @@ from flwr.proto.space_pb2 import (  # pylint: disable=E0611
     SendSpaceItemRequest,
     SendSpaceItemResponse,
 )
+from flwr.supercore.interceptors import FlowerErrorHttpInterceptor
 from flwr.supercore.protobuf.client import ProtobufClient
 
 
@@ -89,6 +90,9 @@ from flwr.supercore.protobuf.client import ProtobufClient
 # pylint: disable=invalid-name
 class RuntimeHttpClient(ProtobufClient):  # pylint: disable=too-many-public-methods
     """Protobuf-over-HTTP client for the Runtime API."""
+
+    # Let version checks handle the response before translating Flower errors.
+    _default_interceptors = (FlowerErrorHttpInterceptor(),)
 
     def AcquireTask(self, request: AcquireTaskRequest) -> AcquireTaskResponse:
         """Acquire the oldest eligible pending task."""
