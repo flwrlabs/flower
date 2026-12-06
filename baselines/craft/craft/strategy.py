@@ -27,6 +27,7 @@ class Craft(FedAvg):
     def __init__(
         self,
         model: Module,
+        *,
         server_lr: float,
         node_by_partition: dict[int, int],
         active: int,

@@ -1,5 +1,6 @@
 """Flower ServerApp for CRAFT training and evaluation."""
 
+from time import monotonic, sleep
 from typing import cast
 
 import torch
@@ -12,7 +13,6 @@ from flwr.app import (
     RecordDict,
 )
 from flwr.serverapp import Grid, ServerApp
-from flwr.serverapp.strategy.strategy_utils import sample_nodes
 
 from .dataset import federation
 from .evaluation import EvaluationData
@@ -23,29 +23,74 @@ from .utils import client_accuracy_metrics, resolve_device
 app = ServerApp()
 
 
-def _discover_partitions(grid: Grid, nodes: list[int]) -> dict[int, int]:
-    """Map each logical partition to its node for this simulation run."""
-    # Ask each node once before sampling so routing addresses stay out of the RNG.
+def _wait_for_nodes(grid: Grid, expected: int, deadline: float) -> list[int]:
+    """Wait for the requested population without blocking startup indefinitely."""
+    # Simulation registers nodes individually while the ServerApp is starting.
+    while len(nodes := list(grid.get_node_ids())) < expected:
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            raise TimeoutError(
+                f"Expected {expected} SuperNodes, but only {len(nodes)} came online. "
+                "Check num-supernodes in the simulation's federation config."
+            )
+        sleep(min(1.0, remaining))
+    return nodes
+
+
+def _query_partitions(
+    grid: Grid, nodes: list[int], deadline: float
+) -> dict[int, ConfigRecord]:
+    """Read each requested node's partition metadata within the startup deadline."""
     requests = [
         Message(RecordDict(), message_type="query.partition_id", dst_node_id=node)
         for node in nodes
     ]
-    replies = list(grid.send_and_receive(requests, timeout=300))
+    replies = list(
+        grid.send_and_receive(requests, timeout=max(0.0, deadline - monotonic()))
+    )
 
-    # Require one reply from every node and exactly one node per partition.
+    # Require one successful reply from each requested node.
     if len(replies) != len(nodes) or any(reply.has_error() for reply in replies):
         raise RuntimeError(
             "Partition discovery requires a successful reply from every node."
         )
-    node_by_partition = {
-        cast(int, reply.content.config_records["config"]["partition-id"]): (
-            reply.metadata.src_node_id
-        )
+    configs = {
+        reply.metadata.src_node_id: reply.content.config_records["config"]
         for reply in replies
     }
-    if node_by_partition.keys() != set(range(len(nodes))) or set(
-        node_by_partition.values()
-    ) != set(nodes):
+    if configs.keys() != set(nodes):
+        raise RuntimeError(
+            "Partition discovery received replies from unexpected nodes."
+        )
+    return configs
+
+
+def _discover_partitions(grid: Grid, expected: int) -> dict[int, int]:
+    """Wait for the full simulation and map each partition to its node."""
+    if expected < 0:
+        raise ValueError("num-clients must be nonnegative.")
+
+    # Learn the declared population from a client when using automatic sizing.
+    deadline = monotonic() + 300
+    if expected == 0:
+        first_node = _wait_for_nodes(grid, 1, deadline)[0]
+        config = _query_partitions(grid, [first_node], deadline)[first_node]
+        expected = cast(int, config["num-partitions"])
+
+    # Check the declared size as well as the snapshot in case nodes are still joining.
+    nodes = _wait_for_nodes(grid, expected, deadline)
+    configs = _query_partitions(grid, nodes, deadline)
+    if len(nodes) != expected or any(
+        config["num-partitions"] != expected for config in configs.values()
+    ):
+        raise ValueError(
+            f"Expected {expected} SuperNodes, but the simulation population differs. "
+            "Check num-supernodes in the simulation's federation config."
+        )
+    node_by_partition = {
+        cast(int, config["partition-id"]): node for node, config in configs.items()
+    }
+    if node_by_partition.keys() != set(range(expected)):
         raise RuntimeError(
             "Partition discovery requires a unique node for each partition."
         )
@@ -60,16 +105,10 @@ def main(grid: Grid, context: Context) -> None:
     torch.manual_seed(seed)
     torch.set_num_threads(2)
 
-    # Check the simulation population before using it to partition the dataset.
-    _, nodes = sample_nodes(grid, min_available_nodes=1, sample_size=0)
-    count = len(nodes)
-    expected = int(cfg["num-clients"])
+    # Confirm the complete population before partitioning data or sampling clients.
+    node_by_partition = _discover_partitions(grid, int(cfg["num-clients"]))
+    count = len(node_by_partition)
     active = int(cfg["active-clients"])
-    if expected and expected != count:
-        raise ValueError(
-            f"Running with {count} SuperNodes, but num-clients={expected}. "
-            "Set num-supernodes in the simulation's federation config."
-        )
     if not 1 <= active <= count:
         raise ValueError(
             "active-clients must be between 1 and the number of SuperNodes."
@@ -88,9 +127,13 @@ def main(grid: Grid, context: Context) -> None:
     if merged_batch_size < 0:
         raise ValueError("eval-merged-batch-size must be nonnegative.")
 
-    # Resolve node addresses for this run before handing sampling to the strategy.
-    node_by_partition = _discover_partitions(grid, nodes)
-    strategy = Craft(model, float(cfg["server-lr"]), node_by_partition, active, seed)
+    strategy = Craft(
+        model,
+        server_lr=float(cfg["server-lr"]),
+        node_by_partition=node_by_partition,
+        active=active,
+        seed=seed,
+    )
     fds = federation(name, count, float(cfg["alpha"]), seed)
     evaluator = make_model(name, str(cfg["model"])).to(device).eval()
     evaluation_data: EvaluationData | None = None

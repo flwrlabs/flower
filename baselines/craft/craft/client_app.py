@@ -22,8 +22,13 @@ app = ClientApp()
 
 @app.query("partition_id")
 def get_partition_id(message: Message, context: Context) -> Message:
-    """Report the logical partition assigned to this node before training."""
-    config = ConfigRecord({"partition-id": context.node_config["partition-id"]})
+    """Report the node's partition and the simulation's full population."""
+    config = ConfigRecord(
+        {
+            "partition-id": context.node_config["partition-id"],
+            "num-partitions": context.node_config["num-partitions"],
+        }
+    )
     return Message(RecordDict({"config": config}), reply_to=message)
 
 
