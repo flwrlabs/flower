@@ -84,6 +84,7 @@ def test_retries_transient_http_failures(exception: Exception) -> None:
             "certificate verify failed",
             request=httpx.Request("POST", "https://api.example"),
         ),
+        FlowerError(ApiErrorCode.NO_PERMISSIONS, "Local failure"),
         _transport_error(httpx.UnsupportedProtocol),
         _transport_error(httpx.LocalProtocolError),
     ],
@@ -119,19 +120,13 @@ def test_other_forbidden_responses_preserve_run_not_running(content: str) -> Non
     target.assert_called_once_with()
 
 
-def test_unavailable_connector_preserves_http_error() -> None:
+def test_unavailable_connector_preserves_flower_error() -> None:
     """Let callers handle connector authorization without retrying or stopping."""
-    error = _http_status_error(httpx.codes.FORBIDDEN)
-    error.response = httpx.Response(
-        403,
-        json=FlowerError(
-            ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE, "Unavailable connector"
-        ).to_json("Connector is not available to this run."),
-        request=error.request,
-    )
+    error = FlowerError(ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE, "Unavailable")
+    error.__cause__ = _http_status_error(403)
     target = Mock(side_effect=error)
 
-    with pytest.raises(httpx.HTTPStatusError) as raised:
+    with pytest.raises(FlowerError) as raised:
         _make_test_invoker().invoke(target)
 
     assert raised.value is error

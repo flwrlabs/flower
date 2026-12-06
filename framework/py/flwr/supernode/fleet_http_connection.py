@@ -46,7 +46,7 @@ from flwr.proto.message_pb2 import ObjectTree  # pylint: disable=E0611
 from flwr.proto.node_pb2 import Node  # pylint: disable=E0611
 from flwr.proto.run_pb2 import GetRunRequest  # pylint: disable=E0611
 from flwr.supercore import log
-from flwr.supercore.error import FlowerError
+from flwr.supercore.error import FlowerError, get_http_status_code
 from flwr.supercore.exit import ExitCode, flwr_exit
 from flwr.supercore.fab import Fab
 from flwr.supercore.heartbeat import HeartbeatSender
@@ -125,10 +125,12 @@ def http_request_response(  # pylint: disable=R0913,R0917,R0914,R0912,R0915
                 )
             except httpx.TransportError:
                 return False
-            except httpx.HTTPStatusError as exc:
-                if exc.response.status_code == httpx.codes.UNAUTHORIZED:
+            except (httpx.HTTPStatusError, FlowerError) as exc:
+                # Fleet heartbeat policy follows the HTTP status for both error formats.
+                status = get_http_status_code(exc)
+                if status == httpx.codes.UNAUTHORIZED:
                     os.kill(os.getpid(), signal.SIGINT)
-                if exc.response.status_code in (502, 503, 504):
+                if status in (502, 503, 504):
                     return False
                 raise
             if not response.success:
@@ -245,11 +247,10 @@ def http_request_response(  # pylint: disable=R0913,R0917,R0914,R0912,R0915
         except Exception as exc:  # pylint: disable=broad-exception-caught
             if not connection_initialized:
                 message = str(exc)
-                if isinstance(exc, httpx.HTTPStatusError):
-                    if flower_error := FlowerError.from_json(exc.response.text):
-                        message = f"[code: {flower_error.code}] {flower_error.message}"
-                        if flower_error.public_details:
-                            message += f"\n{flower_error.public_details}"
+                if isinstance(exc, FlowerError):
+                    message = f"[code: {exc.code}] {exc.message}"
+                    if exc.public_details:
+                        message += f"\n{exc.public_details}"
                 flwr_exit(
                     ExitCode.SUPERNODE_CONNECTION_ERROR,
                     "Failed to initialize the connection to the SuperLink.\n" + message,
@@ -261,12 +262,12 @@ def http_request_response(  # pylint: disable=R0913,R0917,R0914,R0912,R0915
                     heartbeat_sender.stop()
                 try:
                     client.DeactivateNode(DeactivateNodeRequest(node_id=node.node_id))
-                except (httpx.HTTPError, RuntimeError):
+                except (httpx.HTTPError, FlowerError, RuntimeError):
                     pass
                 if self_registered:
                     try:
                         client.UnregisterNode(
                             UnregisterNodeFleetRequest(node_id=node.node_id)
                         )
-                    except (httpx.HTTPError, RuntimeError):
+                    except (httpx.HTTPError, FlowerError, RuntimeError):
                         pass

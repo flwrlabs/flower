@@ -428,8 +428,7 @@ def flwr_cli_exc_handler(
     Parameters
     ----------
     custom_handler : Callable[[Exception], None] | None
-        Optional handler called with the caught transport error before applying the
-        default Flower CLI error handling.
+        Optional handler called before the CLI formats an API or transport error.
 
     Yields
     ------
@@ -443,27 +442,25 @@ def flwr_cli_exc_handler(
     """
     try:
         yield
-    except httpx.HTTPError as err:
+    except (httpx.HTTPError, FlowerError) as err:
         if custom_handler is not None:
             custom_handler(err)
 
-        if isinstance(err, httpx.RequestError):
-            raise click.ClickException(SUPERLINK_UNAVAILABLE_MESSAGE) from None
+        match err:
+            case FlowerError():
+                raise click.ClickException(_format_flower_error(err)) from None
+            case httpx.RequestError():
+                raise click.ClickException(SUPERLINK_UNAVAILABLE_MESSAGE) from None
+            case httpx.HTTPStatusError(response=response):
+                if response.status_code == httpx.codes.UNAUTHORIZED:
+                    raise click.ClickException(AUTHENTICATION_FAILED_MESSAGE) from None
 
-        if isinstance(err, httpx.HTTPStatusError):
-            response = err.response
-            if flower_error := FlowerError.from_json(response.text):
-                raise click.ClickException(_format_flower_error(flower_error)) from None
-
-            if response.status_code == httpx.codes.UNAUTHORIZED:
-                raise click.ClickException(AUTHENTICATION_FAILED_MESSAGE) from None
-
-            try:
-                payload = response.json()
-            except ValueError:
-                payload = None
-            if isinstance(payload, dict) and isinstance(payload.get("detail"), str):
-                raise click.ClickException(payload["detail"]) from None
+                try:
+                    payload = response.json()
+                except (ValueError, httpx.ResponseNotRead):
+                    payload = None
+                if isinstance(payload, dict) and isinstance(payload.get("detail"), str):
+                    raise click.ClickException(payload["detail"]) from None
 
         raise click.ClickException(str(err)) from None
 

@@ -14,20 +14,25 @@
 # ==============================================================================
 """Runtime-version interceptor for protobuf-over-HTTP clients."""
 
+from __future__ import annotations
+
 from logging import WARN
+from typing import TYPE_CHECKING
 
 import httpx
 
 from flwr.supercore import log
 from flwr.supercore.constant import VERSION_INCOMPATIBILITY_MESSAGE_METADATA_KEY
 from flwr.supercore.exit import ExitCode, flwr_exit
-from flwr.supercore.protobuf.client import ProtobufCall, ProtobufRequestContext
 from flwr.supercore.runtime_version_compatibility import (
     RuntimeVersionMetadata,
     get_runtime_version_incompatibility_exit_message,
 )
 
 from .utils import add_headers
+
+if TYPE_CHECKING:
+    from flwr.supercore.protobuf.client import ProtobufCall, ProtobufRequestContext
 
 
 class RuntimeVersionHttpInterceptor:

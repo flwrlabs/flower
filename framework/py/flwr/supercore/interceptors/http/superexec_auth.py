@@ -14,14 +14,19 @@
 # ==============================================================================
 """SuperExec authentication interceptor for protobuf-over-HTTP clients."""
 
+from __future__ import annotations
+
 from collections.abc import Collection
+from typing import TYPE_CHECKING
 
 import httpx
 
 from flwr.supercore.auth import create_superexec_auth_metadata, derive_auth_secret
-from flwr.supercore.protobuf.client import ProtobufCall, ProtobufRequestContext
 
 from .utils import add_headers
+
+if TYPE_CHECKING:
+    from flwr.supercore.protobuf.client import ProtobufCall, ProtobufRequestContext
 
 
 class SuperExecAuthHttpInterceptor:
