@@ -16,7 +16,10 @@ from flowertune_vla.support.builders import (
     partition_for,
     resolve_device,
 )
-from flowertune_vla.support.checkpoints import save_client_state
+from flowertune_vla.support.checkpoints import (
+    remove_client_checkpoints,
+    save_client_state,
+)
 from flowertune_vla.support.client_state import (
     ClientState,
     build_client_state,
@@ -29,15 +32,16 @@ app = ClientApp()
 # The one client this process keeps loaded. Flower may run a client in a new
 # process each round (always in deployment, and whenever the simulation hands
 # it to another worker), so a loaded policy is reused only if the same client
-# comes back to the same process.
-_resident: tuple[str, ClientState] | None = None
+# comes back to the same process in the same Flower run.
+_resident: tuple[tuple[int, str], ClientState] | None = None
 
 
-def _client_state(cfg, cid: str, round_idx: int) -> ClientState:
+def _client_state(cfg, run_id: int, cid: str, round_idx: int) -> ClientState:
     """Return the client's policy, optimizer, scheduler and data iterator."""
     global _resident  # pylint: disable=global-statement
-    # The output folder identifies the run: a worker can outlive one run.
-    key = f"{cfg.fl.output_dir}:{cid}"
+    # A process can outlive a run, and a later run may write to the same output
+    # folder; its clients must not inherit this one's optimizer state.
+    key = (run_id, cid)
     if _resident is not None and _resident[0] == key:
         return _resident[1]
     # Free the previous client's policy before loading this one on the same GPU.
@@ -94,7 +98,13 @@ def train(msg: Message, context: Context) -> Message:
     global_state = {
         name: torch.from_numpy(arrays.pop(name).numpy()) for name in list(arrays)
     }
-    state = _client_state(cfg, cid, r)
+    states = Path(cfg.fl.output_dir) / "client_states"
+    if r == 0:
+        # Round 0 starts from the pretrained policy, so snapshots already in
+        # the folder are those of an earlier run. Left in place they would
+        # outrank this run's snapshots, which are kept by highest round.
+        remove_client_checkpoints(states, cid)
+    state = _client_state(cfg, context.run_id, cid, r)
     # Keep the learning-rate schedule on the run's step count if rounds were missed.
     expected_step = r * cfg.fl.local_steps
     if state.global_step < expected_step:
@@ -124,7 +134,6 @@ def train(msg: Message, context: Context) -> Message:
     del global_state
 
     if cfg.fl.persist_client_state:
-        states = Path(cfg.fl.output_dir) / "client_states"
         save_client_state(states, state, r, cfg.fl.client_state_keep)
 
     # The aggregation weight is the number of samples trained on this round,

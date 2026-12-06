@@ -145,7 +145,7 @@ outputs/<run name>/
 └── client_states/            # Optimizer and scheduler state of each client
 ```
 
-With `resume=true`, running the same experiment again continues from the newest checkpoint in `checkpoints/`. Use another `output-dir` or `resume=false` to start again.
+With `resume=true`, running the same experiment again continues from the newest checkpoint in `checkpoints/`. Use another `output-dir` to start again and keep the earlier run. `resume=false` starts again in the same folder and deletes the earlier run's checkpoints and client states.
 
 ### Client state between rounds
 
@@ -165,7 +165,7 @@ FLOWERTUNE_VLA_WORKDIR=/path/on/this/site flower-supernode \
     --node-config "partition-id=0 num-partitions=8"
 ```
 
-Install the policy dependencies and download the weights and data on every site. Each site reconstructs its own share of the cached dataset, and the `ServerApp` records the partition in `partition_manifest.json`.
+Install the policy dependencies and download the weights and data on every site. Each site reconstructs its own share of the cached dataset, and the `ServerApp` records the partition in `partition_manifest.json`. A round fails if two SuperNodes reply with the same `partition-id`.
 
 ## GR00T N1.7
 
@@ -235,7 +235,7 @@ python evaluate.py --config outputs/groot_libero_lora_flwr/run.yaml \
     --ckpt outputs/groot_libero_lora_flwr/checkpoints/server_round_0140.pt
 ```
 
-Evaluation uses all four LIBERO suites, ten episodes per task and replanning every ten steps; `SUITES` and `N_EPISODES` select smaller checks for `scripts/eval_libero.sh`. Results are written under the run's `eval/` folder.
+Evaluation uses all four LIBERO suites, ten episodes per task and replanning every ten steps; `SUITES` and `N_EPISODES` select smaller checks for `scripts/eval_libero.sh`. The policy's action noise is seeded per suite, task and episode from the evaluation seed. Results are written under the run's `eval/` folder.
 
 The paper reports an overall success rate of 97.50% (π0.5), 75.25% (SmolVLA) and 91.00% (GR00T) for full fine-tuning with FedAvg, selecting the best checkpoint evaluated every 20 rounds. These numbers are from the paper; this example has not been run at full length (see [Validation performed](#validation-performed)).
 
@@ -281,16 +281,17 @@ The host memory of the whole job peaked at 196 GB for π0.5 full fine-tuning wit
 
 - **Other checks:**
 
-| Check                              | Command                                                                                                                              | Result                                                                         |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| Deployment Engine, CPU model       | one `flower-superlink`, two `flower-supernode` with `partition-id=0` and `1`, then `flwr run` for 3 rounds                           | completed; losses 1.1549, 1.1438 and 1.1360, equal to the simulation           |
-| Resume                             | the CPU model for 2 rounds, then the same run with `num-server-rounds=3` (FedAvg) and `4` (FedAdam)                                  | continued at round 3 from the saved checkpoint, with FedAdam's optimizer state |
-| CPU model in the GR00T environment | `flwr run . --stream` with Flower 1.30.0, on both machines                                                                           | completed with the losses of the first row                                     |
-| LIBERO evaluation, SmolVLA         | `SUITES=libero_spatial N_EPISODES=1 bash scripts/eval_libero.sh <run.yaml> <checkpoints/server_round_0002.pt>` on the LoRA smoke run | ran end to end: 10 episodes, 0% success (187 s)                                |
-| LIBERO evaluation, GR00T           | `python evaluate.py --config <run.yaml> --ckpt <checkpoints/server_round_0002.pt>` on the LoRA smoke run                             | ran end to end on `libero_spatial`: 10 episodes, 0% success (271 s)            |
-| Unit tests                         | `python -m pytest tests -q`                                                                                                          | 36 passed on CPU with Flower 1.30.0 and with Flower 1.45.0                     |
+| Check                              | Command                                                                                                                                             | Result                                                                                                                                                    |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deployment Engine, CPU model       | one `flower-superlink`, two `flower-supernode` with `partition-id=0` and `1`, then `flwr run` for 3 rounds                                          | completed; losses 1.1549, 1.1438 and 1.1360, equal to the simulation                                                                                      |
+| Resume                             | the CPU model for 2 rounds, then the same run with `num-server-rounds=3` (FedAvg) and `4` (FedAdam)                                                 | continued at round 3 from the saved checkpoint, with FedAdam's optimizer state                                                                            |
+| Start again in a used folder       | the CPU model for 3 rounds, then the same run with `resume=false` and `num-server-rounds=2`, then with `num-server-rounds=3` (Flower 1.45.0, macOS) | removed the 4 earlier checkpoints and repeated the losses 1.1549 and 1.1438 with client states of this run only; then resumed at round 3 with loss 1.1360 |
+| CPU model in the GR00T environment | `flwr run . --stream` with Flower 1.30.0, on both machines                                                                                          | completed with the losses of the first row                                                                                                                |
+| LIBERO evaluation, SmolVLA         | `SUITES=libero_spatial N_EPISODES=1 bash scripts/eval_libero.sh <run.yaml> <checkpoints/server_round_0002.pt>` on the LoRA smoke run                | ran end to end: 10 episodes, 0% success (187 s)                                                                                                           |
+| LIBERO evaluation, GR00T           | `python evaluate.py --config <run.yaml> --ckpt <checkpoints/server_round_0002.pt>` on the LoRA smoke run                                            | ran end to end on `libero_spatial`: 10 episodes, 0% success (271 s)                                                                                       |
+| Unit tests                         | `python -m pytest tests -q`                                                                                                                         | 45 passed on CPU with Flower 1.30.0 and with Flower 1.45.0                                                                                                |
 
-- **Limitations:** the runs use 2 clients, 2 rounds and 20 local steps, in the Simulation Engine; only the CPU model ran with the Deployment Engine. The full recipes have not been run with this example; the success rates under [Evaluate](#evaluate) are from the paper. On Isambard-AI the GR00T runs used existing training and evaluation environments with the same Isaac-GR00T revision and PyAV patch, to which Flower and Ray were added, and LIBERO datasets prepared earlier; the three GR00T scripts were not run there. On the workstation `scripts/setup_groot.sh` completed, and `scripts/prep_groot_libero.sh` completed for the first suite before the Hugging Face Hub rate-limited the downloads; `scripts/setup_groot_eval.sh` was not run. All runs except π0.5 full FedProx predate one change, a garbage collection after each checkpoint write, which frees memory and does not change the arithmetic.
+- **Limitations:** the runs use 2 clients, 2 rounds and 20 local steps, in the Simulation Engine; only the CPU model ran with the Deployment Engine. The full recipes have not been run with this example; the success rates under [Evaluate](#evaluate) are from the paper. On Isambard-AI the GR00T runs used existing training and evaluation environments with the same Isaac-GR00T revision and PyAV patch, to which Flower and Ray were added, and LIBERO datasets prepared earlier; the three GR00T scripts were not run there. On the workstation `scripts/setup_groot.sh` completed, and `scripts/prep_groot_libero.sh` completed for the first suite before the Hugging Face Hub rate-limited the downloads; `scripts/setup_groot_eval.sh` was not run. All runs except π0.5 full FedProx predate one change, a garbage collection after each checkpoint write, which frees memory and does not change the arithmetic. The GPU runs also predate the handling of a run that starts again in a used folder and the check for repeated partition IDs, neither of which changes a first run in a new folder. The LIBERO evaluations ran before the action noise was seeded per episode.
 
 ## License
 

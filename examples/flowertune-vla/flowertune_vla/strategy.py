@@ -58,6 +58,14 @@ class VLAFedAvg(FedAvg):
                 f"round {server_round}: {len(valid)}/{self.required_replies} usable updates"
             )
         metrics = [msg.content["metrics"] for msg in valid]
+        # Two sites given the same partition would train one set of tasks twice
+        # and another not at all, with the right number of replies.
+        partitions = sorted(int(m["partition-id"]) for m in metrics)
+        if len(set(partitions)) != len(partitions):
+            raise RuntimeError(
+                f"round {server_round}: replies from partitions {partitions}; "
+                "every SuperNode needs its own partition-id"
+            )
         total = float(sum(m[self.weighted_by_key] for m in metrics))
 
         # Decode one reply at a time to fp32 before weighting, then drop it: a

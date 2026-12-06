@@ -1,0 +1,89 @@
+"""A run that starts again in a used output folder must train like a first run."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+import torch
+from flwr.app import Array, ArrayRecord, ConfigRecord, Context, Message, RecordDict
+
+from flowertune_vla import client_app
+from flowertune_vla.recipes import load_config
+from flowertune_vla.support.builders import build_backend_factory
+from flowertune_vla.support.checkpoints import client_checkpoints
+
+
+@pytest.fixture(name="run_config")
+def fixture_run_config(tmp_path, monkeypatch):
+    """The default CPU recipe, writing to a temporary folder."""
+    monkeypatch.setattr(client_app, "_resident", None)
+    return {
+        "policy": "mock",
+        "tuning": "fullft",
+        "algorithm": "fedavg",
+        "smoke": False,
+        "num-clients": 2,
+        "num-server-rounds": 3,
+        "local-steps": 2,
+        "batch-size": 0,
+        "num-workers": -1,
+        "seed": 42,
+        "output-dir": str(tmp_path / "run"),
+        "config-path": "",
+        "persist-client-state": True,
+        "resume": True,
+    }
+
+
+def _train(run_config, run_id, server_round):
+    """Send client 0 the pretrained model for one round; return its delta."""
+    cfg = load_config(run_config)
+    factory, _ = build_backend_factory(cfg, torch.device("cpu"))
+    arrays = ArrayRecord(
+        {
+            name: Array(value.detach().numpy().astype(np.float16))
+            for name, value in factory().get_state("shared").items()
+        }
+    )
+    config = ConfigRecord({"start-round": 0, "server-round": server_round})
+    message = Message(
+        content=RecordDict({"arrays": arrays, "config": config}),
+        dst_node_id=1,
+        message_type="train",
+    )
+    context = Context(
+        run_id=run_id,
+        node_id=1,
+        node_config={"partition-id": 0, "num-partitions": 2},
+        state=RecordDict(),
+        run_config=run_config,
+    )
+    reply = client_app.train(message, context)
+    return {name: array.numpy() for name, array in reply.content["arrays"].items()}
+
+
+def _snapshot_rounds(run_config):
+    states = load_config(run_config).fl.output_dir + "/client_states"
+    return [r for r, _ in client_checkpoints(states, "c0")]
+
+
+def test_a_new_run_in_a_used_folder_trains_like_a_first_run(run_config):
+    first = [_train(run_config, run_id=1, server_round=r) for r in (1, 2, 3)]
+    assert _snapshot_rounds(run_config) == [1, 2]
+
+    # The same process serves the next run, which starts again in the folder.
+    again = _train(run_config, run_id=2, server_round=1)
+
+    assert _snapshot_rounds(run_config) == [0]
+    for name, delta in first[0].items():
+        np.testing.assert_array_equal(again[name], delta)
+
+
+def test_a_client_kept_in_memory_continues_within_a_run(run_config):
+    _train(run_config, run_id=1, server_round=1)
+    resident = client_app._resident  # pylint: disable=protected-access
+
+    _train(run_config, run_id=1, server_round=2)
+
+    assert client_app._resident is resident  # pylint: disable=protected-access
+    assert _snapshot_rounds(run_config) == [0, 1]

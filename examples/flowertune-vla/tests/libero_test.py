@@ -1,0 +1,33 @@
+"""Evaluation seeds the policy's action noise per episode."""
+
+from __future__ import annotations
+
+import numpy as np
+import torch
+
+from flowertune_vla.libero import seed_episode
+
+
+def _draw(*episode):
+    seed_episode(*episode)
+    return torch.rand(4), np.random.rand(4)
+
+
+def test_an_episode_draws_the_same_noise_whatever_ran_before():
+    first = _draw(7, "libero_goal", 3, 1)
+    _draw(7, "libero_spatial", 0, 0)  # another suite evaluated in between
+    again = _draw(7, "libero_goal", 3, 1)
+
+    torch.testing.assert_close(again[0], first[0], rtol=0, atol=0)
+    np.testing.assert_array_equal(again[1], first[1])
+
+
+def test_seed_suite_task_and_episode_each_change_the_noise():
+    base = _draw(7, "libero_goal", 3, 1)[0]
+    for other in (
+        (8, "libero_goal", 3, 1),
+        (7, "libero_object", 3, 1),
+        (7, "libero_goal", 4, 1),
+        (7, "libero_goal", 3, 2),
+    ):
+        assert not torch.equal(_draw(*other)[0], base)

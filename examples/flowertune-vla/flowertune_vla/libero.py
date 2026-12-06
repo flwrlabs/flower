@@ -13,17 +13,31 @@ from __future__ import annotations
 import logging
 import math
 import os
+import zlib
 from collections.abc import Callable
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
+import torch
 
 from flowertune_vla.support.results import (
     BenchmarkResult,
     BenchmarkSuiteResult,
     TaskResult,
 )
+
+
+def seed_episode(seed: int, suite: str, task_id: int, episode: int) -> None:
+    """Seed the generators a policy draws its action noise from, for one episode.
+
+    The simulator is seeded separately. The flow-matching policies sample from
+    the global generators, so without this a rollout would depend on the
+    process and on which suites ran before it.
+    """
+    value = zlib.crc32(f"{seed}:{suite}:{task_id}:{episode}".encode())
+    np.random.seed(value)
+    torch.manual_seed(value)
 
 
 @contextmanager
@@ -199,6 +213,7 @@ class LIBEROBenchmark:
                     env.seed(seed)
                 try:
                     for ep in range(n_episodes_per_task):
+                        seed_episode(seed, sname, task_id, ep)
                         ok = self._rollout(policy, env, task, init_states, ep, seed)
                         n_succ += int(ok)
                         if progress_cb:

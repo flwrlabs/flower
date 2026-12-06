@@ -10,17 +10,6 @@ from flowertune_vla.config import build_run_config
 from flowertune_vla.strategy import make_strategy
 
 
-@pytest.fixture(autouse=True)
-def task_identity(monkeypatch):
-    """Recent Flower releases stamp each message with the identity of the running task."""
-    try:
-        from flwr.supercore.task_identity import TaskIdentity
-    except ImportError:  # flwr 1.30, the release the GR00T environment uses
-        return
-    for name, value in (("_task_id", 1), ("_run_id", 2), ("_node_id", 3)):
-        monkeypatch.setattr(TaskIdentity, name, value)
-
-
 class _Grid:
     """Two connected nodes; the strategies only ask a grid for its node ids here."""
 
@@ -116,6 +105,16 @@ def test_a_missing_client_update_fails_the_round():
 
     with pytest.raises(RuntimeError, match="1/2 usable updates"):
         strategy.aggregate_train(1, _replies(messages, deltas=(1.0, 3.0))[:1])
+
+
+def test_two_replies_from_one_partition_fail_the_round():
+    strategy = _strategy()
+    messages = list(strategy.configure_train(1, _global(), ConfigRecord(), _Grid()))
+    replies = _replies(messages, deltas=(1.0, 3.0))
+    replies[1].content["metrics"]["partition-id"] = 0
+
+    with pytest.raises(RuntimeError, match=r"partitions \[0, 0\]"):
+        strategy.aggregate_train(1, replies)
 
 
 def test_fedprox_sends_the_proximal_coefficient():

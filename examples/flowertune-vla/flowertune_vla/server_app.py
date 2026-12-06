@@ -5,7 +5,7 @@ from __future__ import annotations
 import dataclasses
 import gc
 import json
-from logging import INFO
+from logging import INFO, WARNING
 from pathlib import Path
 
 import torch
@@ -16,7 +16,10 @@ from flwr.serverapp import Grid, ServerApp
 from flowertune_vla.recipes import load_config
 from flowertune_vla.strategy import make_strategy
 from flowertune_vla.support.builders import build_backend_factory, partition_for
-from flowertune_vla.support.checkpoints import latest_server_checkpoint
+from flowertune_vla.support.checkpoints import (
+    latest_server_checkpoint,
+    remove_server_checkpoints,
+)
 from flowertune_vla.support.scope_manifest import write_scope_manifest
 from flowertune_vla.support.training import seed_training
 
@@ -72,6 +75,11 @@ def main(grid: Grid, context: Context) -> None:
                 if m["round"] < start_round
             ]
     else:
+        # A run that starts again in a used folder replaces the earlier run:
+        # left in place, its newest checkpoint is what a later resume would load.
+        removed = remove_server_checkpoints(ckpts)
+        if removed:
+            log(WARNING, "Removed %d checkpoints of an earlier run in %s", removed, out)
         backend = factory()
         write_scope_manifest(out, cfg.backend, cfg.fl, backend)
         state = backend.get_state("shared")

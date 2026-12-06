@@ -8,23 +8,12 @@ data-iterator progress are not included, so this is not complete swap state.
 from __future__ import annotations
 
 import gc
-import os
 import re
 from pathlib import Path
 
 import torch
 
 _CLIENT_CKPT_GLOB = "{cid}_round_*.pt"
-
-
-def resume_disabled() -> bool:
-    """Single source of truth for DECENT_VLA_NO_RESUME on BOTH sides.
-
-    '' and '0' mean resume normally; anything else disables restore. The
-    server and client MUST agree — a split reading (server resumes, client
-    skips restore) silently resets every personal parameter.
-    """
-    return os.environ.get("DECENT_VLA_NO_RESUME", "") not in ("", "0")
 
 
 def _round_re(cid: str) -> re.Pattern[str]:
@@ -82,6 +71,14 @@ def client_checkpoints(ckpt_dir: str | Path, cid: str) -> list[tuple[int, Path]]
     return sorted(out)
 
 
+def remove_client_checkpoints(ckpt_dir: str | Path, cid: str) -> int:
+    """Delete every snapshot of a client and return how many there were."""
+    stale = client_checkpoints(ckpt_dir, cid)
+    for _, path in stale:
+        path.unlink(missing_ok=True)
+    return len(stale)
+
+
 def load_client_state(path: str | Path) -> dict:
     """Load a client checkpoint blob (contains non-tensor state -> not weights_only)."""
     return torch.load(path, map_location="cpu", weights_only=False)
@@ -94,3 +91,11 @@ def latest_server_checkpoint(ckpt_dir: Path) -> Path | None:
         if p.stem.rsplit("_", 1)[-1].isdigit()
     ]
     return max(paths, key=lambda p: int(p.stem.rsplit("_", 1)[-1]), default=None)
+
+
+def remove_server_checkpoints(ckpt_dir: str | Path) -> int:
+    """Delete every server checkpoint, numbered and final; return how many there were."""
+    stale = list(Path(ckpt_dir).glob("server_round_*.pt"))
+    for path in stale:
+        path.unlink(missing_ok=True)
+    return len(stale)

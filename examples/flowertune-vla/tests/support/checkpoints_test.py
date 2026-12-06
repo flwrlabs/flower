@@ -1,0 +1,75 @@
+"""A run that starts again in a used output folder must not inherit the earlier run's state."""
+
+from __future__ import annotations
+
+import torch
+
+from flowertune_vla.adapters._mock.backend import MockBackend
+from flowertune_vla.config import BackendConfig, DataConfig, OptimConfig
+from flowertune_vla.support.checkpoints import (
+    client_checkpoints,
+    latest_server_checkpoint,
+    remove_client_checkpoints,
+    remove_server_checkpoints,
+    save_client_state,
+)
+from flowertune_vla.support.client_state import build_client_state
+
+
+def _client(cid="c0"):
+    return build_client_state(
+        cid,
+        lambda: MockBackend.from_config(
+            BackendConfig(name="mock"), torch.device("cpu")
+        ),
+        DataConfig(batch_size=8),
+        OptimConfig(name="adamw", lr=1e-2),
+        None,
+        local_steps=1,
+    )
+
+
+def test_snapshots_of_an_earlier_run_outrank_a_new_run(tmp_path):
+    """Why round 0 clears the folder: snapshots are kept by highest round."""
+    state = _client()
+    for stale_round in (98, 99):
+        save_client_state(tmp_path, state, stale_round, keep=2)
+
+    save_client_state(tmp_path, state, 0, keep=2)
+
+    assert [r for r, _ in client_checkpoints(tmp_path, "c0")] == [98, 99]
+
+
+def test_new_run_keeps_its_own_snapshots_after_clearing(tmp_path):
+    state, other = _client(), _client("c1")
+    for stale_round in (98, 99):
+        save_client_state(tmp_path, state, stale_round, keep=2)
+    save_client_state(tmp_path, other, 99, keep=2)
+
+    assert remove_client_checkpoints(tmp_path, "c0") == 2
+    for new_round in (0, 1, 2):
+        save_client_state(tmp_path, state, new_round, keep=2)
+
+    assert [r for r, _ in client_checkpoints(tmp_path, "c0")] == [1, 2]
+    # Each client clears only its own snapshots.
+    assert [r for r, _ in client_checkpoints(tmp_path, "c1")] == [99]
+
+
+def test_removing_client_snapshots_from_a_missing_folder_is_a_no_op(tmp_path):
+    assert remove_client_checkpoints(tmp_path / "client_states", "c0") == 0
+
+
+def test_removed_server_checkpoints_cannot_be_resumed(tmp_path):
+    for name in (
+        "server_round_0090.pt",
+        "server_round_0100.pt",
+        "server_round_final.pt",
+    ):
+        (tmp_path / name).write_bytes(b"")
+    (tmp_path / "notes.txt").write_text("kept")
+    assert latest_server_checkpoint(tmp_path).name == "server_round_0100.pt"
+
+    assert remove_server_checkpoints(tmp_path) == 3
+
+    assert latest_server_checkpoint(tmp_path) is None
+    assert [p.name for p in tmp_path.iterdir()] == ["notes.txt"]
