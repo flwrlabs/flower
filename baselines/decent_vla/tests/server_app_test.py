@@ -72,3 +72,11 @@ def test_a_completed_run_ends_without_training_again(checkpointed):
     server_app.main(_Grid(), _context(checkpointed, 4))
 
     assert not (checkpointed / "run" / "config.json").exists()
+
+
+def test_a_completed_resume_restores_a_missing_final_checkpoint(checkpointed):
+    """The run stopped after its last numbered checkpoint, before the final copy."""
+    server_app.main(_Grid(), _context(checkpointed, 4))
+
+    final = checkpointed / "run" / "checkpoints" / "server_round_final.pt"
+    assert torch.load(final, weights_only=False)["round"] == 3

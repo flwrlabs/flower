@@ -186,6 +186,43 @@ def _snapshot_fingerprints(settings: dict, prefix: str) -> dict[str, str]:
     return found
 
 
+def check_checkpoint_identity(cfg, ckpt_path: str | Path, config_path: str) -> None:
+    """Fail when a server checkpoint was trained with other settings than `cfg`.
+
+    Evaluation and export take the run YAML and the checkpoint separately, so a
+    YAML of another run of the same policy would load without an error. Paths
+    and evaluation-only settings (`backend.extra.eval_*`) may differ, since a
+    checkpoint may be evaluated on another machine or with other rollout
+    settings. A local model snapshot is compared by its fingerprint (under
+    `files`), a Hub model by its ID. A checkpoint without a recorded identity
+    is not checked.
+    """
+    # Memory-map the file, so that reading the identity does not load the weights.
+    blob = torch.load(ckpt_path, map_location="cpu", weights_only=False, mmap=True)
+    saved = blob.get("identity") if isinstance(blob, dict) else None
+    del blob
+    if not saved:
+        return
+    current = run_identity(cfg, saved.get("partition"))
+    changed = changed_settings(_comparable(saved), _comparable(current))
+    if changed:
+        raise ValueError(
+            f"{ckpt_path} was trained with other settings than {config_path} "
+            f"({', '.join(changed)}); pass the run.yaml of the run that wrote it"
+        )
+
+
+def _comparable(identity):
+    """Drop local paths and evaluation-only settings from a run identity."""
+    if not isinstance(identity, dict):
+        return identity
+    return {
+        key: _comparable(value)
+        for key, value in identity.items()
+        if not _is_local_path(value) and not key.startswith("eval_")
+    }
+
+
 def portable_identity(identity):
     """Strip a run identity of its absolute paths, so every site has the same one.
 

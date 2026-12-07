@@ -43,6 +43,12 @@ def _save(blob: dict, path: Path) -> None:
     gc.collect()
 
 
+def _saved_round(path: Path) -> int:
+    """Return the round a checkpoint holds, without loading its tensors."""
+    blob = torch.load(path, map_location="cpu", weights_only=False, mmap=True)
+    return int(blob["round"])
+
+
 @app.main()
 def main(grid: Grid, context: Context) -> None:  # pylint: disable=too-many-statements
     """Run the strategy and write the run's manifests, curve and checkpoints."""
@@ -88,6 +94,11 @@ def main(grid: Grid, context: Context) -> None:  # pylint: disable=too-many-stat
             )
         if start_round == cfg.fl.num_rounds:
             log(INFO, "%s has completed all %d rounds", checkpoint, start_round)
+            # A crash between the last numbered checkpoint and its final copy
+            # leaves the final one missing, or from an earlier, shorter run.
+            final = ckpts / "server_round_final.pt"
+            if not final.is_file() or _saved_round(final) != blob["round"]:
+                _save(blob, final)
             return
         state, optimizer_state = blob["state"], blob.get("optimizer")
         run_token = blob.get("run_token")

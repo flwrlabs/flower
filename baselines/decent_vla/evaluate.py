@@ -11,6 +11,7 @@ from decent_vla.recipes import load_run_yaml, workdir
 from decent_vla.support.eval_runner import run_eval
 from decent_vla.support.personalized_eval import run_personalized_eval
 from decent_vla.support.results import now_iso
+from decent_vla.utils import check_checkpoint_identity
 
 
 def main():
@@ -28,6 +29,7 @@ def main():
         parser.error("the run YAML needs an eval block")
     if not args.ckpt.is_file():
         parser.error(f"checkpoint does not exist: {args.ckpt}")
+    check_checkpoint_identity(cfg, args.ckpt, args.config)
     run_dir = args.ckpt.resolve().parent.parent
     # A relative folder in the run YAML belongs to the site's work folder, as the
     # run's other paths do; one given on the command line, to the shell's.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 import torch
 
 from decent_vla.adapters._mock.backend import MockBackend
@@ -9,6 +10,7 @@ from decent_vla.config import BackendConfig, DataConfig, OptimConfig, build_run_
 from decent_vla.support.client_state import build_client_state
 from decent_vla.utils import (
     changed_settings,
+    check_checkpoint_identity,
     client_checkpoints,
     client_state_dir,
     discard_abandoned,
@@ -280,3 +282,19 @@ def test_replacing_a_local_model_snapshot_in_place_changes_the_identity(tmp_path
     after = run_identity(_run(backend__pretrained_path=str(tmp_path)))
 
     assert changed_settings(before, after) == ["files.backend.pretrained_path"]
+
+
+def test_evaluation_rejects_a_run_yaml_of_another_run(tmp_path):
+    """Check that a checkpoint is evaluated only with its own run's settings."""
+    ckpt = tmp_path / "server_round_0002.pt"
+    torch.save({"state": {}, "round": 1, "identity": run_identity(_run())}, ckpt)
+
+    with pytest.raises(ValueError, match=r"other settings than run.yaml \(seed\)"):
+        check_checkpoint_identity(_run(seed=43), ckpt, "run.yaml")
+
+    # Another machine's paths and evaluation-only settings may differ.
+    check_checkpoint_identity(
+        _run(fl__output_dir="/elsewhere/run", backend__extra={"eval_replan_steps": 8}),
+        ckpt,
+        "run.yaml",
+    )

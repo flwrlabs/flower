@@ -194,6 +194,7 @@ def main() -> int:
     """Export the checkpoint named on the command line; print the output dir."""
     from decent_vla.model import build_backend_factory
     from decent_vla.recipes import load_run_yaml
+    from decent_vla.utils import check_checkpoint_identity
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True, help="run config YAML")
@@ -203,6 +204,7 @@ def main() -> int:
 
     logging.basicConfig(level=logging.INFO)
     cfg = load_run_yaml(args.config)
+    check_checkpoint_identity(cfg, args.ckpt, args.config)
     factory, _ = build_backend_factory(cfg, torch.device("cpu"))
     backend = factory()
     out = export_pretrained(backend, args.ckpt, args.output_dir)
