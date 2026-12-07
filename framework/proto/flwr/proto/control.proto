@@ -148,6 +148,17 @@ message BootstrapResponse {
   repeated Notification notifications = 6;
 }
 
+// Opening a notification navigates to at most one destination. UUIDs and
+// namespaced Space IDs are strings; run IDs retain their full uint64 range.
+message NotificationTarget {
+  oneof destination {
+    string space_id = 1;
+    uint64 run_id = 2;
+    string agent_id = 3;
+    string organization_id = 4;
+  }
+}
+
 // Recipient-specific content shared across delivery channels. UUIDs are
 // strings; timestamps are UTC ISO 8601 strings, matching the other Control
 // messages.
@@ -155,13 +166,12 @@ message Notification {
   string id = 1;
   SpaceParticipant author = 2;
   string recipient_flwr_aid = 3;
-  string type = 4;
   string title = 5;
   string body = 6;
-  google.protobuf.Struct data = 7;
   string created_at = 8;
   optional string read_at = 9;
   optional string archived_at = 10;
+  NotificationTarget target = 11;
 }
 
 message SetNotificationStateRequest {

@@ -37,6 +37,8 @@ from flwr.proto.control_pb2 import (
     CreateAgentResponse,
     ListAgentsResponse,
 )
+from flwr.proto.control_pb2 import Notification as ProtoNotification
+from flwr.proto.control_pb2 import NotificationTarget
 from flwr.proto.fab_pb2 import Fab as ProtoFab
 from flwr.proto.message_pb2 import Context as ProtoContext
 from flwr.proto.message_pb2 import Message as ProtoMessage
@@ -144,6 +146,24 @@ def test_agent_messages_proto_roundtrip() -> None:
         ListAgentsResponse.FromString(list_response.SerializeToString())
         == list_response
     )
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        NotificationTarget(space_id="@alice/research"),
+        NotificationTarget(run_id=(1 << 64) - 1),
+        NotificationTarget(agent_id=str(uuid4())),
+        NotificationTarget(organization_id=str(uuid4())),
+    ],
+)
+def test_notification_target_proto_roundtrip(target: NotificationTarget) -> None:
+    """Preserve notification destinations and full uint64 run IDs on the wire."""
+    notification = ProtoNotification(target=target)
+    actual = ProtoNotification.FromString(notification.SerializeToString())
+    assert actual == notification
+    if target.WhichOneof("destination") == "run_id":
+        assert actual.target.run_id == (1 << 64) - 1
 
 
 def test_status_to_proto() -> None:
