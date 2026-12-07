@@ -93,8 +93,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     SetFederationIconResponse,
     ShowFederationRequest,
     ShowFederationResponse,
-    StartAutomationRequest,
-    StartAutomationResponse,
     StartRunRequest,
     StartRunResponse,
     StopAutomationRequest,
@@ -206,17 +204,6 @@ class ControlHttpClient(ProtobufClient):  # pylint: disable=too-many-public-meth
             rpc_method="/flwr.proto.Control/StopRun",
             request=request,
             response_type=StopRunResponse,
-        )
-
-    def StartAutomation(
-        self, request: StartAutomationRequest
-    ) -> StartAutomationResponse:
-        """Start an automation."""
-        return self._unary_unary(
-            path="/v1/control/start-automation",
-            rpc_method="/flwr.proto.Control/StartAutomation",
-            request=request,
-            response_type=StartAutomationResponse,
         )
 
     def ListAutomations(
