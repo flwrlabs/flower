@@ -14,7 +14,7 @@ else:  # the GR00T environment; Flower depends on tomli
     import tomli as tomllib
 
 from flowertune_vla import recipes
-from flowertune_vla.config import load_run_config
+from flowertune_vla.config import build_run_config, load_run_config
 
 DEFAULTS = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())[
     "tool"
@@ -153,6 +153,18 @@ def test_lerobot_repository_id_is_not_read_as_a_path():
     cfg = recipes.load_config({**DEFAULTS, "policy": "smolvla"})
 
     assert cfg.data.repo_id == "HuggingFaceVLA/libero"
+
+
+def test_evaluation_needs_at_least_one_episode_per_task():
+    raw = {
+        "name": "run",
+        "backend": {"name": "mock"},
+        "fl": {"num_rounds": 1, "local_steps": 1},
+        "eval": {"n_episodes_per_task": 0},
+    }
+
+    with pytest.raises(ValueError, match="n_episodes_per_task=0"):
+        build_run_config(raw, "test")
 
 
 def test_unknown_policy_and_mock_lora_are_rejected():

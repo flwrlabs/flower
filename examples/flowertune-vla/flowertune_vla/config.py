@@ -261,7 +261,13 @@ def _build_eval(d: dict | None) -> EvalConfig | None:
     if d is None:
         return None
     _reject_unknown(d, _fields_of(EvalConfig), "eval")
-    return EvalConfig(**{**d, "benchmark": _build_benchmark(d.get("benchmark"))})
+    cfg = EvalConfig(**{**d, "benchmark": _build_benchmark(d.get("benchmark"))})
+    # No episodes would still write a result, of 0%.
+    if cfg.n_episodes_per_task < 1:
+        raise ConfigError(
+            f"eval.n_episodes_per_task={cfg.n_episodes_per_task}; it must be at least 1"
+        )
+    return cfg
 
 
 def validate_run_config(cfg: RunConfig) -> None:

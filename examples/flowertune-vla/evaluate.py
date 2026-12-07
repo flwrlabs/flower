@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from flowertune_vla.config import load_run_config
+from flowertune_vla.recipes import workdir
 from flowertune_vla.support.builders import build_backend_factory, resolve_device
 from flowertune_vla.support.eval_runner import run_eval
 from flowertune_vla.support.personalized_eval import run_personalized_eval
@@ -28,9 +29,10 @@ def main():
     if not args.ckpt.is_file():
         parser.error(f"checkpoint does not exist: {args.ckpt}")
     run_dir = args.ckpt.resolve().parent.parent
-    cfg.eval.output_dir = (
-        args.output_dir or cfg.eval.output_dir or str(run_dir / "eval")
-    )
+    # A relative folder in the run YAML belongs to the site's work folder, as the
+    # run's other paths do; one given on the command line, to the shell's.
+    configured = cfg.eval.output_dir and str(workdir() / cfg.eval.output_dir)
+    cfg.eval.output_dir = args.output_dir or configured or str(run_dir / "eval")
     started, t0 = now_iso(), time.time()
     factory, _ = build_backend_factory(cfg, resolve_device(cfg.device))
     if cfg.eval.personalized:

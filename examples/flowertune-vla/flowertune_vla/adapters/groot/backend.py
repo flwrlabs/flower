@@ -796,6 +796,8 @@ class GrootBackend:
         """
         extra = data_cfg.extra or {}
         paths = extra.get("dataset_paths")
+        if isinstance(paths, str):  # a single path, not a list of them
+            paths = [paths]
         if not paths:
             single = data_cfg.repo_id or extra.get("dataset_path") or extra.get("root")
             if isinstance(single, (list, tuple)):

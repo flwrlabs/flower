@@ -175,3 +175,13 @@ def test_shard_grouped_sampler_with_batches_is_accepted(suites, batch_size, drop
     batch = next(_backend().build_dataloader(data, [0, 2]))
 
     assert len(batch) == SHARD_LENGTH
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{"dataset_paths": "/data/goal"}, {"dataset_paths": ["/data/goal"]}],
+)
+def test_one_dataset_path_is_not_split_into_characters(extra):
+    paths = GrootBackend._resolve_dataset_paths(DataConfig(extra=extra))
+
+    assert paths == ["/data/goal"]
