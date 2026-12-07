@@ -493,7 +493,7 @@ class Connector(FlwrBase):
 
 
 class ConnectorToolPermission(FlwrBase):
-    """Grant one tool on a configured connector; absent rows grant nothing."""
+    """Store an explicit tool permission; absent rows are disabled."""
 
     __tablename__ = "connector_tool_permission"
 
@@ -504,6 +504,7 @@ class ConnectorToolPermission(FlwrBase):
         primary_key=True,
     )
     tool_name: Mapped[str] = mapped_column(String, primary_key=True)
+    permission: Mapped[str] = mapped_column(String, nullable=False)
 
 
 class ConnectorOAuthSession(FlwrBase):

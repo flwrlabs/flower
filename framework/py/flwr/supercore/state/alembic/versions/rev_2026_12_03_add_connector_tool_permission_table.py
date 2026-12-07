@@ -39,6 +39,7 @@ def upgrade() -> None:
         "connector_tool_permission",
         sa.Column("connector_id", sa.Integer(), nullable=False),
         sa.Column("tool_name", sa.String(), nullable=False),
+        sa.Column("permission", sa.String(), nullable=False),
         sa.ForeignKeyConstraint(
             ["connector_id"], ["connector.connector_id"], ondelete="CASCADE"
         ),

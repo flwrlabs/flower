@@ -147,14 +147,28 @@ def test_connector_tool_permission_is_unique_per_connection_and_cascades_delete(
             .returning(connector.c.connector_id)
         ).scalar_one()
         conn.execute(
-            permission.insert().values(connector_id=connector_id, tool_name="read")
+            permission.insert().values(
+                connector_id=connector_id, tool_name="read", permission="disabled"
+            )
         )
+        stored = conn.execute(permission.select()).mappings().one()
+        assert stored["permission"] == "disabled"
         with pytest.raises(IntegrityError):
             conn.execute(
-                permission.insert().values(connector_id=connector_id, tool_name="read")
+                permission.insert().values(
+                    connector_id=connector_id, tool_name="read", permission="disabled"
+                )
             )
         with pytest.raises(IntegrityError):
-            conn.execute(permission.insert().values(connector_id=-1, tool_name="read"))
+            conn.execute(
+                permission.insert().values(
+                    connector_id=-1, tool_name="read", permission="disabled"
+                )
+            )
+        with pytest.raises(IntegrityError):
+            conn.execute(
+                permission.insert().values(connector_id=connector_id, tool_name="write")
+            )
         conn.execute(connector.delete().where(connector.c.connector_id == connector_id))
         assert conn.execute(permission.select()).all() == []
 

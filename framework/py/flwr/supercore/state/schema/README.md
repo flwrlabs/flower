@@ -88,6 +88,7 @@ erDiagram
   connector_tool_permission {
     INTEGER connector_id PK,FK
     VARCHAR tool_name PK
+    VARCHAR permission
   }
 
   events {
