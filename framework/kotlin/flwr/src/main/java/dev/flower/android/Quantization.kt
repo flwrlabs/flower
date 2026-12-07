@@ -184,7 +184,7 @@ object Quantization {
         if (totalElements == 0) return FloatArray(0)
 
         // Duplicate the buffer so callers can decode without mutating the shared ByteBuffer position;
-        // verify every decoded product is finite to catch adversarial scale/nibble overflow.
+        // enforce the excess-8 nibble domain [1, 15], odd-tail padding (8), and finite outputs.
         val restored = FloatArray(totalElements)
         val buffer = quantized.buffer.duplicate()
 
@@ -200,20 +200,33 @@ object Quantization {
 
             while (elemIdx < blockEnd) {
                 val b = buffer.get().toInt()
-                val q0 = ((b shr 4) and 0x0F) - 8
+                val raw0 = (b shr 4) and 0x0F
+                require(raw0 in 1..15) {
+                    "Invalid excess-8 INT4 high nibble at index $elemIdx: expected 1..15, got $raw0"
+                }
+                val q0 = raw0 - 8
                 val v0 = q0 * scale
                 require(v0.isFinite()) {
                     "Decoded non-finite value at index $elemIdx: $v0"
                 }
                 restored[elemIdx++] = v0
 
+                val raw1 = b and 0x0F
                 if (elemIdx < blockEnd) {
-                    val q1 = (b and 0x0F) - 8
+                    require(raw1 in 1..15) {
+                        "Invalid excess-8 INT4 low nibble at index $elemIdx: expected 1..15, got $raw1"
+                    }
+                    val q1 = raw1 - 8
                     val v1 = q1 * scale
                     require(v1.isFinite()) {
                         "Decoded non-finite value at index $elemIdx: $v1"
                     }
                     restored[elemIdx++] = v1
+                } else {
+                    // Reject non-padding trailing nibbles so understating an even length by one fails fast.
+                    require(raw1 == 8) {
+                        "Invalid odd-length padding nibble: expected 8 (q = 0), got $raw1"
+                    }
                 }
             }
             blockIdx++

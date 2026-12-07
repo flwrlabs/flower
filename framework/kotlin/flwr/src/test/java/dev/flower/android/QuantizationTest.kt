@@ -187,16 +187,57 @@ class QuantizationTest {
 
     @Test
     fun testOverflowingDecodedProductRejected() {
-        // A scale near Float.MAX_VALUE / 7 overflows when multiplied by nibble -8
-        val buffer = ByteBuffer.wrap(byteArrayOf(0x00.toByte())) // q0 = -8, q1 = -8
+        // A valid excess-8 nibble (+7 -> 0xF) multiplied by a scale > Float.MAX_VALUE / 7 overflows
+        val buffer = ByteBuffer.wrap(byteArrayOf(0xFF.toByte())) // q0 = +7, q1 = +7
         val invalidQuantized = QuantizedBuffer(
             buffer = buffer,
-            scales = floatArrayOf(Float.MAX_VALUE / 7.0f),
+            scales = floatArrayOf(Float.MAX_VALUE / 6.0f),
             originalLength = 2,
             blockSize = 64
         )
         assertThrows(IllegalArgumentException::class.java) {
             Quantization.dequantizeFromInt4(invalidQuantized)
+        }
+    }
+
+    @Test
+    fun testUnusedZeroNibbleCodeRejected() {
+        // Excess-8 wire domain is [1, 15] for [-7, 7]; code 0 (-8) is never emitted and must fail
+        val badHigh = QuantizedBuffer(
+            buffer = ByteBuffer.wrap(byteArrayOf(0x08.toByte())),
+            scales = floatArrayOf(1.0f),
+            originalLength = 2,
+            blockSize = 64
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            Quantization.dequantizeFromInt4(badHigh)
+        }
+
+        val badLow = QuantizedBuffer(
+            buffer = ByteBuffer.wrap(byteArrayOf(0x80.toByte())),
+            scales = floatArrayOf(1.0f),
+            originalLength = 2,
+            blockSize = 64
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            Quantization.dequantizeFromInt4(badLow)
+        }
+    }
+
+    @Test
+    fun testNonPaddingOddTailNibbleRejected() {
+        val original = floatArrayOf(1.0f, -1.0f, 0.5f, 1.0f)
+        val quantized = original.quantizeInt4(blockSize = 4)
+
+        // Relabeling an even-length payload as odd leaves a non-padding low nibble (!= 8)
+        val shortened = QuantizedBuffer(
+            buffer = quantized.buffer.duplicate(),
+            scales = quantized.scales,
+            originalLength = 3,
+            blockSize = 4
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            Quantization.dequantizeFromInt4(shortened)
         }
     }
 
