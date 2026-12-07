@@ -454,7 +454,7 @@ def flwr_cli_exc_handler(
             raise click.ClickException(SUPERLINK_UNAVAILABLE_MESSAGE) from None
 
         if isinstance(err, httpx.HTTPStatusError):
-            response = err.response
+            response = err.response  # pylint: disable=no-member
             if response.status_code == httpx.codes.UNAUTHORIZED:
                 raise click.ClickException(AUTHENTICATION_FAILED_MESSAGE) from None
 
