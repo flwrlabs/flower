@@ -42,7 +42,6 @@ def upgrade() -> None:
     # Alter the referenced Space table in place on SQLite.
     with op.batch_alter_table("space", recreate="never") as batch_op:
         batch_op.add_column(sa.Column("description", sa.String(), nullable=True))
-        batch_op.add_column(sa.Column("icon_key", sa.String(), nullable=True))
         batch_op.add_column(sa.Column("archived_at", UTCDateTime(), nullable=True))
         batch_op.add_column(
             sa.Column(
@@ -90,5 +89,4 @@ def downgrade() -> None:
         batch_op.drop_column("can_invite_members")
         batch_op.drop_column("simulation")
         batch_op.drop_column("archived_at")
-        batch_op.drop_column("icon_key")
         batch_op.drop_column("description")

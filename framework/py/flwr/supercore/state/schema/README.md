@@ -261,7 +261,6 @@ erDiagram
     BOOLEAN can_invite_members
     TIMESTAMP created_at
     VARCHAR description "nullable"
-    VARCHAR icon_key "nullable"
     BOOLEAN simulation
     VARCHAR title
   }

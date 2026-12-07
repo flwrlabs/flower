@@ -292,7 +292,6 @@ class Space(FlwrBase):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     title: Mapped[str] = mapped_column(String, nullable=False)
     description: Mapped[str | None] = mapped_column(String, nullable=True)
-    icon_key: Mapped[str | None] = mapped_column(String, nullable=True)
     archived_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     simulation: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
