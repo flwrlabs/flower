@@ -3,7 +3,7 @@
 For a run trained with ``backend.shared_params`` (axis 2), the deployed
 per-client model is the FINAL server shared subset overlaid on that client's
 own persisted full state (its personal params, from
-``client_states/<cid>_round_NNNN.pt``). Each client is evaluated on its OWN
+``client_states/<run token>/<cid>_round_NNNN.pt``). Each client is evaluated on its OWN
 tasks (from ``partition_manifest.json``); pooling the per-client results gives
 the "personalized" success rate. The generic eval (server shared + pretrained
 rest, all tasks) stays in ``eval_runner.run_eval``.
@@ -107,6 +107,7 @@ def run_personalized_eval(
     from flowertune_vla.support.builders import resolve_device
     from flowertune_vla.support.checkpoints import (
         client_checkpoints,
+        client_state_dir,
         latest_server_checkpoint,
     )
     from flowertune_vla.support.eval_runner import (
@@ -153,6 +154,8 @@ def run_personalized_eval(
         )
     server_shared = server_blob["state"]
     server_round = int(server_blob["round"])
+    # The client snapshots of the run that wrote this server checkpoint.
+    states = client_state_dir(run_dir, server_blob.get("run_token"))
     server_size, server_mtime_ns = _checkpoint_identity(server_ckpt)
     eval_config_hash = _eval_config_hash(cfg)
 
@@ -172,14 +175,12 @@ def run_personalized_eval(
         # The client's newest state at or before the server round: a client that sat out the
         # last rounds keeps its older personal weights; a state from a later round is never used.
         earlier = [
-            (r, p)
-            for r, p in client_checkpoints(run_dir / "client_states", cid)
-            if r <= server_round
+            (r, p) for r, p in client_checkpoints(states, cid) if r <= server_round
         ]
         if not earlier:
             raise FileNotFoundError(
                 f"no client state for {cid} from round {server_round} or earlier under "
-                f"{run_dir / 'client_states'}: personalized eval needs fl.persist_client_state on the "
+                f"{states}: personalized eval needs fl.persist_client_state on the "
                 "training run. Each site writes client_states under its own fl.output_dir; with a "
                 "relative fl.output_dir, copy every site's client_states folder into the run folder first."
             )

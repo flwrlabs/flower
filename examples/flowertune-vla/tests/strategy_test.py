@@ -68,6 +68,7 @@ def test_broadcast_is_cast_to_wire_precision():
     assert dict(messages[0].content["config"]) == {
         "start-round": 3,
         "checkpointed-round": 2,
+        "run-token": "",
         "server-round": 1,
     }
 

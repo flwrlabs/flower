@@ -33,6 +33,8 @@ class VLAFedAvg(FedAvg):
     # The newest round the server has checkpointed (-1: none); clients keep
     # their snapshot of it, which a resumed run restores.
     checkpointed_round: int = -1
+    # Names the folder of this run's client snapshots ("" for the flat folder).
+    run_token: str = ""
 
     def configure_train(
         self, server_round: int, arrays: ArrayRecord, config: ConfigRecord, grid: Grid
@@ -43,6 +45,7 @@ class VLAFedAvg(FedAvg):
         self.global_arrays = arrays
         config["start-round"] = self.start_round
         config["checkpointed-round"] = self.checkpointed_round
+        config["run-token"] = self.run_token
         if self.broadcast_dtype != np.float32:
             arrays = ArrayRecord(
                 {

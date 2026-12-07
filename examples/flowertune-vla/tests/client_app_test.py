@@ -9,8 +9,9 @@ from flwr.app import Array, ArrayRecord, ConfigRecord, Context, Message, RecordD
 
 from flowertune_vla import client_app
 from flowertune_vla.recipes import load_config
+from flowertune_vla.support import checkpoints
 from flowertune_vla.support.builders import build_backend_factory
-from flowertune_vla.support.checkpoints import client_checkpoints
+from flowertune_vla.support.checkpoints import client_checkpoints, client_state_dir
 
 
 @pytest.fixture(name="run_config")
@@ -51,6 +52,7 @@ def _train(run_config, run_id, server_round, partition_id=0):
             "start-round": 0,
             "server-round": server_round,
             "checkpointed-round": server_round - 2,
+            "run-token": f"run{run_id}",
         }
     )
     message = Message(
@@ -69,8 +71,8 @@ def _train(run_config, run_id, server_round, partition_id=0):
     return {name: array.numpy() for name, array in reply.content["arrays"].items()}
 
 
-def _snapshot_rounds(run_config):
-    states = load_config(run_config).fl.output_dir + "/client_states"
+def _snapshot_rounds(run_config, run_id=1):
+    states = client_state_dir(load_config(run_config).fl.output_dir, f"run{run_id}")
     return [r for r, _ in client_checkpoints(states, "c0")]
 
 
@@ -81,7 +83,8 @@ def test_a_new_run_in_a_used_folder_trains_like_a_first_run(run_config):
     # The same process serves the next run, which starts again in the folder.
     again = _train(run_config, run_id=2, server_round=1)
 
-    assert _snapshot_rounds(run_config) == [0]
+    assert _snapshot_rounds(run_config, run_id=2) == [0]
+    assert _snapshot_rounds(run_config, run_id=1) == []
     for name, delta in first[0].items():
         np.testing.assert_array_equal(again[name], delta)
 
@@ -124,3 +127,20 @@ def test_partition_id_outside_the_federation_is_rejected(run_config, partition_i
         ValueError, match=rf"partition-id={partition_id} is outside 0..1"
     ):
         _train(run_config, run_id=1, server_round=1, partition_id=partition_id)
+
+
+def test_a_client_first_seen_after_round_0_does_not_restore_an_earlier_run(
+    run_config, monkeypatch
+):
+    """With `fl.min_clients`, a new run's round 0 may complete without this client."""
+    for r in (1, 2, 3):
+        _train(run_config, run_id=1, server_round=r)
+
+    def restore(path):
+        raise AssertionError(f"restored {path} of the earlier run")
+
+    monkeypatch.setattr(checkpoints, "load_client_state", restore)
+    _train(run_config, run_id=2, server_round=3)
+
+    assert _snapshot_rounds(run_config, run_id=2) == [2]
+    assert _snapshot_rounds(run_config, run_id=1) == []

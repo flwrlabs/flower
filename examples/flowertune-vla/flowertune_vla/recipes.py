@@ -281,13 +281,32 @@ def _write_once(path: Path, text: str) -> None:
     tmp.replace(path)
 
 
+def write_files(files: Mapping[Path, str]) -> None:
+    """Write the files `prepare_config` staged."""
+    for path, text in files.items():
+        _write_once(path, text)
+
+
 def load_config(run_config: Mapping[str, Any]) -> RunConfig:
+    """Build the `RunConfig` of this run and write the files it names."""
+    cfg, files = prepare_config(run_config)
+    write_files(files)
+    return cfg
+
+
+def prepare_config(
+    run_config: Mapping[str, Any],
+) -> tuple[RunConfig, dict[Path, str]]:
     """Build the `RunConfig` of this run, as the ServerApp and each ClientApp see it.
+
+    Also returns the files the run needs in its output folder, unwritten: the
+    ServerApp writes them only once it knows that it may use the folder.
 
     `config-path` names a run YAML to use instead of a recipe; edit a copy of
     the `run.yaml` an earlier run wrote to change settings the run config
     does not expose.
     """
+    files: dict[Path, str] = {}
     config_path = str(run_config["config-path"])
     if config_path:
         raw = yaml.safe_load((workdir() / config_path).read_text())
@@ -326,12 +345,12 @@ def load_config(run_config: Mapping[str, Any]) -> RunConfig:
     if raw["backend"]["name"] == "lerobot" and not extra.get("train_config_path"):
         policy, tuning = str(run_config["policy"]), str(run_config["tuning"])
         pipeline = out / "train_pipeline.yaml"
-        _write_once(
-            pipeline, yaml.safe_dump(train_pipeline(policy, tuning), sort_keys=False)
+        files[pipeline] = yaml.safe_dump(
+            train_pipeline(policy, tuning), sort_keys=False
         )
         extra["train_config_path"] = str(pipeline)
 
     # `evaluate.py` and `config-path` read this file; the dump precedes
     # validation, which turns lists into tuples.
-    _write_once(out / "run.yaml", yaml.safe_dump(raw, sort_keys=False))
-    return build_run_config(raw, config_path or "recipe")
+    files[out / "run.yaml"] = yaml.safe_dump(raw, sort_keys=False)
+    return build_run_config(raw, config_path or "recipe"), files

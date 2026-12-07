@@ -14,8 +14,9 @@ from flowertune_vla.config import (
 from flowertune_vla.support.checkpoints import (
     changed_settings,
     client_checkpoints,
+    client_state_dir,
     latest_server_checkpoint,
-    remove_client_checkpoints,
+    remove_other_runs,
     remove_server_checkpoints,
     run_identity,
     save_client_state,
@@ -47,23 +48,25 @@ def test_snapshots_of_later_rounds_do_not_outrank_the_round_just_saved(tmp_path)
     assert [r for r, _ in client_checkpoints(tmp_path, "c0")] == [0]
 
 
-def test_new_run_keeps_its_own_snapshots_after_clearing(tmp_path):
+def test_each_run_keeps_its_snapshots_in_its_own_folder(tmp_path):
     state, other = _client(), _client("c1")
     for stale_round in (98, 99):
-        save_client_state(tmp_path, state, stale_round, keep=2)
-    save_client_state(tmp_path, other, 99, keep=2)
+        save_client_state(client_state_dir(tmp_path, "old"), state, stale_round, keep=2)
+    save_client_state(client_state_dir(tmp_path, "old"), other, 99, keep=2)
 
-    assert remove_client_checkpoints(tmp_path, "c0") == 2
-    for new_round in (0, 1, 2):
-        save_client_state(tmp_path, state, new_round, keep=2)
+    new = client_state_dir(tmp_path, "new")
+    save_client_state(new, state, 0, keep=2)
+    assert remove_other_runs(tmp_path, "new", "c0") == 2
 
-    assert [r for r, _ in client_checkpoints(tmp_path, "c0")] == [1, 2]
-    # Each client clears only its own snapshots.
-    assert [r for r, _ in client_checkpoints(tmp_path, "c1")] == [99]
+    assert [r for r, _ in client_checkpoints(new, "c0")] == [0]
+    assert client_checkpoints(client_state_dir(tmp_path, "old"), "c0") == []
+    # Each client removes only its own snapshots.
+    old_c1 = client_checkpoints(client_state_dir(tmp_path, "old"), "c1")
+    assert [r for r, _ in old_c1] == [99]
 
 
-def test_removing_client_snapshots_from_a_missing_folder_is_a_no_op(tmp_path):
-    assert remove_client_checkpoints(tmp_path / "client_states", "c0") == 0
+def test_removing_other_runs_from_a_missing_folder_is_a_no_op(tmp_path):
+    assert remove_other_runs(tmp_path, "new", "c0") == 0
 
 
 def test_removed_server_checkpoints_cannot_be_resumed(tmp_path):
@@ -220,6 +223,9 @@ def test_partition_and_client_state_persistence_belong_to_the_identity():
     assert changed_settings(
         saved, run_identity(_run(fl__persist_client_state=True), "partition-a")
     ) == ["fl.persist_client_state"]
+    assert changed_settings(
+        saved, run_identity(_run(fl__min_clients=1), "partition-a")
+    ) == ["fl.min_clients"]
 
 
 def test_editing_a_named_file_in_place_changes_the_identity(tmp_path):

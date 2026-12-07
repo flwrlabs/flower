@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import gc
 import json
+import uuid
 from logging import INFO, WARNING
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from flwr.app import Array, ArrayRecord, Context, MetricRecord
 from flwr.common.logger import log
 from flwr.serverapp import Grid, ServerApp
 
-from flowertune_vla.recipes import load_config
+from flowertune_vla.recipes import prepare_config, write_files
 from flowertune_vla.strategy import make_strategy
 from flowertune_vla.support.builders import build_backend_factory, partition_for
 from flowertune_vla.support.checkpoints import (
@@ -44,7 +45,10 @@ def _save(blob: dict, path: Path) -> None:
 @app.main()
 def main(grid: Grid, context: Context) -> None:
     """Run the strategy and write the run's manifests, curve and checkpoints."""
-    cfg = load_config(context.run_config)
+    # The run's files (run.yaml, the LeRobot training YAML) are written only
+    # once this run may use the output folder, so that a rejected resume
+    # leaves the earlier run's files in place.
+    cfg, files = prepare_config(context.run_config)
     seed_training(cfg.seed, bool(cfg.backend.extra.get("deterministic", False)))
     out = Path(cfg.fl.output_dir)
     ckpts = out / "checkpoints"
@@ -60,7 +64,7 @@ def main(grid: Grid, context: Context) -> None:
         latest_server_checkpoint(ckpts) if context.run_config["resume"] else None
     )
     start_round, optimizer_state, curve = 0, None, []
-    identity = run_identity(cfg, manifest.content_hash())
+    identity = run_identity(cfg, manifest.content_hash(), files)
     if checkpoint:
         blob = torch.load(checkpoint, map_location="cpu", weights_only=False)
         # The output folder's name does not carry every setting, such as the
@@ -83,8 +87,10 @@ def main(grid: Grid, context: Context) -> None:
             log(INFO, "%s has completed all %d rounds", checkpoint, start_round)
             return
         state, optimizer_state = blob["state"], blob.get("optimizer")
+        run_token = blob.get("run_token")
         # Drop the container, so that `del state` below frees the loaded model.
         del blob
+        write_files(files)
         curve_path = out / "training_curve.json"
         if curve_path.exists():
             curve = [
@@ -98,6 +104,9 @@ def main(grid: Grid, context: Context) -> None:
         removed = remove_server_checkpoints(ckpts)
         if removed:
             log(WARNING, "Removed %d checkpoints of an earlier run in %s", removed, out)
+        # Names this run's folder of client snapshots, apart from earlier runs'.
+        run_token = uuid.uuid4().hex
+        write_files(files)
         backend = factory()
         write_scope_manifest(out, cfg.backend, cfg.fl, backend)
         state = backend.get_state("shared")
@@ -115,6 +124,7 @@ def main(grid: Grid, context: Context) -> None:
     del state
 
     strategy = make_strategy(cfg, start_round)
+    strategy.run_token = run_token or ""
     if checkpoint and cfg.fl.strategy.name == "fedadam":
         strategy.load_server_optimizer_state(optimizer_state)
 
@@ -145,6 +155,7 @@ def main(grid: Grid, context: Context) -> None:
                 "round": r,
                 "optimizer": strategy.server_optimizer_state(),
                 "identity": identity,
+                "run_token": run_token,
             }
             _save(blob, ckpts / f"server_round_{r + 1:04d}.pt")
             strategy.checkpointed_round = r

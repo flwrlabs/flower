@@ -1,7 +1,9 @@
 """Server checkpoint selection and optional client training-state persistence.
 
 Client snapshots use ``fl.persist_client_state``.
-They live at ``<output_dir>/client_states/<cid>_round_NNNN.pt``. RNG and
+They live at ``<output_dir>/client_states/<run token>/<cid>_round_NNNN.pt``,
+where the server draws the run token when a run starts and keeps it when
+the run resumes. RNG and
 data-iterator progress are not included, so this is not complete swap state.
 """
 
@@ -94,14 +96,6 @@ def client_checkpoints(ckpt_dir: str | Path, cid: str) -> list[tuple[int, Path]]
     return sorted(out)
 
 
-def remove_client_checkpoints(ckpt_dir: str | Path, cid: str) -> int:
-    """Delete every snapshot of a client and return how many there were."""
-    stale = client_checkpoints(ckpt_dir, cid)
-    for _, path in stale:
-        path.unlink(missing_ok=True)
-    return len(stale)
-
-
 def load_client_state(path: str | Path) -> dict:
     """Load a client checkpoint blob (contains non-tensor state -> not weights_only)."""
     return torch.load(path, map_location="cpu", weights_only=False)
@@ -124,14 +118,21 @@ def remove_server_checkpoints(ckpt_dir: str | Path) -> int:
     return len(stale)
 
 
-def _file_digest(path: str | None) -> str | None:
-    """SHA-256 of a file's contents, or None when no file is named."""
+def _file_digest(path: str | None, staged: dict | None = None) -> str | None:
+    """SHA-256 of a file's contents, or None when no file is named.
+
+    A file in `staged` (path -> text, not yet written) is digested as staged.
+    """
     if not path:
         return None
+    if staged and Path(path) in staged:
+        return hashlib.sha256(staged[Path(path)].encode()).hexdigest()
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def run_identity(cfg, partition_hash: str | None = None) -> dict:
+def run_identity(
+    cfg, partition_hash: str | None = None, staged: dict | None = None
+) -> dict:
     """The settings that define what a run trains.
 
     A server checkpoint stores them, and a run resumes it only with the same
@@ -139,6 +140,7 @@ def run_identity(cfg, partition_hash: str | None = None) -> dict:
     the number of rounds, the checkpoint interval, timeouts and worker counts.
     `partition_hash` is the content hash of the run's partition manifest, which
     changes when the dataset's episodes do although its settings do not.
+    `staged` holds files that the run will write but has not yet written.
     """
     raw = dataclasses.asdict(cfg)
     identity = {
@@ -147,14 +149,20 @@ def run_identity(cfg, partition_hash: str | None = None) -> dict:
         "data": {k: v for k, v in raw["data"].items() if k != "num_workers"},
         "fl": {
             k: raw["fl"][k]
-            for k in ("strategy", "local_steps", "wire_dtype", "persist_client_state")
+            for k in (
+                "strategy",
+                "local_steps",
+                "wire_dtype",
+                "persist_client_state",
+                "min_clients",
+            )
         },
         "partition": partition_hash,
         # A file edited in place keeps its path, so compare what it holds.
         "files": {
-            "data.held_out": _file_digest(cfg.data.held_out),
+            "data.held_out": _file_digest(cfg.data.held_out, staged),
             "backend.extra.train_config_path": _file_digest(
-                (cfg.backend.extra or {}).get("train_config_path")
+                (cfg.backend.extra or {}).get("train_config_path"), staged
             ),
         },
     }
@@ -173,3 +181,23 @@ def changed_settings(saved, current, prefix: str = "") -> list[str]:
             )
         ]
     return [] if saved == current else [prefix.rstrip(".")]
+
+
+def client_state_dir(output_dir: str | Path, run_token: str | None) -> Path:
+    """Folder of the client snapshots of one run (see the module docstring)."""
+    root = Path(output_dir) / "client_states"
+    return root / run_token if run_token else root
+
+
+def remove_other_runs(output_dir: str | Path, run_token: str, cid: str) -> int:
+    """Delete this client's snapshots that belong to other runs; return how many."""
+    root = Path(output_dir) / "client_states"
+    stale = [
+        path
+        for pattern in (f"{cid}_round_*.pt", f"*/{cid}_round_*.pt")
+        for path in root.glob(pattern)
+        if path.parent.name != run_token
+    ]
+    for path in stale:
+        path.unlink(missing_ok=True)
+    return len(stale)

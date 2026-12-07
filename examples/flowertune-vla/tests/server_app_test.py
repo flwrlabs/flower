@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 import torch
+import yaml
 from flwr.app import Context, RecordDict
 
 from flowertune_vla import server_app
@@ -60,6 +61,9 @@ def test_fewer_rounds_than_the_checkpoint_has_completed_are_rejected(checkpointe
         server_app.main(_Grid(), _context(checkpointed, 3))
 
     assert not (checkpointed / "run" / "config.json").exists()
+    # The earlier run's run.yaml, which evaluation reads, is left as it was.
+    run_yaml = yaml.safe_load((checkpointed / "run" / "run.yaml").read_text())
+    assert run_yaml["fl"]["num_rounds"] == 4
 
 
 def test_a_completed_run_ends_without_training_again(checkpointed):
