@@ -242,6 +242,30 @@ class QuantizationTest {
     }
 
     @Test
+    fun testZeroScaleWithNonzeroNibbleRejected() {
+        // Zero-scale blocks must encode every used element as code 8 (q = 0)
+        val badHigh = QuantizedBuffer(
+            buffer = ByteBuffer.wrap(byteArrayOf(0xF8.toByte())),
+            scales = floatArrayOf(0.0f),
+            originalLength = 2,
+            blockSize = 64
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            Quantization.dequantizeFromInt4(badHigh)
+        }
+
+        val badLow = QuantizedBuffer(
+            buffer = ByteBuffer.wrap(byteArrayOf(0x8F.toByte())),
+            scales = floatArrayOf(0.0f),
+            originalLength = 2,
+            blockSize = 64
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            Quantization.dequantizeFromInt4(badLow)
+        }
+    }
+
+    @Test
     fun testOddAndEvenLengthsFidelity() {
         val rng = Random(42)
         val testSizes = intArrayOf(1, 2, 63, 64, 65, 128, 257)

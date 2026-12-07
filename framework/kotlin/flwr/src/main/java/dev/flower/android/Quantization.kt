@@ -24,6 +24,9 @@ data class QuantizedBuffer(
     val originalLength: Int,
     val blockSize: Int = 64
 ) {
+    // Compare scales by element content instead of FloatArray reference identity, and delegate
+    // buffer comparison/hashing to ByteBuffer's remaining [position, limit) range so equals and
+    // hashCode stay consistent across reconstructed buffers.
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (javaClass != other?.javaClass) return false
@@ -65,10 +68,12 @@ object Quantization {
      * @return [QuantizedBuffer] containing packed bytes and per-block scales.
      */
     fun quantizeToInt4(floats: FloatArray, blockSize: Int = 64): QuantizedBuffer {
+        // Even blockSize ensures every block except possibly the last ends on a full byte boundary.
         require(blockSize > 0 && blockSize % 2 == 0) {
             "blockSize must be a positive even integer, got $blockSize"
         }
 
+        // Fast-path empty inputs with zero bytes and zero scales so round-trips stay exact.
         val totalElements = floats.size
         if (totalElements == 0) {
             return QuantizedBuffer(
@@ -92,6 +97,7 @@ object Quantization {
             val blockStart = blockIdx * blockSize
             val blockEnd = minOf(blockStart + blockSize, totalElements)
 
+            // Reject NaN/Infinity while finding maxAbs so non-finite inputs never collapse to zero.
             var maxAbs = 0.0f
             for (i in blockStart until blockEnd) {
                 val v = floats[i]
@@ -184,7 +190,7 @@ object Quantization {
         if (totalElements == 0) return FloatArray(0)
 
         // Duplicate the buffer so callers can decode without mutating the shared ByteBuffer position;
-        // enforce the excess-8 nibble domain [1, 15], odd-tail padding (8), and finite outputs.
+        // enforce excess-8 domain [1, 15], zero-scale code 8, odd-tail padding (8), and finite outputs.
         val restored = FloatArray(totalElements)
         val buffer = quantized.buffer.duplicate()
 
@@ -201,8 +207,12 @@ object Quantization {
             while (elemIdx < blockEnd) {
                 val b = buffer.get().toInt()
                 val raw0 = (b shr 4) and 0x0F
-                require(raw0 in 1..15) {
-                    "Invalid excess-8 INT4 high nibble at index $elemIdx: expected 1..15, got $raw0"
+                require(raw0 in 1..15 && (scale != 0.0f || raw0 == 8)) {
+                    if (scale == 0.0f) {
+                        "Invalid nonzero high nibble $raw0 for zero-scale block $blockIdx at index $elemIdx"
+                    } else {
+                        "Invalid excess-8 INT4 high nibble at index $elemIdx: expected 1..15, got $raw0"
+                    }
                 }
                 val q0 = raw0 - 8
                 val v0 = q0 * scale
@@ -213,8 +223,12 @@ object Quantization {
 
                 val raw1 = b and 0x0F
                 if (elemIdx < blockEnd) {
-                    require(raw1 in 1..15) {
-                        "Invalid excess-8 INT4 low nibble at index $elemIdx: expected 1..15, got $raw1"
+                    require(raw1 in 1..15 && (scale != 0.0f || raw1 == 8)) {
+                        if (scale == 0.0f) {
+                            "Invalid nonzero low nibble $raw1 for zero-scale block $blockIdx at index $elemIdx"
+                        } else {
+                            "Invalid excess-8 INT4 low nibble at index $elemIdx: expected 1..15, got $raw1"
+                        }
                     }
                     val q1 = raw1 - 8
                     val v1 = q1 * scale
@@ -236,6 +250,7 @@ object Quantization {
     }
 }
 
+// Convenience Kotlin extensions delegating to [Quantization] with default block settings.
 fun FloatArray.quantizeInt4(blockSize: Int = 64): QuantizedBuffer =
     Quantization.quantizeToInt4(this, blockSize)
 
