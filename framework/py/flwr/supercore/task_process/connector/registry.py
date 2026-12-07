@@ -22,7 +22,12 @@ from flwr.supercore.typing import JSONObject, JSONValue
 
 from . import browser_use, filesystem, web_fetch, web_search
 from .automation import START_AUTOMATION_TOOL_NAME, make_start_automation_tool
-from .definition import ConnectorDefinition, ConnectorExecutionContext
+from .definition import (
+    ActionDefinition,
+    ConnectorContext,
+    ConnectorDefinition,
+    ConnectorExecutionContext,
+)
 from .loader import load_oauth_connectors
 from .oauth import OAuthFlow
 
@@ -100,6 +105,24 @@ def get_connector_tools(connector_ref: str) -> list[JSONObject]:
     if connector is None:
         raise ValueError(f"Unsupported connector '{connector_ref}'.")
     return list(deepcopy(connector.tools))
+
+
+def discover_connector_actions(
+    connector_ref: str, credentials: JSONObject, config: JSONObject
+) -> list[ActionDefinition]:
+    """Discover normalized actions without launching a connector task."""
+    connector = _CONNECTORS_BY_REF.get(connector_ref)
+    if (
+        connector is None
+        or not connector.requires_credentials
+        or not connector.tool_source
+    ):
+        raise ValueError(f"Unsupported dynamic connector '{connector_ref}'.")
+    context = ConnectorContext(
+        credentials=credentials,
+        config=config,
+    )
+    return list(connector.tool_source.discover(context))
 
 
 def get_connector_discovery_tool(connector_ref: str) -> str | None:

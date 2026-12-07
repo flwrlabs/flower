@@ -74,6 +74,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ConfigureSimulationFederationRequest,
     ConfigureSimulationFederationResponse,
     Connector,
+    ConnectorTool,
     CreateAgentRequest,
     CreateAgentResponse,
     CreateFederationRequest,
@@ -193,6 +194,7 @@ from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.fab import Fab
 from flwr.supercore.primitives.asymmetric import bytes_to_public_key, uses_nist_ec_curve
 from flwr.supercore.run import Run
+from flwr.supercore.servicer.connector_credentials import load_connector_credentials
 from flwr.supercore.task_process.connector import registry as connector_registry
 from flwr.supercore.task_process.connector.json_utils import connector_display_name
 from flwr.supercore.typing import (
@@ -208,6 +210,7 @@ from flwr.supercore.utils import (
     request_download_link,
     resolve_account_ids,
     strict_json_dumps,
+    strict_json_loads_object,
     validate_federation_name,
     validate_node_location,
 )
@@ -464,12 +467,53 @@ def list_connectors(
 
 
 def list_connector_tools(
-    _request: ListConnectorToolsRequest,
-    _account: AuthenticatedUser,
-    _state: LinkState,
+    request: ListConnectorToolsRequest,
+    account: AuthenticatedUser,
+    state: LinkState,
 ) -> ListConnectorToolsResponse:
-    """Reserve the Control API route until connector tool listing is implemented."""
-    raise NotImplementedError
+    """List an owned OAuth connection's current MCP actions."""
+    connector_id = request.connector_id
+    # SQLite INTEGER cannot represent the full protobuf uint64 range.
+    if connector_id <= 0 or connector_id > INT64_MAX_VALUE:
+        raise InvalidConnectorRequestError("connector_id is invalid")
+
+    connector = state.get_connector_by_id(connector_id)
+    if connector is None:
+        raise FlowerError(ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found.")
+    # Authorize the stored owner before loading credentials or contacting MCP.
+    try:
+        _validate_connector_owner(
+            state, account.user_id, connector.federation_id, connector.agent_id
+        )
+    except FlowerError:
+        # Do not reveal whether another owner's connection exists.
+        raise FlowerError(
+            ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found."
+        ) from None
+
+    # Reuse the Runtime refresh path while keeping tokens inside SuperLink.
+    credentials = load_connector_credentials(connector, state)
+    try:
+        config = strict_json_loads_object(connector.config_json)
+        actions = connector_registry.discover_connector_actions(
+            connector.connector_ref, credentials, config
+        )
+    # Discovery errors may include OAuth tokens or provider response bodies.
+    except Exception:  # pylint: disable=broad-exception-caught
+        raise ConnectorFailureError("tool discovery failed") from None
+
+    # V1 allows every discovered action without consulting stored grants.
+    return ListConnectorToolsResponse(
+        tools=[
+            ConnectorTool(
+                name=action.name,
+                description=action.description,
+                action_type=action.access.value,
+                permission="allow_always",
+            )
+            for action in actions
+        ]
+    )
 
 
 def disconnect_connector(
