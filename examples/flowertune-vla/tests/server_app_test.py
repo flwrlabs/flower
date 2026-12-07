@@ -48,7 +48,7 @@ def fixture_checkpointed(tmp_path):
     cfg = load_config(_context(tmp_path, 4).run_config)
     _, backend_cls = build_backend_factory(cfg, torch.device("cpu"))
     _, manifest = partition_for(cfg, backend_cls)
-    identity = run_identity(cfg, manifest.content_hash())
+    identity = run_identity(cfg, manifest.assignment_hash())
     ckpts = tmp_path / "run" / "checkpoints"
     ckpts.mkdir(parents=True)
     blob = {"state": {}, "round": 3, "optimizer": None, "identity": identity}

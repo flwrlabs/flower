@@ -50,7 +50,7 @@ def _train(
     cfg = load_config(run_config)
     factory, backend_cls = build_backend_factory(cfg, torch.device("cpu"))
     if partition_hash is None:  # the server's, computed from the same data
-        partition_hash = partition_for(cfg, backend_cls)[1].content_hash()
+        partition_hash = partition_for(cfg, backend_cls)[1].assignment_hash()
     arrays = ArrayRecord(
         {
             name: Array(value.detach().numpy().astype(np.float16))

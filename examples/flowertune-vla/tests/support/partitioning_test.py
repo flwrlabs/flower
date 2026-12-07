@@ -45,3 +45,15 @@ def test_held_out_index_of_another_task_is_rejected():
         partition_episodes(
             EPISODES, "task_round_robin", 2, held_out=_held_out(2, "task 3")
         )
+
+
+def test_assignment_hash_is_the_same_on_sites_with_their_own_dataset_folders():
+    def manifest(location):
+        return partition_episodes(
+            EPISODES, "task_round_robin", 2, dataset_repo_id=location
+        )[1]
+
+    site_a, site_b = manifest("/site-a/data/goal"), manifest("/site-b/data/goal")
+
+    assert site_a.content_hash() != site_b.content_hash()
+    assert site_a.assignment_hash() == site_b.assignment_hash()

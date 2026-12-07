@@ -162,3 +162,16 @@ def test_effective_horizon_is_read_from_either_kind_of_policy():
     assert eval_runner.effective_action_horizon(_LeRobotPolicy()) == 10
     assert eval_runner.effective_action_horizon(_GrootPolicy()) == 16
     assert eval_runner.effective_action_horizon(object()) is None
+
+
+def test_action_horizon_beyond_the_chunk_is_rejected():
+    class _Config:
+        n_action_steps = 50
+        chunk_size = 50
+
+    class _Policy:
+        config = _Config()
+
+    with pytest.raises(ValueError, match="outside 1..50"):
+        eval_runner.apply_action_horizon(_Policy(), 51)
+    assert eval_runner.apply_action_horizon(_Policy(), 10) == (50, 10)

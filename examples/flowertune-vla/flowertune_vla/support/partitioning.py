@@ -91,6 +91,16 @@ class PartitionManifest:
     def content_hash(self) -> str:
         return config_hash(asdict(self))
 
+    def assignment_hash(self) -> str:
+        """Hash of which episodes each client trains on, the same on every site.
+
+        Leaves out the dataset location, which a site may resolve to its own
+        folder.
+        """
+        fields = asdict(self)
+        del fields["dataset_repo_id"], fields["dataset_revision"]
+        return config_hash(fields)
+
     def write(self, path: str | Path) -> None:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)

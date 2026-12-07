@@ -64,7 +64,7 @@ def main(grid: Grid, context: Context) -> None:
         latest_server_checkpoint(ckpts) if context.run_config["resume"] else None
     )
     start_round, optimizer_state, curve = 0, None, []
-    identity = run_identity(cfg, manifest.content_hash(), files)
+    identity = run_identity(cfg, manifest.assignment_hash(), files)
     if checkpoint:
         blob = torch.load(checkpoint, map_location="cpu", weights_only=False)
         # The output folder's name does not carry every setting, such as the
@@ -125,7 +125,7 @@ def main(grid: Grid, context: Context) -> None:
 
     strategy = make_strategy(cfg, start_round)
     strategy.run_token = run_token or ""
-    strategy.partition_hash = manifest.content_hash()
+    strategy.partition_hash = manifest.assignment_hash()
     if checkpoint and cfg.fl.strategy.name == "fedadam":
         strategy.load_server_optimizer_state(optimizer_state)
 

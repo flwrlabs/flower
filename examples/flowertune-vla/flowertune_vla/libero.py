@@ -162,6 +162,11 @@ class LIBEROBenchmark:
     def __init__(self, cfg: BenchmarkConfig):
         self.cfg = cfg
         self.max_steps = int((cfg.extra or {}).get("max_steps", 520))
+        # No steps would still count every episode, as a failure.
+        if self.max_steps < 1:
+            raise ValueError(
+                f"eval.benchmark.extra.max_steps={self.max_steps}; it must be at least 1"
+            )
         self.camera_hw = (cfg.extra or {}).get("camera_hw", [256, 256])
         # Dummy no-op steps after set_init_state so objects settle before
         # the policy's first frame (reference LIBERO evals use ~10).

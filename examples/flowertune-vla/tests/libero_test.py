@@ -75,3 +75,11 @@ def test_held_out_id_of_another_task_is_rejected():
     with pytest.raises(ValueError, match="which is 'push the plate' in libero_goal"):
         check_held_out([task], names.__getitem__)
     check_held_out([dataclasses.replace(task, eval_task_id=3)], names.__getitem__)
+
+
+def test_rollouts_without_steps_are_rejected():
+    from flowertune_vla.config import BenchmarkConfig
+    from flowertune_vla.libero import LIBEROBenchmark
+
+    with pytest.raises(ValueError, match="max_steps=0"):
+        LIBEROBenchmark(BenchmarkConfig(extra={"max_steps": 0}))

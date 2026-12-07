@@ -114,6 +114,13 @@ def apply_action_horizon(policy, n_action_steps):
             "existing GR00T result was measured at; leave eval.n_action_steps "
             "unset for GR00T."
         )
+    # A policy cannot execute more actions than it predicts at once.
+    chunk = getattr(cfg, "chunk_size", None)
+    if isinstance(chunk, int) and not 1 <= n_action_steps <= chunk:
+        raise ValueError(
+            f"eval.n_action_steps={n_action_steps} is outside 1..{chunk}, the "
+            "policy's chunk size"
+        )
     old = cfg.n_action_steps
     if old == n_action_steps:
         return None

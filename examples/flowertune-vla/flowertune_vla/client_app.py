@@ -72,7 +72,7 @@ def _client_state(
     chunks, manifest = partition_for(cfg, backend_cls)
     # A site whose dataset copy or held-out list differs from the server's
     # computes another partition, which the server's manifest would not describe.
-    if partition_hash and manifest.content_hash() != partition_hash:
+    if partition_hash and manifest.assignment_hash() != partition_hash:
         raise ValueError(
             f"client {cid} computed a partition other than the server's; check that "
             "this site's dataset and held-out task list match the server's"
