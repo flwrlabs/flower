@@ -753,9 +753,10 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
         with self.session() as session:
             tasks = session.scalars(stmt.returning(TaskModel)).all()
             for task in tasks:
-                self._store_task_lifecycle_event(
-                    EventType.TASK_UPDATED, task_from_model(task)
-                )
+                finished_task = task_from_model(task)
+                self._store_task_lifecycle_event(EventType.TASK_UPDATED, finished_task)
+                # Cascaded run shutdowns also produce terminal task transitions.
+                self._notifier.on_task_finished(finished_task)
 
     def finish_task(self, task_id: int, sub_status: str, details: str) -> bool:
         """Move an unfinished task to finished."""

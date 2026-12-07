@@ -17,6 +17,7 @@
 from uuid import UUID
 
 from flwr.proto.control_pb2 import Notification  # pylint: disable=E0611
+from flwr.proto.task_pb2 import Task  # pylint: disable=E0611
 from flwr.supercore.error import ApiErrorCode, FlowerError
 
 from .notifier import Notifier
@@ -24,6 +25,9 @@ from .notifier import Notifier
 
 class NoOpNotifier(Notifier):
     """Disable notification persistence."""
+
+    def on_task_finished(self, task: Task) -> None:
+        """Leave task completion notifications disabled."""
 
     def create_notification(self, notification: Notification) -> None:
         """Leave producer notifications unpersisted."""

@@ -29,6 +29,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     AppInfo,
     Automation,
     BootstrapResponse,
+    Notification,
     StartRunRequest,
     StreamEventsResponse,
 )
@@ -445,6 +446,17 @@ class CoreState(ABC):  # pylint: disable=R0904
         They are ordered by creation time, oldest first, then automation ID.
         Concurrent changes may appear in both this response and subsequent replay.
         """
+
+    @abstractmethod
+    def set_notification_state(
+        self,
+        flwr_aid: str,
+        notification_id: UUID,
+        *,
+        read: bool | None = None,
+        archived: bool | None = None,
+    ) -> Notification:
+        """Update recipient-scoped read and archive state."""
 
     @abstractmethod
     def store_event(
