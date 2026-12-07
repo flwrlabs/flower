@@ -14,8 +14,7 @@
 # ==============================================================================
 """HTTP client for the Control API."""
 
-import ssl
-from collections.abc import Generator, Sequence
+from collections.abc import Generator
 
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     AcceptInvitationRequest,
@@ -124,8 +123,7 @@ from flwr.proto.space_pb2 import (  # pylint: disable=E0611
     SendSpaceItemResponse,
 )
 from flwr.supercore.interceptors import FlowerErrorHttpInterceptor
-from flwr.supercore.protobuf.client import ProtobufClient, ProtobufClientInterceptor
-from flwr.supercore.retry import RetryInvoker
+from flwr.supercore.protobuf.client import ProtobufClient
 
 
 # Match the Control API method names, including HTTP-only token refresh.
@@ -133,23 +131,8 @@ from flwr.supercore.retry import RetryInvoker
 class ControlHttpClient(ProtobufClient):  # pylint: disable=too-many-public-methods
     """Protobuf-over-HTTP client for the Control API."""
 
-    def __init__(  # pylint: disable=too-many-arguments
-        self,
-        base_url: str,
-        *,
-        interceptors: Sequence[ProtobufClientInterceptor] = (),
-        verify: ssl.SSLContext | bool | str = True,
-        timeout: float = 30.0,
-        retry_invoker: RetryInvoker | None = None,
-    ) -> None:
-        # Let auth and version interceptors handle responses before error translation.
-        super().__init__(
-            base_url,
-            interceptors=(FlowerErrorHttpInterceptor(), *interceptors),
-            verify=verify,
-            timeout=timeout,
-            retry_invoker=retry_invoker,
-        )
+    # Let auth and version interceptors handle responses before error translation.
+    _default_interceptors = (FlowerErrorHttpInterceptor(),)
 
     def Bootstrap(self, request: BootstrapRequest) -> BootstrapResponse:
         """Read the user feed cursor and visible Agents and Spaces."""
