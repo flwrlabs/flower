@@ -37,8 +37,6 @@ from flwr.proto.control_pb2 import (
     CreateAgentResponse,
     ListAgentsResponse,
 )
-from flwr.proto.control_pb2 import Notification as ProtoNotification
-from flwr.proto.control_pb2 import NotificationTarget
 from flwr.proto.fab_pb2 import Fab as ProtoFab
 from flwr.proto.message_pb2 import Context as ProtoContext
 from flwr.proto.message_pb2 import Message as ProtoMessage
