@@ -166,12 +166,12 @@ message Notification {
   string id = 1;
   SpaceParticipant author = 2;
   string recipient_flwr_aid = 3;
-  string title = 5;
-  string body = 6;
-  string created_at = 8;
-  optional string read_at = 9;
-  optional string archived_at = 10;
-  NotificationTarget target = 11;
+  string title = 4;
+  string body = 5;
+  NotificationTarget target = 6;
+  string created_at = 7;
+  optional string read_at = 8;
+  optional string archived_at = 9;
 }
 
 message SetNotificationStateRequest {

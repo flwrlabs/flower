@@ -702,10 +702,10 @@ class Notification(google.protobuf.message.Message):
     RECIPIENT_FLWR_AID_FIELD_NUMBER: builtins.int
     TITLE_FIELD_NUMBER: builtins.int
     BODY_FIELD_NUMBER: builtins.int
+    TARGET_FIELD_NUMBER: builtins.int
     CREATED_AT_FIELD_NUMBER: builtins.int
     READ_AT_FIELD_NUMBER: builtins.int
     ARCHIVED_AT_FIELD_NUMBER: builtins.int
-    TARGET_FIELD_NUMBER: builtins.int
     id: builtins.str
     recipient_flwr_aid: builtins.str
     title: builtins.str
@@ -725,10 +725,10 @@ class Notification(google.protobuf.message.Message):
         recipient_flwr_aid: builtins.str = ...,
         title: builtins.str = ...,
         body: builtins.str = ...,
+        target: global___NotificationTarget | None = ...,
         created_at: builtins.str = ...,
         read_at: builtins.str | None = ...,
         archived_at: builtins.str | None = ...,
-        target: global___NotificationTarget | None = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["_archived_at", b"_archived_at", "_read_at", b"_read_at", "archived_at", b"archived_at", "author", b"author", "read_at", b"read_at", "target", b"target"]) -> builtins.bool: ...
     def ClearField(self, field_name: typing.Literal["_archived_at", b"_archived_at", "_read_at", b"_read_at", "archived_at", b"archived_at", "author", b"author", "body", b"body", "created_at", b"created_at", "id", b"id", "read_at", b"read_at", "recipient_flwr_aid", b"recipient_flwr_aid", "target", b"target", "title", b"title"]) -> None: ...
