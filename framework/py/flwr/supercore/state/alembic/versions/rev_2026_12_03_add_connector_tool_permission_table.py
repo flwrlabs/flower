@@ -15,7 +15,7 @@
 """Add connector tool permission table.
 
 Revision ID: 718fcfb13fc7
-Revises: 220b7d39762e
+Revises: 6f124ac8e2d9
 Create Date: 2026-12-03 12:23:24.232573
 """
 from collections.abc import Sequence
@@ -27,7 +27,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "718fcfb13fc7"
-down_revision: str | Sequence[str] | None = "220b7d39762e"
+down_revision: str | Sequence[str] | None = "6f124ac8e2d9"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
