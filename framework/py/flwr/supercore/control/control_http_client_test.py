@@ -29,7 +29,6 @@ _UNARY_UNARY_ENDPOINTS = (
     "list-agents",
     "start-run",
     "stop-run",
-    "start-automation",
     "list-automations",
     "stop-automation",
     "list-runs",
