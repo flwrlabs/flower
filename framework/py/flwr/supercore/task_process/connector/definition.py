@@ -106,11 +106,17 @@ class ProviderDefinition:
 
 
 @dataclass(frozen=True)
-class ConnectorExecutionContext:
-    """Infrastructure supplied to one connector action execution."""
+class ConnectorContext:
+    """Connection data used for tool discovery and authenticated sessions."""
 
     credentials: JSONObject
     config: JSONObject
+
+
+@dataclass(frozen=True)
+class ConnectorExecutionContext(ConnectorContext):
+    """Execution context with mandatory task usage recording."""
+
     usage_recorder: TaskUsageRecorder
     action_name: str | None = None
 
@@ -122,7 +128,7 @@ ConnectorExecutor = Callable[[JSONObject, ConnectorExecutionContext], JSONValue]
 class ConnectorToolSource:
     """Discover connection-specific actions and execute them without registration."""
 
-    discover: Callable[[ConnectorExecutionContext], Sequence[ActionDefinition]]
+    discover: Callable[[ConnectorContext], Sequence[ActionDefinition]]
     execute: ConnectorExecutor
 
 
