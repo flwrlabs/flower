@@ -201,3 +201,35 @@ def remove_other_runs(output_dir: str | Path, run_token: str, cid: str) -> int:
     for path in stale:
         path.unlink(missing_ok=True)
     return len(stale)
+
+
+def _launch_marker(ckpt_dir: Path, cid: str) -> Path:
+    return ckpt_dir / f"{cid}.launch"
+
+
+def mark_launch(ckpt_dir: str | Path, cid: str, launch: str) -> None:
+    """Record that this client's newest snapshots were written by `launch`.
+
+    A launch is one `flwr run`; a resumed run is a new launch of the same run.
+    """
+    _launch_marker(Path(ckpt_dir), cid).write_text(launch)
+
+
+def discard_abandoned(
+    ckpt_dir: str | Path, cid: str, launch: str, start_round: int
+) -> int:
+    """Delete snapshots that an earlier launch wrote at or after `start_round`.
+
+    A launch that resumes from the checkpoint before `start_round` trains the
+    rounds from `start_round` on again, and the snapshots an earlier launch
+    wrote for them belong to a timeline the run abandoned. Run before a client
+    restores its state; returns how many snapshots were deleted.
+    """
+    ckpt_dir = Path(ckpt_dir)
+    marker = _launch_marker(ckpt_dir, cid)
+    if marker.is_file() and marker.read_text().strip() == launch:
+        return 0
+    abandoned = [p for r, p in client_checkpoints(ckpt_dir, cid) if r >= start_round]
+    for path in abandoned:
+        path.unlink(missing_ok=True)
+    return len(abandoned)

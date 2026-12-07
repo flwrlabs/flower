@@ -15,7 +15,9 @@ from flowertune_vla.support.checkpoints import (
     changed_settings,
     client_checkpoints,
     client_state_dir,
+    discard_abandoned,
     latest_server_checkpoint,
+    mark_launch,
     remove_other_runs,
     remove_server_checkpoints,
     run_identity,
@@ -237,3 +239,22 @@ def test_editing_a_named_file_in_place_changes_the_identity(tmp_path):
     after = run_identity(_run(data__held_out=str(held_out)))
 
     assert changed_settings(before, after) == ["files.data.held_out"]
+
+
+def test_each_launch_discards_the_rounds_an_earlier_launch_left_after_its_start(
+    tmp_path,
+):
+    """Two launches in a row resume from the same checkpoint, of round 9."""
+    state = _client()
+    for r in range(9, 13):
+        save_client_state(tmp_path, state, r)
+    mark_launch(tmp_path, "c0", "launch-1")
+
+    assert discard_abandoned(tmp_path, "c0", "launch-2", 10) == 3
+    save_client_state(tmp_path, state, 10)
+    mark_launch(tmp_path, "c0", "launch-2")
+    # Within one launch nothing is discarded.
+    assert discard_abandoned(tmp_path, "c0", "launch-2", 10) == 0
+
+    assert discard_abandoned(tmp_path, "c0", "launch-3", 10) == 1
+    assert _rounds(tmp_path) == [9]

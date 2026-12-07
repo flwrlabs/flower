@@ -36,7 +36,15 @@ def fixture_run_config(tmp_path, monkeypatch):
     }
 
 
-def _train(run_config, run_id, server_round, partition_id=0):
+def _train(
+    run_config,
+    run_id,
+    server_round,
+    partition_id=0,
+    token=None,
+    start_round=0,
+    checkpointed=None,
+):
     """Send a client the pretrained model for one round; return its delta."""
     cfg = load_config(run_config)
     factory, _ = build_backend_factory(cfg, torch.device("cpu"))
@@ -46,13 +54,14 @@ def _train(run_config, run_id, server_round, partition_id=0):
             for name, value in factory().get_state("shared").items()
         }
     )
-    # The CPU recipe checkpoints every round, so the server has saved the one before.
+    # By default the server has checkpointed every round, as the CPU recipe does.
+    r = start_round + server_round - 1
     config = ConfigRecord(
         {
-            "start-round": 0,
+            "start-round": start_round,
             "server-round": server_round,
-            "checkpointed-round": server_round - 2,
-            "run-token": f"run{run_id}",
+            "checkpointed-round": r - 1 if checkpointed is None else checkpointed,
+            "run-token": token or f"run{run_id}",
         }
     )
     message = Message(
@@ -144,3 +153,26 @@ def test_a_client_first_seen_after_round_0_does_not_restore_an_earlier_run(
 
     assert _snapshot_rounds(run_config, run_id=2) == [2]
     assert _snapshot_rounds(run_config, run_id=1) == []
+
+
+def test_a_resumed_launch_does_not_restore_snapshots_of_the_abandoned_rounds(
+    run_config, monkeypatch
+):
+    """Launch 1 checkpointed round 1 and its clients went on to save rounds 2 and 3."""
+    for server_round in (1, 2, 3, 4):
+        _train(
+            run_config, run_id=1, server_round=server_round, token="T", checkpointed=1
+        )
+
+    # Launch 2 resumes from the checkpoint of round 1; this client misses round 2.
+    restored = []
+
+    def restore(path):
+        restored.append(path.name)
+        return original(path)
+
+    original = checkpoints.load_client_state
+    monkeypatch.setattr(checkpoints, "load_client_state", restore)
+    _train(run_config, run_id=2, server_round=2, token="T", start_round=2)
+
+    assert restored == ["c0_round_0001.pt"]

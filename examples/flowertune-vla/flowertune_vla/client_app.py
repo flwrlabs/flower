@@ -18,6 +18,8 @@ from flowertune_vla.support.builders import (
 )
 from flowertune_vla.support.checkpoints import (
     client_state_dir,
+    discard_abandoned,
+    mark_launch,
     remove_other_runs,
     save_client_state,
 )
@@ -117,6 +119,12 @@ def train(msg: Message, context: Context) -> Message:
     # restores the state of an earlier run in the same output folder.
     run_token = str(config["run-token"])
     states = client_state_dir(cfg.fl.output_dir, run_token)
+    # A resumed launch trains its rounds from `start-round` again; snapshots
+    # of those rounds from an earlier launch must not be restored, also when
+    # this client first takes part some rounds later.
+    launch = str(context.run_id)
+    if cfg.fl.persist_client_state:
+        discard_abandoned(states, cid, launch, int(config["start-round"]))
     state = _client_state(cfg, context.run_id, cid, r, states)
     # Keep the learning-rate schedule on the run's step count if rounds were missed.
     expected_step = r * cfg.fl.local_steps
@@ -154,6 +162,7 @@ def train(msg: Message, context: Context) -> Message:
             cfg.fl.client_state_keep,
             checkpointed_round=int(config["checkpointed-round"]),
         )
+        mark_launch(states, cid, launch)
         if run_token:
             remove_other_runs(cfg.fl.output_dir, run_token, cid)
 
