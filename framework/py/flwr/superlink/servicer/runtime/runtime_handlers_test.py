@@ -38,7 +38,6 @@ from flwr.common.serde import context_from_proto, context_to_proto, message_from
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     AgentConfig,
     StartAutomationRequest,
-    StartRunRequest,
 )
 from flwr.proto.message_pb2 import (  # pylint: disable=E0611
     ConfirmMessageReceivedRequest,
@@ -771,7 +770,7 @@ def test_start_agent_automation_from_space_run(backend: str, tmp_path: Path) -> 
 
     request = StartAutomationRequest(
         title="  Daily summary  ",
-        start_run_request=StartRunRequest(user_prompt="  Do work  "),
+        message="  Do work  ",
         start_at="2030-07-10T04:00:00-05:00",
         fixed_interval=60,
         max_runs=2,
@@ -781,12 +780,10 @@ def test_start_agent_automation_from_space_run(backend: str, tmp_path: Path) -> 
         automation_ids=[response.automation_id], order_by="updated_at"
     )[0]
     assert response.next_run_at == "2030-07-10T09:00:00+00:00"
-    assert response.series_id == 0
-    assert (stored.agent_id, stored.flwr_aid, stored.federation, stored.series_id) == (
+    assert (stored.agent_id, stored.flwr_aid, stored.message) == (
         agent.id,
         "alice",
-        "",
-        0,
+        "Do work",
     )
     assert (stored.fixed_interval, stored.remaining_runs) == (60, 2)
     assert stored.title == "Daily summary"
@@ -796,13 +793,13 @@ def test_start_agent_automation_from_space_run(backend: str, tmp_path: Path) -> 
             StartAutomationRequest(title="Daily summary"), state, task
         )
     assert error.value.code == ApiErrorCode.INVALID_AUTOMATION_REQUEST
-    assert "prompt must be nonempty" in str(error.value)
+    assert "message must be nonempty" in str(error.value)
     for title in ("", "   "):
         with pytest.raises(FlowerError) as error:
             runtime_handlers.start_automation(
                 StartAutomationRequest(
                     title=title,
-                    start_run_request=StartRunRequest(user_prompt="Do work"),
+                    message="Do work",
                 ),
                 state,
                 task,
@@ -812,24 +809,24 @@ def test_start_agent_automation_from_space_run(backend: str, tmp_path: Path) -> 
     for invalid in (
         StartAutomationRequest(
             title="Daily summary",
-            start_run_request=StartRunRequest(user_prompt="Do work"),
+            message="Do work",
             max_runs=2,
         ),
         StartAutomationRequest(
             title="Daily summary",
-            start_run_request=StartRunRequest(user_prompt="Do work"),
+            message="Do work",
             start_at="2030-07-10T04:00:00",
         ),
         StartAutomationRequest(
             title="Daily summary",
-            start_run_request=StartRunRequest(user_prompt="Do work"),
+            message="Do work",
             start_at="2030-07-10T09:00:00Z",
             fixed_interval=10**12,
             max_runs=2,
         ),
         StartAutomationRequest(
             title="Daily summary",
-            start_run_request=StartRunRequest(user_prompt="Do work"),
+            message="Do work",
             start_at="2030-07-10T09:00:00Z",
             fixed_interval=150_000_000_000,
             max_runs=3,
@@ -894,7 +891,7 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
         assert agent is not None
         automation = self.state.store_automation(
             flwr_aid=NOOP_FLWR_AID,
-            start_run_request=StartRunRequest(user_prompt="Summarize today"),
+            message="Summarize today",
             next_run_at=datetime.now(tz=UTC).isoformat(),
             max_runs=1,
             agent_id=UUID(agent.id),
@@ -923,7 +920,7 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
         due_at = datetime.now(tz=UTC).isoformat()
         invalid = self.state.store_automation(
             flwr_aid=NOOP_FLWR_AID,
-            start_run_request=StartRunRequest(user_prompt="Invalid"),
+            message="Invalid",
             next_run_at=due_at,
             fixed_interval=10**12,
             max_runs=2,
@@ -932,7 +929,7 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
         )
         final = self.state.store_automation(
             flwr_aid=NOOP_FLWR_AID,
-            start_run_request=StartRunRequest(user_prompt="One shot"),
+            message="One shot",
             next_run_at=due_at,
             fixed_interval=10**12,
             max_runs=1,
@@ -966,7 +963,7 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
         assert agent is not None
         automation = self.state.store_automation(
             flwr_aid=NOOP_FLWR_AID,
-            start_run_request=StartRunRequest(user_prompt="Do work"),
+            message="Do work",
             next_run_at=datetime.now(tz=UTC).isoformat(),
             max_runs=1,
             agent_id=UUID(agent.id),

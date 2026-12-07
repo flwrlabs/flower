@@ -1464,7 +1464,7 @@ def test_bootstrap_uses_authenticated_account(
     automation = state.store_automation(
         flwr_aid=_ACCOUNT.user_id,
         agent_id=UUID(state.list_agents(_ACCOUNT.user_id)[0].id),
-        start_run_request=StartRunRequest(user_prompt="Do work"),
+        message="Do work",
         next_run_at="2026-12-03T10:00:00+00:00",
         title="Daily summary",
     )

@@ -34,7 +34,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Connector,
     StartAutomationRequest,
     StartAutomationResponse,
-    StartRunRequest,
 )
 from flwr.proto.message_pb2 import (  # pylint: disable=E0611
     ConfirmMessageReceivedRequest,
@@ -461,12 +460,12 @@ def start_automation(
             public_details="The automation title must be nonempty.",
         )
     if run.space_id is not None and run.agent_id is not None:
-        prompt = request.start_run_request.user_prompt.strip()
-        if not prompt:
+        message = request.message.strip()
+        if not message:
             raise FlowerError(
                 ApiErrorCode.INVALID_AUTOMATION_REQUEST,
-                "Agent automation prompt must be nonempty.",
-                public_details="The automation prompt must be nonempty.",
+                "Automation message must be nonempty.",
+                public_details="The automation message must be nonempty.",
             )
         next_run_at, fixed_interval, max_runs = _resolve_agent_automation_schedule(
             request
@@ -476,7 +475,7 @@ def start_automation(
                 title=request.title,
                 flwr_aid=run.flwr_aid,
                 agent_id=run.agent_id,
-                start_run_request=StartRunRequest(user_prompt=prompt),
+                message=message,
                 next_run_at=next_run_at,
                 fixed_interval=fixed_interval,
                 max_runs=max_runs,

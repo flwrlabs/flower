@@ -954,7 +954,7 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         self.assertEqual(self.state.list_apps(NOOP_FEDERATION_ID), [])
 
     def test_list_agent_automations(self) -> None:
-        """List only automations owned by the requested agent."""
+        """List one requested agent or every agent owned by the account."""
         agent = self.state.create_agent(
             self.account.user_id,
             "owner",
@@ -963,14 +963,37 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         other_agent = self.state.create_agent(
             "other", "other", AgentConfig(name="Other", app_spec="@publisher/app")
         )
-        assert agent is not None and other_agent is not None
+        second_agent = self.state.create_agent(
+            self.account.user_id,
+            "owner",
+            AgentConfig(name="Second", app_spec="@publisher/app"),
+        )
+        assert (
+            agent is not None and other_agent is not None and second_agent is not None
+        )
         agent_automation = self.state.store_automation(
             flwr_aid=self.account.user_id,
             agent_id=UUID(agent.id),
-            start_run_request=StartRunRequest(user_prompt="Do work"),
+            message="Do work",
             next_run_at="2026-07-10T09:00:00+00:00",
             max_runs=1,
             title="Daily summary",
+        )
+        second_automation = self.state.store_automation(
+            flwr_aid=self.account.user_id,
+            agent_id=UUID(second_agent.id),
+            message="Another task",
+            next_run_at="2026-07-10T09:00:00+00:00",
+            max_runs=1,
+            title="Another summary",
+        )
+        self.state.store_automation(
+            flwr_aid="other",
+            agent_id=UUID(other_agent.id),
+            message="Private task",
+            next_run_at="2026-07-10T09:00:00+00:00",
+            max_runs=1,
+            title="Private summary",
         )
         request = ListAutomationsRequest(agent_id=agent.id)
         parsed = ListAutomationsRequest.FromString(request.SerializeToString())
@@ -987,15 +1010,15 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
                 self.state,
             )
         self.assertEqual(error.exception.code, ApiErrorCode.AGENT_NOT_FOUND)
-        with self.assertRaises(FlowerError) as error:
-            list_automations(
-                ListAutomationsRequest(
-                    federation=NOOP_FEDERATION_ID, agent_id=agent.id
-                ),
-                self.account,
-                self.state,
-            )
-        self.assertEqual(error.exception.code, ApiErrorCode.INVALID_AUTOMATION_REQUEST)
+        self.assertEqual(
+            {
+                item.automation_id
+                for item in list_automations(
+                    ListAutomationsRequest(), self.account, self.state
+                ).automations
+            },
+            {agent_automation.automation_id, second_automation.automation_id},
+        )
 
     def test_stop_agent_automation_checks_owner(self) -> None:
         """Allow the owner to stop an agent automation and reject other accounts."""
@@ -1011,7 +1034,7 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         owned = self.state.store_automation(
             flwr_aid=self.account.user_id,
             agent_id=UUID(agent.id),
-            start_run_request=StartRunRequest(user_prompt="Do work"),
+            message="Do work",
             next_run_at="2026-07-10T09:00:00+00:00",
             max_runs=1,
             title="Daily summary",
@@ -1019,7 +1042,7 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         foreign = self.state.store_automation(
             flwr_aid="other",
             agent_id=UUID(other_agent.id),
-            start_run_request=StartRunRequest(user_prompt="Private"),
+            message="Private",
             next_run_at="2026-07-10T09:00:00+00:00",
             max_runs=1,
             title="Daily summary",

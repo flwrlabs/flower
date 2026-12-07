@@ -47,11 +47,8 @@ from flwr.common.serde import (
     context_from_proto,
     context_to_proto,
     fab_from_proto,
-    fab_to_proto,
     run_from_proto,
-    user_config_to_proto,
 )
-from flwr.proto.control_pb2 import StartRunRequest  # pylint: disable=E0611
 from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     PullTaskInputRequest,
     PullTaskInputResponse,
@@ -305,7 +302,7 @@ class _AgentAppTaskLifecycle:  # pylint: disable=too-many-instance-attributes,pr
                         self._agent_events = SpaceEvents(grid._runtime_client)
                         agent = create_space_session(grid, self._agent_events, res)
                     else:
-                        agent = self._create_legacy_session(res, run, fab)
+                        agent = self._create_legacy_session(res)
 
                 app_path, agent_app, agent_app_attr = self._prepare_task_app(fab, run)
                 self._context.run_config = get_fused_config_from_dir(
@@ -362,9 +359,7 @@ class _AgentAppTaskLifecycle:  # pylint: disable=too-many-instance-attributes,pr
 
         return exit_code
 
-    def _create_legacy_session(
-        self, res: PullTaskInputResponse, run: Run, fab: Fab
-    ) -> RuntimeAgentSession:
+    def _create_legacy_session(self, res: PullTaskInputResponse) -> RuntimeAgentSession:
         """Initialize the existing Grid prompt and reply session."""
         assert self._context is not None
         grid = self._grid
@@ -381,13 +376,6 @@ class _AgentAppTaskLifecycle:  # pylint: disable=too-many-instance-attributes,pr
             stub=grid._runtime_client,
             run_id=self._context.run_id,
             task_id=res.task_id,
-            start_run_request=StartRunRequest(
-                fab=fab_to_proto(fab),
-                override_config=user_config_to_proto(run.override_config),
-                override_federation_config=res.federation_config,
-                federation=run.federation_id,
-                series_id=run.series_id,
-            ),
             events=self._agent_events,
         )
         return RuntimeAgentSession(

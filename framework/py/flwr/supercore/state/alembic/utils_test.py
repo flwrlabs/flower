@@ -42,6 +42,7 @@ from sqlalchemy.engine import URL, Connection, Engine
 from sqlalchemy.exc import IntegrityError
 
 from flwr.common.constant import SubStatus
+from flwr.proto.control_pb2 import StartRunRequest  # pylint: disable=E0611
 from flwr.supercore.constant import TaskType
 from flwr.supercore.exit import ExitCode
 from flwr.supercore.state.alembic.utils import (
@@ -807,6 +808,79 @@ class TestAlembicRun(unittest.TestCase):
             self.assertEqual(automation["updated_at"], "2026-08-10 10:01:00+00:00")
             self.assertEqual(automation["next_run_at"], "2026-08-10 10:02:00+00:00")
             self.assertEqual(automation["stopped_at"], "2026-08-10 10:03:00+00:00")
+        finally:
+            engine.dispose()
+
+    def test_automation_message_migration_removes_federation_rows(self) -> None:
+        """Keep agent messages while removing retired federation schedules."""
+        engine = self.create_engine("automation_messages.db")
+        try:
+            self.upgrade_to_revision(engine, "6f124ac8e2d9")
+            with engine.begin() as connection:
+                connection.execute(
+                    text(
+                        "INSERT INTO automation (automation_id, title, federation_id, "
+                        "flwr_aid, agent_id, series_id, status, start_run_request, "
+                        "created_at, updated_at, next_run_at) VALUES "
+                        "(:id, 'Daily summary', :federation, 'alice', :agent, "
+                        ":series, 'active', :request, "
+                        ":timestamp, :timestamp, :timestamp)"
+                    ),
+                    [
+                        {
+                            "id": 1,
+                            "federation": "@alice/fed",
+                            "agent": None,
+                            "series": 42,
+                            "request": None,
+                            "timestamp": "2030-07-10 09:00:00+00:00",
+                        },
+                        {
+                            "id": 2,
+                            "federation": None,
+                            "agent": uuid4().hex,
+                            "series": None,
+                            "request": StartRunRequest(
+                                user_prompt="Summarize today"
+                            ).SerializeToString(),
+                            "timestamp": "2030-07-10 09:00:00+00:00",
+                        },
+                    ],
+                )
+
+            self.upgrade_to_revision(engine, "b5cdfd42938a")
+            with engine.connect() as connection:
+                self.assertEqual(
+                    connection.execute(
+                        text("SELECT automation_id, message FROM automation")
+                    ).all(),
+                    [(2, "Summarize today")],
+                )
+                columns = {
+                    column["name"]
+                    for column in inspect(engine).get_columns("automation")
+                }
+                self.assertFalse(
+                    {"federation_id", "series_id", "start_run_request"} & columns
+                )
+                self.assertFalse(
+                    next(
+                        column["nullable"]
+                        for column in inspect(engine).get_columns("automation")
+                        if column["name"] == "agent_id"
+                    )
+                )
+
+            self.downgrade_to_revision(engine, "6f124ac8e2d9")
+            with engine.connect() as connection:
+                rows = connection.execute(
+                    text("SELECT automation_id, start_run_request FROM automation")
+                ).all()
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(
+                    StartRunRequest.FromString(rows[0].start_run_request).user_prompt,
+                    "Summarize today",
+                )
         finally:
             engine.dispose()
 

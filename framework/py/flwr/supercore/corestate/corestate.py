@@ -30,7 +30,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Automation,
     BootstrapResponse,
     Notification,
-    StartRunRequest,
     StreamEventsResponse,
 )
 from flwr.proto.file_pb2 import File, FileMetadata  # pylint: disable=E0611
@@ -142,9 +141,8 @@ class CoreState(ABC):  # pylint: disable=R0904
     def _store_automation_lifecycle_event(
         self, event_type: str, automation: Automation
     ) -> None:
-        """Publish Agent automation metadata to its owner, excluding federations."""
-        if automation.HasField("agent_id"):
-            self.store_event(event_type, automation, [automation.flwr_aid])
+        """Publish an automation's metadata to its agent owner."""
+        self.store_event(event_type, automation, [automation.flwr_aid])
 
     @property
     @abstractmethod
@@ -1125,7 +1123,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         *,
         flwr_aid: str,
         agent_id: UUID,
-        start_run_request: StartRunRequest,
+        message: str,
         next_run_at: str,
         fixed_interval: int | None = None,
         max_runs: int | None = None,
@@ -1139,8 +1137,8 @@ class CoreState(ABC):  # pylint: disable=R0904
             FLWR account ID of the agent owner.
         agent_id : UUID
             Agent associated with the automation.
-        start_run_request : StartRunRequest
-            Prompt to add to the agent's Space for each scheduled occurrence.
+        message : str
+            Message to add to the agent's Space for each scheduled occurrence.
         next_run_at : str
             Initial due time as a timestamp string. This is required when
             storing an automation. For one-shot automations, this is the
@@ -1162,7 +1160,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         Raises
         ------
         ValueError
-            If the prompt is empty or the agent does not belong to the account.
+            If the message is empty or the agent does not belong to the account.
         """
 
     @abstractmethod
@@ -1184,7 +1182,6 @@ class CoreState(ABC):  # pylint: disable=R0904
         *,
         automation_ids: Sequence[int] | None = None,
         agent_ids: Sequence[UUID] | None = None,
-        federations: Sequence[str] | None = None,
         statuses: Sequence[str] | None = None,
         due_before: datetime | None = None,
         order_by: Literal["next_run_at", "updated_at", "created_at"],
@@ -1198,8 +1195,6 @@ class CoreState(ABC):  # pylint: disable=R0904
             Automation IDs to filter by.
         agent_ids : Sequence[UUID] | None (default: None)
             Agent IDs to filter by.
-        federations : Sequence[str] | None (default: None)
-            Federation IDs to filter by.
         statuses : Sequence[str] | None (default: None)
             Automation statuses to filter by.
         due_before : datetime | None (default: None)

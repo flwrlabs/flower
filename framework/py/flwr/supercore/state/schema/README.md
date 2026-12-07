@@ -34,15 +34,13 @@ erDiagram
 
   automation {
     INTEGER automation_id PK
-    CHAR(32) agent_id FK "nullable"
+    CHAR(32) agent_id FK
     TIMESTAMP created_at
-    VARCHAR federation_id "nullable"
     BIGINT fixed_interval "nullable"
     VARCHAR flwr_aid
+    VARCHAR message
     TIMESTAMP next_run_at
     INTEGER remaining_runs "nullable"
-    BIGINT series_id "nullable"
-    BLOB start_run_request "nullable"
     VARCHAR status
     TIMESTAMP stopped_at "nullable"
     VARCHAR title

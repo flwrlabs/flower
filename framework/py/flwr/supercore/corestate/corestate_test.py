@@ -42,7 +42,6 @@ from flwr.common.constant import (
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Agent,
     AgentConfig,
-    StartRunRequest,
     StreamEventsResponse,
 )
 from flwr.proto.file_pb2 import File, FileMetadata  # pylint: disable=E0611
@@ -1303,7 +1302,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             agent_id=agent_id,
             title="Daily summary",
             flwr_aid="aid-a",
-            start_run_request=StartRunRequest(user_prompt="Do work"),
+            message="Do work",
             next_run_at=due_at,
             fixed_interval=60,
             max_runs=1,
@@ -1311,7 +1310,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         future = state.store_automation(
             agent_id=agent_id,
             flwr_aid="aid-a",
-            start_run_request=StartRunRequest(user_prompt="Do work"),
+            message="Do work",
             next_run_at=(current + timedelta(seconds=60)).isoformat(),
             title="Daily summary",
             max_runs=1,
@@ -1319,7 +1318,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         other = state.store_automation(
             agent_id=UUID(other_agent.id),
             flwr_aid="aid-a",
-            start_run_request=StartRunRequest(user_prompt="Do work"),
+            message="Do work",
             next_run_at=(current - timedelta(seconds=30)).isoformat(),
             title="Daily summary",
             max_runs=1,
@@ -1400,7 +1399,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         recurring = state.store_automation(
             agent_id=agent_id,
             flwr_aid="aid-a",
-            start_run_request=StartRunRequest(user_prompt="Do work"),
+            message="Do work",
             next_run_at=previous_next_run_at,
             fixed_interval=60,
             max_runs=2,
@@ -1459,7 +1458,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         failing = state.store_automation(
             agent_id=agent_id,
             flwr_aid="aid-a",
-            start_run_request=StartRunRequest(user_prompt="Do work"),
+            message="Do work",
             next_run_at=failed_previous_next_run_at,
             title="Daily summary",
             max_runs=1,
@@ -1501,7 +1500,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             state.store_automation,
             title="Daily summary",
             flwr_aid="aid-a",
-            start_run_request=StartRunRequest(user_prompt="Do work"),
+            message="Do work",
             next_run_at=now().isoformat(),
             max_runs=1,
             agent_id=UUID(agent.id),
@@ -1524,7 +1523,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertEqual(automation.agent_id, agent.id)
         self.assertEqual(stored.agent_id, agent.id)
         self.assertEqual(stored.title, "Daily summary")
-        self.assertEqual((stored.federation, stored.series_id), ("", 0))
+        self.assertEqual(stored.message, "Do work")
         self.assertEqual(
             [
                 item.automation_id
@@ -1560,7 +1559,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         second_due = (now() + timedelta(seconds=60)).isoformat()
         automation = state.store_automation(
             flwr_aid="alice",
-            start_run_request=StartRunRequest(user_prompt="Do work"),
+            message="Do work",
             next_run_at=first_due,
             fixed_interval=60,
             max_runs=2,
@@ -1639,17 +1638,17 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             [str(first.id), str(second.id)],
         )
 
-    def test_agent_automation_requires_prompt(self) -> None:
+    def test_agent_automation_requires_message(self) -> None:
         """Reject agent automations that cannot produce an item."""
         state = self.state_factory()
         agent = state.create_agent(
             "alice", "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
         )
         assert agent is not None
-        with self.assertRaisesRegex(ValueError, "prompt must be nonempty"):
+        with self.assertRaisesRegex(ValueError, "message must be nonempty"):
             state.store_automation(
                 flwr_aid="alice",
-                start_run_request=StartRunRequest(),
+                message="",
                 next_run_at=now().isoformat(),
                 max_runs=1,
                 agent_id=UUID(agent.id),
@@ -1663,7 +1662,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             state.store_automation(
                 flwr_aid="aid-a",
                 agent_id=uuid4(),
-                start_run_request=StartRunRequest(user_prompt="Do work"),
+                message="Do work",
                 next_run_at=now().isoformat(),
                 title="Daily summary",
             )

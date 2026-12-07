@@ -27,7 +27,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Agent,
     AgentConfig,
     Automation,
-    StartRunRequest,
 )
 from flwr.proto.space_pb2 import SpaceParticipant  # pylint: disable=E0611
 from flwr.server.superlink.linkstate.in_memory_linkstate import InMemoryLinkState
@@ -225,7 +224,7 @@ def test_delete_agent_stops_activity(
     automation = state.store_automation(
         flwr_aid="alice",
         agent_id=agent_id,
-        start_run_request=StartRunRequest(user_prompt="Do work"),
+        message="Do work",
         next_run_at=now().isoformat(),
         title="Daily summary",
     )
@@ -284,7 +283,7 @@ def test_delete_agent_automation_replay(state: CoreState, agent: Agent) -> None:
         state.store_automation,
         flwr_aid="alice",
         agent_id=UUID(agent.id),
-        start_run_request=StartRunRequest(user_prompt="Do work"),
+        message="Do work",
         next_run_at=now().isoformat(),
         title="Daily summary",
     )
