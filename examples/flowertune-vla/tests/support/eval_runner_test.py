@@ -16,7 +16,7 @@ from flowertune_vla.config import (
     EvalConfig,
     RunConfig,
 )
-from flowertune_vla.support import eval_runner
+from flowertune_vla.support import checkpoints, eval_runner
 from flowertune_vla.support.eval_runner import _eval_config_hash
 from flowertune_vla.support.results import (
     BenchmarkResult,
@@ -175,3 +175,34 @@ def test_action_horizon_beyond_the_chunk_is_rejected():
     with pytest.raises(ValueError, match="outside 1..50"):
         eval_runner.apply_action_horizon(_Policy(), 51)
     assert eval_runner.apply_action_horizon(_Policy(), 10) == (50, 10)
+
+
+def test_held_out_list_edited_after_training_is_rejected(tmp_path, monkeypatch):
+    benchmark = _Benchmark()
+    monkeypatch.setattr(
+        eval_runner.LIBEROBenchmark, "from_config", lambda cfg: benchmark
+    )
+    task = {
+        "suite": "libero_goal",
+        "dataset_task_index": 13,
+        "eval_task_id": 3,
+        "task_name": "t",
+    }
+    held_out = tmp_path / "held_out.json"
+    held_out.write_text(json.dumps({"tasks": [task]}))
+    identity = {"files": {"data.held_out": checkpoints.file_digest(str(held_out))}}
+    (tmp_path / "run_identity.json").write_text(json.dumps(identity))
+    held_out.write_text(json.dumps({"tasks": [{**task, "eval_task_id": 4}]}))
+    cfg = RunConfig(
+        name="run",
+        device="cpu",
+        backend=BackendConfig(name="mock"),
+        data=DataConfig(held_out=str(held_out)),
+        eval=EvalConfig(output_dir=str(tmp_path / "eval")),
+    )
+
+    with pytest.raises(ValueError, match="differs from the held-out task list"):
+        eval_runner.run_eval(
+            cfg, _Backend(), None, tmp_path, now_iso(), time.time(), {}
+        )
+    assert benchmark.evaluated == []

@@ -33,6 +33,11 @@ from flowertune_vla.support.results import (
 ROLLOUT_REVISION = 2
 
 
+def canonical_suite(suite: str) -> str:
+    """The full name of a suite, also when given by its alias (`goal`)."""
+    return _ALIASES.get(suite, suite)
+
+
 def check_held_out(tasks, task_names=None) -> None:
     """Reject a held-out task that does not name its task of the benchmark.
 

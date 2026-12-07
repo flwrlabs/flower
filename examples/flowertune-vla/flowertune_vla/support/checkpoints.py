@@ -118,7 +118,7 @@ def remove_server_checkpoints(ckpt_dir: str | Path) -> int:
     return len(stale)
 
 
-def _file_digest(path: str | None, staged: dict | None = None) -> str | None:
+def file_digest(path: str | None, staged: dict | None = None) -> str | None:
     """SHA-256 of a file's contents, or None when no file is named.
 
     A file in `staged` (path -> text, not yet written) is digested as staged.
@@ -160,8 +160,8 @@ def run_identity(
         "partition": partition_hash,
         # A file edited in place keeps its path, so compare what it holds.
         "files": {
-            "data.held_out": _file_digest(cfg.data.held_out, staged),
-            "backend.extra.train_config_path": _file_digest(
+            "data.held_out": file_digest(cfg.data.held_out, staged),
+            "backend.extra.train_config_path": file_digest(
                 (cfg.backend.extra or {}).get("train_config_path"), staged
             ),
         },

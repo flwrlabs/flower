@@ -195,6 +195,11 @@ def _build_lora(d: dict | None) -> LoRAConfig | None:
 
 def _build_backend(d: dict) -> BackendConfig:
     _reject_unknown(d, _fields_of(BackendConfig), "backend")
+    # A single pattern is a list of one; iterated as a string, its `*` would
+    # match every parameter.
+    for key in ("trainable_params", "shared_params"):
+        if isinstance(d.get(key), str):
+            d = {**d, key: [d[key]]}
     return BackendConfig(
         **{
             **d,
@@ -254,6 +259,16 @@ def _build_benchmark(d: dict | None) -> BenchmarkConfig:
     # No suites would still write a result, of 0%.
     if not suites:
         raise ConfigError("eval.benchmark.suites is empty; list at least one suite")
+    # Checked here, so that a misspelled name fails before training, not after.
+    from flowertune_vla.libero import KNOWN_SUITES, canonical_suite
+
+    if d.get("name", "libero") != "libero":
+        raise ConfigError(f"eval.benchmark.name={d['name']!r}; use 'libero'")
+    unknown = [s for s in suites if canonical_suite(s) not in KNOWN_SUITES]
+    if unknown:
+        raise ConfigError(
+            f"eval.benchmark.suites has unknown suites {unknown}; use {list(KNOWN_SUITES)}"
+        )
     return BenchmarkConfig(
         name=d.get("name", "libero"), suites=suites, extra=d.get("extra", {})
     )

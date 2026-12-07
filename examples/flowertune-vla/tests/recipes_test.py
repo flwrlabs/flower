@@ -161,6 +161,8 @@ def test_lerobot_repository_id_is_not_read_as_a_path():
         ({"benchmark": {"suites": []}}, {}, "suites is empty"),
         ({"personalized": True}, {}, "needs fl.persist_client_state"),
         ({"n_action_steps": 0}, {}, "n_action_steps=0"),
+        ({"benchmark": {"suites": ["libero_spatil"]}}, {}, "unknown suites"),
+        ({"benchmark": {"name": "calvin"}}, {}, "use 'libero'"),
     ],
 )
 def test_evaluation_that_cannot_produce_a_result_is_rejected(
@@ -175,6 +177,20 @@ def test_evaluation_that_cannot_produce_a_result_is_rejected(
 
     with pytest.raises(ValueError, match=message):
         build_run_config(raw, "test")
+
+
+def test_suite_aliases_and_a_single_parameter_pattern_are_accepted():
+    raw = {
+        "name": "run",
+        "backend": {"name": "mock", "trainable_params": "action_head.*"},
+        "fl": {"num_rounds": 1, "local_steps": 1},
+        "eval": {"benchmark": {"suites": ["goal", "libero_10"]}},
+    }
+
+    cfg = build_run_config(raw, "test")
+
+    assert cfg.backend.trainable_params == ["action_head.*"]
+    assert cfg.eval.benchmark.suites == ["goal", "libero_10"]
 
 
 def test_personalized_evaluation_with_saved_client_state_is_accepted():

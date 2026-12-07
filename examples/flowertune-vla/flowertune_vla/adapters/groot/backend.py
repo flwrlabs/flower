@@ -490,7 +490,9 @@ class GrootBackend:
             sampler = _ShardGroupedBatchSampler(
                 groups,
                 batch_size=data_cfg.batch_size,
-                seed=data_cfg.seed,
+                # The client seeds the process with the run seed plus the round,
+                # so a client rebuilt in a later round draws other batches.
+                seed=torch.initial_seed(),
                 drop_last=bool(extra.get("drop_last", False)),
             )
             if len(sampler) == 0:

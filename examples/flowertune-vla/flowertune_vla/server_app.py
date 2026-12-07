@@ -118,6 +118,8 @@ def main(grid: Grid, context: Context) -> None:
         json.dumps(dataclasses.asdict(cfg), indent=2, default=str)
     )
     manifest.write(out / "partition_manifest.json")
+    # Evaluation compares the held-out task list it reads with this record.
+    (out / "run_identity.json").write_text(json.dumps(identity, indent=2))
     arrays = ArrayRecord(
         {k: Array(v.detach().cpu().float().numpy()) for k, v in state.items()}
     )
