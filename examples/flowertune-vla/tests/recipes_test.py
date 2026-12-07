@@ -160,6 +160,11 @@ def test_lerobot_repository_id_is_not_read_as_a_path():
     [
         ({"benchmark": {"suites": []}}, {}, "suites is empty"),
         ({"personalized": True}, {}, "needs fl.persist_client_state"),
+        (
+            {"personalized": True},
+            {"persist_client_state": True, "min_clients": 1},
+            "needs every client",
+        ),
         ({"n_action_steps": 0}, {}, "n_action_steps=0"),
         ({"benchmark": {"suites": ["libero_spatil"]}}, {}, "unknown suites"),
         ({"benchmark": {"name": "calvin"}}, {}, "use 'libero'"),
@@ -171,6 +176,7 @@ def test_evaluation_that_cannot_produce_a_result_is_rejected(
     raw = {
         "name": "run",
         "backend": {"name": "mock"},
+        "data": {"num_clients": 2},
         "fl": {"num_rounds": 1, "local_steps": 1, **fl_extra},
         "eval": eval_block,
     }

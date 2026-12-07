@@ -170,6 +170,27 @@ def run_identity(
     return json.loads(json.dumps(identity, sort_keys=True, default=str))
 
 
+def portable_identity(identity):
+    """A run identity without its absolute paths, the same on every site.
+
+    Each site resolves data and file paths against its own work folder; the
+    contents of the named files stay in the identity as digests.
+    """
+    if isinstance(identity, dict):
+        return {
+            key: portable_identity(value)
+            for key, value in identity.items()
+            if not _is_local_path(value)
+        }
+    return identity
+
+
+def _is_local_path(value) -> bool:
+    if isinstance(value, str):
+        return Path(value).is_absolute()
+    return isinstance(value, list) and bool(value) and all(map(_is_local_path, value))
+
+
 def changed_settings(saved, current, prefix: str = "") -> list[str]:
     """Dotted names of the settings that differ between two run identities."""
     if isinstance(saved, dict) and isinstance(current, dict):

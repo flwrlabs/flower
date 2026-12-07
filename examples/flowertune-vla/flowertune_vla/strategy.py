@@ -35,9 +35,9 @@ class VLAFedAvg(FedAvg):
     checkpointed_round: int = -1
     # Names the folder of this run's client snapshots ("" for the flat folder).
     run_token: str = ""
-    # Content hash of the server's partition manifest; each client checks that
-    # it computed the same partition.
-    partition_hash: str = ""
+    # The run identity without site-local paths, as JSON; each client checks
+    # that it trains the same experiment, partition included.
+    run_identity: str = ""
 
     def configure_train(
         self, server_round: int, arrays: ArrayRecord, config: ConfigRecord, grid: Grid
@@ -49,7 +49,7 @@ class VLAFedAvg(FedAvg):
         config["start-round"] = self.start_round
         config["checkpointed-round"] = self.checkpointed_round
         config["run-token"] = self.run_token
-        config["partition-hash"] = self.partition_hash
+        config["run-identity"] = self.run_identity
         if self.broadcast_dtype != np.float32:
             arrays = ArrayRecord(
                 {

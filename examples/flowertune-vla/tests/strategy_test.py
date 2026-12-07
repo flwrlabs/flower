@@ -69,7 +69,7 @@ def test_broadcast_is_cast_to_wire_precision():
         "start-round": 3,
         "checkpointed-round": 2,
         "run-token": "",
-        "partition-hash": "",
+        "run-identity": "",
         "server-round": 1,
     }
 

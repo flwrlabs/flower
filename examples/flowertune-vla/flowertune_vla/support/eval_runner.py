@@ -66,11 +66,12 @@ def _eval_config_hash(cfg: RunConfig) -> str:
     return config_hash(payload)
 
 
-def _check_held_out_unchanged(held_out: str, run_dir: Path) -> None:
+def _check_held_out_unchanged(held_out: str | None, run_dir: Path) -> None:
     """Fail when the held-out task list differs from the one training used.
 
     Tagging tasks as seen or held out with another list than the one that
-    split the training data would misreport both aggregates.
+    split the training data, or with none when training had one (and the
+    reverse), would misreport both aggregates.
     """
     from flowertune_vla.support.checkpoints import file_digest
 
@@ -78,10 +79,10 @@ def _check_held_out_unchanged(held_out: str, run_dir: Path) -> None:
     if not record.is_file():  # a run from before the record was written
         return
     trained = json.loads(record.read_text()).get("files", {}).get("data.held_out")
-    if trained is not None and file_digest(held_out) != trained:
+    if file_digest(held_out) != trained:
         raise ValueError(
-            f"{held_out} differs from the held-out task list the run in {run_dir} "
-            "was trained with"
+            f"the held-out task list {held_out or '(none)'} differs from the one "
+            f"the run in {run_dir} was trained with" + ("" if trained else " (none)")
         )
 
 
@@ -183,7 +184,7 @@ def run_eval(
 
         held_out = load_heldout_json(cfg.data.held_out)
         libero.check_held_out(held_out.tasks, getattr(benchmark, "task_names", None))
-        _check_held_out_unchanged(cfg.data.held_out, output_dir)
+    _check_held_out_unchanged(cfg.data.held_out, output_dir)
 
     # Resume completed suites only when their checkpoint and settings match.
     eval_dir = Path(cfg.eval.output_dir or (output_dir / "eval"))

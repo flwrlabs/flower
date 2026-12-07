@@ -201,7 +201,31 @@ def test_held_out_list_edited_after_training_is_rejected(tmp_path, monkeypatch):
         eval=EvalConfig(output_dir=str(tmp_path / "eval")),
     )
 
-    with pytest.raises(ValueError, match="differs from the held-out task list"):
+    with pytest.raises(ValueError, match="differs from the one the run"):
+        eval_runner.run_eval(
+            cfg, _Backend(), None, tmp_path, now_iso(), time.time(), {}
+        )
+    assert benchmark.evaluated == []
+
+
+def test_held_out_list_missing_at_evaluation_is_rejected(tmp_path, monkeypatch):
+    """The run was trained with a held-out list that evaluation leaves out."""
+    benchmark = _Benchmark()
+    monkeypatch.setattr(
+        eval_runner.LIBEROBenchmark, "from_config", lambda cfg: benchmark
+    )
+    (tmp_path / "run_identity.json").write_text(
+        json.dumps({"files": {"data.held_out": "abc"}})
+    )
+    cfg = RunConfig(
+        name="run",
+        device="cpu",
+        backend=BackendConfig(name="mock"),
+        data=DataConfig(),
+        eval=EvalConfig(output_dir=str(tmp_path / "eval")),
+    )
+
+    with pytest.raises(ValueError, match=r"list \(none\) differs"):
         eval_runner.run_eval(
             cfg, _Backend(), None, tmp_path, now_iso(), time.time(), {}
         )

@@ -302,15 +302,18 @@ def validate_run_config(cfg: RunConfig) -> None:
     ):
         raise ConfigError("fl.min_clients must be between 1 and data.num_clients")
     # Personalized evaluation pairs the server model with each client's saved state.
-    if (
-        cfg.eval is not None
-        and cfg.eval.personalized
-        and not cfg.fl.persist_client_state
-    ):
-        raise ConfigError(
-            "eval.personalized needs fl.persist_client_state: true, so that training "
-            "saves the client states it evaluates"
-        )
+    if cfg.eval is not None and cfg.eval.personalized:
+        if not cfg.fl.persist_client_state:
+            raise ConfigError(
+                "eval.personalized needs fl.persist_client_state: true, so that "
+                "training saves the client states it evaluates"
+            )
+        # A client that never replies saves no state to evaluate.
+        if cfg.fl.min_clients not in (None, cfg.data.num_clients):
+            raise ConfigError(
+                "eval.personalized needs every client in every round; leave "
+                "fl.min_clients unset"
+            )
     if cfg.fl.client_state_keep is not None and cfg.fl.client_state_keep < 2:
         raise ConfigError(
             f"fl.client_state_keep={cfg.fl.client_state_keep} is too low: keep at least 2 client-state "

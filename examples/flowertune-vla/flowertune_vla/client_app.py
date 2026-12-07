@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gc
+import json
 from pathlib import Path
 
 import torch
@@ -17,10 +18,13 @@ from flowertune_vla.support.builders import (
     resolve_device,
 )
 from flowertune_vla.support.checkpoints import (
+    changed_settings,
     client_state_dir,
     discard_abandoned,
     mark_launch,
+    portable_identity,
     remove_other_runs,
+    run_identity,
     save_client_state,
 )
 from flowertune_vla.support.client_state import (
@@ -40,7 +44,7 @@ _resident: tuple[tuple[int, str], ClientState] | None = None
 
 
 def _client_state(
-    cfg, run_id: int, cid: str, round_idx: int, states: Path, partition_hash: str
+    cfg, run_id: int, cid: str, round_idx: int, states: Path, server_identity: str
 ) -> ClientState:
     """Return the client's policy, optimizer, scheduler and data iterator."""
     global _resident  # pylint: disable=global-statement
@@ -70,13 +74,17 @@ def _client_state(
     seed_training(cfg.seed + round_idx, deterministic)
     factory, backend_cls = build_backend_factory(cfg, resolve_device(cfg.device))
     chunks, manifest = partition_for(cfg, backend_cls)
-    # A site whose dataset copy or held-out list differs from the server's
-    # computes another partition, which the server's manifest would not describe.
-    if partition_hash and manifest.assignment_hash() != partition_hash:
-        raise ValueError(
-            f"client {cid} computed a partition other than the server's; check that "
-            "this site's dataset and held-out task list match the server's"
-        )
+    # A site whose run YAML, training YAML, dataset copy or held-out list
+    # differs from the server's would train another experiment, or another
+    # partition than the server's manifest describes.
+    if server_identity:
+        mine = portable_identity(run_identity(cfg, manifest.assignment_hash()))
+        changed = changed_settings(json.loads(server_identity), mine)
+        if changed:
+            raise ValueError(
+                f"client {cid} differs from the server in {', '.join(changed)}; "
+                "this site's run configuration and data must match the server's"
+            )
     # With saved client state the optimizer and scheduler continue from the
     # client's previous round; without it they restart, and only the
     # scheduler is moved to the round's step.
@@ -133,7 +141,7 @@ def train(msg: Message, context: Context) -> Message:
     if cfg.fl.persist_client_state:
         discard_abandoned(states, cid, launch, int(config["start-round"]))
     state = _client_state(
-        cfg, context.run_id, cid, r, states, str(config["partition-hash"])
+        cfg, context.run_id, cid, r, states, str(config["run-identity"])
     )
     # Keep the learning-rate schedule on the run's step count if rounds were missed.
     expected_step = r * cfg.fl.local_steps

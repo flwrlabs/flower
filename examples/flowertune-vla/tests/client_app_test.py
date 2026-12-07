@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import numpy as np
 import pytest
 import torch
@@ -11,7 +13,12 @@ from flowertune_vla import client_app
 from flowertune_vla.recipes import load_config
 from flowertune_vla.support import checkpoints
 from flowertune_vla.support.builders import build_backend_factory, partition_for
-from flowertune_vla.support.checkpoints import client_checkpoints, client_state_dir
+from flowertune_vla.support.checkpoints import (
+    client_checkpoints,
+    client_state_dir,
+    portable_identity,
+    run_identity,
+)
 
 
 @pytest.fixture(name="run_config")
@@ -44,13 +51,14 @@ def _train(
     token=None,
     start_round=0,
     checkpointed=None,
-    partition_hash=None,
+    server_identity=None,
 ):
     """Send a client the pretrained model for one round; return its delta."""
     cfg = load_config(run_config)
     factory, backend_cls = build_backend_factory(cfg, torch.device("cpu"))
-    if partition_hash is None:  # the server's, computed from the same data
-        partition_hash = partition_for(cfg, backend_cls)[1].assignment_hash()
+    if server_identity is None:  # the server's, computed from the same settings
+        assignment = partition_for(cfg, backend_cls)[1].assignment_hash()
+        server_identity = portable_identity(run_identity(cfg, assignment))
     arrays = ArrayRecord(
         {
             name: Array(value.detach().numpy().astype(np.float16))
@@ -65,7 +73,7 @@ def _train(
             "server-round": server_round,
             "checkpointed-round": r - 1 if checkpointed is None else checkpointed,
             "run-token": token or f"run{run_id}",
-            "partition-hash": partition_hash,
+            "run-identity": json.dumps(server_identity),
         }
     )
     message = Message(
@@ -182,9 +190,29 @@ def test_a_resumed_launch_does_not_restore_snapshots_of_the_abandoned_rounds(
     assert restored == ["c0_round_0001.pt"]
 
 
-def test_a_client_with_another_partition_than_the_server_stops(run_config):
-    """Its site's dataset copy or held-out list differs from the server's."""
-    with pytest.raises(
-        ValueError, match="computed a partition other than the server's"
-    ):
-        _train(run_config, run_id=1, server_round=1, partition_hash="0" * 64)
+def test_a_client_that_trains_another_experiment_than_the_server_stops(run_config):
+    """Its site's run YAML, data or held-out list differs from the server's."""
+    cfg = load_config(run_config)
+    _, backend_cls = build_backend_factory(cfg, torch.device("cpu"))
+    server = portable_identity(
+        run_identity(cfg, partition_for(cfg, backend_cls)[1].assignment_hash())
+    )
+    server["fl"]["local_steps"] += 1
+    server["partition"] = "another"
+
+    with pytest.raises(ValueError, match="fl.local_steps, partition"):
+        _train(run_config, run_id=1, server_round=1, server_identity=server)
+
+
+def test_absolute_paths_are_left_out_of_the_identity_clients_check():
+    identity = {
+        "data": {"held_out": "/site-a/held_out.json", "repo_id": "org/libero"},
+        "extra": {"dataset_paths": ["/site-a/goal", "/site-a/spatial"]},
+        "files": {"data.held_out": "abc"},
+    }
+
+    assert portable_identity(identity) == {
+        "data": {"repo_id": "org/libero"},
+        "extra": {},
+        "files": {"data.held_out": "abc"},
+    }

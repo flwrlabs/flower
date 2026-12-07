@@ -20,6 +20,7 @@ from flowertune_vla.support.builders import build_backend_factory, partition_for
 from flowertune_vla.support.checkpoints import (
     changed_settings,
     latest_server_checkpoint,
+    portable_identity,
     remove_server_checkpoints,
     run_identity,
 )
@@ -127,7 +128,7 @@ def main(grid: Grid, context: Context) -> None:
 
     strategy = make_strategy(cfg, start_round)
     strategy.run_token = run_token or ""
-    strategy.partition_hash = manifest.assignment_hash()
+    strategy.run_identity = json.dumps(portable_identity(identity))
     if checkpoint and cfg.fl.strategy.name == "fedadam":
         strategy.load_server_optimizer_state(optimizer_state)
 
