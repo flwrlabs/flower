@@ -569,6 +569,8 @@ class AgentRuntime:
             }
         except Exception as exc:  # pylint: disable=broad-exception-caught
             # Return confirmed validation rejections so the model can repair its call.
+            # Pylint misses the isinstance guard on the caught exception.
+            # pylint: disable=no-member
             if (
                 isinstance(exc, FlowerError)
                 and exc.code == ApiErrorCode.INVALID_AUTOMATION_REQUEST
@@ -580,6 +582,7 @@ class AgentRuntime:
                     },
                     "automation_created": False,
                 }
+            # pylint: enable=no-member
             else:
                 error_output: JSONObject = {
                     "error": {
