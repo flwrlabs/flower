@@ -659,6 +659,36 @@ class BootstrapResponse(google.protobuf.message.Message):
 global___BootstrapResponse = BootstrapResponse
 
 @typing.final
+class NotificationTarget(google.protobuf.message.Message):
+    """Opening a notification navigates to at most one destination. UUIDs and
+    namespaced Space IDs are strings; run IDs retain their full uint64 range.
+    """
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    SPACE_ID_FIELD_NUMBER: builtins.int
+    RUN_ID_FIELD_NUMBER: builtins.int
+    AGENT_ID_FIELD_NUMBER: builtins.int
+    ORGANIZATION_ID_FIELD_NUMBER: builtins.int
+    space_id: builtins.str
+    run_id: builtins.int
+    agent_id: builtins.str
+    organization_id: builtins.str
+    def __init__(
+        self,
+        *,
+        space_id: builtins.str = ...,
+        run_id: builtins.int = ...,
+        agent_id: builtins.str = ...,
+        organization_id: builtins.str = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["agent_id", b"agent_id", "destination", b"destination", "organization_id", b"organization_id", "run_id", b"run_id", "space_id", b"space_id"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "destination", b"destination", "organization_id", b"organization_id", "run_id", b"run_id", "space_id", b"space_id"]) -> None: ...
+    def WhichOneof(self, oneof_group: typing.Literal["destination", b"destination"]) -> typing.Literal["space_id", "run_id", "agent_id", "organization_id"] | None: ...
+
+global___NotificationTarget = NotificationTarget
+
+@typing.final
 class Notification(google.protobuf.message.Message):
     """Recipient-specific content shared across delivery channels. UUIDs are
     strings; timestamps are UTC ISO 8601 strings, matching the other Control
@@ -670,16 +700,14 @@ class Notification(google.protobuf.message.Message):
     ID_FIELD_NUMBER: builtins.int
     AUTHOR_FIELD_NUMBER: builtins.int
     RECIPIENT_FLWR_AID_FIELD_NUMBER: builtins.int
-    TYPE_FIELD_NUMBER: builtins.int
     TITLE_FIELD_NUMBER: builtins.int
     BODY_FIELD_NUMBER: builtins.int
-    DATA_FIELD_NUMBER: builtins.int
+    TARGET_FIELD_NUMBER: builtins.int
     CREATED_AT_FIELD_NUMBER: builtins.int
     READ_AT_FIELD_NUMBER: builtins.int
     ARCHIVED_AT_FIELD_NUMBER: builtins.int
     id: builtins.str
     recipient_flwr_aid: builtins.str
-    type: builtins.str
     title: builtins.str
     body: builtins.str
     created_at: builtins.str
@@ -688,23 +716,22 @@ class Notification(google.protobuf.message.Message):
     @property
     def author(self) -> flwr.proto.space_pb2.SpaceParticipant: ...
     @property
-    def data(self) -> google.protobuf.struct_pb2.Struct: ...
+    def target(self) -> global___NotificationTarget: ...
     def __init__(
         self,
         *,
         id: builtins.str = ...,
         author: flwr.proto.space_pb2.SpaceParticipant | None = ...,
         recipient_flwr_aid: builtins.str = ...,
-        type: builtins.str = ...,
         title: builtins.str = ...,
         body: builtins.str = ...,
-        data: google.protobuf.struct_pb2.Struct | None = ...,
+        target: global___NotificationTarget | None = ...,
         created_at: builtins.str = ...,
         read_at: builtins.str | None = ...,
         archived_at: builtins.str | None = ...,
     ) -> None: ...
-    def HasField(self, field_name: typing.Literal["_archived_at", b"_archived_at", "_read_at", b"_read_at", "archived_at", b"archived_at", "author", b"author", "data", b"data", "read_at", b"read_at"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["_archived_at", b"_archived_at", "_read_at", b"_read_at", "archived_at", b"archived_at", "author", b"author", "body", b"body", "created_at", b"created_at", "data", b"data", "id", b"id", "read_at", b"read_at", "recipient_flwr_aid", b"recipient_flwr_aid", "title", b"title", "type", b"type"]) -> None: ...
+    def HasField(self, field_name: typing.Literal["_archived_at", b"_archived_at", "_read_at", b"_read_at", "archived_at", b"archived_at", "author", b"author", "read_at", b"read_at", "target", b"target"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_archived_at", b"_archived_at", "_read_at", b"_read_at", "archived_at", b"archived_at", "author", b"author", "body", b"body", "created_at", b"created_at", "id", b"id", "read_at", b"read_at", "recipient_flwr_aid", b"recipient_flwr_aid", "target", b"target", "title", b"title"]) -> None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_archived_at", b"_archived_at"]) -> typing.Literal["archived_at"] | None: ...
     @typing.overload
