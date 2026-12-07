@@ -302,6 +302,22 @@ class QuantizationTest {
     }
 
     @Test
+    fun testSymmetricHalfStepRounding() {
+        // With maxAbs = 7.0f, scale = 1.0f; exact half-steps must round symmetrically (Q(-x) == -Q(x))
+        val data = floatArrayOf(7.0f, 0.5f, -0.5f, 1.5f, -1.5f, 2.5f, -2.5f, 0.0f)
+        val restored = data.quantizeInt4(blockSize = 8).dequantize()
+
+        assertEquals(7.0f, restored[0], 0.0f)
+        assertEquals(0.0f, restored[1], 0.0f)
+        assertEquals(0.0f, restored[2], 0.0f)
+        assertEquals(2.0f, restored[3], 0.0f)
+        assertEquals(-2.0f, restored[4], 0.0f)
+        assertEquals(2.0f, restored[5], 0.0f)
+        assertEquals(-2.0f, restored[6], 0.0f)
+        assertEquals(0.0f, restored[7], 0.0f)
+    }
+
+    @Test
     fun testCompressionPayloadRatio() {
         val count = 1024
         val rawBytes = count * 4 // float32 = 4 bytes per float -> 4096 bytes

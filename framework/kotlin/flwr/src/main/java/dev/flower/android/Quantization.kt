@@ -3,7 +3,7 @@ package dev.flower.android
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
-import kotlin.math.roundToInt
+import kotlin.math.round
 
 /**
  * Encapsulates packed INT4 quantized tensor data with per-block scale factors.
@@ -55,6 +55,11 @@ data class QuantizedBuffer(
  * to reduce edge-to-server communication payload size in mobile federated learning.
  */
 object Quantization {
+
+    // Round ties to even via kotlin.math.round so quantization is strictly sign-symmetric
+    // (Q(-x) == -Q(x)) on exact half-steps without the +Inf tie bias of roundToInt().
+    private fun quantizeNibble(value: Float, invScaleDouble: Double): Int =
+        (round(value.toDouble() * invScaleDouble).toInt().coerceIn(-7, 7) + 8) and 0x0F
 
     /**
      * Quantize a FloatArray into packed INT4 nibbles with per-block scaling.
@@ -123,17 +128,9 @@ object Quantization {
             // and the second in the low nibble (bits 0..3), padding odd-length tails with 8 (q = 0).
             var i = blockStart
             while (i < blockEnd) {
-                val q0 = if (scale == 0.0f) {
-                    8
-                } else {
-                    ((floats[i].toDouble() * invScaleDouble).roundToInt().coerceIn(-7, 7) + 8) and 0x0F
-                }
-                val q1 = if (i + 1 < blockEnd) {
-                    if (scale == 0.0f) {
-                        8
-                    } else {
-                        ((floats[i + 1].toDouble() * invScaleDouble).roundToInt().coerceIn(-7, 7) + 8) and 0x0F
-                    }
+                val q0 = if (scale == 0.0f) 8 else quantizeNibble(floats[i], invScaleDouble)
+                val q1 = if (i + 1 < blockEnd && scale != 0.0f) {
+                    quantizeNibble(floats[i + 1], invScaleDouble)
                 } else {
                     8
                 }
