@@ -169,7 +169,6 @@ PROTOBUF_REQUEST_TYPES: dict[RouteKey, type[Message]] = {
     ): UpdateRunSeriesDescriptionRequest,
     ("POST", "/v1/control/list-run-series-events"): ListRunSeriesEventsRequest,
     ("POST", "/v1/control/stop-run"): StopRunRequest,
-    ("POST", "/v1/control/start-automation"): StartAutomationRequest,
     ("POST", "/v1/control/list-automations"): ListAutomationsRequest,
     ("POST", "/v1/control/stop-automation"): StopAutomationRequest,
     ("POST", "/v1/control/get-login-details"): GetLoginDetailsRequest,
