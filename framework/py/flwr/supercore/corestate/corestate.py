@@ -440,10 +440,11 @@ class CoreState(ABC):  # pylint: disable=R0904
 
     @abstractmethod
     def get_bootstrap(self, flwr_aid: str) -> BootstrapResponse:
-        """Read the feed cursor before fetching visible state and Agent automations.
+        """Read the feed cursor before fetching visible state and notifications.
 
         Automations include all statuses for the account's active Agents.
         They are ordered by creation time, oldest first, then automation ID.
+        Notifications include archived items owned by the account.
         Concurrent changes may appear in both this response and subsequent replay.
         """
 
@@ -462,7 +463,9 @@ class CoreState(ABC):  # pylint: disable=R0904
     def store_event(
         self,
         event_type: str,
-        payload: Agent | Automation | Space | SpaceItem | ProtoRun | Task,
+        payload: (
+            Agent | Automation | Space | SpaceItem | ProtoRun | Task | Notification
+        ),
         recipients: Sequence[str] | None = None,
         space_id: str | None = None,
     ) -> UUID:

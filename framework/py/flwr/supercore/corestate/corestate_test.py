@@ -43,6 +43,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Agent,
     AgentConfig,
     Automation,
+    Notification,
+    NotificationTarget,
     StartRunRequest,
     StreamEventsResponse,
 )
@@ -114,6 +116,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         for module in (
             "flwr.supercore.corestate.in_memory_corestate",
             "flwr.supercore.corestate.sql_corestate",
+            "flwr.supercore.corestate.sql_event_store",
             "flwr.supercore.corestate.utils",
         ):
             stack.enter_context(patch(f"{module}.now", return_value=current))
@@ -2896,12 +2899,19 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             "alice", "alice", AgentConfig(name="Agent", app_spec="@test/app")
         )
         assert agent is not None
+        notifier = self.enterContext(patch.object(state, "_notifier"))
+        notification = Notification(id=str(uuid4()), recipient_flwr_aid="alice")
+        notifier.list_notifications.side_effect = [[notification], []]
         snapshot = state.get_bootstrap("alice")
         self.assertEqual(list(snapshot.agents), [agent])
         self.assertEqual(list(snapshot.spaces), list(state.get_spaces("alice")))
         self.assertEqual(list(snapshot.active_runs), [])
+        self.assertEqual(list(snapshot.notifications), [notification])
         self.assertEqual(snapshot.cursor, 2)
-        self.assertEqual(state.get_bootstrap("bob").cursor, 0)
+        bob_snapshot = state.get_bootstrap("bob")
+        self.assertEqual(bob_snapshot.cursor, 0)
+        self.assertEqual(list(bob_snapshot.notifications), [])
+        notifier.list_notifications.assert_has_calls([call("alice"), call("bob")])
         alice = SpaceParticipant(flwr_aid="alice")
         author = SpaceParticipant(agent_id=agent.id)
         space = state.create_space(
@@ -3059,6 +3069,25 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         )
         self.assertEqual(state.get_space_items(space_id, alice, before_id=3), items[:2])
         self.assertEqual(state.get_space_items(space_id, alice, unread_only=True), [])
+
+    def test_user_event_notification_payload(self) -> None:
+        """Replay recipient notifications without losing uint64 target IDs."""
+        state = self.state_factory()
+        notification = Notification(
+            id=str(uuid4()),
+            recipient_flwr_aid="alice",
+            target=NotificationTarget(run_id=2**64 - 1),
+        )
+        state.store_event(EventType.NOTIFICATION_CREATED, notification, ["alice"])
+        event = state.get_user_events("alice")[0].event
+        self.assertEqual(event.type, EventType.NOTIFICATION_CREATED)
+        self.assertEqual(
+            event.payload, MessageToDict(notification, preserving_proto_field_name=True)
+        )
+        self.assertEqual(
+            event.payload.fields["target"].struct_value["run_id"], str(2**64 - 1)
+        )
+        self.assertEqual(state.get_user_events("bob"), [])
 
     def test_user_event_explicit_empty_recipients(self) -> None:
         """An empty recipient list delivers to nobody, even with a Space ID."""
