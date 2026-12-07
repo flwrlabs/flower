@@ -94,7 +94,7 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
         federation_manager.linkstate = self
         self._federation_manager = federation_manager
 
-    def _get_run_ids_for_space(self, space_id: UUID) -> Sequence[int]:
+    def _get_run_ids_for_space(self, space_id: str) -> Sequence[int]:
         """Return IDs of runs associated with the given space."""
         with self.session() as session:
             return [
@@ -408,7 +408,7 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
         connector_ids: Sequence[int] = (),
         initial_task_event: TaskEvent | None = None,
         user_prompt: str | None = None,
-        space_id: UUID | None = None,
+        space_id: str | None = None,
         agent_id: UUID | None = None,
         trigger_item_id: int | None = None,
     ) -> int:
@@ -579,7 +579,7 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
 
     def get_agent_run_candidates(
         self, *, limit: int | None = None
-    ) -> Sequence[tuple[UUID, Agent, int]]:
+    ) -> Sequence[tuple[str, Agent, int]]:
         """Find participating agents with unread items and no open Run."""
         if limit is not None and limit <= 0:
             return []
@@ -596,7 +596,7 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
         self,
         *,
         run_ids: Sequence[int] | None = None,
-        space_ids: Sequence[UUID] | None = None,
+        space_ids: Sequence[str] | None = None,
         agent_ids: Sequence[UUID] | None = None,
         statuses: Sequence[str] | None = None,
         flwr_aids: Sequence[str] | None = None,
@@ -753,9 +753,10 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
         with self.session() as session:
             tasks = session.scalars(stmt.returning(TaskModel)).all()
             for task in tasks:
-                self._store_task_lifecycle_event(
-                    EventType.TASK_UPDATED, task_from_model(task)
-                )
+                finished_task = task_from_model(task)
+                self._store_task_lifecycle_event(EventType.TASK_UPDATED, finished_task)
+                # Cascaded run shutdowns also produce terminal task transitions.
+                self._notifier.on_task_finished(finished_task)
 
     def finish_task(self, task_id: int, sub_status: str, details: str) -> bool:
         """Move an unfinished task to finished."""
@@ -980,7 +981,7 @@ def _run_from_models(run: RunModel, task: TaskModel) -> Run:
 
 
 def _agent_run_candidates_query() -> (
-    Select[tuple[UUID, AgentModel, AgentConfigModel, int]]
+    Select[tuple[str, AgentModel, AgentConfigModel, int]]
 ):
     """Select participating agents with unread items and no open primary Task."""
     trigger_item_id = (

@@ -100,6 +100,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ListAutomationsResponse,
     ListConnectorsRequest,
     ListConnectorsResponse,
+    ListConnectorToolsRequest,
+    ListConnectorToolsResponse,
     ListFederationsRequest,
     ListFederationsResponse,
     ListInvitationsRequest,
@@ -130,6 +132,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RevokeInvitationResponse,
     SetFederationIconRequest,
     SetFederationIconResponse,
+    SetNotificationStateRequest,
+    SetNotificationStateResponse,
     ShowFederationRequest,
     ShowFederationResponse,
     StartAutomationRequest,
@@ -158,8 +162,6 @@ from flwr.proto.federation_pb2 import Federation  # pylint: disable=E0611
 from flwr.proto.node_pb2 import NodeInfo  # pylint: disable=E0611
 from flwr.proto.runseries_pb2 import RunSeries  # pylint: disable=E0611
 from flwr.proto.space_pb2 import (  # pylint: disable=E0611
-    CreateSpaceRequest,
-    CreateSpaceResponse,
     GetSpaceItemsRequest,
     GetSpaceItemsResponse,
     ListSpacesRequest,
@@ -224,6 +226,29 @@ from .conversation_title import start_title_generation
 def bootstrap(account: AuthenticatedUser, state: LinkState) -> BootstrapResponse:
     """Read the account's feed cursor followed by its visible Agents and Spaces."""
     return state.get_bootstrap(account.user_id)
+
+
+def set_notification_state(
+    request: SetNotificationStateRequest,
+    account: AuthenticatedUser,
+    state: LinkState,
+) -> SetNotificationStateResponse:
+    """Update a notification belonging to the authenticated recipient."""
+    try:
+        notification_id = UUID(request.notification_id)
+    except ValueError as exc:
+        raise FlowerError(
+            ApiErrorCode.INVALID_NOTIFICATION_REQUEST,
+            "Notification ID must be a UUID.",
+        ) from exc
+    # Preserve field presence: explicit false clears state, omission leaves it alone.
+    notification = state.set_notification_state(
+        account.user_id,
+        notification_id,
+        read=request.read if request.HasField("read") else None,
+        archived=request.archived if request.HasField("archived") else None,
+    )
+    return SetNotificationStateResponse(notification=notification)
 
 
 def stream_events(
@@ -298,7 +323,11 @@ def create_agent(
     except ValueError as exc:
         raise InvalidAgentRequestError(str(exc)) from exc
 
-    agent = state.create_agent(flwr_aid=account.user_id, config=config)
+    agent = state.create_agent(
+        flwr_aid=account.user_id,
+        handle=_require_user_handle(account),
+        config=config,
+    )
     if agent is None:
         raise InvalidAgentRequestError(
             "Unable to create agent with the supplied values."
@@ -434,6 +463,15 @@ def list_connectors(
             )
         )
     return ListConnectorsResponse(connectors=connectors)
+
+
+def list_connector_tools(
+    _request: ListConnectorToolsRequest,
+    _account: AuthenticatedUser,
+    _state: LinkState,
+) -> ListConnectorToolsResponse:
+    """Reserve the Control API route until connector tool listing is implemented."""
+    raise NotImplementedError
 
 
 def disconnect_connector(
@@ -1538,33 +1576,6 @@ class InvalidSpaceRequestError(FlowerError):
         )
 
 
-def create_space(
-    request: CreateSpaceRequest, account: AuthenticatedUser, state: LinkState
-) -> CreateSpaceResponse:
-    """Create an untitled space and enroll the authenticated account."""
-    agent_ids = {
-        participant.agent_id
-        for participant in request.participants
-        if participant.agent_id
-    }
-    if agent_ids and not agent_ids.issubset(
-        {agent.id for agent in state.list_agents(account.user_id)}
-    ):
-        raise InvalidSpaceRequestError(
-            "Agent participants must belong to your account."
-        )
-    try:
-        space = state.create_space(
-            participants=[
-                SpaceParticipant(flwr_aid=account.user_id),
-                *request.participants,
-            ]
-        )
-    except ValueError as exc:
-        raise InvalidSpaceRequestError(str(exc)) from exc
-    return CreateSpaceResponse(space=space)
-
-
 def list_spaces(
     request: ListSpacesRequest, account: AuthenticatedUser, state: LinkState
 ) -> ListSpacesResponse:
@@ -1582,7 +1593,7 @@ def get_space_items(
         raise InvalidSpaceRequestError(f"limit must be at most {MAX_SPACE_PAGE_SIZE}.")
     try:
         items = state.get_space_items(
-            UUID(request.space_id),
+            request.space_id,
             SpaceParticipant(flwr_aid=account.user_id),
             limit=limit,
             before_id=request.before_id if request.HasField("before_id") else None,
@@ -1604,7 +1615,7 @@ def send_space_item(
     """Persist a message item authored by the authenticated account."""
     try:
         item = state.store_space_item(
-            UUID(request.space_id),
+            request.space_id,
             SpaceItemType.MESSAGE,
             request.content,
             SpaceParticipant(flwr_aid=account.user_id),

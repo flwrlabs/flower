@@ -247,6 +247,15 @@ API_ERROR_MAP: Final[dict[int, ApiErrorSpec]] = {
         http_status_code=status.HTTP_404_NOT_FOUND,
         public_message="Agent not found.",
     ),
+    # Missing and unowned notifications share the same public response.
+    ApiErrorCode.NOTIFICATION_NOT_FOUND: ApiErrorSpec(
+        http_status_code=status.HTTP_404_NOT_FOUND,
+        public_message="Notification not found.",
+    ),
+    ApiErrorCode.INVALID_NOTIFICATION_REQUEST: ApiErrorSpec(
+        http_status_code=status.HTTP_400_BAD_REQUEST,
+        public_message="Invalid notification request.",
+    ),
     ApiErrorCode.RUNTIME_VERSION_INCOMPATIBLE: ApiErrorSpec(
         http_status_code=status.HTTP_412_PRECONDITION_FAILED,
         public_message="Runtime version compatibility check failed.",

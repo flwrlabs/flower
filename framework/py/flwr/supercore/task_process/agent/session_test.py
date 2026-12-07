@@ -598,11 +598,11 @@ def test_start_automation_tool_exposes_title_input_and_schedule() -> None:
     expected_properties = {"title", "input", "start_at", "fixed_interval", "max_runs"}
 
     # Execute
-    parameters = connector_registry.get_connector_tools(START_AUTOMATION_TOOL_NAME)[0][
-        "parameters"
-    ]
+    tool = connector_registry.get_connector_tools(START_AUTOMATION_TOOL_NAME)[0]
+    parameters = tool["parameters"]
 
     # Assert
+    assert tool["strict"] is False
     assert isinstance(parameters, dict)
     properties = parameters["properties"]
     assert isinstance(properties, dict)
@@ -742,6 +742,70 @@ def test_space_session_creates_automation() -> None:
     output_value = strict_json_loads(str(output["output"]))
     assert isinstance(output_value, dict)
     assert output_value["automation_id"] == 42
+    assert events.emit.call_count == 2
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "recoverable"),
+    [
+        (400, ApiErrorCode.INVALID_AUTOMATION_REQUEST, True),
+        (400, ApiErrorCode.NO_PERMISSIONS, False),
+        (500, ApiErrorCode.INVALID_AUTOMATION_REQUEST, False),
+        (None, None, False),
+    ],
+)
+def test_automation_only_recovers_confirmed_validation_errors(
+    status: int | None, code: int | None, recoverable: bool
+) -> None:
+    """Return rejected arguments to the model while preserving uncertain failures."""
+    request = httpx.Request("POST", "http://runtime/v1/runtime/start-automation")
+    details = "The next automation occurrence is outside the supported date range."
+    error: Exception = httpx.ReadTimeout("internal diagnostic", request=request)
+    if status is not None:
+        error = httpx.HTTPStatusError(
+            "internal diagnostic",
+            request=request,
+            response=httpx.Response(
+                status,
+                json={"code": code, "detail": "Invalid request.", "extra": details},
+            ),
+        )
+    stub, events = Mock(), Mock()
+    stub.StartAutomation.side_effect = error
+    agent = create_space_session(
+        Mock(_runtime_client=stub), events, PullTaskInputResponse()
+    )
+    tool_call: JSONObject = {
+        "name": START_AUTOMATION_TOOL_NAME,
+        "call_id": "call-1",
+        "arguments": {
+            "title": "Daily evaluation",
+            "input": "Evaluate Flower.",
+            "start_at": "2030-12-04T09:00:00+01:00",
+            "fixed_interval": 86400,
+            "max_runs": 2147483647,
+        },
+    }
+    if recoverable:
+        output = agent.connectors.call(tool_call)
+        assert output["type"] == "function_call_output"
+        assert output["call_id"] == "call-1"
+        assert strict_json_loads(str(output["output"])) == {
+            "error": {"code": "invalid_automation_request", "message": details},
+            "automation_created": False,
+        }
+        assert events.emit.call_args.args[0] == output
+    else:
+        with pytest.raises(type(error)) as caught:
+            agent.connectors.call(tool_call)
+        assert caught.value is error
+        assert strict_json_loads(events.emit.call_args.args[0]["output"]) == {
+            "error": {
+                "code": "automation_error",
+                "message": "Automation execution failed.",
+            }
+        }
+    assert stub.StartAutomation.call_count == 1
     assert events.emit.call_count == 2
 
 

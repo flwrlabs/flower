@@ -20,12 +20,14 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from operator import attrgetter
 from threading import Event as ThreadEvent
 from typing import Any, cast
 from unittest.mock import call, patch
 from uuid import UUID, uuid4
 
+from google.protobuf.json_format import MessageToDict
 from parameterized import parameterized
 from sqlalchemy import delete
 
@@ -801,10 +803,10 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         """Store summaries at distinct event boundaries for an agent."""
         state = self.state_factory()
         agent = state.create_agent(
-            "alice", AgentConfig(name="Agent", app_spec="@test/app")
+            "alice", "alice", AgentConfig(name="Agent", app_spec="@test/app")
         )
         other = state.create_agent(
-            "alice", AgentConfig(name="Other", app_spec="@test/app")
+            "alice", "alice", AgentConfig(name="Other", app_spec="@test/app")
         )
         assert agent is not None and other is not None
         state.store_compacted_context(UUID(agent.id), 2**63, "First", token_count=123)
@@ -1569,14 +1571,16 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertFalse(automation.HasField("agent_id"))
 
     def test_store_automation_persists_agent_id(self) -> None:
-        """Store the agent ID in both state implementations."""
+        """Store Agent metadata and expose it through bootstrap and owner events."""
         state = self.state_factory()
         agent = state.create_agent(
-            "aid-a", AgentConfig(name="Agent", app_spec="@publisher/app")
+            "aid-a", "aid-a", AgentConfig(name="Agent", app_spec="@publisher/app")
         )
         assert agent is not None
+        cursor = state.get_bootstrap("aid-a").cursor
 
-        automation = state.store_automation(
+        store = partial(
+            state.store_automation,
             title="Daily summary",
             flwr_aid="aid-a",
             start_run_request=StartRunRequest(user_prompt="Do work"),
@@ -1584,10 +1588,21 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             max_runs=1,
             agent_id=UUID(agent.id),
         )
+        automation = store()
         stored = state.list_automations(
             automation_ids=[automation.automation_id], order_by="updated_at"
         )[0]
 
+        self.assertEqual(list(state.get_bootstrap("aid-a").automations), [stored])
+        self.assertEqual(list(state.get_bootstrap("other").automations), [])
+        events = state.get_user_events("aid-a", cursor)
+        self.assertEqual([e.event.type for e in events], [EventType.AUTOMATION_CREATED])
+        self.assertEqual(
+            dict(events[0].event.payload),
+            MessageToDict(stored, preserving_proto_field_name=True),
+        )
+        self.assertFalse(events[0].event.HasField("space_id"))
+        self.assertFalse(state.get_user_events("other"))
         self.assertEqual(automation.agent_id, agent.id)
         self.assertEqual(stored.agent_id, agent.id)
         self.assertEqual(stored.title, "Daily summary")
@@ -1608,12 +1623,19 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             state.list_automations(agent_ids=[uuid4()], order_by="updated_at"),
             [],
         )
+        with self._patch_message_time(datetime.fromisoformat(automation.created_at)):
+            second = store()
+        state.stop_automation(second.automation_id)
+        self.assertEqual(
+            [a.automation_id for a in state.get_bootstrap("aid-a").automations],
+            sorted([automation.automation_id, second.automation_id]),
+        )
 
     def test_claim_agent_automation_stores_each_occurrence(self) -> None:
         """Claim each due occurrence once, including with overlapping polls."""
         state = self.state_factory()
         agent = state.create_agent(
-            "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
+            "alice", "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
         )
         assert agent is not None
         first_due = now().isoformat()
@@ -1668,7 +1690,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertGreater(second.id, first.id)
         self.assertEqual(
             state.get_space_items(
-                UUID(agent.default_space_id), SpaceParticipant(agent_id=agent.id)
+                agent.default_space_id, SpaceParticipant(agent_id=agent.id)
             ),
             [first, second],
         )
@@ -1678,9 +1700,24 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertEqual(stored.status, AutomationStatus.COMPLETED)
         self.assertEqual(stored.remaining_runs, 0)
         events = state.get_user_events("alice", cursor)
-        self.assertEqual([entry.event.type for entry in events], ["item.created"] * 2)
         self.assertEqual(
-            [entry.event.payload["id"] for entry in events],
+            [entry.event.type for entry in events],
+            [
+                EventType.AUTOMATION_UPDATED,
+                EventType.ITEM_CREATED,
+                EventType.AUTOMATION_UPDATED,
+                EventType.ITEM_CREATED,
+                EventType.AUTOMATION_UPDATED,
+            ],
+        )
+        self.assertEqual(events[0].event.payload["next_run_at"], second_due)
+        self.assertEqual(events[-1].event.payload["status"], AutomationStatus.COMPLETED)
+        self.assertEqual(
+            [
+                entry.event.payload["id"]
+                for entry in events
+                if entry.event.type == EventType.ITEM_CREATED
+            ],
             [str(first.id), str(second.id)],
         )
 
@@ -1688,7 +1725,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         """Reject agent automations that cannot produce an item."""
         state = self.state_factory()
         agent = state.create_agent(
-            "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
+            "alice", "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
         )
         assert agent is not None
         with self.assertRaisesRegex(ValueError, "prompt must be nonempty"):
@@ -2105,6 +2142,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
     ) -> None:
         """Finishing a task should store the terminal status details."""
         state = self.state_factory()
+        notifier = self.enterContext(patch.object(state, "_notifier"))
         task_id = state.create_task(
             task_type=TaskType.CONNECTOR, run_id=self.task_run_id(state), space_id=None
         )
@@ -2119,6 +2157,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             self.assertIsNotNone(state.claim_task(task_id))
             self.assertTrue(state.activate_task(task_id))
 
+        notifier.on_task_finished.assert_not_called()
         # Valid unfinished task transition should succeed.
         self.assertTrue(state.finish_task(task_id, sub_status, "boom"))
         # Task is already finished, so it cannot be finished again.
@@ -2138,6 +2177,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             ),
         )
         self.assertTrue(task.finished_at)
+        notifier.on_task_finished.assert_called_once_with(task)
 
     def test_task_heartbeat_extends_token_expiration(self) -> None:
         """Task heartbeat should keep a claimed task token valid."""
@@ -2223,6 +2263,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
     ) -> None:
         """Expired RUNNING task claims should transition tasks to FINISHED:FAILED."""
         state = self.state_factory()
+        notifier = self.enterContext(patch.object(state, "_notifier"))
         fixed_now = now()
         active_until = fixed_now + timedelta(
             seconds=HEARTBEAT_PATIENCE * HEARTBEAT_DEFAULT_INTERVAL
@@ -2256,6 +2297,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         )
         self.assertTrue(tasks[0].finished_at)
         self.assertEqual(datetime.fromisoformat(tasks[0].finished_at), active_until)
+        notifier.on_task_finished.assert_called_once_with(tasks[0])
 
     def test_activate_task_extends_token_expiration(self) -> None:
         """Activating a task should give it the regular heartbeat grace period."""
@@ -2333,6 +2375,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
     def test_expired_starting_task_token_does_not_call_expiry_hook(self) -> None:
         """Revived STARTING tasks should not be passed to expiry hooks."""
         state = self.state_factory()
+        notifier = self.enterContext(patch.object(state, "_notifier"))
         fixed_now = now()
         run_id = self.task_run_id(state)
 
@@ -2353,6 +2396,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
                 state.get_tasks(task_ids=[task_id])
 
             on_expired.assert_not_called()
+        notifier.on_task_finished.assert_not_called()
 
     def test_get_task_by_token_returns_none_for_unknown_token(self) -> None:
         """Unknown task tokens should not resolve to a task."""
@@ -2849,7 +2893,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         """Snapshot owned state and replay shared user and agent messages."""
         state = self.state_factory()
         agent = state.create_agent(
-            "alice", AgentConfig(name="Agent", app_spec="@test/app")
+            "alice", "alice", AgentConfig(name="Agent", app_spec="@test/app")
         )
         assert agent is not None
         snapshot = state.get_bootstrap("alice")
@@ -2861,11 +2905,10 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         alice = SpaceParticipant(flwr_aid="alice")
         author = SpaceParticipant(agent_id=agent.id)
         space = state.create_space(
-            participants=[alice, SpaceParticipant(flwr_aid="bob"), author]
+            space_id="@alice/shared",
+            participants=[alice, SpaceParticipant(flwr_aid="bob"), author],
         )
-        item = state.store_space_item(
-            UUID(space.id), SpaceItemType.MESSAGE, "Hello", author
-        )
+        item = state.store_space_item(space.id, SpaceItemType.MESSAGE, "Hello", author)
         assert item is not None
         entries = state.get_user_events("alice", snapshot.cursor)
         self.assertEqual(
@@ -2884,7 +2927,9 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         state = self.state_factory()
         alice = SpaceParticipant(flwr_aid="alice")
         bob = SpaceParticipant(flwr_aid="bob")
-        space_id = UUID(state.create_space(participants=[alice, bob]).id)
+        space_id = state.create_space(
+            space_id="@alice/shared", participants=[alice, bob]
+        ).id
         cursor = state.get_bootstrap("bob").cursor
         first = state.store_space_item(space_id, SpaceItemType.MESSAGE, "first", alice)
         second = state.store_space_item(
@@ -2937,7 +2982,9 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         state = self.state_factory()
         alice = SpaceParticipant(flwr_aid="alice")
         bob = SpaceParticipant(flwr_aid="bob")
-        space_id = UUID(state.create_space(participants=[alice]).id)
+        space_id = state.create_space(
+            space_id="@alice/private", participants=[alice]
+        ).id
         self.assertIsNone(
             state.store_space_item(space_id, SpaceItemType.MESSAGE, "secret", bob)
         )
@@ -2958,19 +3005,21 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             state.store_space_item(space_id, SpaceItemType.AUTOMATION, "scheduled", bob)
         self.assertEqual(state.get_space_items(space_id, alice), [])
         with self.assertRaises(ValueError):
-            state.store_space_item(uuid4(), SpaceItemType.MESSAGE, "missing")
+            state.store_space_item("@alice/missing", SpaceItemType.MESSAGE, "missing")
         self.assertIsNone(
-            state.store_space_item(uuid4(), SpaceItemType.AUTOMATION, "missing")
+            state.store_space_item(
+                "@alice/missing", SpaceItemType.AUTOMATION, "missing"
+            )
         )
 
     def test_space_items_accept_agent_author(self) -> None:
         """An agent participant can author a message item."""
         state = self.state_factory()
         agent = state.create_agent(
-            "alice", AgentConfig(name="Agent", app_spec="@test/app")
+            "alice", "alice", AgentConfig(name="Agent", app_spec="@test/app")
         )
         assert agent is not None
-        space_id = UUID(agent.default_space_id)
+        space_id = agent.default_space_id
         author = SpaceParticipant(agent_id=agent.id)
         item = state.store_space_item(space_id, SpaceItemType.MESSAGE, "reply", author)
         assert item is not None
@@ -2979,14 +3028,16 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         event = state.get_user_events("alice")[-1].event
         self.assertEqual(event.type, EventType.ITEM_CREATED)
         self.assertEqual(event.payload["id"], str(item.id))
-        self.assertEqual(event.space_id, str(space_id))
+        self.assertEqual(event.space_id, space_id)
 
     def test_space_item_read_cursors_are_independent(self) -> None:
         """Each participant tracks read items separately in each Space."""
         state = self.state_factory()
         alice = SpaceParticipant(flwr_aid="alice")
         bob = SpaceParticipant(flwr_aid="bob")
-        space_id = UUID(state.create_space(participants=[alice, bob]).id)
+        space_id = state.create_space(
+            space_id="@alice/shared", participants=[alice, bob]
+        ).id
         items = [
             state.store_space_item(space_id, SpaceItemType.MESSAGE, str(i), alice)
             for i in range(3)
@@ -3001,7 +3052,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertEqual(state.get_space_items(space_id, alice, unread_only=True), [])
         self.assertEqual(state.get_space_items(space_id, bob, limit=1), items[-1:])
         self.assertEqual(state.get_space_items(space_id, bob, unread_only=True), [])
-        other_id = UUID(state.create_space(participants=[alice]).id)
+        other_id = state.create_space(space_id="@alice/other", participants=[alice]).id
         other = state.store_space_item(other_id, SpaceItemType.MESSAGE, "other", alice)
         self.assertEqual(
             state.get_space_items(other_id, alice, unread_only=True), [other]
@@ -3012,8 +3063,10 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
     def test_user_event_explicit_empty_recipients(self) -> None:
         """An empty recipient list delivers to nobody, even with a Space ID."""
         state = self.state_factory()
-        space = state.create_space(participants=[SpaceParticipant(flwr_aid="alice")])
-        state.store_event(EventType.SPACE_CREATED, space, [], space_id=UUID(space.id))
+        space = state.create_space(
+            space_id="@alice/empty", participants=[SpaceParticipant(flwr_aid="alice")]
+        )
+        state.store_event(EventType.SPACE_CREATED, space, [], space_id=space.id)
         self.assertEqual(state.get_user_events("alice", after_seq=1), [])
 
         with self.assertRaises(ValueError):
@@ -3061,7 +3114,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         with patch.object(state, "store_event", side_effect=fail_space_event):
             with self.assertRaises(ValueError):
                 state.create_agent(
-                    "alice", AgentConfig(name="Agent", app_spec="@test/app")
+                    "alice", "alice", AgentConfig(name="Agent", app_spec="@test/app")
                 )
         snapshot = state.get_bootstrap("alice")
         self.assertFalse(snapshot.agents or snapshot.spaces or snapshot.cursor)
@@ -3071,28 +3124,25 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         state = self.state_factory()
         alice = SpaceParticipant(flwr_aid="alice")
         space = state.create_space(
-            participants=[alice, SpaceParticipant(flwr_aid="bob")]
+            space_id="@alice/private",
+            participants=[alice, SpaceParticipant(flwr_aid="bob")],
         )
-        state.store_space_item(UUID(space.id), SpaceItemType.MESSAGE, "Private", alice)
-        visible = state.create_space(participants=[alice])
-        state.store_space_item(
-            UUID(visible.id), SpaceItemType.MESSAGE, "Visible", alice
-        )
-        state.store_space_item(
-            UUID(space.id), SpaceItemType.MESSAGE, "Hidden tail", alice
-        )
+        state.store_space_item(space.id, SpaceItemType.MESSAGE, "Private", alice)
+        visible = state.create_space(space_id="@alice/visible", participants=[alice])
+        state.store_space_item(visible.id, SpaceItemType.MESSAGE, "Visible", alice)
+        state.store_space_item(space.id, SpaceItemType.MESSAGE, "Hidden tail", alice)
         if isinstance(state, SqlCoreState):
             with state.session() as session:
                 session.execute(
                     delete(SpaceParticipantTable).where(
-                        SpaceParticipantTable.c.space_id == UUID(space.id),
+                        SpaceParticipantTable.c.space_id == space.id,
                         SpaceParticipantTable.c.flwr_aid == "alice",
                     )
                 )
         else:
             assert isinstance(state, InMemoryCoreState)
             with state.lock_space_store:
-                state.space_store[UUID(space.id)].participants.remove(alice)
+                state.space_store[space.id].participants.remove(alice)
         page = state.get_user_events("alice", limit=1)
         self.assertEqual(
             [(entry.seq, entry.event.space_id) for entry in page], [(3, visible.id)]
@@ -3139,6 +3189,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
                 agent = executor.submit(
                     state.create_agent,
                     "alice",
+                    "alice",
                     AgentConfig(name="Agent", app_spec="@test/app"),
                 ).result(timeout=5)
             finally:
@@ -3161,19 +3212,19 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         ):
             self.skipTest("Requires persistent SQL state")
         config = AgentConfig(name="Agent", app_spec="@test/app")
-        state.create_agent("alice", config)
+        state.create_agent("alice", "alice", config)
         snapshot = state.get_bootstrap("alice")
         events = state.get_user_events("alice")
         with self.assertRaises(ValueError), state.session():
-            state.create_agent("alice", config)
+            state.create_agent("alice", "alice", config)
             raise ValueError("abort")
         state.initialize()
         self.assertEqual(state.get_bootstrap("alice"), snapshot)
         self.assertEqual(state.get_user_events("alice"), events)
         with ThreadPoolExecutor(max_workers=1) as executor:
             with state.session():
-                state.create_agent("alice", config)
-                follower = executor.submit(state.create_agent, "alice", config)
+                state.create_agent("alice", "alice", config)
+                follower = executor.submit(state.create_agent, "alice", "alice", config)
                 with self.assertRaises(TimeoutError):
                     follower.result(timeout=0.1)
             follower.result(timeout=5)
