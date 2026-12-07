@@ -48,7 +48,6 @@ from .utils import (
     AUTHENTICATION_FAILED_MESSAGE,
     SUPERLINK_UNAVAILABLE_MESSAGE,
     AppPathDepthError,
-    _format_flower_error,
     build_pathspec,
     cli_output_control_client,
     cli_output_handler,
@@ -308,18 +307,6 @@ def test_custom_err_handler() -> None:
     [
         (
             httpx.Response(
-                400,
-                json={
-                    "code": ApiErrorCode.INVALID_RUN_CONFIG,
-                    "detail": "Invalid run configuration.",
-                    "extra": "Unknown override key.",
-                },
-                request=httpx.Request("POST", "http://api.example"),
-            ),
-            "[code: 15] Invalid run configuration. Unknown override key.",
-        ),
-        (
-            httpx.Response(
                 401,
                 json={"detail": "Not authenticated"},
                 request=httpx.Request("POST", "http://api.example"),
@@ -358,13 +345,15 @@ def test_http_request_error() -> None:
 
 def test_format_flower_error() -> None:
     """Format FlowerError code, message, and public details."""
-    err = FlowerError(
-        ApiErrorCode.INVALID_RUN_CONFIG,
-        "Invalid run configuration.",
-        "Unknown override key: tool.invalid-key",
-    )
+    with pytest.raises(click.ClickException) as exc_info:
+        with flwr_cli_exc_handler():
+            raise FlowerError(
+                ApiErrorCode.INVALID_RUN_CONFIG,
+                "Invalid run configuration.",
+                "Unknown override key: tool.invalid-key",
+            )
 
-    assert _format_flower_error(err) == (
+    assert exc_info.value.message == (
         "[code: 15] Invalid run configuration. "
         "Unknown override key: tool.invalid-key"
     )
