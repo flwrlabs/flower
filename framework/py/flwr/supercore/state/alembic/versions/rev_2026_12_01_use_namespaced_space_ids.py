@@ -81,6 +81,9 @@ def _migrate(*, to_namespaced: bool) -> None:
             "LOCK TABLE " + ", ".join(_SPACE_COLUMNS) + " IN ACCESS EXCLUSIVE MODE"
         )
 
+    if to_namespaced:
+        _delete_orphaned_spaces()
+
     # Reflect the original FKs so each backend restores the same relationships.
     metadata = sa.MetaData()
     metadata.reflect(bind, only=list(_SPACE_COLUMNS))
@@ -125,6 +128,86 @@ def _migrate(*, to_namespaced: bool) -> None:
                 f"Foreign key violation after migrating Spaces: {violation}"
             )
         op.execute("PRAGMA defer_foreign_keys = OFF")
+
+
+def _delete_orphaned_spaces() -> None:
+    """Delete legacy Spaces outside the Agent default Space mapping."""
+    orphan_spaces = (
+        "SELECT id FROM space WHERE id NOT IN (SELECT default_space_id FROM agent)"
+    )
+    if op.get_bind().scalar(sa.text(f"{orphan_spaces} LIMIT 1")) is None:
+        return
+    space_filter = f"space_id IN ({orphan_spaces})"
+    # A denormalized Task can still identify its Run after an earlier Run deletion.
+    runs = (
+        f"SELECT run_id FROM run WHERE {space_filter} AND run_id IS NOT NULL UNION "
+        f"SELECT run_id FROM task WHERE {space_filter} AND NOT EXISTS "
+        "(SELECT 1 FROM run WHERE run.run_id = task.run_id)"
+    )
+    run_filter = f"run_id IN ({runs})"
+    tasks = f"SELECT task_id FROM task WHERE {run_filter}"
+
+    # Tasks copy their Space from the Run. Remove dependents before either parent.
+    op.execute(f"DELETE FROM task_logs WHERE task_id IN ({tasks})")
+    for table in ("task_event", "task_usage"):
+        op.execute(f"DELETE FROM {table} WHERE task_id IN ({tasks}) OR {run_filter}")
+    op.execute(
+        f"DELETE FROM task_message WHERE {run_filter} "
+        f"OR src_task_id IN ({tasks}) OR dst_task_id IN ({tasks})"
+    )
+
+    # Release reply links before deleting messages with a restrictive self-FK.
+    op.execute(
+        "UPDATE message SET reply_to_message_id = NULL WHERE reply_to_message_id IN "
+        f"(SELECT message_id FROM message WHERE {run_filter})"
+    )
+    # SQLite can run migrations with FK cascades disabled.
+    for table in ("object_push_session_pending", "object_push_session_roots"):
+        op.execute(
+            f"DELETE FROM {table} WHERE session_id IN "
+            f"(SELECT session_id FROM object_push_sessions WHERE {run_filter})"
+        )
+    # Each Run registers every object in its tree. Keep objects used by other Runs
+    # and subtract deleted parents from their children's reference counts.
+    objects = (
+        f"SELECT object_id FROM run_objects WHERE {run_filter} EXCEPT "
+        f"SELECT object_id FROM run_objects WHERE run_id NOT IN ({runs})"
+    )
+    removed_parents = f"parent_id IN ({objects})"
+    op.execute(
+        "UPDATE objects SET ref_count = ref_count - removed.parent_count FROM "
+        "(SELECT child_id, COUNT(*) AS parent_count FROM object_children "
+        f"WHERE {removed_parents} GROUP BY child_id) AS removed "
+        "WHERE objects.object_id = removed.child_id"
+    )
+    op.execute(f"DELETE FROM object_children WHERE {removed_parents}")
+    op.execute(f"DELETE FROM objects WHERE object_id IN ({objects})")
+
+    # Delete denormalized Run membership before removing the Tasks that identify it.
+    for table in (
+        "message",
+        "object_push_sessions",
+        "run_objects",
+        "run_connector",
+        "series_runs",
+    ):
+        op.execute(f"DELETE FROM {table} WHERE {run_filter}")
+    op.execute(f"DELETE FROM task WHERE {run_filter}")
+    op.execute(f"DELETE FROM run WHERE {space_filter}")
+
+    # A retained Run can reference a removed item independently of its own Space.
+    op.execute(
+        "UPDATE run SET trigger_item_id = NULL WHERE trigger_item_id IN "
+        f"(SELECT id FROM space_item WHERE {space_filter})"
+    )
+    # Remove event deliveries first and preserve each user's feed sequence head.
+    op.execute(
+        "DELETE FROM user_events WHERE event_id IN "
+        f"(SELECT event_id FROM events WHERE {space_filter})"
+    )
+    for table in ("events", "space_participant", "space_item"):
+        op.execute(f"DELETE FROM {table} WHERE {space_filter}")
+    op.execute(f"DELETE FROM space WHERE id IN ({orphan_spaces})")
 
 
 def _rewrite_ids(*, to_namespaced: bool) -> None:
