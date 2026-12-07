@@ -2646,9 +2646,10 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             )
             if task is None:
                 return False
-            self._store_task_lifecycle_event(
-                EventType.TASK_UPDATED, task_from_model(task)
-            )
+            finished_task = task_from_model(task)
+            self._store_task_lifecycle_event(EventType.TASK_UPDATED, finished_task)
+            # Run extension effects in the same transaction as the terminal transition.
+            self._notifier.on_task_finished(finished_task)
             return True
 
     def acknowledge_task_heartbeat(self, task_id: int) -> bool:
@@ -2975,6 +2976,8 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 )
             for task in expired_tasks:
                 self._store_task_lifecycle_event(EventType.TASK_UPDATED, task)
+                # Notify extensions of terminal expiry before committing.
+                self._notifier.on_task_finished(task)
             if expired_tasks:
                 self._on_task_tokens_expired(expired_tasks)
 
