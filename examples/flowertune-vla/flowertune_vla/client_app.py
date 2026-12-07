@@ -40,7 +40,7 @@ _resident: tuple[tuple[int, str], ClientState] | None = None
 
 
 def _client_state(
-    cfg, run_id: int, cid: str, round_idx: int, states: Path
+    cfg, run_id: int, cid: str, round_idx: int, states: Path, partition_hash: str
 ) -> ClientState:
     """Return the client's policy, optimizer, scheduler and data iterator."""
     global _resident  # pylint: disable=global-statement
@@ -69,7 +69,14 @@ def _client_state(
     deterministic = bool(cfg.backend.extra.get("deterministic", False))
     seed_training(cfg.seed + round_idx, deterministic)
     factory, backend_cls = build_backend_factory(cfg, resolve_device(cfg.device))
-    chunks, _ = partition_for(cfg, backend_cls)
+    chunks, manifest = partition_for(cfg, backend_cls)
+    # A site whose dataset copy or held-out list differs from the server's
+    # computes another partition, which the server's manifest would not describe.
+    if partition_hash and manifest.content_hash() != partition_hash:
+        raise ValueError(
+            f"client {cid} computed a partition other than the server's; check that "
+            "this site's dataset and held-out task list match the server's"
+        )
     # With saved client state the optimizer and scheduler continue from the
     # client's previous round; without it they restart, and only the
     # scheduler is moved to the round's step.
@@ -125,7 +132,9 @@ def train(msg: Message, context: Context) -> Message:
     launch = str(context.run_id)
     if cfg.fl.persist_client_state:
         discard_abandoned(states, cid, launch, int(config["start-round"]))
-    state = _client_state(cfg, context.run_id, cid, r, states)
+    state = _client_state(
+        cfg, context.run_id, cid, r, states, str(config["partition-hash"])
+    )
     # Keep the learning-rate schedule on the run's step count if rounds were missed.
     expected_step = r * cfg.fl.local_steps
     if state.global_step < expected_step:

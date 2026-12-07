@@ -10,7 +10,7 @@ from flwr.app import Array, ArrayRecord, ConfigRecord, Context, Message, RecordD
 from flowertune_vla import client_app
 from flowertune_vla.recipes import load_config
 from flowertune_vla.support import checkpoints
-from flowertune_vla.support.builders import build_backend_factory
+from flowertune_vla.support.builders import build_backend_factory, partition_for
 from flowertune_vla.support.checkpoints import client_checkpoints, client_state_dir
 
 
@@ -44,10 +44,13 @@ def _train(
     token=None,
     start_round=0,
     checkpointed=None,
+    partition_hash=None,
 ):
     """Send a client the pretrained model for one round; return its delta."""
     cfg = load_config(run_config)
-    factory, _ = build_backend_factory(cfg, torch.device("cpu"))
+    factory, backend_cls = build_backend_factory(cfg, torch.device("cpu"))
+    if partition_hash is None:  # the server's, computed from the same data
+        partition_hash = partition_for(cfg, backend_cls)[1].content_hash()
     arrays = ArrayRecord(
         {
             name: Array(value.detach().numpy().astype(np.float16))
@@ -62,6 +65,7 @@ def _train(
             "server-round": server_round,
             "checkpointed-round": r - 1 if checkpointed is None else checkpointed,
             "run-token": token or f"run{run_id}",
+            "partition-hash": partition_hash,
         }
     )
     message = Message(
@@ -176,3 +180,11 @@ def test_a_resumed_launch_does_not_restore_snapshots_of_the_abandoned_rounds(
     _train(run_config, run_id=2, server_round=2, token="T", start_round=2)
 
     assert restored == ["c0_round_0001.pt"]
+
+
+def test_a_client_with_another_partition_than_the_server_stops(run_config):
+    """Its site's dataset copy or held-out list differs from the server's."""
+    with pytest.raises(
+        ValueError, match="computed a partition other than the server's"
+    ):
+        _train(run_config, run_id=1, server_round=1, partition_hash="0" * 64)

@@ -250,10 +250,12 @@ def _build_benchmark(d: dict | None) -> BenchmarkConfig:
     if not d:
         return BenchmarkConfig()
     _reject_unknown(d, _fields_of(BenchmarkConfig), "eval.benchmark")
+    suites = list(d.get("suites", ["libero_spatial"]))
+    # No suites would still write a result, of 0%.
+    if not suites:
+        raise ConfigError("eval.benchmark.suites is empty; list at least one suite")
     return BenchmarkConfig(
-        name=d.get("name", "libero"),
-        suites=list(d.get("suites", ["libero_spatial"])),
-        extra=d.get("extra", {}),
+        name=d.get("name", "libero"), suites=suites, extra=d.get("extra", {})
     )
 
 
@@ -280,6 +282,16 @@ def validate_run_config(cfg: RunConfig) -> None:
         and not 1 <= cfg.fl.min_clients <= cfg.data.num_clients
     ):
         raise ConfigError("fl.min_clients must be between 1 and data.num_clients")
+    # Personalized evaluation pairs the server model with each client's saved state.
+    if (
+        cfg.eval is not None
+        and cfg.eval.personalized
+        and not cfg.fl.persist_client_state
+    ):
+        raise ConfigError(
+            "eval.personalized needs fl.persist_client_state: true, so that training "
+            "saves the client states it evaluates"
+        )
     if cfg.fl.client_state_keep is not None and cfg.fl.client_state_keep < 2:
         raise ConfigError(
             f"fl.client_state_keep={cfg.fl.client_state_keep} is too low: keep at least 2 client-state "

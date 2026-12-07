@@ -605,8 +605,12 @@ def _build_policy(tp_cfg, ds_meta, device: torch.device):
 
     # lerobot builds the policy on its config's device (pi0.5 moves itself there
     # in __init__), so a CPU build would otherwise still allocate the whole model
-    # on the GPU first. The .to() below keeps a device index such as cuda:1.
+    # on the GPU first. LeRobot takes the device type only, so make an indexed
+    # GPU such as cuda:1 the current one: the policy is then built there
+    # rather than on GPU 0.
     tp_cfg.policy.device = device.type
+    if device.type == "cuda" and device.index is not None:
+        torch.cuda.set_device(device)
     policy = make_policy(
         cfg=tp_cfg.policy,
         ds_meta=ds_meta,

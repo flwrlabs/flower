@@ -7,7 +7,7 @@ import torch
 
 from flowertune_vla.adapters._mock.backend import MockBackend
 from flowertune_vla.config import BackendConfig, DataConfig, OptimConfig
-from flowertune_vla.support.training import cycle_loader, train_steps
+from flowertune_vla.support.training import cycle_loader, seed_training, train_steps
 
 
 class _EmptyLoader:
@@ -124,3 +124,18 @@ def test_unknown_scheduler_name_is_rejected():
 
     with pytest.raises(ValueError, match="Unknown scheduler name: 'cosnie'"):
         backend.build_optimizer(OptimConfig(name="adamw", scheduler="cosnie"))
+
+
+def test_deterministic_mode_is_switched_off_for_a_later_run():
+    """A long-lived worker may serve a deterministic run and then another."""
+    try:
+        seed_training(0, deterministic=True)
+        assert torch.are_deterministic_algorithms_enabled()
+
+        seed_training(0, deterministic=False)
+
+        assert not torch.are_deterministic_algorithms_enabled()
+        assert not torch.backends.cudnn.deterministic
+        assert torch.backends.cudnn.allow_tf32
+    finally:
+        torch.use_deterministic_algorithms(False)

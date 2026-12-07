@@ -155,6 +155,38 @@ def test_lerobot_repository_id_is_not_read_as_a_path():
     assert cfg.data.repo_id == "HuggingFaceVLA/libero"
 
 
+@pytest.mark.parametrize(
+    ("eval_block", "fl_extra", "message"),
+    [
+        ({"benchmark": {"suites": []}}, {}, "suites is empty"),
+        ({"personalized": True}, {}, "needs fl.persist_client_state"),
+    ],
+)
+def test_evaluation_that_cannot_produce_a_result_is_rejected(
+    eval_block, fl_extra, message
+):
+    raw = {
+        "name": "run",
+        "backend": {"name": "mock"},
+        "fl": {"num_rounds": 1, "local_steps": 1, **fl_extra},
+        "eval": eval_block,
+    }
+
+    with pytest.raises(ValueError, match=message):
+        build_run_config(raw, "test")
+
+
+def test_personalized_evaluation_with_saved_client_state_is_accepted():
+    raw = {
+        "name": "run",
+        "backend": {"name": "mock"},
+        "fl": {"num_rounds": 1, "local_steps": 1, "persist_client_state": True},
+        "eval": {"personalized": True},
+    }
+
+    assert build_run_config(raw, "test").eval.personalized
+
+
 def test_evaluation_needs_at_least_one_episode_per_task():
     raw = {
         "name": "run",
