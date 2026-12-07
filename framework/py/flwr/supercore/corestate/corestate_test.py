@@ -2142,6 +2142,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
     ) -> None:
         """Finishing a task should store the terminal status details."""
         state = self.state_factory()
+        notifier = self.enterContext(patch.object(state, "_notifier"))
         task_id = state.create_task(
             task_type=TaskType.CONNECTOR, run_id=self.task_run_id(state), space_id=None
         )
@@ -2156,6 +2157,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             self.assertIsNotNone(state.claim_task(task_id))
             self.assertTrue(state.activate_task(task_id))
 
+        notifier.on_task_finished.assert_not_called()
         # Valid unfinished task transition should succeed.
         self.assertTrue(state.finish_task(task_id, sub_status, "boom"))
         # Task is already finished, so it cannot be finished again.
@@ -2175,6 +2177,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             ),
         )
         self.assertTrue(task.finished_at)
+        notifier.on_task_finished.assert_called_once_with(task)
 
     def test_task_heartbeat_extends_token_expiration(self) -> None:
         """Task heartbeat should keep a claimed task token valid."""
@@ -2260,6 +2263,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
     ) -> None:
         """Expired RUNNING task claims should transition tasks to FINISHED:FAILED."""
         state = self.state_factory()
+        notifier = self.enterContext(patch.object(state, "_notifier"))
         fixed_now = now()
         active_until = fixed_now + timedelta(
             seconds=HEARTBEAT_PATIENCE * HEARTBEAT_DEFAULT_INTERVAL
@@ -2293,6 +2297,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         )
         self.assertTrue(tasks[0].finished_at)
         self.assertEqual(datetime.fromisoformat(tasks[0].finished_at), active_until)
+        notifier.on_task_finished.assert_called_once_with(tasks[0])
 
     def test_activate_task_extends_token_expiration(self) -> None:
         """Activating a task should give it the regular heartbeat grace period."""
@@ -2370,6 +2375,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
     def test_expired_starting_task_token_does_not_call_expiry_hook(self) -> None:
         """Revived STARTING tasks should not be passed to expiry hooks."""
         state = self.state_factory()
+        notifier = self.enterContext(patch.object(state, "_notifier"))
         fixed_now = now()
         run_id = self.task_run_id(state)
 
@@ -2390,6 +2396,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
                 state.get_tasks(task_ids=[task_id])
 
             on_expired.assert_not_called()
+        notifier.on_task_finished.assert_not_called()
 
     def test_get_task_by_token_returns_none_for_unknown_token(self) -> None:
         """Unknown task tokens should not resolve to a task."""
