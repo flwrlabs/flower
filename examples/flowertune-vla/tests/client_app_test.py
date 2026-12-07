@@ -216,3 +216,20 @@ def test_absolute_paths_are_left_out_of_the_identity_clients_check():
         "extra": {},
         "files": {"data.held_out": "abc"},
     }
+
+
+def test_a_local_model_snapshot_is_compared_by_its_files(tmp_path):
+    """Sites keep the same model in folders of their own."""
+    for site in ("a", "b", "c"):
+        (tmp_path / site).mkdir()
+        (tmp_path / site / "config.json").write_text("{}")
+        (tmp_path / site / "model.safetensors").write_bytes(b"0" * 8)
+    (tmp_path / "c" / "model.safetensors").write_bytes(b"0" * 9)
+
+    def identity(site):
+        return portable_identity(
+            {"backend": {"pretrained_path": str(tmp_path / site), "lr": 1}}
+        )
+
+    assert identity("a") == identity("b")
+    assert identity("a") != identity("c")

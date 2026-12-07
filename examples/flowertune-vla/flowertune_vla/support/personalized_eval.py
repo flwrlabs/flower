@@ -61,9 +61,14 @@ def pool_client_results(per_client: dict[str, dict[str, Any]]) -> dict[str, Any]
 
 
 def _client_task_filter(
-    names: list[str], name_maps: dict[str, dict[int, str]]
+    names: list[str], name_maps: dict[str, dict[int, str]], suites=None
 ) -> dict[str, list[int]]:
-    """Locate each manifest task name in exactly one suite → {suite: [ids]}."""
+    """Locate each manifest task name in exactly one suite → {suite: [ids]}.
+
+    `name_maps` covers every suite of the benchmark; tasks of suites outside
+    `suites` (all when None) are left out, so a run can be evaluated on part
+    of the suites it trained on.
+    """
     out: dict[str, list[int]] = {}
     for n in names:
         hits = [
@@ -80,6 +85,8 @@ def _client_task_filter(
         if len(hits) > 1:
             raise ValueError(f"manifest task {n!r} is ambiguous across suites: {hits}")
         suite, tid = hits[0]
+        if suites is not None and suite not in suites:
+            continue
         out.setdefault(suite, []).append(tid)
     return {s: sorted(ids) for s, ids in out.items()}
 
@@ -165,13 +172,21 @@ def run_personalized_eval(
             f"benchmark {base_bench.name!r} has no task_names() accessor; "
             "personalized eval needs it to map manifest tasks onto task ids."
         )
-    suites = cfg.eval.benchmark.suites
-    name_maps = {s: base_bench.task_names(s) for s in suites}
+    # Every suite, so that a client's tasks in a suite left out of this
+    # evaluation are recognised and skipped rather than reported missing.
+    name_maps = {s: base_bench.task_names(s) for s in libero.KNOWN_SUITES}
+    requested = {libero.canonical_suite(s) for s in cfg.eval.benchmark.suites}
 
     clients_dir = eval_dir / "personalized_clients"
     clients_dir.mkdir(parents=True, exist_ok=True)
     per_client: dict[str, dict[str, Any]] = {}
     for cid in sorted(manifest.clients):
+        task_filter = _client_task_filter(
+            list(manifest.clients[cid]["task_names"]), name_maps, requested
+        )
+        if not task_filter:
+            logger.warning("%s: none of its tasks is in the evaluated suites", cid)
+            continue
         # The client's newest state at or before the server round: a client that sat out the
         # last rounds keeps its older personal weights; a state from a later round is never used.
         earlier = [
@@ -192,9 +207,6 @@ def run_personalized_eval(
                 server_round,
                 client_round,
             )
-        task_filter = _client_task_filter(
-            list(manifest.clients[cid]["task_names"]), name_maps
-        )
         client_size, client_mtime_ns = _checkpoint_identity(client_ckpt)
         # Keyed on the checkpoints' identities (not only their paths), the eval settings and the
         # client's tasks, so a retrain into the same directory or a changed split re-evaluates.

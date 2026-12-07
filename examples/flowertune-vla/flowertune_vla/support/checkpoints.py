@@ -174,15 +174,39 @@ def portable_identity(identity):
     """A run identity without its absolute paths, the same on every site.
 
     Each site resolves data and file paths against its own work folder; the
-    contents of the named files stay in the identity as digests.
+    contents of the named files stay in the identity as digests, and the
+    partition stands for the data. A local model snapshot is replaced by a
+    fingerprint of its files, so two sites must hold the same model.
     """
-    if isinstance(identity, dict):
-        return {
-            key: portable_identity(value)
-            for key, value in identity.items()
-            if not _is_local_path(value)
-        }
-    return identity
+    if not isinstance(identity, dict):
+        return identity
+    portable = {}
+    for key, value in identity.items():
+        if not _is_local_path(value):
+            portable[key] = portable_identity(value)
+        elif key.endswith("pretrained_path"):
+            portable[key] = {"files": local_fingerprint(value)}
+    return portable
+
+
+def local_fingerprint(path: str) -> str:
+    """SHA-256 of the names and sizes of the files under `path`.
+
+    Cheaper than hashing the contents of a multi-gigabyte snapshot, and enough
+    to tell two model revisions apart.
+    """
+    root = Path(path)
+    if root.is_file():
+        entries = [(root.name, root.stat().st_size)]
+    elif root.is_dir():
+        entries = sorted(
+            (str(p.relative_to(root)), p.stat().st_size)
+            for p in root.rglob("*")
+            if p.is_file()
+        )
+    else:
+        entries = []
+    return hashlib.sha256(json.dumps(entries).encode()).hexdigest()
 
 
 def _is_local_path(value) -> bool:
