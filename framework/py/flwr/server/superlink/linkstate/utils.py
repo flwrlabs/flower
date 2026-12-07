@@ -37,7 +37,7 @@ from flwr.supercore.date import now
 def validate_run_scope(  # pylint: disable=too-many-arguments
     *,
     federation_id: str | None,
-    space_id: UUID | None,
+    space_id: str | None,
     series_id: int | None,
     federation_config: SimulationConfig | None,
     series_description: str | None,

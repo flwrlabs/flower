@@ -180,7 +180,7 @@ def test_connector_requires_exactly_one_existing_owner(
     table = FlwrBase.metadata.tables[table_name]
     agent_table = FlwrBase.metadata.tables["agent"]
     config_table = FlwrBase.metadata.tables["agent_config"]
-    space_id = uuid4()
+    space_id = "@alice/space"
     space_table = FlwrBase.metadata.tables["space"]
     timestamp = datetime.now(UTC)
     values: dict[str, object] = {
@@ -261,7 +261,7 @@ def test_space_requires_exactly_one_identity(
     engine = create_engine("sqlite:///:memory:")
     table.create(engine)
     values: dict[str, object] = {
-        "space_id": uuid4(),
+        "space_id": "@alice/space",
         "flwr_aid": flwr_aid,
         "agent_id": agent_id,
     }
@@ -295,7 +295,7 @@ def test_space_item_requires_author_only_for_messages(
     engine = create_engine("sqlite:///:memory:")
     table.create(engine)
     values = {
-        "space_id": uuid4(),
+        "space_id": "@alice/space",
         "type": item_type,
         "flwr_aid": flwr_aid,
         "agent_id": agent_id,

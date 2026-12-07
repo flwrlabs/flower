@@ -49,6 +49,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Automation,
     BootstrapResponse,
     Event,
+    Notification,
     StartRunRequest,
     StreamEventsResponse,
 )
@@ -81,6 +82,7 @@ from flwr.supercore.constant import (
 from flwr.supercore.date import now
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.fab import Fab
+from flwr.supercore.notifier import NoOpNotifier
 from flwr.supercore.typing import ConnectorOAuthSessionRecord, ConnectorRecord
 
 from ..object_store import ObjectStore
@@ -89,6 +91,7 @@ from .utils import (
     generate_rand_int_from_bytes,
     validate_event_cursor,
     validate_message_metadata,
+    validate_space_id,
     validate_task_event_data,
     validate_task_message,
 )
@@ -213,11 +216,11 @@ class InMemoryCoreState(
         self.run_series_store: dict[int, RunSeries] = {}
         self.agent_run_series_ids: set[int] = set()
         self.lock_run_series_store = Lock()
-        self.space_store: dict[UUID, Space] = {}
-        self.space_item_store: dict[UUID, list[SpaceItem]] = {}
+        self.space_store: dict[str, Space] = {}
+        self.space_item_store: dict[str, list[SpaceItem]] = {}
         self.space_item_id_counter = 0
         self.lock_space_store = RLock()
-        self.space_participant_item_cursors: dict[tuple[UUID, str | UUID], int] = {}
+        self.space_participant_item_cursors: dict[tuple[str, str | UUID], int] = {}
         self.run_series_context_store: dict[int, Context] = {}
         self.lock_run_series_context_store = Lock()
         self.compacted_context_store: dict[int, CompactedContext] = {}
@@ -246,6 +249,7 @@ class InMemoryCoreState(
         # Store root object ID to session ID mapping
         self._object_push_session_by_root: dict[str, str] = {}
         self._lock_object_push_sessions = RLock()
+        self._notifier = NoOpNotifier()
 
     @property
     def object_store(self) -> ObjectStore:
@@ -602,10 +606,11 @@ class InMemoryCoreState(
     def create_agent(
         self,
         flwr_aid: str,
+        handle: str,
         config: AgentConfig,
     ) -> Agent | None:
         """Create an agent and its initial Space together."""
-        if not flwr_aid or not config.name or not config.app_spec:
+        if not flwr_aid or not handle or not config.name or not config.app_spec:
             return None
         if (config.HasField("title") and not config.title) or (
             config.HasField("description") and not config.description
@@ -613,15 +618,15 @@ class InMemoryCoreState(
             return None
         with self.lock_space_store, self.lock_agent_store:
             created_at = now().isoformat()
-            space_id = uuid4()
+            agent_id = uuid4()
+            space_id = f"@{handle}/{agent_id}"
             if space_id in self.space_store:
                 raise ValueError("Space ID already exists")
-            agent_id = uuid4()
             feed = self.user_event_store.setdefault(flwr_aid, [])
             feed_start = len(feed)
             try:
                 # Create the Space first so the agent can record it as its default.
-                space = Space(id=str(space_id), created_at=created_at)
+                space = Space(id=space_id, created_at=created_at)
                 self.space_store[space_id] = space
                 self.space_item_store[space_id] = []
                 agent = Agent(
@@ -629,7 +634,7 @@ class InMemoryCoreState(
                     config=config,
                     created_at=created_at,
                     updated_at=created_at,
-                    default_space_id=str(space_id),
+                    default_space_id=space_id,
                     config_version=1,
                 )
                 self.agent_store.setdefault(flwr_aid, {})[agent_id] = agent
@@ -746,7 +751,7 @@ class InMemoryCoreState(
                 return None
             return self.agent_store.get(flwr_aid, {}).get(agent_id)
 
-    def get_default_space(self, flwr_aid: str, agent_id: UUID) -> UUID | None:
+    def get_default_space(self, flwr_aid: str, agent_id: UUID) -> str | None:
         """Return the default Space ID of an owned active agent."""
         with self.lock_agent_store:
             agent = self.agent_store.get(flwr_aid, {}).get(agent_id)
@@ -756,7 +761,7 @@ class InMemoryCoreState(
                 or agent_id in self.deleted_agent_store
             ):
                 return None
-            return UUID(agent.default_space_id)
+            return agent.default_space_id
 
     def list_agents(self, flwr_aid: str) -> Sequence[Agent]:
         """List an account's agents in creation order."""
@@ -786,7 +791,7 @@ class InMemoryCoreState(
             active_runs=[
                 run_to_proto(run)
                 for run in self.get_run(
-                    space_ids=[UUID(space.id) for space in spaces],
+                    space_ids=[space.id for space in spaces],
                     statuses=[Status.PENDING, Status.STARTING, Status.RUNNING],
                 )
                 if run.agent_id is not None
@@ -794,12 +799,25 @@ class InMemoryCoreState(
             cursor=head,
         )
 
+    def set_notification_state(
+        self,
+        flwr_aid: str,
+        notification_id: UUID,
+        *,
+        read: bool | None = None,
+        archived: bool | None = None,
+    ) -> Notification:
+        """Delegate recipient-scoped read and archive updates to the notifier."""
+        return self._notifier.set_notification_state(
+            flwr_aid, notification_id, read=read, archived=archived
+        )
+
     def store_event(
         self,
         event_type: str,
         payload: Agent | Automation | Space | SpaceItem | ProtoRun | Task,
         recipients: Sequence[str] | None = None,
-        space_id: UUID | None = None,
+        space_id: str | None = None,
     ) -> UUID:
         """Create an event and its deliveries, returning its UUID."""
         event_id = uuid4()
@@ -809,7 +827,7 @@ class InMemoryCoreState(
         event.payload.update(MessageToDict(payload, preserving_proto_field_name=True))
         event.payload.SetInParent()
         if space_id is not None:
-            event.space_id = str(space_id)
+            event.space_id = space_id
         with self.lock_space_store:
             if space_id is not None and space_id not in self.space_store:
                 raise ValueError("Event Space does not exist")
@@ -839,7 +857,7 @@ class InMemoryCoreState(
             for seq in range(after_seq + 1, head + 1):
                 event = self.event_store[feed[seq - 1]]
                 if event.HasField("space_id"):
-                    space = self.space_store.get(UUID(event.space_id))
+                    space = self.space_store.get(event.space_id)
                     if space is None or viewer not in space.participants:
                         continue
                 results.append(StreamEventsResponse(seq=seq, event=event))
@@ -1237,9 +1255,11 @@ class InMemoryCoreState(
     def create_space(
         self,
         *,
+        space_id: str,
         participants: Sequence[SpaceParticipant],
     ) -> Space:
         """Create a space and its initial membership atomically."""
+        validate_space_id(space_id)
         members: list[SpaceParticipant] = []
         for participant in participants:
             if not (participant.flwr_aid or participant.agent_id):
@@ -1258,11 +1278,10 @@ class InMemoryCoreState(
                 for member in members
             ):
                 raise ValueError("Agent participant does not exist")
-            space_id = uuid4()
             if space_id in self.space_store:
                 raise ValueError("Space ID already exists")
             space = Space(
-                id=str(space_id),
+                id=space_id,
                 created_at=now().isoformat(),
                 participants=members,
             )
@@ -1311,7 +1330,7 @@ class InMemoryCoreState(
 
     def store_space_item(
         self,
-        space_id: UUID,
+        space_id: str,
         item_type: SpaceItemType,
         content: str,
         author: SpaceParticipant | None = None,
@@ -1326,7 +1345,7 @@ class InMemoryCoreState(
                 return None
             item = SpaceItem(
                 id=self.space_item_id_counter + 1,
-                space_id=str(space_id),
+                space_id=space_id,
                 created_at=now().isoformat(),
                 content=content,
                 type=item_type.value,
@@ -1340,7 +1359,7 @@ class InMemoryCoreState(
 
     def get_space_items(  # pylint: disable=too-many-arguments
         self,
-        space_id: UUID,
+        space_id: str,
         participant: SpaceParticipant,
         *,
         limit: int = 50,
@@ -1633,7 +1652,7 @@ class InMemoryCoreState(
             )
             if agent is None:
                 return None
-            space_id = UUID(agent.default_space_id)
+            space_id = agent.default_space_id
             if space_id not in self.space_store:
                 return None
             content = record.start_run_request.user_prompt
@@ -1862,7 +1881,7 @@ class InMemoryCoreState(
         self,
         task_type: str,
         run_id: int,
-        space_id: UUID | None,
+        space_id: str | None,
         fab_hash: str | None = None,
         model_ref: str | None = None,
         connector_ref: str | None = None,
@@ -1885,7 +1904,7 @@ class InMemoryCoreState(
                 task_id=task_id,
                 type=task_type,
                 run_id=run_id,
-                space_id=str(space_id) if space_id is not None else "",
+                space_id=space_id or "",
                 status=TaskStatus(status=Status.PENDING, sub_status="", details=""),
                 pending_at=now().isoformat(),
                 fab_hash=fab_hash,
@@ -2090,6 +2109,8 @@ class InMemoryCoreState(
             if (record := self.task_token_store.pop(task_id, None)) is not None:
                 self.task_token_to_task_id.pop(record.token, None)
             self._store_task_lifecycle_event(EventType.TASK_UPDATED, task)
+            # Notify extensions only after a successful terminal transition.
+            self._notifier.on_task_finished(task)
             return True
 
     def acknowledge_task_heartbeat(self, task_id: int) -> bool:
@@ -2246,7 +2267,7 @@ class InMemoryCoreState(
         self,
         *,
         run_ids: Sequence[int] | None = None,
-        space_id: UUID | None = None,
+        space_id: str | None = None,
         task_ids: Sequence[int] | None = None,
         after_task_event_id: int | None = None,
         before_task_event_id: int | None = None,
@@ -2331,6 +2352,9 @@ class InMemoryCoreState(
 
         for task in pending_tasks + expired_tasks:
             self._store_task_lifecycle_event(EventType.TASK_UPDATED, task)
+        # Launch retries stay pending; only terminal expirations notify extensions.
+        for task in expired_tasks:
+            self._notifier.on_task_finished(task)
         if expired_tasks:
             self._on_task_tokens_expired(expired_tasks)
 

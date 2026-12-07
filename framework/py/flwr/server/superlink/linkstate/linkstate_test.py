@@ -133,10 +133,10 @@ class StateTest(CoreStateTest):
         """Select the first unread item not authored by the agent."""
         state = self.state_factory()
         agent = state.create_agent(
-            "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
+            "alice", "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
         )
         assert agent is not None
-        space_id = UUID(agent.default_space_id)
+        space_id = agent.default_space_id
         alice = SpaceParticipant(flwr_aid="alice")
         agent_author = SpaceParticipant(agent_id=agent.id)
         state.store_space_item(space_id, SpaceItemType.MESSAGE, "Own", agent_author)
@@ -469,8 +469,10 @@ class StateTest(CoreStateTest):
     def test_get_task_events_filters_by_space(self) -> None:
         """Return events only from runs assigned to the requested space."""
         state = self.state_factory()
-        space_id = UUID(state.create_space(participants=[]).id)
-        other_space_id = UUID(state.create_space(participants=[]).id)
+        space_id = state.create_space(space_id="@alice/first", participants=[]).id
+        other_space_id = state.create_space(
+            space_id="@alice/second", participants=[]
+        ).id
         run_id = create_dummy_run(state)
         other_run_id = create_dummy_run(state)
         for assigned_run_id, assigned_space_id in (
@@ -513,12 +515,14 @@ class StateTest(CoreStateTest):
         self.assertEqual(
             state.get_task_events(space_id=space_id, run_ids=[other_run_id]), []
         )
-        self.assertEqual(state.get_task_events(space_id=uuid4()), [])
+        self.assertEqual(state.get_task_events(space_id="@alice/missing"), [])
 
     def test_task_lifecycle_events(self) -> None:
         """Correlate run creation with primary and child task events."""
         state = self.state_factory()
-        space = state.create_space(participants=[SpaceParticipant(flwr_aid="alice")])
+        space = state.create_space(
+            space_id="@alice/shared", participants=[SpaceParticipant(flwr_aid="alice")]
+        )
         cursor = state.get_bootstrap("alice").cursor
         run_id = state.create_run(
             None,
@@ -529,11 +533,11 @@ class StateTest(CoreStateTest):
             None,
             None,
             TaskType.AGENT_APP,
-            space_id=UUID(space.id),
+            space_id=space.id,
         )
         task_id = get_primary_task_id(state, run_id)
         child_id = state.create_task(
-            task_type=TaskType.SERVER_APP, run_id=run_id, space_id=UUID(space.id)
+            task_type=TaskType.SERVER_APP, run_id=run_id, space_id=space.id
         )
         assert child_id is not None
         transition_run_status(state, run_id, 3)
@@ -571,10 +575,10 @@ class StateTest(CoreStateTest):
         """Bootstrap includes visible active agent runs and omits finished runs."""
         state = self.state_factory()
         agent = state.create_agent(
-            "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
+            "alice", "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
         )
         assert agent is not None
-        space_id = UUID(state.get_spaces("alice")[0].id)
+        space_id = state.get_spaces("alice")[0].id
         run_id = state.create_run(
             "publisher/app",
             "1.0",
@@ -592,10 +596,12 @@ class StateTest(CoreStateTest):
         (run,) = snapshot.active_runs
         assert run.run_id == run_id
         assert run.agent_id == agent.id
-        assert run.space_id == str(space_id)
+        assert run.space_id == space_id
         assert run.status.status == Status.PENDING
         assert user_config_from_proto(run.override_config) == {"test_key": "test_value"}
-        state.create_space(participants=[SpaceParticipant(flwr_aid="bob")])
+        state.create_space(
+            space_id="@bob/private", participants=[SpaceParticipant(flwr_aid="bob")]
+        )
         assert state.get_bootstrap("bob").active_runs == []
         assert state.stop_run(run_id)
         assert state.get_bootstrap("alice").active_runs == []
@@ -603,7 +609,7 @@ class StateTest(CoreStateTest):
     def test_create_space_run(self) -> None:
         """Create a Space AgentApp run without federation or series resources."""
         state = self.state_factory()
-        space_id = UUID(state.create_space(participants=[]).id)
+        space_id = state.create_space(space_id="@alice/shared", participants=[]).id
         with patch.object(state.federation_manager, "filter_nodes") as filter_nodes:
             run_id = state.create_run(
                 "flwr/test",
@@ -643,7 +649,7 @@ class StateTest(CoreStateTest):
     def test_create_run_rejects_invalid_scope(self) -> None:
         """Reject missing/mixed scopes and non-AgentApp Space runs before writes."""
         state = self.state_factory()
-        space_id = UUID(state.create_space(participants=[]).id)
+        space_id = state.create_space(space_id="@alice/shared", participants=[]).id
         for federation_id, series_id, scope, task_type in (
             (None, None, None, TaskType.AGENT_APP),
             (NOOP_FEDERATION_ID, None, space_id, TaskType.AGENT_APP),
@@ -684,7 +690,7 @@ class StateTest(CoreStateTest):
                     None,
                     "account",
                     TaskType.AGENT_APP,
-                    space_id=uuid4(),
+                    space_id="@alice/space",
                 )
                 == 0
             )
@@ -959,7 +965,7 @@ class StateTest(CoreStateTest):
     def test_get_run_trigger_item_id(self) -> None:
         """Return the trigger item ID supplied when creating a run."""
         state = self.state_factory()
-        space_id = UUID(state.create_space(participants=[]).id)
+        space_id = state.create_space(space_id="@alice/shared", participants=[]).id
         trigger_item_id = 123
         if isinstance(state, SqlLinkState):
             with state.session() as session:
@@ -1002,10 +1008,10 @@ class StateTest(CoreStateTest):
         state = self.state_factory()
         federation_run_id = create_dummy_run(state)
         agent = state.create_agent(
-            "account", AgentConfig(name="Agent", app_spec="@flwr/test")
+            "account", "account", AgentConfig(name="Agent", app_spec="@flwr/test")
         )
         assert agent is not None
-        space_id = UUID(agent.default_space_id)
+        space_id = agent.default_space_id
         space_run_id = state.create_run(
             "flwr/test",
             "1.0",
@@ -1340,6 +1346,7 @@ class StateTest(CoreStateTest):
         called."""
         # Prepare
         state = self.state_factory()
+        notifier = self.enterContext(patch.object(state, "_notifier"))
         run_id = create_dummy_run(state)
         primary_task_id = get_primary_task_id(state, run_id)
         extra_task_id = state.create_task(
@@ -1359,6 +1366,10 @@ class StateTest(CoreStateTest):
         assert extra_task.finished_at == tasks[primary_task_id].finished_at
         assert extra_task.status.sub_status == run_sub_status
         assert extra_task.status.details == run_details
+        assert notifier.on_task_finished.call_count == 2
+        assert {
+            entry.args[0].task_id for entry in notifier.on_task_finished.call_args_list
+        } == {primary_task_id, extra_task_id}
 
     @parameterized.expand([(1,), (2,), (3,)])  # type: ignore
     def test_usage_report_hook_called_on_each_successful_transition(
@@ -2218,10 +2229,10 @@ class SqlInMemoryStateTest(StateTest, unittest.TestCase):
         """Read only one agent in newest-first order with an exclusive cursor."""
         state = self.state_factory()
         agent = state.create_agent(
-            "alice", AgentConfig(name="Agent", app_spec="@test/app")
+            "alice", "alice", AgentConfig(name="Agent", app_spec="@test/app")
         )
         other = state.create_agent(
-            "alice", AgentConfig(name="Other", app_spec="@test/app")
+            "alice", "alice", AgentConfig(name="Other", app_spec="@test/app")
         )
         assert agent is not None and other is not None
         with state.session() as session:
@@ -2641,10 +2652,10 @@ class SqlFileBasedTest(SqlInMemoryStateTest):
             states = self._create_shared_sql_states(self._shared_sql_database(tmpdir))
             state = states[0]
             agent = state.create_agent(
-                "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
+                "alice", "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
             )
             assert agent is not None
-            space_id = UUID(state.get_spaces("alice")[0].id)
+            space_id = state.get_spaces("alice")[0].id
             fab_hash = state.store_fab(Fab("", b"fab", {}))
             assert not state.get_agent_run_candidates()
             item = state.store_space_item(
@@ -2687,7 +2698,7 @@ class SqlFileBasedTest(SqlInMemoryStateTest):
             states = self._create_shared_sql_states(self._shared_sql_database(tmpdir))
             state = states[0]
             agent = state.create_agent(
-                "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
+                "alice", "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
             )
             assert agent is not None
             due_at = now().isoformat()
@@ -2714,7 +2725,7 @@ class SqlFileBasedTest(SqlInMemoryStateTest):
             self.assertEqual(sum(item is not None for item in results), 1)
             self.assertEqual(
                 state.get_space_items(
-                    UUID(agent.default_space_id), SpaceParticipant(agent_id=agent.id)
+                    agent.default_space_id, SpaceParticipant(agent_id=agent.id)
                 ),
                 [item for item in results if item is not None],
             )
@@ -2723,7 +2734,7 @@ class SqlFileBasedTest(SqlInMemoryStateTest):
         """A failed SQL item insert leaves the occurrence available to retry."""
         state = self.state_factory()
         agent = state.create_agent(
-            "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
+            "alice", "alice", AgentConfig(name="Agent", app_spec="@publisher/app")
         )
         assert agent is not None
         due_at = now().isoformat()
@@ -2751,7 +2762,7 @@ class SqlFileBasedTest(SqlInMemoryStateTest):
         self.assertEqual(stored.remaining_runs, 1)
         self.assertEqual(
             state.get_space_items(
-                UUID(agent.default_space_id), SpaceParticipant(agent_id=agent.id)
+                agent.default_space_id, SpaceParticipant(agent_id=agent.id)
             ),
             [],
         )

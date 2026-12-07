@@ -598,11 +598,11 @@ def test_start_automation_tool_exposes_title_input_and_schedule() -> None:
     expected_properties = {"title", "input", "start_at", "fixed_interval", "max_runs"}
 
     # Execute
-    parameters = connector_registry.get_connector_tools(START_AUTOMATION_TOOL_NAME)[0][
-        "parameters"
-    ]
+    tool = connector_registry.get_connector_tools(START_AUTOMATION_TOOL_NAME)[0]
+    parameters = tool["parameters"]
 
     # Assert
+    assert tool["strict"] is False
     assert isinstance(parameters, dict)
     properties = parameters["properties"]
     assert isinstance(properties, dict)
