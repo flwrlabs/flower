@@ -62,6 +62,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RemoveNodeFromFederationRequest,
     RevokeInvitationRequest,
     SetFederationIconRequest,
+    SetNotificationStateRequest,
     ShowFederationRequest,
     StartAutomationRequest,
     StartRunRequest,
@@ -137,6 +138,7 @@ RouteKey = tuple[str, str]
 PROTOBUF_REQUEST_TYPES: dict[RouteKey, type[Message]] = {
     ("POST", "/v1/runtime/list-agent-connectors"): ListAgentConnectorsRequest,
     ("POST", "/v1/control/bootstrap"): BootstrapRequest,
+    ("POST", "/v1/control/set-notification-state"): SetNotificationStateRequest,
     ("POST", "/v1/control/stream-events"): StreamEventsRequest,
     ("POST", "/v1/fleet/register-node"): RegisterNodeFleetRequest,
     ("POST", "/v1/fleet/activate-node"): ActivateNodeRequest,

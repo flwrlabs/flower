@@ -64,6 +64,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Automation,
     BootstrapResponse,
     Event,
+    Notification,
     StartRunRequest,
     StreamEventsResponse,
 )
@@ -983,6 +984,19 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 if run.agent_id is not None
             ],
             cursor=head or 0,
+        )
+
+    def set_notification_state(
+        self,
+        flwr_aid: str,
+        notification_id: UUID,
+        *,
+        read: bool | None = None,
+        archived: bool | None = None,
+    ) -> Notification:
+        """Delegate recipient-scoped read and archive updates to the notifier."""
+        return self._notifier.set_notification_state(
+            flwr_aid, notification_id, read=read, archived=archived
         )
 
     def store_event(

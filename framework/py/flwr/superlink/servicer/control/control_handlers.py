@@ -132,6 +132,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RevokeInvitationResponse,
     SetFederationIconRequest,
     SetFederationIconResponse,
+    SetNotificationStateRequest,
+    SetNotificationStateResponse,
     ShowFederationRequest,
     ShowFederationResponse,
     StartAutomationRequest,
@@ -224,6 +226,29 @@ from .conversation_title import start_title_generation
 def bootstrap(account: AuthenticatedUser, state: LinkState) -> BootstrapResponse:
     """Read the account's feed cursor followed by its visible Agents and Spaces."""
     return state.get_bootstrap(account.user_id)
+
+
+def set_notification_state(
+    request: SetNotificationStateRequest,
+    account: AuthenticatedUser,
+    state: LinkState,
+) -> SetNotificationStateResponse:
+    """Update a notification belonging to the authenticated recipient."""
+    try:
+        notification_id = UUID(request.notification_id)
+    except ValueError as exc:
+        raise FlowerError(
+            ApiErrorCode.INVALID_NOTIFICATION_REQUEST,
+            "Notification ID must be a UUID.",
+        ) from exc
+    # Preserve field presence: explicit false clears state, omission leaves it alone.
+    notification = state.set_notification_state(
+        account.user_id,
+        notification_id,
+        read=request.read if request.HasField("read") else None,
+        archived=request.archived if request.HasField("archived") else None,
+    )
+    return SetNotificationStateResponse(notification=notification)
 
 
 def stream_events(
