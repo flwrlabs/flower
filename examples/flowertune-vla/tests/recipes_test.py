@@ -132,6 +132,29 @@ def test_local_dataset_root_of_a_run_yaml_resolves_against_the_site(site_workdir
     assert Path(edited.data.extra["root"]) == site_workdir / "data" / "libero"
 
 
+def test_every_form_of_groot_dataset_path_resolves_against_the_site(site_workdir):
+    cfg = recipes.load_config({**DEFAULTS, "policy": "groot"})
+    raw = yaml.safe_load((Path(cfg.fl.output_dir) / "run.yaml").read_text())
+    del raw["data"]["extra"]["dataset_paths"]
+    raw["data"]["repo_id"] = ["data/a", "data/b"]
+    raw["data"]["extra"]["dataset_path"] = "data/c"
+    raw["backend"]["extra"]["eval_dataset_paths"] = "data/a"
+    (site_workdir / "edited.yaml").write_text(yaml.safe_dump(raw))
+
+    edited = recipes.load_config({**DEFAULTS, "config-path": "edited.yaml"})
+
+    data = site_workdir / "data"
+    assert edited.data.repo_id == [str(data / "a"), str(data / "b")]
+    assert edited.data.extra["dataset_path"] == str(data / "c")
+    assert edited.backend.extra["eval_dataset_paths"] == str(data / "a")
+
+
+def test_lerobot_repository_id_is_not_read_as_a_path():
+    cfg = recipes.load_config({**DEFAULTS, "policy": "smolvla"})
+
+    assert cfg.data.repo_id == "HuggingFaceVLA/libero"
+
+
 def test_unknown_policy_and_mock_lora_are_rejected():
     with pytest.raises(ValueError, match="policy="):
         recipes.load_config({**DEFAULTS, "policy": "act"})

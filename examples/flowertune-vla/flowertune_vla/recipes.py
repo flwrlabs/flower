@@ -43,6 +43,13 @@ def _site_path(path: str) -> str:
     return str(path if os.path.isabs(path) else workdir() / path)
 
 
+def _site_paths(value: str | list[str]) -> str | list[str]:
+    """`_site_path` of one path, or of each path in a list."""
+    if isinstance(value, str):
+        return _site_path(value)
+    return [_site_path(path) for path in value]
+
+
 def train_pipeline(policy: str, tuning: str) -> dict[str, Any]:
     """LeRobot `TrainPipelineConfig` of a SmolVLA or pi0.5 recipe."""
     cfg: dict[str, Any] = {
@@ -293,12 +300,21 @@ def load_config(run_config: Mapping[str, Any]) -> RunConfig:
     # The GR00T datasets are local folders, named relative to the site's work folder.
     extra = raw["backend"].setdefault("extra", {})
     data_extra = raw.setdefault("data", {}).setdefault("extra", {})
-    for holder, key in ((data_extra, "dataset_paths"), (extra, "eval_dataset_paths")):
+    # The same holds for a local copy of a LeRobot dataset (`root`). Each
+    # setting may hold one path or a list of them.
+    local_paths = [
+        (data_extra, "dataset_paths"),
+        (data_extra, "dataset_path"),
+        (data_extra, "root"),
+        (extra, "eval_dataset_paths"),
+        (extra, "dataset_paths"),
+    ]
+    # GR00T reads `data.repo_id` as a folder too; for LeRobot it is a Hub id.
+    if raw["backend"]["name"] == "groot":
+        local_paths.append((raw["data"], "repo_id"))
+    for holder, key in local_paths:
         if holder.get(key):
-            holder[key] = [_site_path(path) for path in holder[key]]
-    # So is a local copy of a LeRobot dataset.
-    if data_extra.get("root"):
-        data_extra["root"] = _site_path(data_extra["root"])
+            holder[key] = _site_paths(holder[key])
 
     # A run YAML may name its own LeRobot training config and held-out task
     # list, relative to the site.
