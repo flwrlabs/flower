@@ -192,8 +192,8 @@ def export_pretrained(backend, ckpt_path: str | Path, output_dir: str | Path) ->
 
 def main() -> int:
     """Export the checkpoint named on the command line; print the output dir."""
-    from decent_vla.config import load_run_config
     from decent_vla.model import build_backend_factory
+    from decent_vla.recipes import load_run_yaml
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True, help="run config YAML")
@@ -202,7 +202,7 @@ def main() -> int:
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO)
-    cfg = load_run_config(args.config)
+    cfg = load_run_yaml(args.config)
     factory, _ = build_backend_factory(cfg, torch.device("cpu"))
     backend = factory()
     out = export_pretrained(backend, args.ckpt, args.output_dir)

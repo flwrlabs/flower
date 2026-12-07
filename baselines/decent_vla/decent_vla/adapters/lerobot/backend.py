@@ -392,7 +392,7 @@ class LeRobotBackend:
 
     def load_checkpoint(self, path: str) -> None:
         """Load the policy weights of a server checkpoint."""
-        load_model_checkpoint(self._policy, path, self.device, "policy")
+        load_model_checkpoint(self._policy, path, "policy")
 
     # ------------------------------------------------------------------
     # inference

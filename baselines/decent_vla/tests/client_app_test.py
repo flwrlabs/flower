@@ -249,18 +249,18 @@ def test_snapshots_of_the_same_size_but_other_weights_differ(tmp_path):
     assert a != b
 
 
-def test_a_hugging_face_cache_snapshot_is_named_by_its_blobs(tmp_path):
-    """The cache links each file to a blob named by its hash; no bytes are read."""
-    blob = "ab" * 32
-    for site in ("a", "b"):
-        (tmp_path / site / "blobs").mkdir(parents=True)
-        (tmp_path / site / "blobs" / blob).write_bytes(b"weights")
-        (tmp_path / site / "snapshot").mkdir()
-        (tmp_path / site / "snapshot" / "model.safetensors").symlink_to(
-            tmp_path / site / "blobs" / blob
-        )
+def test_a_hugging_face_cache_snapshot_matches_a_plain_copy(tmp_path):
+    """The cache links each file to a blob; a site may hold a copy instead."""
+    (tmp_path / "cache" / "blobs").mkdir(parents=True)
+    (tmp_path / "cache" / "blobs" / ("ab" * 32)).write_bytes(b"weights")
+    (tmp_path / "cache" / "snapshot").mkdir()
+    (tmp_path / "cache" / "snapshot" / "model.safetensors").symlink_to(
+        tmp_path / "cache" / "blobs" / ("ab" * 32)
+    )
+    (tmp_path / "copy").mkdir()
+    (tmp_path / "copy" / "model.safetensors").write_bytes(b"weights")
 
-    def fingerprint(site):
-        return portable_identity({"pretrained_path": str(tmp_path / site / "snapshot")})
+    def fingerprint(folder):
+        return portable_identity({"pretrained_path": str(tmp_path / folder)})
 
-    assert fingerprint("a") == fingerprint("b")
+    assert fingerprint("cache/snapshot") == fingerprint("copy")

@@ -314,8 +314,31 @@ def prepare_config(
             raise ValueError(f"{config_path}: not a run YAML with an `fl` block")
     else:
         raw = create_config(run_config)
-    out = Path(_site_path(raw["fl"].get("output_dir", "outputs/fl_run")))
-    raw["fl"]["output_dir"] = str(out)
+    resolve_site_paths(raw)
+    out = Path(raw["fl"]["output_dir"])
+    extra = raw["backend"]["extra"]
+    # LeRobot reads its training config from a file, so each process writes its copy.
+    if raw["backend"]["name"] == "lerobot" and not extra.get("train_config_path"):
+        policy, tuning = str(run_config["policy"]), str(run_config["tuning"])
+        pipeline = out / "train_pipeline.yaml"
+        files[pipeline] = yaml.safe_dump(
+            train_pipeline(policy, tuning), sort_keys=False
+        )
+        extra["train_config_path"] = str(pipeline)
+
+    # `evaluate.py` and `config-path` read this file; the dump precedes
+    # validation, which turns lists into tuples.
+    files[out / "run.yaml"] = yaml.safe_dump(raw, sort_keys=False)
+    return build_run_config(raw, config_path or "recipe"), files
+
+
+def resolve_site_paths(raw: dict[str, Any]) -> None:
+    """Resolve the local paths of a raw run configuration against the site.
+
+    Training and evaluation both call this, so a run YAML names the same
+    files in each. A path that is already absolute stays as it is.
+    """
+    raw["fl"]["output_dir"] = _site_path(raw["fl"].get("output_dir", "outputs/fl_run"))
     # The GR00T datasets are local folders, named relative to the site's work folder.
     extra = raw["backend"].setdefault("extra", {})
     data_extra = raw.setdefault("data", {}).setdefault("extra", {})
@@ -341,16 +364,12 @@ def prepare_config(
         extra["train_config_path"] = _site_path(extra["train_config_path"])
     if raw["data"].get("held_out"):
         raw["data"]["held_out"] = _site_path(raw["data"]["held_out"])
-    # LeRobot reads its training config from a file, so each process writes its copy.
-    if raw["backend"]["name"] == "lerobot" and not extra.get("train_config_path"):
-        policy, tuning = str(run_config["policy"]), str(run_config["tuning"])
-        pipeline = out / "train_pipeline.yaml"
-        files[pipeline] = yaml.safe_dump(
-            train_pipeline(policy, tuning), sort_keys=False
-        )
-        extra["train_config_path"] = str(pipeline)
 
-    # `evaluate.py` and `config-path` read this file; the dump precedes
-    # validation, which turns lists into tuples.
-    files[out / "run.yaml"] = yaml.safe_dump(raw, sort_keys=False)
-    return build_run_config(raw, config_path or "recipe"), files
+
+def load_run_yaml(path: str | Path) -> RunConfig:
+    """Load a run YAML for evaluation or export, resolving paths as training does."""
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(raw, dict) or "fl" not in raw:
+        raise ValueError(f"{path}: not a run YAML with an `fl` block")
+    resolve_site_paths(raw)
+    return build_run_config(raw, str(path))

@@ -167,10 +167,23 @@ def run_identity(
             "backend.extra.train_config_path": file_digest(
                 (cfg.backend.extra or {}).get("train_config_path"), staged
             ),
+            # A local model snapshot replaced in place keeps its path too.
+            **_snapshot_fingerprints(raw["backend"], "backend."),
         },
     }
     # Plain JSON types compare equal after a save and load, tuples do not.
     return json.loads(json.dumps(identity, sort_keys=True, default=str))
+
+
+def _snapshot_fingerprints(settings: dict, prefix: str) -> dict[str, str]:
+    """Fingerprint every local model snapshot that `settings` names."""
+    found = {}
+    for key, value in settings.items():
+        if isinstance(value, dict):
+            found.update(_snapshot_fingerprints(value, f"{prefix}{key}."))
+        elif key.endswith("pretrained_path") and _is_local_path(value):
+            found[f"{prefix}{key}"] = local_fingerprint(value)
+    return found
 
 
 def portable_identity(identity):
@@ -192,7 +205,6 @@ def portable_identity(identity):
     return portable
 
 
-_CONTENT_ADDRESSED = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
 _SMALL_FILE = 16 * 2**20
 _SAMPLE = 4 * 2**20
 
@@ -200,15 +212,11 @@ _SAMPLE = 4 * 2**20
 def _file_fingerprint(path: Path) -> str:
     """Fingerprint the content of one file of a model snapshot.
 
-    A Hugging Face cache links each file to a blob named by its hash, which
-    is used as is. Other files are hashed whole up to 16 MiB; larger ones by
-    their size and their first and last 4 MiB, which tells weight revisions
-    apart without reading gigabytes.
+    Files are hashed whole up to 16 MiB; larger ones by their size and their
+    first and last 4 MiB, which tells weight revisions apart without reading
+    gigabytes. A link is read through, so a Hugging Face cache snapshot and a
+    plain copy of it get the same fingerprint.
     """
-    if path.is_symlink():
-        target = Path(path.resolve()).name
-        if _CONTENT_ADDRESSED.match(target):
-            return target
     size = path.stat().st_size
     digest = hashlib.sha256(str(size).encode())
     with path.open("rb") as f:

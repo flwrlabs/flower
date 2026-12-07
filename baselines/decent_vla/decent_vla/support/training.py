@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import random
+from collections.abc import Mapping
 
 import numpy as np
 import torch
@@ -86,6 +87,24 @@ def _add_proximal_gradient(model, snapshot, proximal_mu, normalize) -> float:
     return 0.5 * coefficient * float(squared_distance)
 
 
+def _batch_size(batch: Mapping) -> int:
+    """Return the number of samples in a batch.
+
+    GR00T's collator nests the tensors under `inputs`; LeRobot and the mock
+    return them at the top level.
+    """
+    inner = batch.get("inputs")
+    tensors = inner if isinstance(inner, Mapping) else batch
+    return next(
+        (
+            int(v.shape[0])
+            for v in tensors.values()
+            if isinstance(v, torch.Tensor) and v.ndim
+        ),
+        1,
+    )
+
+
 def train_steps(  # pylint: disable=too-many-positional-arguments
     backend,
     dataloader,
@@ -134,13 +153,6 @@ def train_steps(  # pylint: disable=too-many-positional-arguments
         if scheduler is not None:
             scheduler.step()
         loss_sum += float(loss.detach()) + proximal
-        samples += next(
-            (
-                int(v.shape[0])
-                for v in batch.values()
-                if isinstance(v, torch.Tensor) and v.ndim
-            ),
-            1,
-        )
+        samples += _batch_size(batch)
     frames = getattr(backend, "num_train_frames", lambda: None)()
     return loss_sum / steps, frames if frames is not None else samples

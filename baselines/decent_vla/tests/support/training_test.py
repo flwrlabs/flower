@@ -11,7 +11,12 @@ import torch
 
 from decent_vla.adapters._mock.backend import MockBackend
 from decent_vla.config import BackendConfig, DataConfig, OptimConfig
-from decent_vla.support.training import cycle_loader, seed_training, train_steps
+from decent_vla.support.training import (
+    _batch_size,
+    cycle_loader,
+    seed_training,
+    train_steps,
+)
 
 
 class _EmptyLoader:
@@ -150,3 +155,12 @@ def test_deterministic_mode_is_switched_off_for_a_later_run():
         assert torch.backends.cudnn.allow_tf32
     finally:
         torch.use_deterministic_algorithms(False)
+
+
+def test_samples_of_a_groot_batch_are_counted_inside_its_inputs():
+    """GR00T's collator nests the tensors under `inputs`; others do not."""
+    nested = {"inputs": {"state": torch.zeros(16, 8), "lang": "pick"}}
+    flat = {"observation.state": torch.zeros(32, 8), "task": ["pick"] * 32}
+
+    assert _batch_size(nested) == 16
+    assert _batch_size(flat) == 32

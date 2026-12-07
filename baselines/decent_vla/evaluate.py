@@ -6,9 +6,8 @@ import logging
 import time
 from pathlib import Path
 
-from decent_vla.config import load_run_config
 from decent_vla.model import build_backend_factory, resolve_device
-from decent_vla.recipes import workdir
+from decent_vla.recipes import load_run_yaml, workdir
 from decent_vla.support.eval_runner import run_eval
 from decent_vla.support.personalized_eval import run_personalized_eval
 from decent_vla.support.results import now_iso
@@ -24,7 +23,7 @@ def main():
     )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    cfg = load_run_config(args.config)
+    cfg = load_run_yaml(args.config)
     if cfg.eval is None:
         parser.error("the run YAML needs an eval block")
     if not args.ckpt.is_file():

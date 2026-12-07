@@ -672,7 +672,7 @@ class GrootBackend:
 
     def load_checkpoint(self, path: str) -> None:
         """Load the model weights of a server checkpoint."""
-        load_model_checkpoint(self._model, path, self.device, "GR00T model")
+        load_model_checkpoint(self._model, path, "GR00T model")
 
     # ------------------------------------------------------------------
     # inference (eval path — out of scope this pass)

@@ -129,6 +129,22 @@ def test_held_out_task_list_of_a_run_yaml_resolves_against_the_site(site_workdir
     assert Path(edited.data.held_out) == site_workdir / "configs" / "held_out.json"
 
 
+def test_evaluation_resolves_a_run_yaml_against_the_site(site_workdir):
+    """Check that evaluate.py and export read a run YAML as training does."""
+    cfg = recipes.load_config({**DEFAULTS, "policy": "smolvla"})
+    raw = yaml.safe_load((Path(cfg.fl.output_dir) / "run.yaml").read_text())
+    raw["data"]["held_out"] = "configs/held_out.json"
+    raw["backend"]["extra"]["train_config_path"] = "configs/train.yaml"
+    (site_workdir / "edited.yaml").write_text(yaml.safe_dump(raw))
+
+    loaded = recipes.load_run_yaml(site_workdir / "edited.yaml")
+
+    assert Path(loaded.data.held_out) == site_workdir / "configs" / "held_out.json"
+    assert Path(loaded.backend.extra["train_config_path"]) == (
+        site_workdir / "configs" / "train.yaml"
+    )
+
+
 def test_local_dataset_root_of_a_run_yaml_resolves_against_the_site(site_workdir):
     """Check that a run.yaml's dataset root resolves per site."""
     cfg = recipes.load_config({**DEFAULTS, "policy": "smolvla"})

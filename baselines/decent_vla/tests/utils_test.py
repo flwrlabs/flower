@@ -269,3 +269,14 @@ def test_each_launch_discards_the_rounds_an_earlier_launch_left_after_its_start(
 
     assert discard_abandoned(tmp_path, "c0", "launch-3", 10) == 1
     assert _rounds(tmp_path) == [9]
+
+
+def test_replacing_a_local_model_snapshot_in_place_changes_the_identity(tmp_path):
+    """Check that a resume notices other weights under the same snapshot path."""
+    (tmp_path / "model.safetensors").write_bytes(b"0" * 8)
+    before = run_identity(_run(backend__pretrained_path=str(tmp_path)))
+
+    (tmp_path / "model.safetensors").write_bytes(b"1" * 8)
+    after = run_identity(_run(backend__pretrained_path=str(tmp_path)))
+
+    assert changed_settings(before, after) == ["files.backend.pretrained_path"]

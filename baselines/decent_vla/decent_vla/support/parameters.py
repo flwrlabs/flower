@@ -136,12 +136,13 @@ def set_model_state(model: torch.nn.Module, state: dict[str, torch.Tensor]) -> N
     model.load_state_dict(own, strict=False)
 
 
-def load_model_checkpoint(
-    model: torch.nn.Module, path: str | Path, device, label: str
-) -> None:
+def load_model_checkpoint(model: torch.nn.Module, path: str | Path, label: str) -> None:
     """Load a native server or policy checkpoint, rejecting incompatible keys."""
     path = Path(path)
-    blob = torch.load(path, map_location=device, weights_only=False)
+    # Load on the CPU: a FedAdam checkpoint also holds two optimizer moments
+    # the size of the model, which must not reach the evaluation GPU.
+    # `set_model_state` moves only the policy tensors to the model's device.
+    blob = torch.load(path, map_location="cpu", weights_only=False)
     state = blob
     if isinstance(blob, dict):
         if isinstance(blob.get("state_dict"), dict):
