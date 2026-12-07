@@ -82,20 +82,27 @@ def test_removed_server_checkpoints_cannot_be_resumed(tmp_path):
     assert [p.name for p in tmp_path.iterdir()] == ["notes.txt"]
 
 
+def _checkpointed(r, every=10):
+    """Newest round a server saving every `every` rounds has checkpointed before round r."""
+    return max((x for x in range(r) if (x + 1) % every == 0), default=-1)
+
+
+def _rounds(tmp_path):
+    return [r for r, _ in client_checkpoints(tmp_path, "c0")]
+
+
 def test_snapshot_of_the_newest_server_checkpoint_is_retained(tmp_path):
     """The server saves every 10 rounds; a resumed run restarts after its newest save."""
     state = _client()
-
-    def rounds():
-        return [r for r, _ in client_checkpoints(tmp_path, "c0")]
-
     for r in range(14):
-        save_client_state(tmp_path, state, r, keep=2, server_every=10)
-    assert rounds() == [9, 12, 13]
+        save_client_state(
+            tmp_path, state, r, keep=2, checkpointed_round=_checkpointed(r)
+        )
+    assert _rounds(tmp_path) == [9, 12, 13]
 
     # A run resumed from the checkpoint of round 9 restores that round's client state.
     state.global_step = 123
-    save_client_state(tmp_path, state, 9, keep=3, server_every=10)
+    save_client_state(tmp_path, state, 9, keep=3, checkpointed_round=8)
     resumed = build_client_state(
         "c0",
         lambda: MockBackend.from_config(
@@ -111,25 +118,44 @@ def test_snapshot_of_the_newest_server_checkpoint_is_retained(tmp_path):
     assert resumed.global_step == 123
 
     # Round 19 is not checkpointed by the server until its clients have replied.
-    for r in range(14, 20):
-        save_client_state(tmp_path, state, r, keep=2, server_every=10)
-    assert rounds() == [9, 18, 19]
-    save_client_state(tmp_path, state, 20, keep=2, server_every=10)
-    assert rounds() == [19, 20]
+    for r in range(10, 20):
+        save_client_state(
+            tmp_path, state, r, keep=2, checkpointed_round=_checkpointed(r)
+        )
+    assert _rounds(tmp_path) == [9, 18, 19]
+    save_client_state(tmp_path, state, 20, keep=2, checkpointed_round=19)
+    assert _rounds(tmp_path) == [19, 20]
 
 
 def test_snapshots_of_later_rounds_are_removed_when_a_run_resumes(tmp_path):
     """The server stopped after round 9 was checkpointed and clients had saved round 13."""
     state = _client()
     for r in range(14):
-        save_client_state(tmp_path, state, r, keep=2, server_every=10)
+        save_client_state(
+            tmp_path, state, r, keep=2, checkpointed_round=_checkpointed(r)
+        )
 
     # The resumed run repeats round 10; its snapshot must not lose to rounds 12 and 13.
-    save_client_state(tmp_path, state, 10, keep=2, server_every=10)
-    assert [r for r, _ in client_checkpoints(tmp_path, "c0")] == [9, 10]
+    save_client_state(tmp_path, state, 10, keep=2, checkpointed_round=9)
+    assert _rounds(tmp_path) == [9, 10]
 
-    save_client_state(tmp_path, state, 11, keep=2, server_every=10)
-    assert [r for r, _ in client_checkpoints(tmp_path, "c0")] == [9, 10, 11]
+    save_client_state(tmp_path, state, 11, keep=2, checkpointed_round=9)
+    assert _rounds(tmp_path) == [9, 10, 11]
+
+
+def test_client_that_missed_the_checkpointed_round_keeps_its_previous_snapshot(
+    tmp_path,
+):
+    """With `fl.min_clients`, round 9 completed without this client."""
+    state = _client()
+    for r in range(9):
+        save_client_state(tmp_path, state, r, keep=2, checkpointed_round=-1)
+
+    for r in (10, 11):
+        save_client_state(tmp_path, state, r, keep=2, checkpointed_round=9)
+
+    # A resume from round 9 restores this client's round-8 state.
+    assert _rounds(tmp_path) == [8, 10, 11]
 
 
 def _run(**changes):
@@ -169,17 +195,31 @@ def test_a_checkpoint_of_other_settings_is_not_resumed(tmp_path):
     ]
 
 
-def test_snapshot_of_the_resumed_checkpoint_survives_a_new_interval(tmp_path):
-    """Checkpointed every 10 rounds up to round 9, the run resumes with an interval of 20."""
+def test_resumed_snapshot_is_kept_until_the_server_checkpoints_again(tmp_path):
+    """Resumed from round 9 with a new interval of 20: round 19 is the next checkpoint."""
     state = _client()
     for r in range(10):
-        save_client_state(tmp_path, state, r, keep=2, server_every=10)
+        save_client_state(
+            tmp_path, state, r, keep=2, checkpointed_round=_checkpointed(r)
+        )
 
-    for r in (10, 11, 12):
-        save_client_state(tmp_path, state, r, keep=2, server_every=20, resumed_from=9)
+    for r in range(10, 20):
+        save_client_state(tmp_path, state, r, keep=2, checkpointed_round=9)
+    assert _rounds(tmp_path) == [9, 18, 19]
 
-    # Round 19 is the next checkpoint, so round 9 is still the one to resume from.
-    assert [r for r, _ in client_checkpoints(tmp_path, "c0")] == [9, 11, 12]
+    # Once round 19 is checkpointed, the snapshot of round 9 is not needed.
+    for r in (20, 21):
+        save_client_state(tmp_path, state, r, keep=2, checkpointed_round=19)
+    assert _rounds(tmp_path) == [19, 20, 21]
+
+
+def test_partition_and_client_state_persistence_belong_to_the_identity():
+    saved = run_identity(_run(), "partition-a")
+
+    assert changed_settings(saved, run_identity(_run(), "partition-b")) == ["partition"]
+    assert changed_settings(
+        saved, run_identity(_run(fl__persist_client_state=True), "partition-a")
+    ) == ["fl.persist_client_state"]
 
 
 def test_editing_a_named_file_in_place_changes_the_identity(tmp_path):

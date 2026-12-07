@@ -45,7 +45,14 @@ def _train(run_config, run_id, server_round, partition_id=0):
             for name, value in factory().get_state("shared").items()
         }
     )
-    config = ConfigRecord({"start-round": 0, "server-round": server_round})
+    # The CPU recipe checkpoints every round, so the server has saved the one before.
+    config = ConfigRecord(
+        {
+            "start-round": 0,
+            "server-round": server_round,
+            "checkpointed-round": server_round - 2,
+        }
+    )
     message = Message(
         content=RecordDict({"arrays": arrays, "config": config}),
         dst_node_id=1,

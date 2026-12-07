@@ -30,6 +30,9 @@ class VLAFedAvg(FedAvg):
     broadcast_dtype: np.dtype = np.dtype(np.float16)
     required_replies: int = 2
     start_round: int = 0
+    # The newest round the server has checkpointed (-1: none); clients keep
+    # their snapshot of it, which a resumed run restores.
+    checkpointed_round: int = -1
 
     def configure_train(
         self, server_round: int, arrays: ArrayRecord, config: ConfigRecord, grid: Grid
@@ -39,6 +42,7 @@ class VLAFedAvg(FedAvg):
         # rounded copy the clients receive.
         self.global_arrays = arrays
         config["start-round"] = self.start_round
+        config["checkpointed-round"] = self.checkpointed_round
         if self.broadcast_dtype != np.float32:
             arrays = ArrayRecord(
                 {
@@ -202,4 +206,6 @@ def make_strategy(cfg, start_round: int) -> VLAFedAvg:
     strategy.broadcast_dtype = np.dtype(str(broadcast).removeprefix("torch."))
     strategy.required_replies = cfg.fl.min_clients or clients
     strategy.start_round = start_round
+    # A resumed run continues from the checkpoint of the round before.
+    strategy.checkpointed_round = start_round - 1
     return strategy

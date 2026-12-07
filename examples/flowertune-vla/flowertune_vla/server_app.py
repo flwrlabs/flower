@@ -60,7 +60,7 @@ def main(grid: Grid, context: Context) -> None:
         latest_server_checkpoint(ckpts) if context.run_config["resume"] else None
     )
     start_round, optimizer_state, curve = 0, None, []
-    identity = run_identity(cfg)
+    identity = run_identity(cfg, manifest.content_hash())
     if checkpoint:
         blob = torch.load(checkpoint, map_location="cpu", weights_only=False)
         # The output folder's name does not carry every setting, such as the
@@ -147,6 +147,7 @@ def main(grid: Grid, context: Context) -> None:
                 "identity": identity,
             }
             _save(blob, ckpts / f"server_round_{r + 1:04d}.pt")
+            strategy.checkpointed_round = r
             if last:
                 _save(blob, ckpts / "server_round_final.pt")
         return MetricRecord({"mean_client_loss": mean_loss})

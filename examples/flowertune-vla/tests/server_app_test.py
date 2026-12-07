@@ -8,6 +8,7 @@ from flwr.app import Context, RecordDict
 
 from flowertune_vla import server_app
 from flowertune_vla.recipes import load_config
+from flowertune_vla.support.builders import build_backend_factory, partition_for
 from flowertune_vla.support.checkpoints import run_identity
 
 
@@ -44,9 +45,12 @@ def _context(tmp_path, rounds):
 def fixture_checkpointed(tmp_path):
     """An output folder whose run has completed 4 rounds."""
     cfg = load_config(_context(tmp_path, 4).run_config)
+    _, backend_cls = build_backend_factory(cfg, torch.device("cpu"))
+    _, manifest = partition_for(cfg, backend_cls)
+    identity = run_identity(cfg, manifest.content_hash())
     ckpts = tmp_path / "run" / "checkpoints"
     ckpts.mkdir(parents=True)
-    blob = {"state": {}, "round": 3, "optimizer": None, "identity": run_identity(cfg)}
+    blob = {"state": {}, "round": 3, "optimizer": None, "identity": identity}
     torch.save(blob, ckpts / "server_round_0004.pt")
     return tmp_path
 

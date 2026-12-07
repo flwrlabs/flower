@@ -65,7 +65,11 @@ def test_broadcast_is_cast_to_wire_precision():
 
     assert len(messages) == 2
     assert messages[0].content["arrays"]["w"].numpy().dtype == np.float16
-    assert dict(messages[0].content["config"]) == {"start-round": 3, "server-round": 1}
+    assert dict(messages[0].content["config"]) == {
+        "start-round": 3,
+        "checkpointed-round": 2,
+        "server-round": 1,
+    }
 
 
 def test_aggregation_adds_the_weighted_mean_delta_to_the_fp32_model():

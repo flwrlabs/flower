@@ -1,6 +1,6 @@
 """Server checkpoint selection and optional client training-state persistence.
 
-Client snapshots use ``fl.persist_client_state`` and ``fl.save_every_n_rounds``.
+Client snapshots use ``fl.persist_client_state``.
 They live at ``<output_dir>/client_states/<cid>_round_NNNN.pt``. RNG and
 data-iterator progress are not included, so this is not complete swap state.
 """
@@ -28,18 +28,16 @@ def save_client_state(
     state,
     round_idx: int,
     keep: int | None = None,
-    server_every: int | None = None,
-    resumed_from: int | None = None,
+    checkpointed_round: int | None = None,
 ) -> Path:
     """Atomically save client weights, optimizer/scheduler state and global step.
 
     ``keep`` retains only the highest-round files for this client after a
-    successful write; ``None`` keeps all checkpoints. ``server_every`` is the
-    server's checkpoint interval: the snapshot of the newest round the server
-    has checkpointed is retained as well, because a resumed run continues from
-    that round and restores the client state saved in it. ``resumed_from`` is
-    the round of the server checkpoint this run resumed from: its snapshot is
-    retained too, because the interval may have changed since it was written.
+    successful write; ``None`` keeps all checkpoints. ``checkpointed_round`` is
+    the newest round the server has checkpointed, as the server reports it: the
+    client's newest snapshot at or before that round is retained as well,
+    because a resumed run restores it. It may be older than that round when
+    the client did not reply in it.
     """
     ckpt_dir = Path(ckpt_dir)
     ckpt_dir.mkdir(parents=True, exist_ok=True)
@@ -73,14 +71,9 @@ def save_client_state(
     if keep is not None and keep > 0:
         saved = client_checkpoints(ckpt_dir, state.client_id)
         retained = {p for _, p in saved[-keep:]}
-        if server_every:
-            # The server checkpoints a round after its clients saved it, so the
-            # newest round known to be checkpointed is one before this round.
-            checkpointed = [
-                p for r, p in saved if r < round_idx and (r + 1) % server_every == 0
-            ]
-            retained.update(checkpointed[-1:])
-        retained.update(p for r, p in saved if r == resumed_from)
+        if checkpointed_round is not None:
+            resumable = [p for r, p in saved if r <= checkpointed_round]
+            retained.update(resumable[-1:])
         for _, old in saved:
             if old not in retained:
                 old.unlink(missing_ok=True)
@@ -138,19 +131,25 @@ def _file_digest(path: str | None) -> str | None:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def run_identity(cfg) -> dict:
+def run_identity(cfg, partition_hash: str | None = None) -> dict:
     """The settings that define what a run trains.
 
     A server checkpoint stores them, and a run resumes it only with the same
     ones. Settings that may change between the parts of one run are left out:
     the number of rounds, the checkpoint interval, timeouts and worker counts.
+    `partition_hash` is the content hash of the run's partition manifest, which
+    changes when the dataset's episodes do although its settings do not.
     """
     raw = dataclasses.asdict(cfg)
     identity = {
         "seed": raw["seed"],
         "backend": raw["backend"],
         "data": {k: v for k, v in raw["data"].items() if k != "num_workers"},
-        "fl": {k: raw["fl"][k] for k in ("strategy", "local_steps", "wire_dtype")},
+        "fl": {
+            k: raw["fl"][k]
+            for k in ("strategy", "local_steps", "wire_dtype", "persist_client_state")
+        },
+        "partition": partition_hash,
         # A file edited in place keeps its path, so compare what it holds.
         "files": {
             "data.held_out": _file_digest(cfg.data.held_out),
