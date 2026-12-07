@@ -455,9 +455,6 @@ def flwr_cli_exc_handler(
 
         if isinstance(err, httpx.HTTPStatusError):
             response = err.response
-            if flower_error := FlowerError.from_json(response.text):
-                raise click.ClickException(_format_flower_error(flower_error)) from None
-
             if response.status_code == httpx.codes.UNAUTHORIZED:
                 raise click.ClickException(AUTHENTICATION_FAILED_MESSAGE) from None
 

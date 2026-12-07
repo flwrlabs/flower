@@ -39,6 +39,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RefreshAuthTokensResponse,
 )
 from flwr.supercore.constant import MAX_DIR_DEPTH
+from flwr.supercore.control import ControlHttpClient
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.interceptors import RuntimeVersionHttpInterceptor
 
@@ -338,9 +339,13 @@ def test_custom_err_handler() -> None:
 )
 def test_http_status_error(response: httpx.Response, expected: str) -> None:
     """Translate HTTP error responses into concise CLI messages."""
-    with pytest.raises(click.ClickException) as exc_info:
-        with flwr_cli_exc_handler():
-            response.raise_for_status()
+    with (
+        ControlHttpClient("http://api.example") as client,
+        patch.object(httpx.Client, "send", return_value=response),
+        pytest.raises(click.ClickException) as exc_info,
+        flwr_cli_exc_handler(),
+    ):
+        client.RefreshAuthTokens(RefreshAuthTokensRequest())
 
     assert exc_info.value.message == expected
 
