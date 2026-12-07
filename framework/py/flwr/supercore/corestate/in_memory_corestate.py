@@ -49,6 +49,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Automation,
     BootstrapResponse,
     Event,
+    Notification,
     StartRunRequest,
     StreamEventsResponse,
 )
@@ -796,6 +797,19 @@ class InMemoryCoreState(
                 if run.agent_id is not None
             ],
             cursor=head,
+        )
+
+    def set_notification_state(
+        self,
+        flwr_aid: str,
+        notification_id: UUID,
+        *,
+        read: bool | None = None,
+        archived: bool | None = None,
+    ) -> Notification:
+        """Delegate recipient-scoped read and archive updates to the notifier."""
+        return self._notifier.set_notification_state(
+            flwr_aid, notification_id, read=read, archived=archived
         )
 
     def store_event(
@@ -2095,6 +2109,8 @@ class InMemoryCoreState(
             if (record := self.task_token_store.pop(task_id, None)) is not None:
                 self.task_token_to_task_id.pop(record.token, None)
             self._store_task_lifecycle_event(EventType.TASK_UPDATED, task)
+            # Notify extensions only after a successful terminal transition.
+            self._notifier.on_task_finished(task)
             return True
 
     def acknowledge_task_heartbeat(self, task_id: int) -> bool:
@@ -2336,6 +2352,9 @@ class InMemoryCoreState(
 
         for task in pending_tasks + expired_tasks:
             self._store_task_lifecycle_event(EventType.TASK_UPDATED, task)
+        # Launch retries stay pending; only terminal expirations notify extensions.
+        for task in expired_tasks:
+            self._notifier.on_task_finished(task)
         if expired_tasks:
             self._on_task_tokens_expired(expired_tasks)
 

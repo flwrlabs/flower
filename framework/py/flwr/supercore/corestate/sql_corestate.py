@@ -64,6 +64,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Automation,
     BootstrapResponse,
     Event,
+    Notification,
     StartRunRequest,
     StreamEventsResponse,
 )
@@ -983,6 +984,19 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 if run.agent_id is not None
             ],
             cursor=head or 0,
+        )
+
+    def set_notification_state(
+        self,
+        flwr_aid: str,
+        notification_id: UUID,
+        *,
+        read: bool | None = None,
+        archived: bool | None = None,
+    ) -> Notification:
+        """Delegate recipient-scoped read and archive updates to the notifier."""
+        return self._notifier.set_notification_state(
+            flwr_aid, notification_id, read=read, archived=archived
         )
 
     def store_event(
@@ -2646,9 +2660,10 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             )
             if task is None:
                 return False
-            self._store_task_lifecycle_event(
-                EventType.TASK_UPDATED, task_from_model(task)
-            )
+            finished_task = task_from_model(task)
+            self._store_task_lifecycle_event(EventType.TASK_UPDATED, finished_task)
+            # Run extension effects in the same transaction as the terminal transition.
+            self._notifier.on_task_finished(finished_task)
             return True
 
     def acknowledge_task_heartbeat(self, task_id: int) -> bool:
@@ -2975,6 +2990,8 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 )
             for task in expired_tasks:
                 self._store_task_lifecycle_event(EventType.TASK_UPDATED, task)
+                # Notify extensions of terminal expiry before committing.
+                self._notifier.on_task_finished(task)
             if expired_tasks:
                 self._on_task_tokens_expired(expired_tasks)
 

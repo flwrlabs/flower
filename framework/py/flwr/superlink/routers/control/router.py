@@ -94,6 +94,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RevokeInvitationResponse,
     SetFederationIconRequest,
     SetFederationIconResponse,
+    SetNotificationStateRequest,
+    SetNotificationStateResponse,
     ShowFederationRequest,
     ShowFederationResponse,
     StartAutomationRequest,
@@ -178,6 +180,16 @@ def bootstrap(
 ) -> BootstrapResponse:
     """Read the caller's feed cursor followed by its Agents and Spaces."""
     return control_handlers.bootstrap(account, linkstate)
+
+
+@router.post("/set-notification-state")
+def set_notification_state(
+    request: Annotated[SetNotificationStateRequest, Depends(get_protobuf_request)],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+) -> SetNotificationStateResponse:
+    """Set read and archive state for the caller's notification."""
+    return control_handlers.set_notification_state(request, account, linkstate)
 
 
 @router.post("/stream-events")

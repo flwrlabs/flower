@@ -122,6 +122,7 @@ from flwr.proto.space_pb2 import (  # pylint: disable=E0611
     SendSpaceItemRequest,
     SendSpaceItemResponse,
 )
+from flwr.supercore.interceptors import FlowerErrorHttpInterceptor
 from flwr.supercore.protobuf.client import ProtobufClient
 
 
@@ -129,6 +130,9 @@ from flwr.supercore.protobuf.client import ProtobufClient
 # pylint: disable=invalid-name
 class ControlHttpClient(ProtobufClient):  # pylint: disable=too-many-public-methods
     """Protobuf-over-HTTP client for the Control API."""
+
+    # Let auth and version interceptors handle responses before error translation.
+    _default_interceptors = (FlowerErrorHttpInterceptor(),)
 
     def Bootstrap(self, request: BootstrapRequest) -> BootstrapResponse:
         """Read the user feed cursor and visible Agents and Spaces."""
