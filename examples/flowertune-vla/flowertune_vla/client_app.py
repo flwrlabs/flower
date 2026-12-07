@@ -147,12 +147,14 @@ def train(msg: Message, context: Context) -> Message:
     del global_state
 
     if cfg.fl.persist_client_state:
+        start_round = int(config["start-round"])
         save_client_state(
             states,
             state,
             r,
             cfg.fl.client_state_keep,
             cfg.fl.save_every_n_rounds,
+            resumed_from=start_round - 1 if start_round else None,
         )
 
     # The aggregation weight is the number of samples trained on this round,

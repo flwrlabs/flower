@@ -1,0 +1,64 @@
+"""A run resumed with fewer rounds than its checkpoint has completed must not start."""
+
+from __future__ import annotations
+
+import pytest
+import torch
+from flwr.app import Context, RecordDict
+
+from flowertune_vla import server_app
+from flowertune_vla.recipes import load_config
+from flowertune_vla.support.checkpoints import run_identity
+
+
+class _Grid:
+    """A run that starts asks the grid for nodes; these tests must not get there."""
+
+    def __getattr__(self, name):
+        raise AssertionError(f"the run started (Grid.{name})")
+
+
+def _context(tmp_path, rounds):
+    run_config = {
+        "policy": "mock",
+        "tuning": "fullft",
+        "algorithm": "fedavg",
+        "smoke": False,
+        "num-clients": 2,
+        "num-server-rounds": rounds,
+        "local-steps": 2,
+        "batch-size": 0,
+        "num-workers": -1,
+        "seed": 42,
+        "output-dir": str(tmp_path / "run"),
+        "config-path": "",
+        "persist-client-state": True,
+        "resume": True,
+    }
+    return Context(
+        run_id=1, node_id=0, node_config={}, state=RecordDict(), run_config=run_config
+    )
+
+
+@pytest.fixture(name="checkpointed")
+def fixture_checkpointed(tmp_path):
+    """An output folder whose run has completed 4 rounds."""
+    cfg = load_config(_context(tmp_path, 4).run_config)
+    ckpts = tmp_path / "run" / "checkpoints"
+    ckpts.mkdir(parents=True)
+    blob = {"state": {}, "round": 3, "optimizer": None, "identity": run_identity(cfg)}
+    torch.save(blob, ckpts / "server_round_0004.pt")
+    return tmp_path
+
+
+def test_fewer_rounds_than_the_checkpoint_has_completed_are_rejected(checkpointed):
+    with pytest.raises(ValueError, match="has completed 4 rounds, more than the 3"):
+        server_app.main(_Grid(), _context(checkpointed, 3))
+
+    assert not (checkpointed / "run" / "config.json").exists()
+
+
+def test_a_completed_run_ends_without_training_again(checkpointed):
+    server_app.main(_Grid(), _context(checkpointed, 4))
+
+    assert not (checkpointed / "run" / "config.json").exists()

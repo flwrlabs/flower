@@ -73,6 +73,15 @@ def main(grid: Grid, context: Context) -> None:
                 "to start again in this folder"
             )
         start_round = int(blob["round"]) + 1
+        if start_round > cfg.fl.num_rounds:
+            raise ValueError(
+                f"{checkpoint} has completed {start_round} rounds, more than the "
+                f"{cfg.fl.num_rounds} this run asks for; ask for at least "
+                f"{start_round}, or use resume=false or another output-dir"
+            )
+        if start_round == cfg.fl.num_rounds:
+            log(INFO, "%s has completed all %d rounds", checkpoint, start_round)
+            return
         state, optimizer_state = blob["state"], blob.get("optimizer")
         # Drop the container, so that `del state` below frees the loaded model.
         del blob

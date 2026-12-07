@@ -167,3 +167,27 @@ def test_a_checkpoint_of_other_settings_is_not_resumed(tmp_path):
         "fl.local_steps",
         "seed",
     ]
+
+
+def test_snapshot_of_the_resumed_checkpoint_survives_a_new_interval(tmp_path):
+    """Checkpointed every 10 rounds up to round 9, the run resumes with an interval of 20."""
+    state = _client()
+    for r in range(10):
+        save_client_state(tmp_path, state, r, keep=2, server_every=10)
+
+    for r in (10, 11, 12):
+        save_client_state(tmp_path, state, r, keep=2, server_every=20, resumed_from=9)
+
+    # Round 19 is the next checkpoint, so round 9 is still the one to resume from.
+    assert [r for r, _ in client_checkpoints(tmp_path, "c0")] == [9, 11, 12]
+
+
+def test_editing_a_named_file_in_place_changes_the_identity(tmp_path):
+    held_out = tmp_path / "held_out.json"
+    held_out.write_text('{"tasks": []}')
+    before = run_identity(_run(data__held_out=str(held_out)))
+
+    held_out.write_text('{"tasks": [{"suite": "libero_goal"}]}')
+    after = run_identity(_run(data__held_out=str(held_out)))
+
+    assert changed_settings(before, after) == ["files.data.held_out"]

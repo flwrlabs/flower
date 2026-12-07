@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import gc
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -28,6 +29,7 @@ def save_client_state(
     round_idx: int,
     keep: int | None = None,
     server_every: int | None = None,
+    resumed_from: int | None = None,
 ) -> Path:
     """Atomically save client weights, optimizer/scheduler state and global step.
 
@@ -35,7 +37,9 @@ def save_client_state(
     successful write; ``None`` keeps all checkpoints. ``server_every`` is the
     server's checkpoint interval: the snapshot of the newest round the server
     has checkpointed is retained as well, because a resumed run continues from
-    that round and restores the client state saved in it.
+    that round and restores the client state saved in it. ``resumed_from`` is
+    the round of the server checkpoint this run resumed from: its snapshot is
+    retained too, because the interval may have changed since it was written.
     """
     ckpt_dir = Path(ckpt_dir)
     ckpt_dir.mkdir(parents=True, exist_ok=True)
@@ -76,6 +80,7 @@ def save_client_state(
                 p for r, p in saved if r < round_idx and (r + 1) % server_every == 0
             ]
             retained.update(checkpointed[-1:])
+        retained.update(p for r, p in saved if r == resumed_from)
         for _, old in saved:
             if old not in retained:
                 old.unlink(missing_ok=True)
@@ -126,6 +131,13 @@ def remove_server_checkpoints(ckpt_dir: str | Path) -> int:
     return len(stale)
 
 
+def _file_digest(path: str | None) -> str | None:
+    """SHA-256 of a file's contents, or None when no file is named."""
+    if not path:
+        return None
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
 def run_identity(cfg) -> dict:
     """The settings that define what a run trains.
 
@@ -139,6 +151,13 @@ def run_identity(cfg) -> dict:
         "backend": raw["backend"],
         "data": {k: v for k, v in raw["data"].items() if k != "num_workers"},
         "fl": {k: raw["fl"][k] for k in ("strategy", "local_steps", "wire_dtype")},
+        # A file edited in place keeps its path, so compare what it holds.
+        "files": {
+            "data.held_out": _file_digest(cfg.data.held_out),
+            "backend.extra.train_config_path": _file_digest(
+                (cfg.backend.extra or {}).get("train_config_path")
+            ),
+        },
     }
     # Plain JSON types compare equal after a save and load, tuples do not.
     return json.loads(json.dumps(identity, sort_keys=True, default=str))
