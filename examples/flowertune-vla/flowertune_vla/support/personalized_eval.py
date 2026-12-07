@@ -195,9 +195,11 @@ def run_personalized_eval(
         if not earlier:
             raise FileNotFoundError(
                 f"no client state for {cid} from round {server_round} or earlier under "
-                f"{states}: personalized eval needs fl.persist_client_state on the "
-                "training run. Each site writes client_states under its own fl.output_dir; with a "
-                "relative fl.output_dir, copy every site's client_states folder into the run folder first."
+                f"{states}. Training keeps client states for its newest checkpoint "
+                "only, unless fl.client_state_keep is null; evaluate that checkpoint. "
+                "Each site writes client_states under its own fl.output_dir; with a "
+                "relative fl.output_dir, copy every site's client_states folder into "
+                "the run folder first."
             )
         client_round, client_ckpt = earlier[-1]
         if client_round < server_round:
@@ -279,6 +281,11 @@ def run_personalized_eval(
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
+    # Pooling no clients would report 0 of 0 episodes as a 0% success rate.
+    if not per_client:
+        raise ValueError(
+            f"no client has a task in the evaluated suites {sorted(requested)}"
+        )
     results = {
         "per_client": per_client,
         "personalized": pool_client_results(per_client),

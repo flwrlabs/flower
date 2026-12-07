@@ -189,23 +189,47 @@ def portable_identity(identity):
     return portable
 
 
-def local_fingerprint(path: str) -> str:
-    """SHA-256 of the names and sizes of the files under `path`.
+_CONTENT_ADDRESSED = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
+_SMALL_FILE = 16 * 2**20
+_SAMPLE = 4 * 2**20
 
-    Cheaper than hashing the contents of a multi-gigabyte snapshot, and enough
-    to tell two model revisions apart.
+
+def _file_fingerprint(path: Path) -> str:
+    """A content fingerprint of one file of a model snapshot.
+
+    A Hugging Face cache links each file to a blob named by its hash, which
+    is used as is. Other files are hashed whole up to 16 MiB; larger ones by
+    their size and their first and last 4 MiB, which tells weight revisions
+    apart without reading gigabytes.
     """
+    if path.is_symlink():
+        target = Path(path.resolve()).name
+        if _CONTENT_ADDRESSED.match(target):
+            return target
+    size = path.stat().st_size
+    digest = hashlib.sha256(str(size).encode())
+    with path.open("rb") as f:
+        if size <= _SMALL_FILE:
+            digest.update(f.read())
+        else:
+            digest.update(f.read(_SAMPLE))
+            f.seek(-_SAMPLE, 2)
+            digest.update(f.read(_SAMPLE))
+    return digest.hexdigest()
+
+
+def local_fingerprint(path: str) -> str:
+    """Fingerprint of the files of a local model snapshot, the same on every site."""
     root = Path(path)
     if root.is_file():
-        entries = [(root.name, root.stat().st_size)]
+        files = [(root.name, root)]
     elif root.is_dir():
-        entries = sorted(
-            (str(p.relative_to(root)), p.stat().st_size)
-            for p in root.rglob("*")
-            if p.is_file()
+        files = sorted(
+            (str(p.relative_to(root)), p) for p in root.rglob("*") if p.is_file()
         )
     else:
-        entries = []
+        files = []
+    entries = [(name, _file_fingerprint(p)) for name, p in files]
     return hashlib.sha256(json.dumps(entries).encode()).hexdigest()
 
 

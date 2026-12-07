@@ -233,3 +233,31 @@ def test_a_local_model_snapshot_is_compared_by_its_files(tmp_path):
 
     assert identity("a") == identity("b")
     assert identity("a") != identity("c")
+
+
+def test_snapshots_of_the_same_size_but_other_weights_differ(tmp_path):
+    for site, weight in (("a", b"0"), ("b", b"1")):
+        (tmp_path / site).mkdir()
+        (tmp_path / site / "model.safetensors").write_bytes(weight * 8)
+
+    a = portable_identity({"pretrained_path": str(tmp_path / "a")})
+    b = portable_identity({"pretrained_path": str(tmp_path / "b")})
+
+    assert a != b
+
+
+def test_a_hugging_face_cache_snapshot_is_named_by_its_blobs(tmp_path):
+    """The cache links each file to a blob named by its hash; no bytes are read."""
+    blob = "ab" * 32
+    for site in ("a", "b"):
+        (tmp_path / site / "blobs").mkdir(parents=True)
+        (tmp_path / site / "blobs" / blob).write_bytes(b"weights")
+        (tmp_path / site / "snapshot").mkdir()
+        (tmp_path / site / "snapshot" / "model.safetensors").symlink_to(
+            tmp_path / site / "blobs" / blob
+        )
+
+    def fingerprint(site):
+        return portable_identity({"pretrained_path": str(tmp_path / site / "snapshot")})
+
+    assert fingerprint("a") == fingerprint("b")
