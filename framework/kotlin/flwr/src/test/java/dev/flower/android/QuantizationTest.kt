@@ -83,6 +83,65 @@ class QuantizationTest {
     }
 
     @Test
+    fun testTrailingPackedBytesRejected() {
+        val original = floatArrayOf(1.0f, -1.0f, 0.5f, -0.5f)
+        val quantized = original.quantizeInt4(blockSize = 4)
+
+        // Understating originalLength leaves trailing packed bytes that contradict the declared length
+        val inconsistent = QuantizedBuffer(
+            buffer = quantized.buffer.duplicate(),
+            scales = quantized.scales,
+            originalLength = 2,
+            blockSize = 4
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            Quantization.dequantizeFromInt4(inconsistent)
+        }
+    }
+
+    @Test
+    fun testSurplusScalesRejected() {
+        val original = floatArrayOf(1.0f, -1.0f, 2.0f, -2.0f)
+        val quantized = original.quantizeInt4(blockSize = 2) // produces 2 scales
+
+        // Reporting a larger blockSize expects only 1 scale, so 2 scales must be rejected
+        val inconsistent = QuantizedBuffer(
+            buffer = quantized.buffer.duplicate(),
+            scales = quantized.scales,
+            originalLength = 4,
+            blockSize = 4
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            Quantization.dequantizeFromInt4(inconsistent)
+        }
+    }
+
+    @Test
+    fun testEmptyLengthWithNonEmptyPayloadRejected() {
+        val nonEmptyBuffer = QuantizedBuffer(
+            buffer = ByteBuffer.allocate(1),
+            scales = FloatArray(0),
+            originalLength = 0,
+            blockSize = 64
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            Quantization.dequantizeFromInt4(nonEmptyBuffer)
+        }
+
+        val nonEmptyScales = QuantizedBuffer(
+            buffer = ByteBuffer.allocate(0),
+            scales = floatArrayOf(1.0f),
+            originalLength = 0,
+            blockSize = 64
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            Quantization.dequantizeFromInt4(nonEmptyScales)
+        }
+    }
+
+    @Test
     fun testInvalidBlockSize() {
         val data = FloatArray(16) { 1.0f }
         assertThrows(IllegalArgumentException::class.java) {

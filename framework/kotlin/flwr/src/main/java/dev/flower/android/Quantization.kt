@@ -8,8 +8,13 @@ import kotlin.math.roundToInt
 /**
  * Encapsulates packed INT4 quantized tensor data with per-block scale factors.
  *
- * @property buffer Packed byte buffer holding two 4-bit signed values per byte.
- * @property scales Per-block float32 scale factors.
+ * Wire format: each float is symmetrically quantized and clipped to `[-7, 7]`, then biased by `+8`
+ * (excess-8, nibble range `[1, 15]`). Pairs of elements pack into one byte with the first element
+ * in the high nibble (`bits 4..7`) and the second in the low nibble (`bits 0..3`); an odd-length
+ * final block pads the unused low nibble with `8` (`q = 0`).
+ *
+ * @property buffer Packed byte buffer holding two excess-8 INT4 nibbles per byte (high nibble first).
+ * @property scales Per-block float32 scale factors (exactly one scale per block).
  * @property originalLength Number of scalar float elements before quantization.
  * @property blockSize Number of elements per quantization block.
  */
@@ -50,6 +55,10 @@ object Quantization {
 
     /**
      * Quantize a FloatArray into packed INT4 nibbles with per-block scaling.
+     *
+     * Quantized integers in `[-7, 7]` are stored in excess-8 (`q + 8`) with the earlier element in
+     * the high nibble (`bits 4..7`) and the following element in the low nibble (`bits 0..3`),
+     * padding an odd-length tail with `8` (`q = 0`).
      *
      * @param floats Input array of floating-point values.
      * @param blockSize Number of elements per block. Must be positive and even.
@@ -103,6 +112,9 @@ object Quantization {
             }
             scales[blockIdx] = scale
 
+            // Wire format: clip quantized values to [-7, 7], shift into excess-8 (q + 8, range [1, 15]),
+            // and pack two elements per byte with the first element in the high nibble (bits 4..7)
+            // and the second in the low nibble (bits 0..3), padding odd-length tails with 8 (q = 0).
             var i = blockStart
             while (i < blockEnd) {
                 val q0 = if (scale == 0.0f) {
@@ -144,27 +156,35 @@ object Quantization {
      */
     fun dequantizeFromInt4(quantized: QuantizedBuffer): FloatArray {
         val totalElements = quantized.originalLength
-        if (totalElements == 0) return FloatArray(0)
-
-        require(totalElements > 0) {
-            "originalLength must be positive, got $totalElements"
+        require(totalElements >= 0) {
+            "originalLength must be non-negative, got $totalElements"
         }
         val blockSize = quantized.blockSize
         require(blockSize > 0 && blockSize % 2 == 0) {
             "blockSize must be a positive even integer, got $blockSize"
         }
 
+        // Require exact packed byte and scale counts so understated originalLength or mismatched
+        // blockSize metadata fails fast instead of silently truncating or mis-scaling blocks.
         val expectedBytes = totalElements / 2 + (totalElements % 2)
         val remainingBytes = quantized.buffer.remaining()
-        require(remainingBytes >= expectedBytes) {
-            "Truncated packed buffer: expected at least $expectedBytes bytes for $totalElements elements, got $remainingBytes"
+        require(remainingBytes == expectedBytes) {
+            "Packed buffer size mismatch: expected exactly $expectedBytes bytes for $totalElements elements, got $remainingBytes"
         }
 
-        val expectedBlocks = totalElements / blockSize + if (totalElements % blockSize != 0) 1 else 0
-        require(quantized.scales.size >= expectedBlocks) {
-            "Insufficient scales: expected at least $expectedBlocks block scales, got ${quantized.scales.size}"
+        val expectedBlocks = if (totalElements == 0) {
+            0
+        } else {
+            totalElements / blockSize + if (totalElements % blockSize != 0) 1 else 0
+        }
+        require(quantized.scales.size == expectedBlocks) {
+            "Block scale count mismatch: expected exactly $expectedBlocks block scales, got ${quantized.scales.size}"
         }
 
+        if (totalElements == 0) return FloatArray(0)
+
+        // Duplicate the buffer so callers can decode without mutating the shared ByteBuffer position;
+        // verify every decoded product is finite to catch adversarial scale/nibble overflow.
         val restored = FloatArray(totalElements)
         val buffer = quantized.buffer.duplicate()
 
