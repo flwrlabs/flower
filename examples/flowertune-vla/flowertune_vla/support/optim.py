@@ -77,6 +77,9 @@ def build_optimizer(model, cfg):
         eps=cfg.eps,
         weight_decay=cfg.weight_decay,
     )
+    # A misspelled name must not train at the peak learning rate throughout.
+    if cfg.scheduler not in (None, "cosine"):
+        raise ValueError(f"Unknown scheduler name: {cfg.scheduler!r}")
     scheduler = (
         build_warmup_cosine(
             optimizer, cfg.lr, cfg.warmup_steps, cfg.decay_steps, cfg.decay_lr

@@ -95,6 +95,11 @@ class GrootPolicy:
             self._video_key_map,
         )
 
+    @property
+    def replan_steps(self) -> int:
+        """Actions executed from a predicted chunk before the next prediction."""
+        return self._replan_steps
+
     # -- evaluation interface ----------------------------------------------
 
     def reset(self, task_meta: dict) -> None:

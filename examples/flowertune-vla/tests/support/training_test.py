@@ -116,3 +116,11 @@ def test_proximal_gradient_equals_the_gradient_of_the_proximal_loss(normalize):
         torch.testing.assert_close(
             backend.get_state("shared")[name], value, rtol=1e-6, atol=1e-7
         )
+
+
+def test_unknown_scheduler_name_is_rejected():
+    """Read as "no scheduler", it would train at the peak learning rate throughout."""
+    backend = MockBackend.from_config(BackendConfig(name="mock"), torch.device("cpu"))
+
+    with pytest.raises(ValueError, match="Unknown scheduler name: 'cosnie'"):
+        backend.build_optimizer(OptimConfig(name="adamw", scheduler="cosnie"))

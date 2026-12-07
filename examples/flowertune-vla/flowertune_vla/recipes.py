@@ -296,6 +296,9 @@ def load_config(run_config: Mapping[str, Any]) -> RunConfig:
     for holder, key in ((data_extra, "dataset_paths"), (extra, "eval_dataset_paths")):
         if holder.get(key):
             holder[key] = [_site_path(path) for path in holder[key]]
+    # So is a local copy of a LeRobot dataset.
+    if data_extra.get("root"):
+        data_extra["root"] = _site_path(data_extra["root"])
 
     # A run YAML may name its own LeRobot training config and held-out task
     # list, relative to the site.

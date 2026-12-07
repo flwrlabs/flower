@@ -5,12 +5,19 @@ from __future__ import annotations
 import torch
 
 from flowertune_vla.adapters._mock.backend import MockBackend
-from flowertune_vla.config import BackendConfig, DataConfig, OptimConfig
+from flowertune_vla.config import (
+    BackendConfig,
+    DataConfig,
+    OptimConfig,
+    build_run_config,
+)
 from flowertune_vla.support.checkpoints import (
+    changed_settings,
     client_checkpoints,
     latest_server_checkpoint,
     remove_client_checkpoints,
     remove_server_checkpoints,
+    run_identity,
     save_client_state,
 )
 from flowertune_vla.support.client_state import build_client_state
@@ -123,3 +130,40 @@ def test_snapshots_of_later_rounds_are_removed_when_a_run_resumes(tmp_path):
 
     save_client_state(tmp_path, state, 11, keep=2, server_every=10)
     assert [r for r, _ in client_checkpoints(tmp_path, "c0")] == [9, 10, 11]
+
+
+def _run(**changes):
+    raw = {
+        "name": "run",
+        "seed": 42,
+        "backend": {"name": "mock"},
+        "data": {"num_clients": 2, "num_workers": 0},
+        "fl": {"num_rounds": 2, "local_steps": 2, "save_every_n_rounds": 1},
+    }
+    for path, value in changes.items():
+        *parents, key = path.split("__")
+        holder = raw
+        for parent in parents:
+            holder = holder[parent]
+        holder[key] = value
+    return build_run_config(raw, "test")
+
+
+def test_a_run_can_be_extended_or_moved_to_other_hardware_and_resumed():
+    saved = run_identity(_run())
+    longer = _run(fl__num_rounds=9, fl__save_every_n_rounds=5, data__num_workers=8)
+
+    assert changed_settings(saved, run_identity(longer)) == []
+
+
+def test_a_checkpoint_of_other_settings_is_not_resumed(tmp_path):
+    torch.save({"identity": run_identity(_run())}, tmp_path / "server_round_0001.pt")
+    saved = torch.load(tmp_path / "server_round_0001.pt", weights_only=True)["identity"]
+
+    other = run_identity(_run(seed=43, fl__local_steps=3, data__num_clients=3))
+
+    assert changed_settings(saved, other) == [
+        "data.num_clients",
+        "fl.local_steps",
+        "seed",
+    ]

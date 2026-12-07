@@ -17,8 +17,10 @@ from flowertune_vla.recipes import load_config
 from flowertune_vla.strategy import make_strategy
 from flowertune_vla.support.builders import build_backend_factory, partition_for
 from flowertune_vla.support.checkpoints import (
+    changed_settings,
     latest_server_checkpoint,
     remove_server_checkpoints,
+    run_identity,
 )
 from flowertune_vla.support.scope_manifest import write_scope_manifest
 from flowertune_vla.support.training import seed_training
@@ -49,13 +51,8 @@ def main(grid: Grid, context: Context) -> None:
     ckpts.mkdir(parents=True, exist_ok=True)
     # Relative paths depend on where the Flower process started, so say where files go.
     log(INFO, "Run %s writes to %s", cfg.name, out)
-    (out / "config.json").write_text(
-        json.dumps(dataclasses.asdict(cfg), indent=2, default=str)
-    )
-    # Record which episodes each client trains on; evaluation reads it back.
     factory, backend_cls = build_backend_factory(cfg, torch.device("cpu"))
     _, manifest = partition_for(cfg, backend_cls)
-    manifest.write(out / "partition_manifest.json")
 
     # Start from the newest checkpoint of an interrupted run, or from the
     # pretrained policy's shared (federated) parameters.
@@ -63,8 +60,18 @@ def main(grid: Grid, context: Context) -> None:
         latest_server_checkpoint(ckpts) if context.run_config["resume"] else None
     )
     start_round, optimizer_state, curve = 0, None, []
+    identity = run_identity(cfg)
     if checkpoint:
         blob = torch.load(checkpoint, map_location="cpu", weights_only=False)
+        # The output folder's name does not carry every setting, such as the
+        # seed, so make sure this run continues the one that was checkpointed.
+        changed = changed_settings(blob.get("identity", identity), identity)
+        if changed:
+            raise ValueError(
+                f"{checkpoint} was written by a run with other settings "
+                f"({', '.join(changed)}); use another output-dir, or resume=false "
+                "to start again in this folder"
+            )
         start_round = int(blob["round"]) + 1
         state, optimizer_state = blob["state"], blob.get("optimizer")
         # Drop the container, so that `del state` below frees the loaded model.
@@ -87,6 +94,12 @@ def main(grid: Grid, context: Context) -> None:
         state = backend.get_state("shared")
         del backend
         gc.collect()
+    # Written once the run is known to start or continue: the settings, and
+    # which episodes each client trains on, which evaluation reads back.
+    (out / "config.json").write_text(
+        json.dumps(dataclasses.asdict(cfg), indent=2, default=str)
+    )
+    manifest.write(out / "partition_manifest.json")
     arrays = ArrayRecord(
         {k: Array(v.detach().cpu().float().numpy()) for k, v in state.items()}
     )
@@ -122,6 +135,7 @@ def main(grid: Grid, context: Context) -> None:
                 "state": arrays.to_torch_state_dict(),
                 "round": r,
                 "optimizer": strategy.server_optimizer_state(),
+                "identity": identity,
             }
             _save(blob, ckpts / f"server_round_{r + 1:04d}.pt")
             if last:

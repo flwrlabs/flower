@@ -7,7 +7,9 @@ data-iterator progress are not included, so this is not complete swap state.
 
 from __future__ import annotations
 
+import dataclasses
 import gc
+import json
 import re
 from pathlib import Path
 
@@ -122,3 +124,34 @@ def remove_server_checkpoints(ckpt_dir: str | Path) -> int:
     for path in stale:
         path.unlink(missing_ok=True)
     return len(stale)
+
+
+def run_identity(cfg) -> dict:
+    """The settings that define what a run trains.
+
+    A server checkpoint stores them, and a run resumes it only with the same
+    ones. Settings that may change between the parts of one run are left out:
+    the number of rounds, the checkpoint interval, timeouts and worker counts.
+    """
+    raw = dataclasses.asdict(cfg)
+    identity = {
+        "seed": raw["seed"],
+        "backend": raw["backend"],
+        "data": {k: v for k, v in raw["data"].items() if k != "num_workers"},
+        "fl": {k: raw["fl"][k] for k in ("strategy", "local_steps", "wire_dtype")},
+    }
+    # Plain JSON types compare equal after a save and load, tuples do not.
+    return json.loads(json.dumps(identity, sort_keys=True, default=str))
+
+
+def changed_settings(saved, current, prefix: str = "") -> list[str]:
+    """Dotted names of the settings that differ between two run identities."""
+    if isinstance(saved, dict) and isinstance(current, dict):
+        return [
+            name
+            for key in sorted(set(saved) | set(current))
+            for name in changed_settings(
+                saved.get(key), current.get(key), f"{prefix}{key}."
+            )
+        ]
+    return [] if saved == current else [prefix.rstrip(".")]

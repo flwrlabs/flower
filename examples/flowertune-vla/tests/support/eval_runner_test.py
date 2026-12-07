@@ -147,3 +147,18 @@ def test_wrong_held_out_list_fails_before_any_rollout(tmp_path, monkeypatch):
             cfg, _Backend(), None, tmp_path, now_iso(), time.time(), {}
         )
     assert benchmark.evaluated == []
+
+
+def test_effective_horizon_is_read_from_either_kind_of_policy():
+    class _Config:
+        n_action_steps = 10
+
+    class _LeRobotPolicy:
+        config = _Config()
+
+    class _GrootPolicy:
+        replan_steps = 16
+
+    assert eval_runner.effective_action_horizon(_LeRobotPolicy()) == 10
+    assert eval_runner.effective_action_horizon(_GrootPolicy()) == 16
+    assert eval_runner.effective_action_horizon(object()) is None

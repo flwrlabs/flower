@@ -89,7 +89,10 @@ def _horizon_config(policy):
 def effective_action_horizon(policy):
     """Return the configured action replanning interval, when exposed by the policy."""
     cfg = _horizon_config(policy)
-    return cfg.n_action_steps if cfg is not None else None
+    if cfg is not None:
+        return cfg.n_action_steps
+    # GR00T has no such config; its policy reports the interval itself.
+    return getattr(policy, "replan_steps", None)
 
 
 def apply_action_horizon(policy, n_action_steps):

@@ -35,8 +35,8 @@ def fixture_run_config(tmp_path, monkeypatch):
     }
 
 
-def _train(run_config, run_id, server_round):
-    """Send client 0 the pretrained model for one round; return its delta."""
+def _train(run_config, run_id, server_round, partition_id=0):
+    """Send a client the pretrained model for one round; return its delta."""
     cfg = load_config(run_config)
     factory, _ = build_backend_factory(cfg, torch.device("cpu"))
     arrays = ArrayRecord(
@@ -54,7 +54,7 @@ def _train(run_config, run_id, server_round):
     context = Context(
         run_id=run_id,
         node_id=1,
-        node_config={"partition-id": 0, "num-partitions": 2},
+        node_config={"partition-id": partition_id, "num-partitions": 2},
         state=RecordDict(),
         run_config=run_config,
     )
@@ -108,3 +108,12 @@ def test_a_resident_client_behind_the_saved_state_is_rebuilt(run_config):
     assert resident is not behind
     assert resident[1].global_step == 3 * steps
     assert behind[1].global_step == steps
+
+
+@pytest.mark.parametrize("partition_id", [-1, 2])
+def test_partition_id_outside_the_federation_is_rejected(run_config, partition_id):
+    """-1 would index the last partition, which another SuperNode also trains."""
+    with pytest.raises(
+        ValueError, match=rf"partition-id={partition_id} is outside 0..1"
+    ):
+        _train(run_config, run_id=1, server_round=1, partition_id=partition_id)

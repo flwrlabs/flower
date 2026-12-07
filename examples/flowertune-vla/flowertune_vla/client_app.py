@@ -95,6 +95,11 @@ def train(msg: Message, context: Context) -> Message:
             f"configured for {cfg.data.num_clients} clients; set num-clients "
             "or the number of SuperNodes so that they match"
         )
+    # A negative id would index a partition from the end, under another name.
+    if not 0 <= partition_id < num_partitions:
+        raise ValueError(
+            f"partition-id={partition_id} is outside 0..{num_partitions - 1}"
+        )
     cid = f"c{partition_id}"
     config = msg.content["config"]
     # Zero-based round of the whole run; Flower restarts its count on resume.
