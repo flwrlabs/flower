@@ -1346,6 +1346,7 @@ class StateTest(CoreStateTest):
         called."""
         # Prepare
         state = self.state_factory()
+        notifier = self.enterContext(patch.object(state, "_notifier"))
         run_id = create_dummy_run(state)
         primary_task_id = get_primary_task_id(state, run_id)
         extra_task_id = state.create_task(
@@ -1365,6 +1366,10 @@ class StateTest(CoreStateTest):
         assert extra_task.finished_at == tasks[primary_task_id].finished_at
         assert extra_task.status.sub_status == run_sub_status
         assert extra_task.status.details == run_details
+        assert notifier.on_task_finished.call_count == 2
+        assert {
+            entry.args[0].task_id for entry in notifier.on_task_finished.call_args_list
+        } == {primary_task_id, extra_task_id}
 
     @parameterized.expand([(1,), (2,), (3,)])  # type: ignore
     def test_usage_report_hook_called_on_each_successful_transition(
