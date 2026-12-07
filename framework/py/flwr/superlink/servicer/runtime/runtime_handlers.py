@@ -68,22 +68,18 @@ from flwr.proto.task_pb2 import Task  # pylint: disable=E0611
 from flwr.server.superlink.linkstate import LinkState
 from flwr.server.superlink.linkstate.utils import create_run_context
 from flwr.supercore import log
-from flwr.supercore.auth.typing import AuthenticatedUser
 from flwr.supercore.constant import AUTOMATION_BATCH_LIMIT, TaskType
 from flwr.supercore.date import now
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.object_store import NoObjectInStoreError
+from flwr.supercore.servicer.connector_credentials import load_connector_credentials
 from flwr.supercore.servicer.runtime import runtime_handlers as core_runtime_handlers
 from flwr.supercore.task_process.connector import registry as connector_registry
 from flwr.supercore.task_process.connector.json_utils import connector_display_name
-from flwr.supercore.task_process.connector.oauth import OAuthFlow
-from flwr.supercore.utils import strict_json_dumps, strict_json_loads_object
+from flwr.supercore.utils import strict_json_dumps
 from flwr.superlink.servicer.control.control_handlers import (
     process_due_automations,
     process_pending_agent_runs,
-)
-from flwr.superlink.servicer.control.control_handlers import (
-    start_automation as start_control_automation,
 )
 
 
@@ -283,30 +279,9 @@ def get_connector(
     if not authorized:
         raise FlowerError(ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found.")
 
-    credentials_json = connector.credentials_json
-    try:
-        credentials = strict_json_loads_object(credentials_json)
-        if OAuthFlow.credentials_need_refresh(credentials):
-
-            def refresh() -> str:
-                flow = connector_registry.get_oauth_flow(connector.connector_ref)
-                return strict_json_dumps(
-                    flow.refresh_credentials(credentials), compact=True
-                )
-
-            stored_credentials = state.update_connector_credentials(
-                connector.connector_id, credentials_json, refresh
-            )
-            if stored_credentials is None:
-                raise ValueError("Connector no longer exists.")
-            credentials = strict_json_loads_object(stored_credentials)
-        credentials.pop("refresh_token", None)
-        credentials_json = strict_json_dumps(credentials, compact=True)
-    except Exception:  # pylint: disable=broad-exception-caught
-        raise FlowerError(
-            ApiErrorCode.CONNECTOR_FAILURE,
-            "Connector credentials could not be refreshed.",
-        ) from None
+    # Share the same atomic refresh and secret sanitization used by Control API.
+    credentials = load_connector_credentials(connector, state)
+    credentials_json = strict_json_dumps(credentials, compact=True)
 
     return GetConnectorResponse(
         connector_id=connector.connector_id,
@@ -397,7 +372,6 @@ def _resolve_agent_automation_schedule(
     request: StartAutomationRequest,
 ) -> tuple[str, int | None, int | None]:
     """Validate and normalize an agent automation's schedule."""
-    # shortcut: Legacy Control creation uses the same rules until it is retired.
     try:
         start_at = (
             datetime.fromisoformat(request.start_at)
@@ -471,10 +445,11 @@ def start_automation(
     task: Task,
 ) -> StartAutomationResponse:
     """Start an automation."""
-    if task.type not in (TaskType.AGENT_APP, TaskType.SERVER_APP):
+    # Only Space AgentApps have an agent owner for the new schedule.
+    if task.type != TaskType.AGENT_APP:
         raise FlowerError(
             ApiErrorCode.RUNTIME_AUTOMATION_CREATION_NOT_ALLOWED,
-            "Only AgentApp and ServerApp tasks can create automations.",
+            "Only Space AgentApps can create automations.",
         )
 
     run = state.get_run(run_ids=[task.run_id])[0]
@@ -485,12 +460,7 @@ def start_automation(
             "Automation title must be nonempty.",
             public_details="The automation title must be nonempty.",
         )
-    if run.space_id is not None:
-        if task.type != TaskType.AGENT_APP or run.agent_id is None:
-            raise FlowerError(
-                ApiErrorCode.RUNTIME_AUTOMATION_CREATION_NOT_ALLOWED,
-                "Only Space AgentApps can create agent automations.",
-            )
+    if run.space_id is not None and run.agent_id is not None:
         prompt = request.start_run_request.user_prompt.strip()
         if not prompt:
             raise FlowerError(
@@ -520,23 +490,9 @@ def start_automation(
             automation_id=automation.automation_id,
             next_run_at=automation.next_run_at,
         )
-    if not run.federation_id:
-        raise FlowerError(
-            ApiErrorCode.RUNTIME_AUTOMATION_CREATION_NOT_ALLOWED,
-            "Space runs do not support federation automations.",
-        )
-    del request.start_run_request.connector_refs[:]
-    del request.start_run_request.connector_ids[:]
-    request.start_run_request.connector_ids.extend(
-        state.get_run_connector_ids(run_id=run.run_id)
-    )
-    return start_control_automation(
-        request,
-        AuthenticatedUser(
-            user_id=run.flwr_aid,
-            handle=run.account_name,
-        ),
-        state,
+    raise FlowerError(
+        ApiErrorCode.RUNTIME_AUTOMATION_CREATION_NOT_ALLOWED,
+        "Only Space AgentApps can create automations.",
     )
 
 
