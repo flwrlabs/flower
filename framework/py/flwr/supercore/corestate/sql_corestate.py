@@ -158,7 +158,7 @@ from flwr.supercore.typing import ConnectorOAuthSessionRecord, ConnectorRecord
 
 from ..object_store import ObjectStore
 from .corestate import CoreState, _validate_space_item
-from .sql_event_store import store_event as store_sql_event
+from .sql_event_store import store_sql_event
 from .utils import (
     context_from_bytes,
     context_to_bytes,

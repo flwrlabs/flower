@@ -34,7 +34,7 @@ from flwr.supercore.state.schema.corestate_models import (
 )
 
 
-def store_event(
+def store_sql_event(
     state: SqlMixin,
     event_type: str,
     payload: Message,
