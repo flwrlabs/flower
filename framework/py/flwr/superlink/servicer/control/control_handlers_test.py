@@ -49,7 +49,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RefreshAuthTokensRequest,
     RemoveAppRequest,
     RemoveAppResponse,
-    SetConnectorToolGrantRequest,
     StartRunRequest,
     StopAutomationRequest,
     StreamEventsRequest,
