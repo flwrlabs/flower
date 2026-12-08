@@ -47,6 +47,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     CompleteConnectorOAuthRequest,
     CompleteConnectorOAuthResponse,
     Connector,
+    ConnectorTool,
     CreateAgentRequest,
     CreateAgentResponse,
     DeleteAgentRequest,
@@ -316,6 +317,11 @@ def test_all_control_routes_have_protobuf_request_types() -> None:
     assert route_keys == control_request_types
 
 
+def test_federation_automation_creation_route_is_retired() -> None:
+    """Control no longer accepts federation automation creation requests."""
+    assert "/v1/control/start-automation" not in _create_app().openapi()["paths"]
+
+
 def test_all_control_routes_declare_protobuf_openapi_contracts() -> None:
     """Document every Control route as protobuf-over-HTTP."""
     schema = _create_app().openapi()
@@ -556,7 +562,9 @@ def test_agent_creation_rejects_invalid_requests(
             "/v1/control/list-connector-tools",
             ListConnectorToolsRequest(connector_id=7),
             ListConnectorToolsResponse.FromString,
-            ListConnectorToolsResponse(),
+            ListConnectorToolsResponse(
+                tools=[ConnectorTool(name="search_threads", permission="allow_always")]
+            ),
             "list_connector_tools",
         ),
         (

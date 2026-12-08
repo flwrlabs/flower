@@ -42,7 +42,6 @@ from flwr.common.constant import (
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Agent,
     AgentConfig,
-    Automation,
     Notification,
     NotificationTarget,
     StartRunRequest,
@@ -934,33 +933,6 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             )
         )
 
-    def store_automation(  # pylint: disable=too-many-arguments
-        self,
-        state: CoreState,
-        *,
-        series_id: int,
-        federation_id: str = "@me/fed-a",
-        flwr_aid: str = "aid-a",
-        next_run_at: str | None = None,
-        fixed_interval: int | None = None,
-        max_runs: int | None = 1,
-        title: str,
-    ) -> Automation:
-        """Store a minimal automation."""
-        return state.store_automation(
-            title=title,
-            federation_id=federation_id,
-            flwr_aid=flwr_aid,
-            start_run_request=StartRunRequest(
-                federation=federation_id,
-                series_id=series_id,
-            ),
-            series_id=series_id,
-            next_run_at=next_run_at or now().isoformat(),
-            fixed_interval=fixed_interval,
-            max_runs=max_runs,
-        )
-
     def test_preregister_object_tree(self) -> None:
         """Preregistering an object tree returns its missing objects."""
         state = self.state_factory()
@@ -1319,52 +1291,61 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
     def test_store_list_and_stop_automation(self) -> None:
         """Automation storage should support list, due filtering, and stop."""
         state = self.state_factory()
+        agent = state.create_agent(
+            "aid-a", "aid-a", AgentConfig(name="Agent", app_spec="@publisher/app")
+        )
+        other_agent = state.create_agent(
+            "aid-a", "aid-a", AgentConfig(name="Other", app_spec="@publisher/app")
+        )
+        assert agent is not None and other_agent is not None
+        agent_id = UUID(agent.id)
         current = now()
         due_at = (current - timedelta(seconds=60)).isoformat()
 
-        due = self.store_automation(
-            state,
+        due = state.store_automation(
+            agent_id=agent_id,
             title="Daily summary",
-            series_id=1,
+            flwr_aid="aid-a",
+            start_run_request=StartRunRequest(user_prompt="Do work"),
             next_run_at=due_at,
             fixed_interval=60,
+            max_runs=1,
         )
-        future = self.store_automation(
-            state,
-            series_id=2,
+        future = state.store_automation(
+            agent_id=agent_id,
+            flwr_aid="aid-a",
+            start_run_request=StartRunRequest(user_prompt="Do work"),
             next_run_at=(current + timedelta(seconds=60)).isoformat(),
             title="Daily summary",
+            max_runs=1,
         )
-        other = self.store_automation(
-            state,
-            series_id=3,
-            federation_id="@me/fed-b",
+        other = state.store_automation(
+            agent_id=UUID(other_agent.id),
+            flwr_aid="aid-a",
+            start_run_request=StartRunRequest(user_prompt="Do work"),
             next_run_at=(current - timedelta(seconds=30)).isoformat(),
             title="Daily summary",
+            max_runs=1,
         )
 
         self.assertEqual(due.next_run_at, due_at)
         self.assertEqual(due.title, "Daily summary")
         self.assertEqual(future.title, "Daily summary")
 
-        listed = state.list_automations(
-            federations=["@me/fed-a"], order_by="updated_at"
-        )
+        listed = state.list_automations(agent_ids=[agent_id], order_by="updated_at")
         self.assertSetEqual(
             {automation.automation_id for automation in listed},
             {due.automation_id, future.automation_id},
         )
-
-        listed_across_federations = state.list_automations(
-            federations=["@me/fed-a", "@me/fed-b"],
-            order_by="updated_at",
+        listed_across_agents = state.list_automations(
+            agent_ids=[agent_id, UUID(other_agent.id)], order_by="updated_at"
         )
         self.assertSetEqual(
-            {automation.automation_id for automation in listed_across_federations},
+            {automation.automation_id for automation in listed_across_agents},
             {due.automation_id, future.automation_id, other.automation_id},
         )
         self.assertEqual(
-            state.list_automations(federations=[], order_by="updated_at"), []
+            state.list_automations(agent_ids=[], order_by="updated_at"), []
         )
 
         listed_by_id = state.list_automations(
@@ -1380,7 +1361,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         )
 
         due_list = state.list_automations(
-            federations=["@me/fed-a"],
+            agent_ids=[agent_id],
             statuses=["active"],
             due_before=current,
             order_by="next_run_at",
@@ -1396,7 +1377,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertFalse(state.stop_automation(due.automation_id))
 
         stopped = state.list_automations(
-            federations=["@me/fed-a"],
+            agent_ids=[agent_id],
             statuses=[AutomationStatus.STOPPED],
             order_by="updated_at",
         )
@@ -1409,14 +1390,20 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
     def test_advance_and_finish_automation(self) -> None:
         """Automation advance should update records and finish terminally."""
         state = self.state_factory()
+        agent = state.create_agent(
+            "aid-a", "aid-a", AgentConfig(name="Agent", app_spec="@publisher/app")
+        )
+        assert agent is not None
+        agent_id = UUID(agent.id)
         current = now()
 
         # Create a recurring automation with two finite occurrences.
         previous_next_run_at = (current - timedelta(seconds=30)).isoformat()
         next_run_at = (current + timedelta(seconds=30)).isoformat()
-        recurring = self.store_automation(
-            state,
-            series_id=1,
+        recurring = state.store_automation(
+            agent_id=agent_id,
+            flwr_aid="aid-a",
+            start_run_request=StartRunRequest(user_prompt="Do work"),
             next_run_at=previous_next_run_at,
             fixed_interval=60,
             max_runs=2,
@@ -1439,7 +1426,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             )
         )
         updated = state.list_automations(
-            federations=["@me/fed-a"],
+            agent_ids=[agent_id],
             statuses=[AutomationStatus.ACTIVE],
             order_by="updated_at",
         )
@@ -1461,7 +1448,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             )
         )
         completed = state.list_automations(
-            federations=["@me/fed-a"],
+            agent_ids=[agent_id],
             statuses=[AutomationStatus.COMPLETED],
             order_by="updated_at",
         )
@@ -1472,11 +1459,13 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
 
         # Mark an advanced automation as failed when execution cannot proceed.
         failed_previous_next_run_at = (current - timedelta(seconds=15)).isoformat()
-        failing = self.store_automation(
-            state,
-            series_id=2,
+        failing = state.store_automation(
+            agent_id=agent_id,
+            flwr_aid="aid-a",
+            start_run_request=StartRunRequest(user_prompt="Do work"),
             next_run_at=failed_previous_next_run_at,
             title="Daily summary",
+            max_runs=1,
         )
         self.assertTrue(
             state.advance_automation(
@@ -1492,7 +1481,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             )
         )
         failed = state.list_automations(
-            federations=["@me/fed-a"],
+            agent_ids=[agent_id],
             statuses=[AutomationStatus.FAILED],
             order_by="updated_at",
         )
@@ -1501,77 +1490,6 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             [failing.automation_id],
         )
         self.assertEqual(failed[0].next_run_at, failed_previous_next_run_at)
-
-    def test_claim_automation(self) -> None:
-        """Claiming should return the request and advance one occurrence."""
-        state = self.state_factory()
-        current = now()
-        first_run_at = current.isoformat()
-        second_run_at = (current + timedelta(seconds=60)).isoformat()
-        automation = self.store_automation(
-            state,
-            series_id=123,
-            flwr_aid="aid-claim",
-            next_run_at=first_run_at,
-            fixed_interval=60,
-            max_runs=2,
-            title="Daily summary",
-        )
-        self.assertIsNone(
-            state.claim_automation(
-                automation.automation_id,
-                previous_next_run_at=first_run_at,
-                next_run_at=None,
-            )
-        )
-
-        claimed = state.claim_automation(
-            automation.automation_id,
-            previous_next_run_at=first_run_at,
-            next_run_at=second_run_at,
-        )
-
-        self.assertIsNotNone(claimed)
-        assert claimed is not None
-        request, flwr_aid = claimed
-        self.assertEqual(request.series_id, 123)
-        self.assertEqual(flwr_aid, "aid-claim")
-        self.assertIsNone(
-            state.claim_automation(
-                automation.automation_id,
-                previous_next_run_at=first_run_at,
-                next_run_at=second_run_at,
-            )
-        )
-
-        final_claim = state.claim_automation(
-            automation.automation_id,
-            previous_next_run_at=second_run_at,
-            next_run_at=None,
-        )
-
-        self.assertIsNotNone(final_claim)
-        updated = state.list_automations(
-            automation_ids=[automation.automation_id],
-            order_by="updated_at",
-        )
-        self.assertEqual(updated[0].remaining_runs, 0)
-
-    def test_store_automation_preserves_series_id_without_validation(self) -> None:
-        """Automation storage should preserve caller-provided series IDs."""
-        state = self.state_factory()
-        series_id = 123
-
-        automation = self.store_automation(
-            state,
-            federation_id="@me/fed-b",
-            series_id=series_id,
-            title="Daily summary",
-        )
-
-        self.assertEqual(automation.series_id, series_id)
-        self.assertEqual(automation.federation, "@me/fed-b")
-        self.assertFalse(automation.HasField("agent_id"))
 
     def test_store_automation_persists_agent_id(self) -> None:
         """Store Agent metadata and expose it through bootstrap and owner events."""
@@ -1741,33 +1659,17 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
                 title="Daily summary",
             )
 
-    def test_store_automation_requires_one_owner(self) -> None:
-        """Reject missing, partial, or mixed automation ownership."""
+    def test_store_automation_rejects_missing_agent(self) -> None:
+        """Reject schedules for an agent not owned by the account."""
         state = self.state_factory()
-        invalid_owners = [
-            (None, None, None),
-            ("@me/fed-a", None, None),
-            (None, 123, None),
-            ("@me/fed-a", None, uuid4()),
-            (None, 123, uuid4()),
-            ("@me/fed-a", 123, uuid4()),
-        ]
-        for federation_id, series_id, agent_id in invalid_owners:
-            with self.subTest(
-                federation_id=federation_id,
-                series_id=series_id,
-                has_agent=agent_id is not None,
-            ):
-                with self.assertRaisesRegex(ValueError, "Provide agent_id"):
-                    state.store_automation(
-                        federation_id=federation_id,
-                        flwr_aid="aid-a",
-                        start_run_request=StartRunRequest(user_prompt="Do work"),
-                        series_id=series_id,
-                        next_run_at=now().isoformat(),
-                        agent_id=agent_id,
-                        title="Daily summary",
-                    )
+        with self.assertRaisesRegex(ValueError, "Agent not found"):
+            state.store_automation(
+                flwr_aid="aid-a",
+                agent_id=uuid4(),
+                start_run_request=StartRunRequest(user_prompt="Do work"),
+                next_run_at=now().isoformat(),
+                title="Daily summary",
+            )
 
     def test_create_and_get_task(self) -> None:
         """Test creating and retrieving a task."""
