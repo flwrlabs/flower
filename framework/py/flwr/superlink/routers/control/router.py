@@ -92,6 +92,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RemoveNodeFromFederationResponse,
     RevokeInvitationRequest,
     RevokeInvitationResponse,
+    SetConnectorToolGrantRequest,
+    SetConnectorToolGrantResponse,
     SetFederationIconRequest,
     SetFederationIconResponse,
     SetNotificationStateRequest,
@@ -464,6 +466,16 @@ def list_connector_tools(
 ) -> ListConnectorToolsResponse:
     """List tools available through an authenticated connection."""
     return control_handlers.list_connector_tools(request, account, linkstate)
+
+
+@router.post("/set-connector-tool-grant")
+def set_connector_tool_grant(
+    request: Annotated[SetConnectorToolGrantRequest, Depends(get_protobuf_request)],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+) -> SetConnectorToolGrantResponse:
+    """Set one tool's grant on an authenticated connection."""
+    return control_handlers.set_connector_tool_grant(request, account, linkstate)
 
 
 @router.post("/disconnect-connector")

@@ -71,6 +71,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     PullArtifactsResponse,
     RefreshAuthTokensRequest,
     RefreshAuthTokensResponse,
+    SetConnectorToolGrantRequest,
+    SetConnectorToolGrantResponse,
     StartRunRequest,
     StartRunResponse,
     StreamEventsRequest,
@@ -568,6 +570,17 @@ def test_agent_creation_rejects_invalid_requests(
             "list_connector_tools",
         ),
         (
+            "/v1/control/set-connector-tool-grant",
+            SetConnectorToolGrantRequest(
+                connector_id=7,
+                tool_name="search_threads",
+                permission="disabled",
+            ),
+            SetConnectorToolGrantResponse.FromString,
+            SetConnectorToolGrantResponse(),
+            "set_connector_tool_grant",
+        ),
+        (
             "/v1/control/disconnect-connector",
             DisconnectConnectorRequest(agent_id=str(uuid4()), connector_id=7),
             DisconnectConnectorResponse.FromString,
@@ -707,6 +720,11 @@ def test_connector_route_returns_existing_structured_error() -> None:
             "/v1/control/list-connector-tools",
             ListConnectorToolsRequest(),
             "list_connector_tools",
+        ),
+        (
+            "/v1/control/set-connector-tool-grant",
+            SetConnectorToolGrantRequest(),
+            "set_connector_tool_grant",
         ),
         (
             "/v1/control/disconnect-connector",
