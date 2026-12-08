@@ -30,6 +30,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Automation,
     BootstrapResponse,
     Notification,
+    NotificationPreferences,
     StartRunRequest,
     StreamEventsResponse,
 )
@@ -457,6 +458,18 @@ class CoreState(ABC):  # pylint: disable=R0904
         archived: bool | None = None,
     ) -> Notification:
         """Update recipient-scoped read and archive state."""
+
+    @abstractmethod
+    def get_notification_preferences(
+        self, flwr_aid: str
+    ) -> list[NotificationPreferences]:
+        """Return the account's supported activity and channel settings."""
+
+    @abstractmethod
+    def set_notification_preferences(
+        self, flwr_aid: str, preferences: Sequence[NotificationPreferences]
+    ) -> list[NotificationPreferences]:
+        """Atomically update supplied activities without changing omitted settings."""
 
     @abstractmethod
     def store_event(

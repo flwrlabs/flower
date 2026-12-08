@@ -14,9 +14,13 @@
 # ==============================================================================
 """No-op notification implementation."""
 
+from collections.abc import Sequence
 from uuid import UUID
 
-from flwr.proto.control_pb2 import Notification  # pylint: disable=E0611
+from flwr.proto.control_pb2 import (  # pylint: disable=E0611
+    Notification,
+    NotificationPreferences,
+)
 from flwr.proto.task_pb2 import Task  # pylint: disable=E0611
 from flwr.supercore.error import ApiErrorCode, FlowerError
 
@@ -35,6 +39,22 @@ class NoOpNotifier(Notifier):
     def list_notifications(self, flwr_aid: str) -> list[Notification]:
         """Return an empty inbox."""
         return []
+
+    def get_notification_preferences(
+        self, flwr_aid: str
+    ) -> list[NotificationPreferences]:
+        """Expose no configurable activities when notifications are disabled."""
+        return []
+
+    def set_notification_preferences(
+        self, flwr_aid: str, preferences: Sequence[NotificationPreferences]
+    ) -> list[NotificationPreferences]:
+        """Ignore empty batches and reject settings for unavailable activities."""
+        if not preferences:
+            return []
+        raise FlowerError(
+            ApiErrorCode.INVALID_NOTIFICATION_REQUEST, "Notifications are not enabled"
+        )
 
     def set_notification_state(
         self,

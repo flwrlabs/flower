@@ -88,6 +88,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     GetAuthTokensResponse,
     GetLoginDetailsRequest,
     GetLoginDetailsResponse,
+    GetNotificationPreferencesResponse,
     GetRunSeriesRequest,
     GetRunSeriesResponse,
     ListAgentsRequest,
@@ -132,6 +133,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RevokeInvitationResponse,
     SetFederationIconRequest,
     SetFederationIconResponse,
+    SetNotificationPreferencesRequest,
+    SetNotificationPreferencesResponse,
     SetNotificationStateRequest,
     SetNotificationStateResponse,
     ShowFederationRequest,
@@ -249,6 +252,28 @@ def set_notification_state(
         archived=request.archived if request.HasField("archived") else None,
     )
     return SetNotificationStateResponse(notification=notification)
+
+
+def get_notification_preferences(
+    account: AuthenticatedUser, state: LinkState
+) -> GetNotificationPreferencesResponse:
+    """Read settings for the authenticated account's supported activities."""
+    return GetNotificationPreferencesResponse(
+        preferences=state.get_notification_preferences(account.user_id)
+    )
+
+
+def set_notification_preferences(
+    request: SetNotificationPreferencesRequest,
+    account: AuthenticatedUser,
+    state: LinkState,
+) -> SetNotificationPreferencesResponse:
+    """Apply the batch of channel choices only to the authenticated recipient."""
+    return SetNotificationPreferencesResponse(
+        preferences=state.set_notification_preferences(
+            account.user_id, request.preferences
+        )
+    )
 
 
 def stream_events(

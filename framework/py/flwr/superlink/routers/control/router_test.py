@@ -58,6 +58,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     GetAuthTokensResponse,
     GetLoginDetailsRequest,
     GetLoginDetailsResponse,
+    GetNotificationPreferencesRequest,
+    GetNotificationPreferencesResponse,
     ListAgentsRequest,
     ListAgentsResponse,
     ListConnectorsRequest,
@@ -66,10 +68,13 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ListConnectorToolsResponse,
     ListRunsRequest,
     ListRunsResponse,
+    NotificationPreferences,
     PullArtifactsRequest,
     PullArtifactsResponse,
     RefreshAuthTokensRequest,
     RefreshAuthTokensResponse,
+    SetNotificationPreferencesRequest,
+    SetNotificationPreferencesResponse,
     StartRunRequest,
     StartRunResponse,
     StreamEventsRequest,
@@ -1443,6 +1448,71 @@ def test_pull_artifacts_returns_error_without_provider() -> None:
         "detail": "ControlServicer initialized without artifact provider.",
         "code": ApiErrorCode.NO_ARTIFACT_PROVIDER.value,
     }
+
+
+def test_notification_preferences_use_authenticated_account() -> None:
+    """Forward a protobuf settings batch and false using authenticated identity."""
+    state = Mock(spec=LinkState)
+    preferences = [
+        NotificationPreferences(
+            activity="agent.activity_finished",
+            channels={"in_app": True, "email": False},
+        ),
+        NotificationPreferences(
+            activity="agent.activity_error", channels={"in_app": False, "email": False}
+        ),
+    ]
+    updates = [
+        NotificationPreferences(
+            activity=preferences[0].activity, channels={"email": False}
+        ),
+        NotificationPreferences(
+            activity=preferences[1].activity, channels={"in_app": False}
+        ),
+    ]
+    state.get_notification_preferences.return_value = preferences
+    state.set_notification_preferences.return_value = preferences
+    app = _create_app()
+    app.dependency_overrides[get_linkstate] = lambda: state
+    with TestClient(
+        app,
+        headers={
+            "authorization": "Bearer access-token",
+            "content-type": PROTOBUF_MEDIA_TYPE,
+        },
+    ) as client:
+        response = client.post(
+            "/v1/control/get-notification-preferences",
+            content=GetNotificationPreferencesRequest().SerializeToString(),
+        )
+        assert response.status_code == 200
+        assert (
+            list(
+                GetNotificationPreferencesResponse.FromString(
+                    response.content
+                ).preferences
+            )
+            == preferences
+        )
+        state.get_notification_preferences.assert_called_once_with(_ACCOUNT.user_id)
+        response = client.post(
+            "/v1/control/set-notification-preferences",
+            content=SetNotificationPreferencesRequest(
+                preferences=updates,
+            ).SerializeToString(),
+        )
+        assert response.status_code == 200
+        assert (
+            list(
+                SetNotificationPreferencesResponse.FromString(
+                    response.content
+                ).preferences
+            )
+            == preferences
+        )
+        state.set_notification_preferences.assert_called_once_with(
+            _ACCOUNT.user_id, updates
+        )
 
 
 def test_bootstrap_uses_authenticated_account(

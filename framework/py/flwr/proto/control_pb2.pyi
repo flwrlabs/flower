@@ -783,6 +783,112 @@ class SetNotificationStateResponse(google.protobuf.message.Message):
 global___SetNotificationStateResponse = SetNotificationStateResponse
 
 @typing.final
+class NotificationPreferences(google.protobuf.message.Message):
+    """Channel identifiers and supported activities are returned by the server.
+    Preferences apply to future notifications; existing inbox items are unchanged.
+    """
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    @typing.final
+    class ChannelsEntry(google.protobuf.message.Message):
+        DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+        KEY_FIELD_NUMBER: builtins.int
+        VALUE_FIELD_NUMBER: builtins.int
+        key: builtins.str
+        value: builtins.bool
+        def __init__(
+            self,
+            *,
+            key: builtins.str = ...,
+            value: builtins.bool = ...,
+        ) -> None: ...
+        def ClearField(self, field_name: typing.Literal["key", b"key", "value", b"value"]) -> None: ...
+
+    ACTIVITY_FIELD_NUMBER: builtins.int
+    CHANNELS_FIELD_NUMBER: builtins.int
+    activity: builtins.str
+    @property
+    def channels(self) -> google.protobuf.internal.containers.ScalarMap[builtins.str, builtins.bool]: ...
+    def __init__(
+        self,
+        *,
+        activity: builtins.str = ...,
+        channels: collections.abc.Mapping[builtins.str, builtins.bool] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["activity", b"activity", "channels", b"channels"]) -> None: ...
+
+global___NotificationPreferences = NotificationPreferences
+
+@typing.final
+class GetNotificationPreferencesRequest(google.protobuf.message.Message):
+    """Both operations use the authenticated account; clients cannot select a user."""
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    def __init__(
+        self,
+    ) -> None: ...
+
+global___GetNotificationPreferencesRequest = GetNotificationPreferencesRequest
+
+@typing.final
+class GetNotificationPreferencesResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    PREFERENCES_FIELD_NUMBER: builtins.int
+    @property
+    def preferences(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationPreferences]: ...
+    def __init__(
+        self,
+        *,
+        preferences: collections.abc.Iterable[global___NotificationPreferences] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["preferences", b"preferences"]) -> None: ...
+
+global___GetNotificationPreferencesResponse = GetNotificationPreferencesResponse
+
+@typing.final
+class SetNotificationPreferencesRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    PREFERENCES_FIELD_NUMBER: builtins.int
+    @property
+    def preferences(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationPreferences]:
+        """Apply the batch atomically. Duplicate activities or unsupported keys reject it.
+        Omitted activities/channels are preserved; false disables a channel.
+        An empty batch makes no changes.
+        """
+
+    def __init__(
+        self,
+        *,
+        preferences: collections.abc.Iterable[global___NotificationPreferences] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["preferences", b"preferences"]) -> None: ...
+
+global___SetNotificationPreferencesRequest = SetNotificationPreferencesRequest
+
+@typing.final
+class SetNotificationPreferencesResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    PREFERENCES_FIELD_NUMBER: builtins.int
+    @property
+    def preferences(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationPreferences]:
+        """Resolved settings for the requested activities, in request order."""
+
+    def __init__(
+        self,
+        *,
+        preferences: collections.abc.Iterable[global___NotificationPreferences] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["preferences", b"preferences"]) -> None: ...
+
+global___SetNotificationPreferencesResponse = SetNotificationPreferencesResponse
+
+@typing.final
 class Event(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
