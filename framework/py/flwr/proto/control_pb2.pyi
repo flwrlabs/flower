@@ -784,11 +784,6 @@ global___SetNotificationStateResponse = SetNotificationStateResponse
 
 @typing.final
 class NotificationPreferences(google.protobuf.message.Message):
-    """Channel identifiers and supported activities are returned by the server.
-    Preferences apply to future notifications; existing inbox items are
-    unchanged.
-    """
-
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     @typing.final
@@ -824,8 +819,6 @@ global___NotificationPreferences = NotificationPreferences
 
 @typing.final
 class GetNotificationPreferencesRequest(google.protobuf.message.Message):
-    """Both operations use the authenticated account; clients cannot select a user."""
-
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     def __init__(
@@ -856,12 +849,7 @@ class SetNotificationPreferencesRequest(google.protobuf.message.Message):
 
     PREFERENCES_FIELD_NUMBER: builtins.int
     @property
-    def preferences(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationPreferences]:
-        """Apply the batch atomically. Duplicate activities or unsupported keys reject
-        it. Omitted activities/channels are preserved; false disables a channel. An
-        empty batch makes no changes.
-        """
-
+    def preferences(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationPreferences]: ...
     def __init__(
         self,
         *,
