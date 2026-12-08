@@ -40,7 +40,8 @@ message AgentConfig {
   string color = 6;
 }
 message Agent {
-  uint64 id = 1;
+  // Canonical UUID assigned when the Agent is created.
+  string id = 1;
   AgentConfig config = 2;
   string created_at = 3;
   string updated_at = 4;
@@ -53,12 +54,12 @@ message ListAgentsRequest {}
 message ListAgentsResponse { repeated Agent agents = 1; }
 
 message UpdateAgentRequest {
-  uint64 agent_id = 1;
+  string agent_id = 1;
   uint64 expected_config_version = 2;
   AgentConfig config = 3;
 }
 message UpdateAgentResponse { Agent agent = 1; }
-message DeleteAgentRequest { uint64 agent_id = 1; }
+message DeleteAgentRequest { string agent_id = 1; }
 message DeleteAgentResponse {}
 
 message StartRunRequest {
@@ -84,6 +85,7 @@ message StartAutomationRequest {
   optional string start_at = 2;
   optional uint64 fixed_interval = 3;
   optional uint32 max_runs = 4;
+  string title = 5;
 }
 message StartAutomationResponse {
   uint64 automation_id = 1;
@@ -102,9 +104,15 @@ message Automation {
   optional uint64 fixed_interval = 9;
   optional uint32 remaining_runs = 10;
   optional string stopped_at = 11;
-  optional uint64 agent_id = 12;
+  optional string agent_id = 12;
+  string title = 13;
 }
-message ListAutomationsRequest { string federation = 1; }
+message ListAutomationsRequest {
+  string federation = 1;
+  // When set, list this owned Agent's automations instead of federation
+  // automations.
+  optional string agent_id = 2;
+}
 message ListAutomationsResponse { repeated Automation automations = 1; }
 message StopAutomationRequest { uint64 automation_id = 1; }
 message StopAutomationResponse {}
@@ -128,16 +136,50 @@ message ListRunsResponse {
   string now = 2;
 }
 
-// Agents, Spaces and active runs. Message history is fetched through
-// GetSpaceMessages.
+// Agents, Spaces, active runs, owned Agent automations and notifications.
+// Fetch item history through GetSpaceItems.
 message BootstrapRequest {}
 message BootstrapResponse {
   repeated Agent agents = 1;
   repeated Space spaces = 2;
-  // Feed head from the same snapshot as agents and spaces.
   uint64 cursor = 3;
   repeated Run active_runs = 4;
+  repeated Automation automations = 5;
+  repeated Notification notifications = 6;
 }
+
+// Opening a notification navigates to at most one destination. UUIDs and
+// namespaced Space IDs are strings; run IDs retain their full uint64 range.
+message NotificationTarget {
+  oneof destination {
+    string space_id = 1;
+    uint64 run_id = 2;
+    string agent_id = 3;
+    string organization_id = 4;
+  }
+}
+
+// Recipient-specific content shared across delivery channels. UUIDs are
+// strings; timestamps are UTC ISO 8601 strings, matching the other Control
+// messages.
+message Notification {
+  string id = 1;
+  SpaceParticipant author = 2;
+  string recipient_flwr_aid = 3;
+  string title = 4;
+  string body = 5;
+  NotificationTarget target = 6;
+  string created_at = 7;
+  optional string read_at = 8;
+  optional string archived_at = 9;
+}
+
+message SetNotificationStateRequest {
+  string notification_id = 1;
+  optional bool read = 2;
+  optional bool archived = 3;
+}
+message SetNotificationStateResponse { Notification notification = 1; }
 
 message Event {
   string event_id = 1;
@@ -191,6 +233,8 @@ message GetLoginDetailsResponse {
   string user_code = 7;
   // The SuperLink supports completing account signup in the CLI.
   bool supports_cli_signup = 8;
+  // Browser URL for completing account signup, if supported.
+  string web_signup_url = 9;
 }
 
 message GetAuthTokensRequest { string device_code = 1; }
@@ -209,8 +253,8 @@ message RefreshAuthTokensResponse {
 
 message ListConnectorsRequest {
   string federation = 1;
-  // Select an agent instead of a federation; 0 leaves the agent unset.
-  uint64 agent_id = 2;
+  // Set the Agent owner by ID. Leave empty for federation ownership.
+  string agent_id = 2;
 }
 message Connector {
   string connector_ref = 1;
@@ -221,12 +265,25 @@ message Connector {
 }
 message ListConnectorsResponse { repeated Connector connectors = 1; }
 
+// List the discovered actions of one configured connector.
+message ListConnectorToolsRequest { uint64 connector_id = 1; }
+message ConnectorTool {
+  // Use the adapter-normalized action name as the connection-scoped grant key.
+  string name = 1;
+  string description = 2;
+  // Intrinsic action type is "read" or "write".
+  string action_type = 3;
+  // V1 permission is "disabled" or "allow_always".
+  string permission = 4;
+}
+message ListConnectorToolsResponse { repeated ConnectorTool tools = 1; }
+
 message DisconnectConnectorRequest {
   string connector_ref = 1;
   uint64 connector_id = 2;
   string federation = 3;
-  // Select an agent instead of a federation; 0 leaves the agent unset.
-  uint64 agent_id = 4;
+  // Set the Agent owner by ID. Leave empty for federation ownership.
+  string agent_id = 4;
 }
 message DisconnectConnectorResponse {}
 
@@ -234,8 +291,8 @@ message BeginConnectorOAuthRequest {
   string connector_ref = 1;
   string redirect_uri = 2;
   string federation = 3;
-  // Select an agent instead of a federation; 0 leaves the agent unset.
-  uint64 agent_id = 4;
+  // Set the Agent owner by ID. Leave empty for federation ownership.
+  string agent_id = 4;
 }
 message BeginConnectorOAuthResponse {
   string oauth_session_id = 1;

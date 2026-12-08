@@ -89,14 +89,14 @@ class Run(LinkStateBase):
     primary_task_id: Mapped[int] = mapped_column(UInt64(), nullable=False)
     federation_config: Mapped[str | None] = mapped_column(String, nullable=True)
     series_id: Mapped[int | None] = mapped_column(UInt64(), nullable=True)
-    space_id: Mapped[UUID | None] = mapped_column(
-        Uuid,
+    space_id: Mapped[str | None] = mapped_column(
+        String,
         ForeignKey(Space.id, name="fk_run_space_id"),
         nullable=True,
     )
     flwr_aid: Mapped[str | None] = mapped_column(String, nullable=True)
-    agent_id: Mapped[int | None] = mapped_column(
-        BigInteger, ForeignKey(Agent.agent_id, name="fk_run_agent_id"), nullable=True
+    agent_id: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey(Agent.agent_id, name="fk_run_agent_id"), nullable=True
     )
     trigger_item_id: Mapped[int | None] = mapped_column(
         BigInteger,

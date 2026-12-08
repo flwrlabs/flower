@@ -47,6 +47,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     CompleteConnectorOAuthRequest,
     CompleteConnectorOAuthResponse,
     Connector,
+    ConnectorTool,
     CreateAgentRequest,
     CreateAgentResponse,
     DeleteAgentRequest,
@@ -62,6 +63,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ListAgentsResponse,
     ListConnectorsRequest,
     ListConnectorsResponse,
+    ListConnectorToolsRequest,
+    ListConnectorToolsResponse,
     ListRunsRequest,
     ListRunsResponse,
     PullArtifactsRequest,
@@ -80,18 +83,10 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     UpdateAgentResponse,
 )
 from flwr.proto.space_pb2 import (  # pylint: disable=E0611
-    CreateSpaceRequest,
-    CreateSpaceResponse,
     GetSpaceItemsRequest,
     GetSpaceItemsResponse,
-    GetSpaceMessagesRequest,
-    GetSpaceMessagesResponse,
-    ListSpacesRequest,
-    ListSpacesResponse,
     SendSpaceItemRequest,
     SendSpaceItemResponse,
-    SendSpaceMessageRequest,
-    SendSpaceMessageResponse,
     SpaceItem,
     SpaceParticipant,
 )
@@ -156,63 +151,11 @@ def space_client_fixture() -> tuple[TestClient, LinkState]:
     )
 
 
-def test_space_routes(
-    space_client: tuple[TestClient, LinkState],
-) -> None:
-    """Create, list, send, and read with authenticated caller membership."""
-    client, state = space_client
-    agent = state.create_agent(
-        flwr_aid=_ACCOUNT.user_id,
-        config=AgentConfig(name="Research", app_spec="@flower/research"),
-    )
-    assert agent is not None
-    personal = state.get_spaces(_ACCOUNT.user_id)[0]
-    caller = SpaceParticipant(flwr_aid=_ACCOUNT.user_id)
-    agent_participant = SpaceParticipant(agent_id=agent.id)
-    response = client.post(
-        "/v1/control/create-space",
-        content=CreateSpaceRequest(
-            participants=[agent_participant]
-        ).SerializeToString(),
-    )
-    assert response.status_code == 200
-    space = CreateSpaceResponse.FromString(response.content).space
-    assert list(space.participants) == [caller, agent_participant]
-    response = client.post(
-        "/v1/control/send-space-message",
-        content=SendSpaceMessageRequest(
-            space_id=space.id, content="Hello"
-        ).SerializeToString(),
-    )
-    assert response.status_code == 200
-    message = SendSpaceMessageResponse.FromString(response.content).message
-    assert message.author == caller and message.content == "Hello"
-    listed = client.post(
-        "/v1/control/list-spaces",
-        content=ListSpacesRequest().SerializeToString(),
-    )
-    assert listed.status_code == 200
-    assert list(ListSpacesResponse.FromString(listed.content).spaces) == [
-        space,
-        personal,
-    ]
-    history = client.post(
-        "/v1/control/get-space-messages",
-        content=GetSpaceMessagesRequest(space_id=space.id).SerializeToString(),
-    )
-    assert history.status_code == 200
-    assert list(GetSpaceMessagesResponse.FromString(history.content).messages) == [
-        message
-    ]
-    assert state.get_space_messages(UUID(space.id), caller, unread_only=True) == []
-    assert not state.get_run_series() and not state.get_tasks()
-
-
 def test_space_item_routes(space_client: tuple[TestClient, LinkState]) -> None:
     """Store message items and read pages without changing legacy messages."""
     client, state = space_client
     caller = SpaceParticipant(flwr_aid=_ACCOUNT.user_id)
-    space_id = state.create_space(participants=[caller]).id
+    space_id = state.create_space(space_id="@alice/shared", participants=[caller]).id
     items = []
     for content in ("First", "Second"):
         response = client.post(
@@ -263,7 +206,6 @@ def test_space_item_routes(space_client: tuple[TestClient, LinkState]) -> None:
     )
     assert response.status_code == 200
     assert list(GetSpaceItemsResponse.FromString(response.content).items) == [new_item]
-    assert state.get_space_messages(UUID(space_id), caller) == []
 
 
 def test_send_space_item_wire_format() -> None:
@@ -292,85 +234,20 @@ def test_get_space_items_response_keeps_multiple_items() -> None:
     ] == ["First", "Second"]
 
 
-def test_create_space_rejects_invalid_participants(
-    space_client: tuple[TestClient, LinkState],
-) -> None:
-    """Reject invalid initial participants without creating a space."""
-    client, state = space_client
-    response = client.post(
-        "/v1/control/create-space",
-        content=CreateSpaceRequest(
-            participants=[SpaceParticipant()]
-        ).SerializeToString(),
-    )
-    assert response.status_code == 400
-    assert response.json()["code"] == ApiErrorCode.INVALID_SPACE_REQUEST
-    assert not state.get_spaces(_ACCOUNT.user_id)
-
-
-def test_create_space_rejects_other_users_agent(
-    space_client: tuple[TestClient, LinkState],
-) -> None:
-    """An account cannot attach another account's private agent."""
-    client, state = space_client
-    agent = state.create_agent(
-        flwr_aid="other-user",
-        config=AgentConfig(name="Research", app_spec="@flower/research"),
-    )
-    assert agent is not None
-    response = client.post(
-        "/v1/control/create-space",
-        content=CreateSpaceRequest(
-            participants=[SpaceParticipant(agent_id=agent.id)]
-        ).SerializeToString(),
-    )
-    assert response.status_code == 400
-    assert response.json()["code"] == ApiErrorCode.INVALID_SPACE_REQUEST
-    assert not state.get_spaces(_ACCOUNT.user_id)
-
-
-@pytest.mark.parametrize("unread_only,expected_index", [(False, 1), (True, 0)])
-def test_space_history_pagination(
-    space_client: tuple[TestClient, LinkState], unread_only: bool, expected_index: int
-) -> None:
-    """Apply the HTTP request's cursor, page size, and unread filter."""
-    client, state = space_client
-    space = state.create_space(
-        participants=[SpaceParticipant(flwr_aid=_ACCOUNT.user_id)]
-    )
-    space_id = UUID(space.id)
-    author = SpaceParticipant(flwr_aid=_ACCOUNT.user_id)
-    messages = [state.create_space_message(space_id, author, str(i)) for i in range(3)]
-    last = messages[-1]
-    assert last is not None
-    response = client.post(
-        "/v1/control/get-space-messages",
-        content=GetSpaceMessagesRequest(
-            space_id=space.id, before_id=last.id, limit=1, unread_only=unread_only
-        ).SerializeToString(),
-    )
-    assert response.status_code == 200
-    assert list(GetSpaceMessagesResponse.FromString(response.content).messages) == [
-        messages[expected_index]
-    ]
-
-
 @pytest.mark.parametrize(
     "endpoint",
-    ["get-space-messages", "send-space-message", "get-space-items", "send-space-item"],
+    ["get-space-items", "send-space-item"],
 )
 def test_space_unavailable_to_nonparticipants(
     space_client: tuple[TestClient, LinkState], endpoint: str
 ) -> None:
     """Missing and inaccessible spaces produce the same 404 response."""
     client, state = space_client
-    private = state.create_space(participants=[SpaceParticipant(flwr_aid="alice")])
-    for space_id in [private.id, str(uuid4())]:
+    private = state.create_space(
+        space_id="@alice/private", participants=[SpaceParticipant(flwr_aid="alice")]
+    )
+    for space_id in [private.id, "@alice/missing", "missing-owner"]:
         request = {
-            "get-space-messages": GetSpaceMessagesRequest(space_id=space_id),
-            "send-space-message": SendSpaceMessageRequest(
-                space_id=space_id, content="No access"
-            ),
             "get-space-items": GetSpaceItemsRequest(space_id=space_id),
             "send-space-item": SendSpaceItemRequest(
                 space_id=space_id, content="No access"
@@ -386,17 +263,7 @@ def test_space_unavailable_to_nonparticipants(
 @pytest.mark.parametrize(
     "endpoint,fields",
     [
-        ("send-space-message", {"content": " \n"}),
-        (
-            "send-space-message",
-            {"content": "Hello", "space_id": "bad-uuid"},
-        ),
-        ("get-space-messages", {"space_id": "bad-uuid"}),
-        ("get-space-messages", {"limit": 0}),
-        ("get-space-messages", {"limit": 101}),
         ("send-space-item", {"content": " \n"}),
-        ("send-space-item", {"content": "Hello", "space_id": "bad-uuid"}),
-        ("get-space-items", {"space_id": "bad-uuid"}),
         ("get-space-items", {"limit": 0}),
         ("get-space-items", {"limit": 101}),
     ],
@@ -406,15 +273,13 @@ def test_invalid_space_request(
     endpoint: str,
     fields: dict[str, str | int | bool],
 ) -> None:
-    """Reject malformed IDs, empty text, and unsupported page sizes."""
+    """Reject empty text and unsupported page sizes."""
     client, _ = space_client
     request_type = {
-        "send-space-message": SendSpaceMessageRequest,
-        "get-space-messages": GetSpaceMessagesRequest,
         "send-space-item": SendSpaceItemRequest,
         "get-space-items": GetSpaceItemsRequest,
     }[endpoint]
-    request = ParseDict({"space_id": str(uuid4()), **fields}, request_type())
+    request = ParseDict({"space_id": "@alice/space", **fields}, request_type())
     response = client.post(
         f"/v1/control/{endpoint}", content=request.SerializeToString()
     )
@@ -450,6 +315,11 @@ def test_all_control_routes_have_protobuf_request_types() -> None:
         if route_key[1].startswith("/v1/control/")
     }
     assert route_keys == control_request_types
+
+
+def test_federation_automation_creation_route_is_retired() -> None:
+    """Control no longer accepts federation automation creation requests."""
+    assert "/v1/control/start-automation" not in _create_app().openapi()["paths"]
 
 
 def test_all_control_routes_declare_protobuf_openapi_contracts() -> None:
@@ -499,7 +369,9 @@ def test_agent_routes_create_update_list_and_delete_owned_agents(database: str) 
         avatar="robot",
         color="sky",
     )
-    other = state.create_agent(flwr_aid="other-account", config=config)
+    other = state.create_agent(
+        flwr_aid="other-account", handle="other-account", config=config
+    )
     assert other is not None
     app = _create_app()
     app.dependency_overrides[get_linkstate] = lambda: state
@@ -517,7 +389,7 @@ def test_agent_routes_create_update_list_and_delete_owned_agents(database: str) 
     assert response.status_code == 200
     assert response.headers["content-type"] == PROTOBUF_MEDIA_TYPE
     agent = CreateAgentResponse.FromString(response.content).agent
-    assert agent.id > 0
+    assert UUID(agent.id).version == 4
     assert agent.config == config
     assert agent.created_at and agent.updated_at == agent.created_at
     assert state.list_agents(_ACCOUNT.user_id) == [agent]
@@ -551,9 +423,8 @@ def test_agent_routes_create_update_list_and_delete_owned_agents(database: str) 
     assert ListAgentsResponse.FromString(response.content).agents == [updated]
 
     for agent_id, expected_status in (
-        (0, 404),
         (other.id, 404),
-        (agent.id + 1, 404),
+        (str(uuid4()), 404),
         (agent.id, 200),
         (agent.id, 200),
     ):
@@ -571,7 +442,7 @@ def test_agent_routes_create_update_list_and_delete_owned_agents(database: str) 
         else:
             assert response.json()["code"] == ApiErrorCode.AGENT_NOT_FOUND
     assert not state.list_agents(_ACCOUNT.user_id)
-    assert state.get_agent("other-account", other.id) == other
+    assert state.get_agent("other-account", UUID(other.id)) == other
 
 
 @pytest.mark.parametrize(
@@ -590,7 +461,7 @@ def test_agent_update_translates_state_errors(
     """Translate missing agents, invalid updates, and conflicts to HTTP errors."""
     client, state = space_client
     request = UpdateAgentRequest(
-        agent_id=1,
+        agent_id=str(uuid4()),
         expected_config_version=1,
         config=AgentConfig(name="Agent", app_spec="@test/app"),
     )
@@ -682,14 +553,23 @@ def test_agent_creation_rejects_invalid_requests(
         ),
         (
             "/v1/control/list-connectors",
-            ListConnectorsRequest(agent_id=1),
+            ListConnectorsRequest(agent_id=str(uuid4())),
             ListConnectorsResponse.FromString,
             ListConnectorsResponse(),
             "list_connectors",
         ),
         (
+            "/v1/control/list-connector-tools",
+            ListConnectorToolsRequest(connector_id=7),
+            ListConnectorToolsResponse.FromString,
+            ListConnectorToolsResponse(
+                tools=[ConnectorTool(name="search_threads", permission="allow_always")]
+            ),
+            "list_connector_tools",
+        ),
+        (
             "/v1/control/disconnect-connector",
-            DisconnectConnectorRequest(agent_id=1, connector_id=7),
+            DisconnectConnectorRequest(agent_id=str(uuid4()), connector_id=7),
             DisconnectConnectorResponse.FromString,
             DisconnectConnectorResponse(),
             "disconnect_connector",
@@ -697,7 +577,9 @@ def test_agent_creation_rejects_invalid_requests(
         (
             "/v1/control/begin-connector-oauth",
             BeginConnectorOAuthRequest(
-                agent_id=1, connector_ref="slack", redirect_uri="https://example.test"
+                agent_id=str(uuid4()),
+                connector_ref="slack",
+                redirect_uri="https://example.test",
             ),
             BeginConnectorOAuthResponse.FromString,
             BeginConnectorOAuthResponse(oauth_session_id="agent-session"),
@@ -810,12 +692,21 @@ def test_connector_route_returns_existing_structured_error() -> None:
     [
         ("/v1/control/create-agent", CreateAgentRequest(), "create_agent"),
         ("/v1/control/update-agent", UpdateAgentRequest(), "update_agent"),
-        ("/v1/control/delete-agent", DeleteAgentRequest(agent_id=1), "delete_agent"),
+        (
+            "/v1/control/delete-agent",
+            DeleteAgentRequest(agent_id=str(uuid4())),
+            "delete_agent",
+        ),
         ("/v1/control/list-agents", ListAgentsRequest(), "list_agents"),
         (
             "/v1/control/list-connectors",
             ListConnectorsRequest(),
             "list_connectors",
+        ),
+        (
+            "/v1/control/list-connector-tools",
+            ListConnectorToolsRequest(),
+            "list_connector_tools",
         ),
         (
             "/v1/control/disconnect-connector",
@@ -866,14 +757,25 @@ def test_control_routes_reject_invalid_access_tokens_without_refresh(
 
 
 @pytest.mark.parametrize(
-    ("complete_uri", "verification_uri", "user_code", "supports_cli_signup"),
+    (
+        "complete_uri",
+        "verification_uri",
+        "user_code",
+        "supports_cli_signup",
+        "web_signup_url",
+    ),
     [
-        ("https://example.test/verify", "", "", False),
-        ("", "https://example.test/verify-code", "ABCD-EFGH", True),
+        ("https://example.test/verify", "", "", False, ""),
+        ("", "https://example.test/verify-code", "ABCD-EFGH", True, ""),
+        ("https://example.test/verify", "", "", False, "https://signup.example/start"),
     ],
 )
 def test_get_login_details_does_not_require_bearer_authentication(
-    complete_uri: str, verification_uri: str, user_code: str, supports_cli_signup: bool
+    complete_uri: str,
+    verification_uri: str,
+    user_code: str,
+    supports_cli_signup: bool,
+    web_signup_url: str,
 ) -> None:
     """Return login details without validating an access token."""
     authn_plugin = Mock(spec=ControlAuthnPlugin)
@@ -887,6 +789,7 @@ def test_get_login_details_does_not_require_bearer_authentication(
         verification_uri=verification_uri,
         user_code=user_code,
         supports_cli_signup=supports_cli_signup,
+        web_signup_url=web_signup_url,
     )
 
     response = TestClient(_create_app(authn_plugin)).post(
@@ -907,6 +810,7 @@ def test_get_login_details_does_not_require_bearer_authentication(
             verification_uri=verification_uri,
             user_code=user_code,
             supports_cli_signup=supports_cli_signup,
+            web_signup_url=web_signup_url,
         )
     )
     authn_plugin.validate_tokens_in_metadata.assert_not_called()
@@ -1552,14 +1456,21 @@ def test_pull_artifacts_returns_error_without_provider() -> None:
 def test_bootstrap_uses_authenticated_account(
     space_client: tuple[TestClient, LinkState],
 ) -> None:
-    """Return the caller's Agents, Space summaries, and cursor."""
+    """Return the caller's Agents, automations, Space summaries, and cursor."""
     client, state = space_client
     config = AgentConfig(name="Agent", app_spec="@test/app")
-    state.create_agent(_ACCOUNT.user_id, config)
-    state.create_agent("other-account", config)
+    state.create_agent(_ACCOUNT.user_id, "owner", config)
+    state.create_agent("other-account", "other-account", config)
+    automation = state.store_automation(
+        flwr_aid=_ACCOUNT.user_id,
+        agent_id=UUID(state.list_agents(_ACCOUNT.user_id)[0].id),
+        start_run_request=StartRunRequest(user_prompt="Do work"),
+        next_run_at="2026-12-03T10:00:00+00:00",
+        title="Daily summary",
+    )
     space = state.get_spaces(_ACCOUNT.user_id)[0]
     state.store_space_item(
-        UUID(space.id),
+        space.id,
         SpaceItemType.MESSAGE,
         "Latest prompt",
         SpaceParticipant(flwr_aid=_ACCOUNT.user_id),
@@ -1573,8 +1484,9 @@ def test_bootstrap_uses_authenticated_account(
     snapshot = BootstrapResponse.FromString(response.content)
     assert snapshot == state.get_bootstrap(_ACCOUNT.user_id)
     assert len(snapshot.agents) == len(snapshot.spaces) == 1
-    assert snapshot.spaces[0].latest_user_message == "Latest prompt"
-    assert snapshot.cursor == 2
+    assert snapshot.spaces[0].latest_message == "Latest prompt"
+    assert list(snapshot.automations) == [automation]
+    assert snapshot.cursor == 4
 
 
 @pytest.mark.parametrize("accept", [PROTOBUF_STREAM_MEDIA_TYPE, "text/event-stream"])

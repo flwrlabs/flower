@@ -290,7 +290,7 @@ def start_automation(
     log(DEBUG, "Runtime.StartAutomation")
     raise FlowerError(
         ApiErrorCode.RUNTIME_AUTOMATION_CREATION_NOT_ALLOWED,
-        "Only AgentApp and ServerApp tasks can create automations.",
+        "Only Space AgentApps can create automations.",
     )
 
 

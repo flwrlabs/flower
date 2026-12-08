@@ -15,6 +15,7 @@
 """Flower command line interface `federation create` command."""
 
 
+import re
 from typing import Annotated, Literal
 
 import click
@@ -28,6 +29,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     CreateFederationResponse,
 )
 from flwr.supercore.control import ControlHttpClient
+from flwr.supercore.utils import validate_federation_name
 
 from ..utils import (
     cli_output_handler,
@@ -41,7 +43,7 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
     ctx: typer.Context,
     federation_name: Annotated[
         str,
-        typer.Argument(help="Name of the federation to create."),
+        typer.Argument(help="Federation name or explicit @namespace/name."),
     ],
     superlink: Annotated[
         str | None,
@@ -77,6 +79,16 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
         # Migrate legacy usage if any
         migrate(superlink, args=ctx.args)
 
+        # Separate the namespace so the same rule can validate the short name.
+        handle = None
+        if selector := re.fullmatch(r"@([A-Za-z0-9_-]+)/([^/]+)", federation_name):
+            handle, federation_name = selector.groups()
+
+        # Apply the same name rule as SuperLink before contacting a server.
+        valid, error = validate_federation_name(federation_name)
+        if not valid:
+            raise click.ClickException(f"Invalid federation name. {error}")
+
         # Read superlink connection configuration
         superlink_connection = read_superlink_connection(superlink)
         control_client = None
@@ -88,6 +100,7 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
                 federation_name=federation_name,
                 description=description if description else "",
                 simulation=simulation,
+                handle=handle,
             )
             _create_federation(stub=control_client, request=request, is_json=is_json)
 

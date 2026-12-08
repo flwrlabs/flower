@@ -17,11 +17,12 @@
 
 from logging import ERROR
 from unittest.mock import Mock, call, patch
+from uuid import uuid4
 
 import httpx
 import pytest
 
-from flwr.agentapp import RUN_SUMMARY_EVENT_TYPES, AgentFiles, AgentSpace
+from flwr.agentapp import RUN_SUMMARY_EVENT_TYPES, AgentFiles
 from flwr.common.serde import user_config_to_proto
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Agent,
@@ -57,19 +58,14 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
 from flwr.proto.space_pb2 import (  # pylint: disable=E0611
     GetSpaceItemsRequest,
     GetSpaceItemsResponse,
-    GetSpaceMessagesRequest,
-    GetSpaceMessagesResponse,
     SendSpaceItemRequest,
     SendSpaceItemResponse,
-    SendSpaceMessageRequest,
-    SendSpaceMessageResponse,
     SpaceItem,
-    SpaceMessage,
     SpaceParticipant,
 )
 from flwr.proto.task_pb2 import TaskEvent  # pylint: disable=E0611
 from flwr.supercore.constant import TaskType
-from flwr.supercore.error import ApiErrorCode
+from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.json_message.connector_message import ConnectorResponse
 from flwr.supercore.retry import make_simple_http_retry_invoker
 from flwr.supercore.runtime import RuntimeHttpClient
@@ -141,7 +137,7 @@ def test_runtime_agent_session_exposes_prompt() -> None:
 def test_space_session_exposes_agent_identity() -> None:
     """Expose the full agent identity supplied with the task input."""
     identity = Agent(
-        id=42,
+        id=str(uuid4()),
         config=AgentConfig(
             name="Research", app_spec="@flower/research", description="Cite sources."
         ),
@@ -236,38 +232,6 @@ def test_runtime_files_propagate_conflicts(operation: str) -> None:
     assert rpc.call_count == 1
 
 
-def test_space_session_reads_messages() -> None:
-    """Forward message filters and preserve user and agent authors."""
-    stub = Mock()
-    stub.GetSpaceMessages.return_value = GetSpaceMessagesResponse(
-        messages=[
-            SpaceMessage(id=1, author=SpaceParticipant(flwr_aid="alice"), content="Hi"),
-            SpaceMessage(
-                id=2,
-                author=SpaceParticipant(agent_id=42),
-                content="Hello",
-            ),
-        ]
-    )
-    agent = create_space_session(
-        Mock(_runtime_client=stub), Mock(), PullTaskInputResponse()
-    )
-    assert isinstance(agent.space, AgentSpace)
-
-    messages = agent.space.get_messages(
-        limit=2, before_id=3, after_id=0, unread_only=True
-    )
-
-    stub.GetSpaceMessages.assert_called_once_with(
-        GetSpaceMessagesRequest(limit=2, before_id=3, after_id=0, unread_only=True)
-    )
-    assert [message["author"] for message in messages] == [
-        {"flwr_aid": "alice"},
-        {"agent_id": 42},
-    ]
-    assert [message["id"] for message in messages] == [1, 2]
-
-
 def test_space_session_reads_items() -> None:
     """Forward item filters and preserve typed and authorless inputs."""
     stub = Mock()
@@ -301,13 +265,14 @@ def test_space_session_reads_items() -> None:
 
 
 def test_space_session_sends_item() -> None:
-    """Publish a message item without changing the legacy model tool."""
+    """Publish a message item directly."""
     stub, events = Mock(), Mock()
+    agent_id = str(uuid4())
     stub.SendSpaceItem.return_value = SendSpaceItemResponse(
         item=SpaceItem(
             id=7,
             type="message",
-            author=SpaceParticipant(agent_id=42),
+            author=SpaceParticipant(agent_id=agent_id),
             content="Hello",
         )
     )
@@ -319,17 +284,21 @@ def test_space_session_sends_item() -> None:
     item = agent.space.send_item("Hello")
 
     stub.SendSpaceItem.assert_called_once_with(SendSpaceItemRequest(content="Hello"))
-    assert item["type"] == "message" and item["author"] == {"agent_id": 42}
+    assert item["type"] == "message" and item["author"] == {"agent_id": agent_id}
     assert [tool["name"] for tool in agent.space.tools()] == ["send_space_message"]
 
 
 @pytest.mark.parametrize("arguments", [{"content": "Hello"}, '{"content":"Hello"}'])
-def test_space_session_sends_messages(arguments: JSONObject | str) -> None:
+def test_space_session_model_tool_sends_item(arguments: JSONObject | str) -> None:
     """Publish through a model tool using the server-assigned author."""
     stub, events = Mock(), Mock()
-    stub.SendSpaceMessage.return_value = SendSpaceMessageResponse(
-        message=SpaceMessage(
-            id=7, author=SpaceParticipant(agent_id=42), content="Hello"
+    agent_id = str(uuid4())
+    stub.SendSpaceItem.return_value = SendSpaceItemResponse(
+        item=SpaceItem(
+            id=7,
+            type="message",
+            author=SpaceParticipant(agent_id=agent_id),
+            content="Hello",
         )
     )
     agent = create_space_session(
@@ -338,19 +307,22 @@ def test_space_session_sends_messages(arguments: JSONObject | str) -> None:
     assert agent.space is not None
     assert [tool["name"] for tool in agent.space.tools()] == ["send_space_message"]
     output = agent.space.call(
-        {"name": "send_space_message", "call_id": "call-1", "arguments": arguments}
+        {
+            "name": "send_space_message",
+            "call_id": "call-1",
+            "arguments": arguments,
+        }
     )
     events.emit.assert_called_with(output)
     assert strict_json_loads(str(output["output"])) == {
         "id": 7,
         "space_id": "",
-        "author": {"agent_id": 42},
+        "type": "message",
+        "author": {"agent_id": agent_id},
         "created_at": "",
         "content": "Hello",
     }
-    stub.SendSpaceMessage.assert_called_once_with(
-        SendSpaceMessageRequest(content="Hello")
-    )
+    stub.SendSpaceItem.assert_called_once_with(SendSpaceItemRequest(content="Hello"))
 
 
 def test_close_drains_events_before_worker_stops() -> None:
@@ -497,11 +469,12 @@ def test_space_get_trace_without_event_types_forwards_last_n() -> None:
 def test_get_compacted_contexts_returns_without_emitting() -> None:
     """Return summaries without publishing a run event."""
     stub = Mock()
+    agent_id = str(uuid4())
     stub.GetCompactedContexts.return_value = GetCompactedContextsResponse(
         contexts=[
             CompactedContext(
                 id=12,
-                agent_id=42,
+                agent_id=agent_id,
                 through_event_id=9,
                 text="Private summary",
                 created_at="2026-10-16T12:00:00+00:00",
@@ -521,7 +494,7 @@ def test_get_compacted_contexts_returns_without_emitting() -> None:
     assert contexts == [
         {
             "id": 12,
-            "agent_id": 42,
+            "agent_id": agent_id,
             "through_event_id": 9,
             "text": "Private summary",
             "created_at": "2026-10-16T12:00:00+00:00",
@@ -619,22 +592,22 @@ def test_pull_task_messages_filters_by_child_task() -> None:
     )
 
 
-def test_start_automation_tool_exposes_only_input_and_schedule() -> None:
+def test_start_automation_tool_exposes_title_input_and_schedule() -> None:
     """Keep the embedded run request out of the model-facing schema."""
     # Prepare
-    expected_properties = {"input", "start_at", "fixed_interval", "max_runs"}
+    expected_properties = {"title", "input", "start_at", "fixed_interval", "max_runs"}
 
     # Execute
-    parameters = connector_registry.get_connector_tools(START_AUTOMATION_TOOL_NAME)[0][
-        "parameters"
-    ]
+    tool = connector_registry.get_connector_tools(START_AUTOMATION_TOOL_NAME)[0]
+    parameters = tool["parameters"]
 
     # Assert
+    assert tool["strict"] is False
     assert isinstance(parameters, dict)
     properties = parameters["properties"]
     assert isinstance(properties, dict)
     assert set(properties) == expected_properties
-    assert parameters["required"] == ["input", "start_at"]
+    assert parameters["required"] == ["title", "input", "start_at"]
 
 
 def test_runtime_connectors_expand_one_connector_into_multiple_tools() -> None:
@@ -680,8 +653,9 @@ def test_space_discovery_failure_does_not_hide_healthy_connections(
     assert "credential-secret" not in caplog.text
 
 
-def test_call_automation_embeds_input_in_control_request() -> None:
-    """Embed model input in the Control request sent to the Runtime API."""
+@pytest.mark.parametrize("title", ["  Daily summary  ", "", "   "])
+def test_call_automation_embeds_input_in_control_request(title: str) -> None:
+    """Embed input and leave title normalization to the Runtime API."""
     # Prepare
     stub = Mock()
     stub.StartAutomation.return_value = StartAutomationResponse()
@@ -699,6 +673,7 @@ def test_call_automation_embeds_input_in_control_request() -> None:
         events=Mock(),
     )
     arguments: JSONObject = {
+        "title": title,
         "input": "Do work",
         "start_at": "2026-07-28T12:00:00Z",
         "fixed_interval": 60,
@@ -712,6 +687,7 @@ def test_call_automation_embeds_input_in_control_request() -> None:
     # Assert
     request = stub.StartAutomation.call_args.args[0]
     assert request == StartAutomationRequest(
+        title=title,
         start_at="2026-07-28T12:00:00Z",
         fixed_interval=60,
         max_runs=3,
@@ -748,12 +724,17 @@ def test_space_session_creates_automation() -> None:
         {
             "name": START_AUTOMATION_TOOL_NAME,
             "call_id": "call-1",
-            "arguments": {"input": "Do work", "start_at": "2026-07-28T12:00:00Z"},
+            "arguments": {
+                "title": "Daily summary",
+                "input": "Do work",
+                "start_at": "2026-07-28T12:00:00Z",
+            },
         }
     )
 
     stub.StartAutomation.assert_called_once_with(
         StartAutomationRequest(
+            title="Daily summary",
             start_at="2026-07-28T12:00:00Z",
             start_run_request=StartRunRequest(user_prompt="Do work"),
         )
@@ -761,6 +742,63 @@ def test_space_session_creates_automation() -> None:
     output_value = strict_json_loads(str(output["output"]))
     assert isinstance(output_value, dict)
     assert output_value["automation_id"] == 42
+    assert events.emit.call_count == 2
+
+
+@pytest.mark.parametrize(
+    ("code", "recoverable"),
+    [
+        (ApiErrorCode.INVALID_AUTOMATION_REQUEST, True),
+        (ApiErrorCode.NO_PERMISSIONS, False),
+        (None, False),
+    ],
+)
+def test_automation_only_recovers_confirmed_validation_errors(
+    code: int | None, recoverable: bool
+) -> None:
+    """Return rejected arguments to the model while preserving uncertain failures."""
+    details = "The next automation occurrence is outside the supported date range."
+    error = (
+        FlowerError(code, "Invalid request.", details)
+        if code is not None
+        else httpx.ReadTimeout("internal diagnostic")
+    )
+    stub, events = Mock(), Mock()
+    stub.StartAutomation.side_effect = error
+    agent = create_space_session(
+        Mock(_runtime_client=stub), events, PullTaskInputResponse()
+    )
+    tool_call: JSONObject = {
+        "name": START_AUTOMATION_TOOL_NAME,
+        "call_id": "call-1",
+        "arguments": {
+            "title": "Daily evaluation",
+            "input": "Evaluate Flower.",
+            "start_at": "2030-12-04T09:00:00+01:00",
+            "fixed_interval": 86400,
+            "max_runs": 2147483647,
+        },
+    }
+    if recoverable:
+        output = agent.connectors.call(tool_call)
+        assert output["type"] == "function_call_output"
+        assert output["call_id"] == "call-1"
+        assert strict_json_loads(str(output["output"])) == {
+            "error": {"code": "invalid_automation_request", "message": details},
+            "automation_created": False,
+        }
+        assert events.emit.call_args.args[0] == output
+    else:
+        with pytest.raises(type(error)) as caught:
+            agent.connectors.call(tool_call)
+        assert caught.value is error
+        assert strict_json_loads(events.emit.call_args.args[0]["output"]) == {
+            "error": {
+                "code": "automation_error",
+                "message": "Automation execution failed.",
+            }
+        }
+    assert stub.StartAutomation.call_count == 1
     assert events.emit.call_count == 2
 
 
@@ -923,25 +961,17 @@ def test_runtime_discovers_and_caches_tools() -> None:
 
 
 @pytest.mark.parametrize(
-    "status,code,unavailable",
+    "code,unavailable",
     [
-        (403, ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE, True),
-        (403, ApiErrorCode.NO_PERMISSIONS, False),
-        (500, ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE, False),
+        (ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE, True),
+        (ApiErrorCode.NO_PERMISSIONS, False),
     ],
 )
 def test_discovery_skips_only_connectors_unavailable_to_run(
-    status: int, code: int, unavailable: bool, caplog: pytest.LogCaptureFixture
+    code: int, unavailable: bool, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Optional discovery must not abort an Agent without connector access."""
-    response = httpx.Response(
-        status,
-        json={"code": code, "detail": "Connector is not available to this run."},
-        request=httpx.Request("POST", "https://runtime/v1/runtime/create-task"),
-    )
-    error = httpx.HTTPStatusError(
-        "Discovery failed", request=response.request, response=response
-    )
+    error = FlowerError(code, "Connector is not available to this run.")
     stub = Mock()
     stub.CreateTask.side_effect = error
     runtime = AgentRuntime(
@@ -964,7 +994,7 @@ def test_discovery_skips_only_connectors_unavailable_to_run(
             for record in caplog.records
         )
     else:
-        with pytest.raises(httpx.HTTPStatusError) as raised:
+        with pytest.raises(FlowerError) as raised:
             connectors.tools(["github"])
         assert raised.value is error
     stub.CreateTask.assert_called_once_with(
@@ -1009,7 +1039,7 @@ def test_discovery_skips_unavailable_connectors_through_http_retry() -> None:
             ["github", "web_search", "slack"]
         ) == connector_registry.get_connector_tools("web_search")
         # Calling a connector still reports the authorization failure.
-        with pytest.raises(httpx.HTTPStatusError):
+        with pytest.raises(FlowerError):
             runtime.create_connector_response(
                 name="github__discover_tools", call_id="call-1", arguments={}
             )

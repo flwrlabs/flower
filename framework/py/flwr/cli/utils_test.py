@@ -27,7 +27,6 @@ import click
 import httpx
 import pytest
 import typer
-from parameterized import parameterized
 
 from flwr.cli.constant import (
     LOCAL_SUPERLINK_ADDRESS_MAGIC_VALUE,
@@ -39,7 +38,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RefreshAuthTokensRequest,
     RefreshAuthTokensResponse,
 )
-from flwr.supercore.constant import MAX_DIR_DEPTH, MAX_NAME_LENGTH
+from flwr.supercore.constant import MAX_DIR_DEPTH
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.interceptors import RuntimeVersionHttpInterceptor
 
@@ -49,7 +48,6 @@ from .utils import (
     AUTHENTICATION_FAILED_MESSAGE,
     SUPERLINK_UNAVAILABLE_MESSAGE,
     AppPathDepthError,
-    _format_flower_error,
     build_pathspec,
     cli_output_control_client,
     cli_output_handler,
@@ -61,7 +59,6 @@ from .utils import (
     get_sha256_hash,
     init_http_client_from_connection,
     load_gitignore_patterns,
-    validate_federation_name,
 )
 
 
@@ -310,18 +307,6 @@ def test_custom_err_handler() -> None:
     [
         (
             httpx.Response(
-                400,
-                json={
-                    "code": ApiErrorCode.INVALID_RUN_CONFIG,
-                    "detail": "Invalid run configuration.",
-                    "extra": "Unknown override key.",
-                },
-                request=httpx.Request("POST", "http://api.example"),
-            ),
-            "[code: 15] Invalid run configuration. Unknown override key.",
-        ),
-        (
-            httpx.Response(
                 401,
                 json={"detail": "Not authenticated"},
                 request=httpx.Request("POST", "http://api.example"),
@@ -360,13 +345,15 @@ def test_http_request_error() -> None:
 
 def test_format_flower_error() -> None:
     """Format FlowerError code, message, and public details."""
-    err = FlowerError(
-        ApiErrorCode.INVALID_RUN_CONFIG,
-        "Invalid run configuration.",
-        "Unknown override key: tool.invalid-key",
-    )
+    with pytest.raises(click.ClickException) as exc_info:
+        with flwr_cli_exc_handler():
+            raise FlowerError(
+                ApiErrorCode.INVALID_RUN_CONFIG,
+                "Invalid run configuration.",
+                "Unknown override key: tool.invalid-key",
+            )
 
-    assert _format_flower_error(err) == (
+    assert exc_info.value.message == (
         "[code: 15] Invalid run configuration. "
         "Unknown override key: tool.invalid-key"
     )
@@ -578,43 +565,3 @@ def test_filter_paths_for_publish_max_depth_exceeded(
 def test_filter_paths_for_publish_empty() -> None:
     """Empty input returns empty output."""
     assert not filter_paths_for_publish({})
-
-
-@parameterized.expand(  # type: ignore
-    [
-        ("federation123", True, ""),  # alphanumeric
-        ("test-federation", True, ""),  # hyphenated
-        ("f" * MAX_NAME_LENGTH, True, ""),  # exactly_max_length
-        (
-            "f" * (MAX_NAME_LENGTH + 1),
-            False,
-            f"Must be no longer than {MAX_NAME_LENGTH} characters.",
-        ),  # too_long
-        ("", False, "Cannot be empty."),  # empty
-        ("-federation", False, "Must start with a letter."),  # starts_with_symbol
-        (
-            "test federation",
-            False,
-            "Can only contain letters, digits, and hyphens.",
-        ),  # contains_space
-        ("Testfederation", True, ""),  # uppercase allowed
-        (
-            "test_federation",
-            False,
-            "Can only contain letters, digits, and hyphens.",
-        ),  # invalid_symbol
-        (
-            "Test Federation!",
-            False,
-            "Can only contain letters, digits, and hyphens.",
-        ),  # multiple_violations
-    ]
-)
-def test_validate_federation_name(
-    name: str, expected_valid: bool, expected_message: str
-) -> None:
-    """Test federation name validator function."""
-    valid, message = validate_federation_name(name)
-
-    assert valid is expected_valid
-    assert message == expected_message
