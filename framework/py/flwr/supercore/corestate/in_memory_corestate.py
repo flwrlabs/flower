@@ -76,6 +76,7 @@ from flwr.supercore.constant import (
     FLOWER_AGENT_APP_ID,
     OBJECT_PUSH_SESSION_TTL_SECONDS,
     AutomationStatus,
+    ConnectorToolGrantMode,
     EventType,
     SpaceItemType,
 )
@@ -1118,18 +1119,23 @@ class InMemoryCoreState(
         with self.lock_connector_store:
             return self.connector_tool_permission_store.get(connector_id, {}).copy()
 
-    def set_connector_tool_permission(
-        self, connector_id: int, tool_name: str, permission: str
+    def set_connector_tool_permissions(
+        self, connector_id: int, permissions: dict[str, ConnectorToolGrantMode]
     ) -> bool:
-        """Store one permission only while its connector exists."""
-        if connector_id <= 0 or not tool_name or not permission:
+        """Store a batch only while its connector exists."""
+        if (
+            connector_id <= 0
+            or not permissions
+            or any(not name for name in permissions)
+        ):
             return False
         with self.lock_connector_store:
             if connector_id not in self.connector_store:
                 return False
-            self.connector_tool_permission_store.setdefault(connector_id, {})[
-                tool_name
-            ] = permission
+            # One lock covers the entire batch and connector deletion.
+            self.connector_tool_permission_store.setdefault(connector_id, {}).update(
+                {name: mode.value for name, mode in permissions.items()}
+            )
             return True
 
     def get_agent_connectors(self, agent_id: UUID) -> Sequence[ConnectorRecord]:
