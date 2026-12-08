@@ -50,7 +50,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     BootstrapResponse,
     Event,
     Notification,
-    StartRunRequest,
     StreamEventsResponse,
 )
 from flwr.proto.file_pb2 import File, FileMetadata  # pylint: disable=E0611
@@ -122,10 +121,10 @@ class TaskUsageRecord:
 
 @dataclass
 class AutomationRecord:
-    """Record containing automation metadata and run template."""
+    """Record containing automation metadata and its scheduled message."""
 
     automation: Automation
-    start_run_request: StartRunRequest
+    message: str  # Keep scheduled text independent of returned mutable metadata.
 
 
 @dataclass(frozen=True)
@@ -1561,15 +1560,15 @@ class InMemoryCoreState(
         *,
         flwr_aid: str,
         agent_id: UUID,
-        start_run_request: StartRunRequest,
+        message: str,
         next_run_at: str,
         fixed_interval: int | None = None,
         max_runs: int | None = None,
         title: str,
     ) -> Automation:
         """Store an automation and return its metadata."""
-        if not start_run_request.user_prompt.strip():
-            raise ValueError("Agent automation prompt must be nonempty")
+        if not message.strip():
+            raise ValueError("Automation message must be nonempty")
         with self.lock_automation_store, self.lock_space_store:
             # Only a live agent owned by this account can receive scheduled items.
             if self.get_agent(flwr_aid, agent_id) is None:
@@ -1579,6 +1578,7 @@ class InMemoryCoreState(
             automation = Automation(
                 automation_id=automation_id,
                 title=title,
+                message=message,
                 status=AutomationStatus.ACTIVE,
                 flwr_aid=flwr_aid,
                 created_at=current.isoformat(),
@@ -1589,14 +1589,12 @@ class InMemoryCoreState(
                 agent_id=str(agent_id),
             )
 
-            stored_request = StartRunRequest()
-            stored_request.CopyFrom(start_run_request)
             # Publish before committing the record so event failures leave no schedule.
             self._store_automation_lifecycle_event(
                 EventType.AUTOMATION_CREATED, automation
             )
             self.automation_store[automation_id] = AutomationRecord(
-                automation=automation, start_run_request=stored_request
+                automation=automation, message=message
             )
             self._next_automation_id += 1
             return automation
@@ -1611,7 +1609,7 @@ class InMemoryCoreState(
         """Claim an occurrence and append its item under the same locks."""
         with self.lock_automation_store, self.lock_space_store, self.lock_agent_store:
             record = self.automation_store.get(automation_id)
-            if record is None or not record.automation.HasField("agent_id"):
+            if record is None:
                 return None
             agent = self.get_agent(
                 record.automation.flwr_aid, UUID(record.automation.agent_id)
@@ -1621,9 +1619,9 @@ class InMemoryCoreState(
             space_id = agent.default_space_id
             if space_id not in self.space_store:
                 return None
-            content = record.start_run_request.user_prompt
+            content = record.message
             if not content.strip():
-                raise ValueError("Agent automation prompt must be nonempty")
+                raise ValueError("Automation message must be nonempty")
             item = SpaceItem(
                 id=self.space_item_id_counter + 1,
                 space_id=agent.default_space_id,
@@ -1653,7 +1651,6 @@ class InMemoryCoreState(
         *,
         automation_ids: Sequence[int] | None = None,
         agent_ids: Sequence[UUID] | None = None,
-        federations: Sequence[str] | None = None,
         statuses: Sequence[str] | None = None,
         due_before: datetime | None = None,
         order_by: Literal["next_run_at", "updated_at", "created_at"],
@@ -1666,13 +1663,11 @@ class InMemoryCoreState(
             limit == 0
             or (automation_ids is not None and not automation_ids)
             or (agent_ids is not None and not agent_ids)
-            or (federations is not None and not federations)
             or (statuses is not None and not statuses)
         ):
             return []
 
         status_set = set(statuses) if statuses is not None else None
-        federation_set = set(federations) if federations is not None else None
         agent_id_set = (
             {str(value) for value in agent_ids} if agent_ids is not None else None
         )
@@ -1691,13 +1686,8 @@ class InMemoryCoreState(
 
             automations: list[Automation] = []
             for automation in candidates:
-                # Apply agent and federation filters.
-                if (
-                    agent_id_set is not None and automation.agent_id not in agent_id_set
-                ) or (
-                    federation_set is not None
-                    and automation.federation not in federation_set
-                ):
+                # Limit the result to the requested agents.
+                if agent_id_set is not None and automation.agent_id not in agent_id_set:
                     continue
 
                 # Apply status filter.

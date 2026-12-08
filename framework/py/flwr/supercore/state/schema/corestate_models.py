@@ -400,28 +400,20 @@ class Automation(FlwrBase):
     __table_args__ = (
         Index("idx_automation_agent_id_created_at", "agent_id", "created_at"),
         Index("idx_automation_status_next_run_at", "status", "next_run_at"),
-        Index(
-            "idx_automation_federation_id_status_updated_at",
-            "federation_id",
-            "status",
-            "updated_at",
-        ),
     )
 
     automation_id: Mapped[int] = mapped_column(
         Integer, primary_key=True, autoincrement=True, nullable=False
     )
     title: Mapped[str] = mapped_column(String, nullable=False)
-    federation_id: Mapped[str | None] = mapped_column(String, nullable=True)
     flwr_aid: Mapped[str] = mapped_column(String, nullable=False)
-    agent_id: Mapped[UUID | None] = mapped_column(
+    agent_id: Mapped[UUID] = mapped_column(
         Uuid,
         ForeignKey("agent.agent_id", name="fk_automation_agent_id"),
-        nullable=True,
+        nullable=False,
     )
-    series_id: Mapped[int | None] = mapped_column(UInt64(), nullable=True)
     status: Mapped[str] = mapped_column(String, nullable=False)
-    start_run_request: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    message: Mapped[str] = mapped_column(String, nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     next_run_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)

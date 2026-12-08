@@ -43,7 +43,7 @@ from flwr.common.logger import log
 from flwr.common.serde import message_from_proto, message_to_proto
 
 # pylint: disable=E0611
-from flwr.proto.control_pb2 import Agent, StartAutomationRequest, StartRunRequest
+from flwr.proto.control_pb2 import Agent, StartAutomationRequest
 from flwr.proto.runseries_pb2 import CompactedContext
 from flwr.proto.runtime_pb2 import (
     CreateTaskRequest,
@@ -337,13 +337,11 @@ class AgentRuntime:
         stub: RuntimeHttpClient,
         run_id: int,
         task_id: int,
-        start_run_request: StartRunRequest | None = None,
         events: AgentEvents,
     ) -> None:
         self._stub = stub
         self._run_id = run_id
         self._task_id = task_id
-        self._start_run_request = start_run_request
         self._events = events
         self._discovered_tools: dict[tuple[str, int | None], list[JSONObject]] = {}
         self._discovery_locks: defaultdict[tuple[str, int | None], Lock] = defaultdict(
@@ -556,15 +554,11 @@ class AgentRuntime:
             del request_data["input"]
             request = ParseDict(
                 request_data,
-                StartAutomationRequest(
-                    start_run_request=self._start_run_request,
-                ),
+                StartAutomationRequest(message=input_value.strip()),
             )
-            request.start_run_request.user_prompt = input_value.strip()
             response = self._stub.StartAutomation(request)
             output: JSONObject = {
                 "automation_id": response.automation_id,
-                "series_id": response.series_id,
                 "next_run_at": response.next_run_at,
             }
         except Exception as exc:  # pylint: disable=broad-exception-caught

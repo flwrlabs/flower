@@ -331,28 +331,28 @@ global___StartRunResponse = StartRunResponse
 class StartAutomationRequest(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
-    START_RUN_REQUEST_FIELD_NUMBER: builtins.int
     START_AT_FIELD_NUMBER: builtins.int
     FIXED_INTERVAL_FIELD_NUMBER: builtins.int
     MAX_RUNS_FIELD_NUMBER: builtins.int
     TITLE_FIELD_NUMBER: builtins.int
+    MESSAGE_FIELD_NUMBER: builtins.int
     start_at: builtins.str
     fixed_interval: builtins.int
     max_runs: builtins.int
     title: builtins.str
-    @property
-    def start_run_request(self) -> global___StartRunRequest: ...
+    message: builtins.str
+    """Text to add to the agent's Space for each scheduled occurrence."""
     def __init__(
         self,
         *,
-        start_run_request: global___StartRunRequest | None = ...,
         start_at: builtins.str | None = ...,
         fixed_interval: builtins.int | None = ...,
         max_runs: builtins.int | None = ...,
         title: builtins.str = ...,
+        message: builtins.str = ...,
     ) -> None: ...
-    def HasField(self, field_name: typing.Literal["_fixed_interval", b"_fixed_interval", "_max_runs", b"_max_runs", "_start_at", b"_start_at", "fixed_interval", b"fixed_interval", "max_runs", b"max_runs", "start_at", b"start_at", "start_run_request", b"start_run_request"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["_fixed_interval", b"_fixed_interval", "_max_runs", b"_max_runs", "_start_at", b"_start_at", "fixed_interval", b"fixed_interval", "max_runs", b"max_runs", "start_at", b"start_at", "start_run_request", b"start_run_request", "title", b"title"]) -> None: ...
+    def HasField(self, field_name: typing.Literal["_fixed_interval", b"_fixed_interval", "_max_runs", b"_max_runs", "_start_at", b"_start_at", "fixed_interval", b"fixed_interval", "max_runs", b"max_runs", "start_at", b"start_at"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_fixed_interval", b"_fixed_interval", "_max_runs", b"_max_runs", "_start_at", b"_start_at", "fixed_interval", b"fixed_interval", "max_runs", b"max_runs", "message", b"message", "start_at", b"start_at", "title", b"title"]) -> None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_fixed_interval", b"_fixed_interval"]) -> typing.Literal["fixed_interval"] | None: ...
     @typing.overload
@@ -367,19 +367,16 @@ class StartAutomationResponse(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     AUTOMATION_ID_FIELD_NUMBER: builtins.int
-    SERIES_ID_FIELD_NUMBER: builtins.int
     NEXT_RUN_AT_FIELD_NUMBER: builtins.int
     automation_id: builtins.int
-    series_id: builtins.int
     next_run_at: builtins.str
     def __init__(
         self,
         *,
         automation_id: builtins.int = ...,
-        series_id: builtins.int = ...,
         next_run_at: builtins.str = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["automation_id", b"automation_id", "next_run_at", b"next_run_at", "series_id", b"series_id"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["automation_id", b"automation_id", "next_run_at", b"next_run_at"]) -> None: ...
 
 global___StartAutomationResponse = StartAutomationResponse
 
@@ -389,8 +386,6 @@ class Automation(google.protobuf.message.Message):
 
     AUTOMATION_ID_FIELD_NUMBER: builtins.int
     STATUS_FIELD_NUMBER: builtins.int
-    FEDERATION_FIELD_NUMBER: builtins.int
-    SERIES_ID_FIELD_NUMBER: builtins.int
     FLWR_AID_FIELD_NUMBER: builtins.int
     CREATED_AT_FIELD_NUMBER: builtins.int
     UPDATED_AT_FIELD_NUMBER: builtins.int
@@ -400,10 +395,9 @@ class Automation(google.protobuf.message.Message):
     STOPPED_AT_FIELD_NUMBER: builtins.int
     AGENT_ID_FIELD_NUMBER: builtins.int
     TITLE_FIELD_NUMBER: builtins.int
+    MESSAGE_FIELD_NUMBER: builtins.int
     automation_id: builtins.int
     status: builtins.str
-    federation: builtins.str
-    series_id: builtins.int
     flwr_aid: builtins.str
     created_at: builtins.str
     updated_at: builtins.str
@@ -413,13 +407,13 @@ class Automation(google.protobuf.message.Message):
     stopped_at: builtins.str
     agent_id: builtins.str
     title: builtins.str
+    message: builtins.str
+    """Text added to the agent's Space for each scheduled occurrence."""
     def __init__(
         self,
         *,
         automation_id: builtins.int = ...,
         status: builtins.str = ...,
-        federation: builtins.str = ...,
-        series_id: builtins.int = ...,
         flwr_aid: builtins.str = ...,
         created_at: builtins.str = ...,
         updated_at: builtins.str = ...,
@@ -427,13 +421,12 @@ class Automation(google.protobuf.message.Message):
         fixed_interval: builtins.int | None = ...,
         remaining_runs: builtins.int | None = ...,
         stopped_at: builtins.str | None = ...,
-        agent_id: builtins.str | None = ...,
+        agent_id: builtins.str = ...,
         title: builtins.str = ...,
+        message: builtins.str = ...,
     ) -> None: ...
-    def HasField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "_fixed_interval", b"_fixed_interval", "_remaining_runs", b"_remaining_runs", "_stopped_at", b"_stopped_at", "agent_id", b"agent_id", "fixed_interval", b"fixed_interval", "remaining_runs", b"remaining_runs", "stopped_at", b"stopped_at"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "_fixed_interval", b"_fixed_interval", "_remaining_runs", b"_remaining_runs", "_stopped_at", b"_stopped_at", "agent_id", b"agent_id", "automation_id", b"automation_id", "created_at", b"created_at", "federation", b"federation", "fixed_interval", b"fixed_interval", "flwr_aid", b"flwr_aid", "next_run_at", b"next_run_at", "remaining_runs", b"remaining_runs", "series_id", b"series_id", "status", b"status", "stopped_at", b"stopped_at", "title", b"title", "updated_at", b"updated_at"]) -> None: ...
-    @typing.overload
-    def WhichOneof(self, oneof_group: typing.Literal["_agent_id", b"_agent_id"]) -> typing.Literal["agent_id"] | None: ...
+    def HasField(self, field_name: typing.Literal["_fixed_interval", b"_fixed_interval", "_remaining_runs", b"_remaining_runs", "_stopped_at", b"_stopped_at", "fixed_interval", b"fixed_interval", "remaining_runs", b"remaining_runs", "stopped_at", b"stopped_at"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_fixed_interval", b"_fixed_interval", "_remaining_runs", b"_remaining_runs", "_stopped_at", b"_stopped_at", "agent_id", b"agent_id", "automation_id", b"automation_id", "created_at", b"created_at", "fixed_interval", b"fixed_interval", "flwr_aid", b"flwr_aid", "message", b"message", "next_run_at", b"next_run_at", "remaining_runs", b"remaining_runs", "status", b"status", "stopped_at", b"stopped_at", "title", b"title", "updated_at", b"updated_at"]) -> None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_fixed_interval", b"_fixed_interval"]) -> typing.Literal["fixed_interval"] | None: ...
     @typing.overload
@@ -447,21 +440,16 @@ global___Automation = Automation
 class ListAutomationsRequest(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
-    FEDERATION_FIELD_NUMBER: builtins.int
     AGENT_ID_FIELD_NUMBER: builtins.int
-    federation: builtins.str
     agent_id: builtins.str
-    """When set, list this owned Agent's automations instead of federation
-    automations.
-    """
+    """When set, list this owned Agent's automations."""
     def __init__(
         self,
         *,
-        federation: builtins.str = ...,
         agent_id: builtins.str | None = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "agent_id", b"agent_id"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "agent_id", b"agent_id", "federation", b"federation"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "agent_id", b"agent_id"]) -> None: ...
     def WhichOneof(self, oneof_group: typing.Literal["_agent_id", b"_agent_id"]) -> typing.Literal["agent_id"] | None: ...
 
 global___ListAutomationsRequest = ListAutomationsRequest

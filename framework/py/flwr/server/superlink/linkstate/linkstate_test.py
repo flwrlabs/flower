@@ -58,7 +58,6 @@ from flwr.common.serde import (
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     AgentConfig,
     BootstrapResponse,
-    StartRunRequest,
 )
 from flwr.proto.federation_config_pb2 import SimulationConfig  # pylint: disable=E0611
 
@@ -2650,7 +2649,7 @@ class SqlFileBasedTest(SqlInMemoryStateTest):
             due_at = now().isoformat()
             automation = state.store_automation(
                 flwr_aid="alice",
-                start_run_request=StartRunRequest(user_prompt="Do work"),
+                message="Do work",
                 next_run_at=due_at,
                 max_runs=1,
                 agent_id=UUID(agent.id),
@@ -2686,7 +2685,7 @@ class SqlFileBasedTest(SqlInMemoryStateTest):
         due_at = now().isoformat()
         automation = state.store_automation(
             flwr_aid="alice",
-            start_run_request=StartRunRequest(user_prompt="Do work"),
+            message="Do work",
             next_run_at=due_at,
             max_runs=1,
             agent_id=UUID(agent.id),

@@ -65,7 +65,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     BootstrapResponse,
     Event,
     Notification,
-    StartRunRequest,
     StreamEventsResponse,
 )
 from flwr.proto.error_pb2 import Error as ProtoError  # pylint: disable=E0611
@@ -2020,23 +2019,23 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         *,
         flwr_aid: str,
         agent_id: UUID,
-        start_run_request: StartRunRequest,
+        message: str,
         next_run_at: str,
         fixed_interval: int | None = None,
         max_runs: int | None = None,
         title: str,
     ) -> Automation:
         """Store an automation and return its metadata."""
-        if not start_run_request.user_prompt.strip():
-            raise ValueError("Agent automation prompt must be nonempty")
+        if not message.strip():
+            raise ValueError("Automation message must be nonempty")
         current = now()
         stmt = (
             insert(AutomationModel)
             .values(
                 title=title,
+                message=message,
                 status=AutomationStatus.ACTIVE,
                 flwr_aid=flwr_aid,
-                start_run_request=start_run_request.SerializeToString(),
                 created_at=current,
                 updated_at=current,
                 next_run_at=datetime.fromisoformat(next_run_at),
@@ -2082,7 +2081,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         with self.session() as session:
             row = session.execute(
                 select(
-                    AutomationModel.start_run_request,
+                    AutomationModel.message,
                     AutomationModel.remaining_runs,
                     AgentModel.default_space_id,
                 )
@@ -2092,7 +2091,6 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                     AutomationModel.status == AutomationStatus.ACTIVE,
                     AutomationModel.next_run_at
                     == datetime.fromisoformat(previous_next_run_at),
-                    AutomationModel.start_run_request.is_not(None),
                     or_(
                         AutomationModel.remaining_runs.is_(None),
                         AutomationModel.remaining_runs > 0,
@@ -2102,20 +2100,16 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             ).one_or_none()
             if row is None:
                 return None
-            start_run_request, remaining_runs, space_id = row
-            request = StartRunRequest()
-            request.ParseFromString(start_run_request)
-            if not request.user_prompt.strip():
-                raise ValueError("Agent automation prompt must be nonempty")
+            message, remaining_runs, space_id = row
+            if not message.strip():
+                raise ValueError("Automation message must be nonempty")
             if not self.advance_automation(
                 automation_id,
                 previous_next_run_at=previous_next_run_at,
                 next_run_at=next_run_at,
             ):
                 return None
-            item = self.store_space_item(
-                space_id, SpaceItemType.AUTOMATION, request.user_prompt
-            )
+            item = self.store_space_item(space_id, SpaceItemType.AUTOMATION, message)
             if item is None:
                 raise ValueError("Agent default Space not found")
             if remaining_runs == 1:
@@ -2127,7 +2121,6 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         *,
         automation_ids: Sequence[int] | None = None,
         agent_ids: Sequence[UUID] | None = None,
-        federations: Sequence[str] | None = None,
         statuses: Sequence[str] | None = None,
         due_before: datetime | None = None,
         order_by: Literal["next_run_at", "updated_at", "created_at"],
@@ -2140,7 +2133,6 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             limit == 0
             or (automation_ids is not None and not automation_ids)
             or (agent_ids is not None and not agent_ids)
-            or (federations is not None and not federations)
             or (statuses is not None and not statuses)
         ):
             return []
@@ -2150,8 +2142,6 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             query = query.where(AutomationModel.automation_id.in_(automation_ids))
         if agent_ids is not None:
             query = query.where(AutomationModel.agent_id.in_(agent_ids))
-        if federations is not None:
-            query = query.where(AutomationModel.federation_id.in_(federations))
         if statuses is not None:
             query = query.where(AutomationModel.status.in_(statuses))
         if due_before is not None:
@@ -3189,10 +3179,9 @@ def _automation_from_model(model: AutomationModel) -> Automation:
         automation_id=model.automation_id,
         title=model.title,
         status=model.status,
-        federation=model.federation_id or "",
-        series_id=model.series_id or 0,
         flwr_aid=model.flwr_aid,
-        agent_id=str(model.agent_id) if model.agent_id is not None else None,
+        agent_id=str(model.agent_id),
+        message=model.message,
         created_at=timestamp_to_iso(model.created_at),
         updated_at=timestamp_to_iso(model.updated_at),
         next_run_at=timestamp_to_iso(model.next_run_at),

@@ -23,13 +23,11 @@ import httpx
 import pytest
 
 from flwr.agentapp import RUN_SUMMARY_EVENT_TYPES, AgentFiles
-from flwr.common.serde import user_config_to_proto
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Agent,
     AgentConfig,
     StartAutomationRequest,
     StartAutomationResponse,
-    StartRunRequest,
 )
 from flwr.proto.file_pb2 import File, FileMetadata  # pylint: disable=E0611
 from flwr.proto.runseries_pb2 import CompactedContext  # pylint: disable=E0611
@@ -551,7 +549,6 @@ def test_agent_events_and_connector_items_use_same_publisher() -> None:
         stub=stub,
         run_id=123,
         task_id=789,
-        start_run_request=StartRunRequest(),
         events=events,
     )
     model_event: JSONObject = {
@@ -582,7 +579,6 @@ def test_pull_task_messages_filters_by_child_task() -> None:
         stub=stub,
         run_id=123,
         task_id=789,
-        start_run_request=StartRunRequest(),
         events=Mock(),
     )
 
@@ -659,17 +655,10 @@ def test_call_automation_embeds_input_in_control_request(title: str) -> None:
     # Prepare
     stub = Mock()
     stub.StartAutomation.return_value = StartAutomationResponse()
-    start_run_request = StartRunRequest(
-        app_spec="example/app",
-        override_config=user_config_to_proto({"existing": "value"}),
-        federation="@account/federation",
-        series_id=2,
-    )
     agent_runtime = AgentRuntime(
         stub=stub,
         run_id=123,
         task_id=789,
-        start_run_request=start_run_request,
         events=Mock(),
     )
     arguments: JSONObject = {
@@ -691,13 +680,7 @@ def test_call_automation_embeds_input_in_control_request(title: str) -> None:
         start_at="2026-07-28T12:00:00Z",
         fixed_interval=60,
         max_runs=3,
-        start_run_request=StartRunRequest(
-            app_spec="example/app",
-            override_config=user_config_to_proto({"existing": "value"}),
-            federation="@account/federation",
-            series_id=2,
-            user_prompt="Do work",
-        ),
+        message="Do work",
     )
     items = [item.args[0][0] for item in push_run_events.call_args_list]
     assert [item["type"] for item in items] == [
@@ -736,7 +719,7 @@ def test_space_session_creates_automation() -> None:
         StartAutomationRequest(
             title="Daily summary",
             start_at="2026-07-28T12:00:00Z",
-            start_run_request=StartRunRequest(user_prompt="Do work"),
+            message="Do work",
         )
     )
     output_value = strict_json_loads(str(output["output"]))
@@ -808,7 +791,6 @@ def test_connector_call_emits_standard_items() -> None:
         stub=Mock(),
         run_id=123,
         task_id=789,
-        start_run_request=StartRunRequest(),
         events=Mock(),
     )
     arguments: JSONObject = {"query": "Flower"}
@@ -851,7 +833,6 @@ def test_create_connector_response_resolves_canonical_name() -> None:
         stub=stub,
         run_id=123,
         task_id=789,
-        start_run_request=StartRunRequest(),
         events=Mock(),
     )
     # pylint: disable-next=protected-access
@@ -937,7 +918,6 @@ def test_runtime_discovers_and_caches_tools() -> None:
         stub=Mock(),
         run_id=123,
         task_id=789,
-        start_run_request=StartRunRequest(),
         events=Mock(),
     )
     tools: list[JSONObject] = [{"name": "example_Read"}]
@@ -978,7 +958,6 @@ def test_discovery_skips_only_connectors_unavailable_to_run(
         stub=stub,
         run_id=123,
         task_id=789,
-        start_run_request=StartRunRequest(),
         events=Mock(),
     )
     connectors = RuntimeAgentConnectors(runtime)
@@ -1032,7 +1011,6 @@ def test_discovery_skips_unavailable_connectors_through_http_retry() -> None:
             stub=client,
             run_id=123,
             task_id=789,
-            start_run_request=StartRunRequest(),
             events=Mock(),
         )
         assert RuntimeAgentConnectors(runtime).tools(

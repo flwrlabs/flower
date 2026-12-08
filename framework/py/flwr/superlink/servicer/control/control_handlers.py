@@ -1286,11 +1286,6 @@ def list_automations(
     """List automations."""
     flwr_aid = account.user_id
     if request.HasField("agent_id"):
-        if request.federation:
-            reason = "Specify either an agent or a federation."
-            raise FlowerError(
-                ApiErrorCode.INVALID_AUTOMATION_REQUEST, reason, public_details=reason
-            )
         agent_id = UUID(request.agent_id)
         if state.get_agent(flwr_aid, agent_id) is None:
             raise FlowerError(ApiErrorCode.AGENT_NOT_FOUND, "Agent not found.")
@@ -1300,18 +1295,10 @@ def list_automations(
             )
         )
 
-    if request.federation:
-        _validate_federation_membership_in_request(state, flwr_aid, request.federation)
-        federations = [request.federation]
-    else:
-        federations = [
-            federation.id
-            for federation in state.federation_manager.get_federations(flwr_aid)
-        ]
-
+    # With no agent filter, list schedules across all agents owned by the account.
     return ListAutomationsResponse(
         automations=state.list_automations(
-            federations=federations,
+            agent_ids=[UUID(agent.id) for agent in state.list_agents(flwr_aid)],
             order_by="updated_at",
         )
     )
@@ -1327,13 +1314,8 @@ def stop_automation(
     )
     if automations:
         automation = automations[0]
-        if automation.HasField("agent_id"):
-            if automation.flwr_aid != account.user_id:
-                raise FlowerError(ApiErrorCode.AGENT_NOT_FOUND, "Agent not found.")
-        else:
-            _validate_federation_membership_in_request(
-                state, account.user_id, automation.federation
-            )
+        if automation.flwr_aid != account.user_id:
+            raise FlowerError(ApiErrorCode.AGENT_NOT_FOUND, "Agent not found.")
 
     state.stop_automation(request.automation_id)
     return StopAutomationResponse()
