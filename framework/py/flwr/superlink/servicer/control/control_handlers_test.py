@@ -49,6 +49,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RefreshAuthTokensRequest,
     RemoveAppRequest,
     RemoveAppResponse,
+    SetConnectorToolGrantRequest,
     StartRunRequest,
     StopAutomationRequest,
     StreamEventsRequest,
@@ -1147,6 +1148,20 @@ def test_list_connector_tools_returns_discovered_actions(scope: str) -> None:
     discover.assert_called_once_with(
         "slack", {"access_token": "secret"}, {"team": "example"}
     )
+
+
+def test_set_connector_tool_grant_is_not_implemented() -> None:
+    """Keep the grant handler a plain Python stub until persistence is added."""
+    with pytest.raises(NotImplementedError):
+        control_handlers.set_connector_tool_grant(
+            SetConnectorToolGrantRequest(
+                connector_id=7,
+                tool_name="search_threads",
+                permission="disabled",
+            ),
+            _ACCOUNT,
+            Mock(spec=LinkState),
+        )
 
 
 def test_list_connector_tools_distinguishes_empty_catalog_from_failure() -> None:
