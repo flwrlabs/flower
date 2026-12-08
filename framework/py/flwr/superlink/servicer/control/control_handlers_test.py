@@ -1159,51 +1159,66 @@ def test_list_connector_tools_returns_discovered_actions(scope: str) -> None:
 
 @pytest.mark.parametrize("scope", ["federation", "agent"])
 @pytest.mark.parametrize(
-    "permission",
-    [ConnectorToolGrantMode.DISABLED.value, ConnectorToolGrantMode.ALLOW_ALWAYS.value],
+    "permissions",
+    [
+        {"search_threads": ConnectorToolGrantMode.DISABLED.value},
+        {
+            "search_threads": ConnectorToolGrantMode.ALLOW_ALWAYS.value,
+            "send_message": ConnectorToolGrantMode.DISABLED.value,
+        },
+    ],
 )
-def test_set_connector_tool_grant_stores_owned_permission(
-    scope: str, permission: str
+def test_set_connector_tool_grant_stores_owned_permissions(
+    scope: str, permissions: dict[str, str]
 ) -> None:
-    """Store either grant level for a connection owned by the account."""
+    """Store one or more grants for a connection owned by the account."""
     connector = _connector_record(agent_id=UUID(int=1) if scope == "agent" else None)
     state = _connector_state(connector)
     state.get_agent.return_value = Mock()
     state.set_connector_tool_permissions.return_value = True
 
     response = control_handlers.set_connector_tool_grant(
-        SetConnectorToolGrantRequest(
-            connector_id=7, tool_name="search_threads", permission=permission
-        ),
+        SetConnectorToolGrantRequest(connector_id=7, permissions=permissions),
         _ACCOUNT,
         state,
     )
 
     assert response == SetConnectorToolGrantResponse()
     state.set_connector_tool_permissions.assert_called_once_with(
-        7, {"search_threads": ConnectorToolGrantMode(permission)}
+        7, {name: ConnectorToolGrantMode(value) for name, value in permissions.items()}
     )
 
 
 @pytest.mark.parametrize(
-    ("connector_id", "tool_name", "permission"),
+    ("connector_id", "permissions"),
     [
-        (0, "search_threads", ConnectorToolGrantMode.DISABLED.value),
-        (INT64_MAX_VALUE + 1, "search_threads", ConnectorToolGrantMode.DISABLED.value),
-        (7, "", ConnectorToolGrantMode.DISABLED.value),
-        (7, " search_threads ", ConnectorToolGrantMode.DISABLED.value),
-        (7, "search_threads", "unknown"),
+        (0, {"search_threads": ConnectorToolGrantMode.DISABLED.value}),
+        (
+            INT64_MAX_VALUE + 1,
+            {"search_threads": ConnectorToolGrantMode.DISABLED.value},
+        ),
+        (7, {}),
+        (7, {"": ConnectorToolGrantMode.DISABLED.value}),
+        (7, {" search_threads ": ConnectorToolGrantMode.DISABLED.value}),
+        (7, {"search_threads": "unknown"}),
+        (
+            7,
+            {
+                "search_threads": ConnectorToolGrantMode.ALLOW_ALWAYS.value,
+                "send_message": "unknown",
+            },
+        ),
     ],
 )
 def test_set_connector_tool_grant_rejects_invalid_request(
-    connector_id: int, tool_name: str, permission: str
+    connector_id: int, permissions: dict[str, str]
 ) -> None:
     """Reject malformed grant keys and permission values before writing state."""
     state = _connector_state(_connector_record())
     with pytest.raises(FlowerError) as error:
         control_handlers.set_connector_tool_grant(
             SetConnectorToolGrantRequest(
-                connector_id=connector_id, tool_name=tool_name, permission=permission
+                connector_id=connector_id, permissions=permissions
             ),
             _ACCOUNT,
             state,
@@ -1229,8 +1244,7 @@ def test_set_connector_tool_grant_hides_inaccessible_connections(scope: str) -> 
         control_handlers.set_connector_tool_grant(
             SetConnectorToolGrantRequest(
                 connector_id=7,
-                tool_name="search_threads",
-                permission=ConnectorToolGrantMode.DISABLED.value,
+                permissions={"search_threads": ConnectorToolGrantMode.DISABLED.value},
             ),
             _ACCOUNT,
             state,
@@ -1249,8 +1263,7 @@ def test_set_connector_tool_grant_handles_deleted_connector() -> None:
         control_handlers.set_connector_tool_grant(
             SetConnectorToolGrantRequest(
                 connector_id=7,
-                tool_name="search_threads",
-                permission=ConnectorToolGrantMode.DISABLED.value,
+                permissions={"search_threads": ConnectorToolGrantMode.DISABLED.value},
             ),
             _ACCOUNT,
             state,

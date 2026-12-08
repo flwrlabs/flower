@@ -573,8 +573,10 @@ def test_agent_creation_rejects_invalid_requests(
             "/v1/control/set-connector-tool-grant",
             SetConnectorToolGrantRequest(
                 connector_id=7,
-                tool_name="search_threads",
-                permission="disabled",
+                permissions={
+                    "search_threads": "disabled",
+                    "send_message": "allow_always",
+                },
             ),
             SetConnectorToolGrantResponse.FromString,
             SetConnectorToolGrantResponse(),

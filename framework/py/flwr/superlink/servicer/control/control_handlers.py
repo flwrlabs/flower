@@ -533,19 +533,26 @@ def set_connector_tool_grant(
     account: AuthenticatedUser,
     state: LinkState,
 ) -> SetConnectorToolGrantResponse:
-    """Set one tool permission on an owned connector."""
-    if not request.tool_name or request.tool_name != request.tool_name.strip():
-        raise InvalidConnectorRequestError("tool_name is invalid")
-    if request.permission not in (
+    """Set tool permissions on an owned connector as one batch."""
+    # Reject the entire batch before writing if any tool or grant is invalid.
+    if not request.permissions or any(
+        not name or name != name.strip() for name in request.permissions
+    ):
+        raise InvalidConnectorRequestError("permissions contains an invalid tool name")
+    valid_permissions = (
         ConnectorToolGrantMode.DISABLED.value,
         ConnectorToolGrantMode.ALLOW_ALWAYS.value,
-    ):
+    )
+    if any(value not in valid_permissions for value in request.permissions.values()):
         raise InvalidConnectorRequestError("permission is invalid")
     _get_owned_connector(request.connector_id, account, state)
     # The connector may disappear between authorization and the atomic state write.
     if not state.set_connector_tool_permissions(
         request.connector_id,
-        {request.tool_name: ConnectorToolGrantMode(request.permission)},
+        {
+            name: ConnectorToolGrantMode(permission)
+            for name, permission in request.permissions.items()
+        },
     ):
         raise FlowerError(ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found.")
     return SetConnectorToolGrantResponse()

@@ -474,7 +474,7 @@ def set_connector_tool_grant(
     linkstate: LinkStateDependency,
     account: AccountDependency,
 ) -> SetConnectorToolGrantResponse:
-    """Set one tool's grant on an authenticated connection."""
+    """Set tool grants on an authenticated connection."""
     return control_handlers.set_connector_tool_grant(request, account, linkstate)
 
 
