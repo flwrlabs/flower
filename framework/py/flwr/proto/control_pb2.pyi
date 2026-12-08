@@ -1223,6 +1223,40 @@ class ListConnectorToolsResponse(google.protobuf.message.Message):
 global___ListConnectorToolsResponse = ListConnectorToolsResponse
 
 @typing.final
+class SetConnectorToolGrantRequest(google.protobuf.message.Message):
+    """Set the permission for one adapter-normalized tool on a configured connector."""
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    CONNECTOR_ID_FIELD_NUMBER: builtins.int
+    TOOL_NAME_FIELD_NUMBER: builtins.int
+    PERMISSION_FIELD_NUMBER: builtins.int
+    connector_id: builtins.int
+    tool_name: builtins.str
+    permission: builtins.str
+    """V1 permission is "disabled" or "allow_always"."""
+    def __init__(
+        self,
+        *,
+        connector_id: builtins.int = ...,
+        tool_name: builtins.str = ...,
+        permission: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["connector_id", b"connector_id", "permission", b"permission", "tool_name", b"tool_name"]) -> None: ...
+
+global___SetConnectorToolGrantRequest = SetConnectorToolGrantRequest
+
+@typing.final
+class SetConnectorToolGrantResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    def __init__(
+        self,
+    ) -> None: ...
+
+global___SetConnectorToolGrantResponse = SetConnectorToolGrantResponse
+
+@typing.final
 class DisconnectConnectorRequest(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
