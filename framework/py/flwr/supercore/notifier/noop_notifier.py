@@ -48,10 +48,10 @@ class NoOpNotifier(Notifier):
 
     def set_notification_preferences(
         self, flwr_aid: str, preferences: Sequence[NotificationPreferences]
-    ) -> list[NotificationPreferences]:
+    ) -> None:
         """Ignore empty batches and reject settings for unavailable activities."""
         if not preferences:
-            return []
+            return
         raise FlowerError(
             ApiErrorCode.INVALID_NOTIFICATION_REQUEST, "Notifications are not enabled"
         )

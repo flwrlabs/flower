@@ -87,7 +87,7 @@ class Notifier(ABC):
     @abstractmethod
     def set_notification_preferences(
         self, flwr_aid: str, preferences: Sequence[NotificationPreferences]
-    ) -> list[NotificationPreferences]:
+    ) -> None:
         """Atomically update the recipient's supplied activity/channel settings.
 
         Parameters
@@ -97,11 +97,6 @@ class Notifier(ABC):
         preferences : Sequence[NotificationPreferences]
             Distinct supported activities and their explicit channel choices.
             Omitted activities and channels retain their settings.
-
-        Returns
-        -------
-        list[NotificationPreferences]
-            Resolved settings in request order, or an empty list for an empty batch.
 
         Raises
         ------

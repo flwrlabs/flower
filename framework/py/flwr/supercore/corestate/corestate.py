@@ -468,7 +468,7 @@ class CoreState(ABC):  # pylint: disable=R0904
     @abstractmethod
     def set_notification_preferences(
         self, flwr_aid: str, preferences: Sequence[NotificationPreferences]
-    ) -> list[NotificationPreferences]:
+    ) -> None:
         """Atomically update supplied activities without changing omitted settings."""
 
     @abstractmethod

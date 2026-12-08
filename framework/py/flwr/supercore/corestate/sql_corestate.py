@@ -1008,9 +1008,9 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
 
     def set_notification_preferences(
         self, flwr_aid: str, preferences: Sequence[NotificationPreferences]
-    ) -> list[NotificationPreferences]:
+    ) -> None:
         """Delegate the recipient's explicit channel choices to the notifier."""
-        return self._notifier.set_notification_preferences(flwr_aid, preferences)
+        self._notifier.set_notification_preferences(flwr_aid, preferences)
 
     def store_event(
         self,
