@@ -58,6 +58,7 @@ from flwr.supercore.constant import (
     FLOWER_AGENT_APP_ID,
     OBJECT_PUSH_SESSION_TTL_SECONDS,
     AutomationStatus,
+    ConnectorToolGrantMode,
     EventType,
     SpaceItemType,
     TaskType,
@@ -706,20 +707,40 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         assert first_id is not None and second_id is not None
 
         self.assertEqual(state.get_connector_tool_permissions(first_id), {})
-        self.assertFalse(state.set_connector_tool_permission(-1, "read", "disabled"))
-        self.assertFalse(state.set_connector_tool_permission(first_id, "", "disabled"))
-        self.assertFalse(state.set_connector_tool_permission(first_id, "read", ""))
         self.assertFalse(
-            state.set_connector_tool_permission(second_id + 1, "read", "disabled")
+            state.set_connector_tool_permissions(
+                -1, {"read": ConnectorToolGrantMode.DISABLED}
+            )
+        )
+        self.assertFalse(state.set_connector_tool_permissions(first_id, {}))
+        self.assertFalse(
+            state.set_connector_tool_permissions(
+                first_id,
+                {
+                    "read": ConnectorToolGrantMode.ALLOW_ALWAYS,
+                    "": ConnectorToolGrantMode.DISABLED,
+                },
+            )
+        )
+        self.assertEqual(state.get_connector_tool_permissions(first_id), {})
+        self.assertFalse(
+            state.set_connector_tool_permissions(
+                second_id + 1, {"read": ConnectorToolGrantMode.DISABLED}
+            )
         )
         self.assertTrue(
-            state.set_connector_tool_permission(first_id, "read", "allow_always")
+            state.set_connector_tool_permissions(
+                first_id,
+                {
+                    "read": ConnectorToolGrantMode.ALLOW_ALWAYS,
+                    "write": ConnectorToolGrantMode.ALLOW_ALWAYS,
+                },
+            )
         )
         self.assertTrue(
-            state.set_connector_tool_permission(first_id, "read", "disabled")
-        )
-        self.assertTrue(
-            state.set_connector_tool_permission(first_id, "write", "allow_always")
+            state.set_connector_tool_permissions(
+                first_id, {"read": ConnectorToolGrantMode.DISABLED}
+            )
         )
         self.assertEqual(
             state.get_connector_tool_permissions(first_id),

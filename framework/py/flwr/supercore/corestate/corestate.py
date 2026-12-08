@@ -46,6 +46,7 @@ from flwr.proto.space_pb2 import (  # pylint: disable=E0611
     SpaceParticipant,
 )
 from flwr.proto.task_pb2 import Task, TaskEvent, TaskUsage  # pylint: disable=E0611
+from flwr.supercore.constant import ConnectorToolGrantMode
 from flwr.supercore.fab import Fab
 from flwr.supercore.inflatable.inflatable_object import (
     get_all_nested_objects,
@@ -650,10 +651,25 @@ class CoreState(ABC):  # pylint: disable=R0904
         """Return explicit permissions; absent tools are disabled."""
 
     @abstractmethod
-    def set_connector_tool_permission(
-        self, connector_id: int, tool_name: str, permission: str
+    def set_connector_tool_permissions(
+        self, connector_id: int, permissions: dict[str, ConnectorToolGrantMode]
     ) -> bool:
-        """Upsert one explicit permission; return false for invalid or missing keys."""
+        """Insert or update a connector's tool permissions as one atomic batch.
+
+        Parameters
+        ----------
+        connector_id : int
+            ID of the connector whose tools are being updated.
+        permissions : dict[str, ConnectorToolGrantMode]
+            Nonempty mapping of adapter-normalized tool names to grant modes.
+
+        Returns
+        -------
+        bool
+            ``True`` if all permissions were stored. ``False`` if the connector
+            does not exist, its ID is nonpositive, the mapping is empty, or any
+            tool name is empty. No permissions change when ``False`` is returned.
+        """
 
     @abstractmethod
     def get_agent_connectors(self, agent_id: UUID) -> Sequence[ConnectorRecord]:

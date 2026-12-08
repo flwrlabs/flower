@@ -94,6 +94,7 @@ from flwr.supercore.constant import (
     FLOWER_AGENT_APP_ID,
     OBJECT_PUSH_SESSION_TTL_SECONDS,
     AutomationStatus,
+    ConnectorToolGrantMode,
     EventType,
     SpaceItemType,
 )
@@ -1385,14 +1386,25 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 .all()
             )
 
-    def set_connector_tool_permission(
-        self, connector_id: int, tool_name: str, permission: str
+    def set_connector_tool_permissions(
+        self, connector_id: int, permissions: dict[str, ConnectorToolGrantMode]
     ) -> bool:
-        """Upsert one explicit tool permission for an existing connector."""
-        if connector_id <= 0 or not tool_name or not permission:
+        """Upsert a batch of tool permissions for an existing connector."""
+        if (
+            connector_id <= 0
+            or not permissions
+            or any(not name for name in permissions)
+        ):
             return False
         stmt = self.dialect_insert(ConnectorToolPermissionModel).values(
-            connector_id=connector_id, tool_name=tool_name, permission=permission
+            [
+                {
+                    "connector_id": connector_id,
+                    "tool_name": name,
+                    "permission": mode.value,
+                }
+                for name, mode in permissions.items()
+            ]
         )
         stmt = stmt.on_conflict_do_update(
             index_elements=[
@@ -1402,7 +1414,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             set_={"permission": stmt.excluded.permission},
         )
         with self.session() as session:
-            # Lock the connector so deletion cannot race with the grant upsert.
+            # Lock the connector so deletion cannot race with the batch upsert.
             if (
                 session.scalar(
                     update(ConnectorModel)

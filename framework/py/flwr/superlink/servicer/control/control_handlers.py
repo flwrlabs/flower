@@ -543,8 +543,9 @@ def set_connector_tool_grant(
         raise InvalidConnectorRequestError("permission is invalid")
     _get_owned_connector(request.connector_id, account, state)
     # The connector may disappear between authorization and the atomic state write.
-    if not state.set_connector_tool_permission(
-        request.connector_id, request.tool_name, request.permission
+    if not state.set_connector_tool_permissions(
+        request.connector_id,
+        {request.tool_name: ConnectorToolGrantMode(request.permission)},
     ):
         raise FlowerError(ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found.")
     return SetConnectorToolGrantResponse()

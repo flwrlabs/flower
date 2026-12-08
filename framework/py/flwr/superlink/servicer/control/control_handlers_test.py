@@ -1169,7 +1169,7 @@ def test_set_connector_tool_grant_stores_owned_permission(
     connector = _connector_record(agent_id=UUID(int=1) if scope == "agent" else None)
     state = _connector_state(connector)
     state.get_agent.return_value = Mock()
-    state.set_connector_tool_permission.return_value = True
+    state.set_connector_tool_permissions.return_value = True
 
     response = control_handlers.set_connector_tool_grant(
         SetConnectorToolGrantRequest(
@@ -1180,8 +1180,8 @@ def test_set_connector_tool_grant_stores_owned_permission(
     )
 
     assert response == SetConnectorToolGrantResponse()
-    state.set_connector_tool_permission.assert_called_once_with(
-        7, "search_threads", permission
+    state.set_connector_tool_permissions.assert_called_once_with(
+        7, {"search_threads": ConnectorToolGrantMode(permission)}
     )
 
 
@@ -1210,7 +1210,7 @@ def test_set_connector_tool_grant_rejects_invalid_request(
         )
 
     assert error.value.code == ApiErrorCode.INVALID_CONNECTOR_REQUEST
-    state.set_connector_tool_permission.assert_not_called()
+    state.set_connector_tool_permissions.assert_not_called()
 
 
 @pytest.mark.parametrize("scope", ["missing", "federation", "agent"])
@@ -1237,13 +1237,13 @@ def test_set_connector_tool_grant_hides_inaccessible_connections(scope: str) -> 
         )
 
     assert error.value.code == ApiErrorCode.CONNECTOR_NOT_FOUND
-    state.set_connector_tool_permission.assert_not_called()
+    state.set_connector_tool_permissions.assert_not_called()
 
 
 def test_set_connector_tool_grant_handles_deleted_connector() -> None:
     """Return not found if the connection disappears before the state write."""
     state = _connector_state(_connector_record())
-    state.set_connector_tool_permission.return_value = False
+    state.set_connector_tool_permissions.return_value = False
 
     with pytest.raises(FlowerError) as error:
         control_handlers.set_connector_tool_grant(
