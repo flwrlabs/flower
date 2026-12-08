@@ -94,6 +94,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RemoveNodeFromFederationResponse,
     RevokeInvitationRequest,
     RevokeInvitationResponse,
+    SetConnectorToolGrantRequest,
+    SetConnectorToolGrantResponse,
     SetFederationIconRequest,
     SetFederationIconResponse,
     SetNotificationPreferencesRequest,
@@ -102,8 +104,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     SetNotificationStateResponse,
     ShowFederationRequest,
     ShowFederationResponse,
-    StartAutomationRequest,
-    StartAutomationResponse,
     StartRunRequest,
     StartRunResponse,
     StopAutomationRequest,
@@ -429,16 +429,6 @@ def pull_artifacts(
     )
 
 
-@router.post("/start-automation")
-def start_automation(
-    request: Annotated[StartAutomationRequest, Depends(get_protobuf_request)],
-    linkstate: LinkStateDependency,
-    account: AccountDependency,
-) -> StartAutomationResponse:
-    """Start an automation."""
-    return control_handlers.start_automation(request, account, linkstate)
-
-
 @router.post("/list-automations")
 def list_automations(
     request: Annotated[ListAutomationsRequest, Depends(get_protobuf_request)],
@@ -502,8 +492,18 @@ def list_connector_tools(
     linkstate: LinkStateDependency,
     account: AccountDependency,
 ) -> ListConnectorToolsResponse:
-    """Report that connector tool listing is not available yet."""
+    """List tools available through an authenticated connection."""
     return control_handlers.list_connector_tools(request, account, linkstate)
+
+
+@router.post("/set-connector-tool-grant")
+def set_connector_tool_grant(
+    request: Annotated[SetConnectorToolGrantRequest, Depends(get_protobuf_request)],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+) -> SetConnectorToolGrantResponse:
+    """Set one tool's grant on an authenticated connection."""
+    return control_handlers.set_connector_tool_grant(request, account, linkstate)
 
 
 @router.post("/disconnect-connector")

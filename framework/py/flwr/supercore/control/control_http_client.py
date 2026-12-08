@@ -89,12 +89,12 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RemoveNodeFromFederationResponse,
     RevokeInvitationRequest,
     RevokeInvitationResponse,
+    SetConnectorToolGrantRequest,
+    SetConnectorToolGrantResponse,
     SetFederationIconRequest,
     SetFederationIconResponse,
     ShowFederationRequest,
     ShowFederationResponse,
-    StartAutomationRequest,
-    StartAutomationResponse,
     StartRunRequest,
     StartRunResponse,
     StopAutomationRequest,
@@ -206,17 +206,6 @@ class ControlHttpClient(ProtobufClient):  # pylint: disable=too-many-public-meth
             rpc_method="/flwr.proto.Control/StopRun",
             request=request,
             response_type=StopRunResponse,
-        )
-
-    def StartAutomation(
-        self, request: StartAutomationRequest
-    ) -> StartAutomationResponse:
-        """Start an automation."""
-        return self._unary_unary(
-            path="/v1/control/start-automation",
-            rpc_method="/flwr.proto.Control/StartAutomation",
-            request=request,
-            response_type=StartAutomationResponse,
         )
 
     def ListAutomations(
@@ -375,6 +364,17 @@ class ControlHttpClient(ProtobufClient):  # pylint: disable=too-many-public-meth
             rpc_method="/flwr.proto.Control/ListConnectorTools",
             request=request,
             response_type=ListConnectorToolsResponse,
+        )
+
+    def SetConnectorToolGrant(
+        self, request: SetConnectorToolGrantRequest
+    ) -> SetConnectorToolGrantResponse:
+        """Request an update to one configured connector tool grant."""
+        return self._unary_unary(
+            path="/v1/control/set-connector-tool-grant",
+            rpc_method="/flwr.proto.Control/SetConnectorToolGrant",
+            request=request,
+            response_type=SetConnectorToolGrantResponse,
         )
 
     def DisconnectConnector(

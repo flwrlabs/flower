@@ -47,6 +47,7 @@ from flwr.proto.space_pb2 import (  # pylint: disable=E0611
     SpaceParticipant,
 )
 from flwr.proto.task_pb2 import Task, TaskEvent, TaskUsage  # pylint: disable=E0611
+from flwr.supercore.constant import ConnectorToolGrantMode
 from flwr.supercore.fab import Fab
 from flwr.supercore.inflatable.inflatable_object import (
     get_all_nested_objects,
@@ -441,10 +442,11 @@ class CoreState(ABC):  # pylint: disable=R0904
 
     @abstractmethod
     def get_bootstrap(self, flwr_aid: str) -> BootstrapResponse:
-        """Read the feed cursor before fetching visible state and Agent automations.
+        """Read the feed cursor before fetching visible state and notifications.
 
         Automations include all statuses for the account's active Agents.
         They are ordered by creation time, oldest first, then automation ID.
+        Notifications include archived items owned by the account.
         Concurrent changes may appear in both this response and subsequent replay.
         """
 
@@ -475,7 +477,9 @@ class CoreState(ABC):  # pylint: disable=R0904
     def store_event(
         self,
         event_type: str,
-        payload: Agent | Automation | Space | SpaceItem | ProtoRun | Task,
+        payload: (
+            Agent | Automation | Space | SpaceItem | ProtoRun | Task | Notification
+        ),
         recipients: Sequence[str] | None = None,
         space_id: str | None = None,
     ) -> UUID:
@@ -654,6 +658,31 @@ class CoreState(ABC):  # pylint: disable=R0904
     @abstractmethod
     def get_connector_by_id(self, connector_id: int) -> ConnectorRecord | None:
         """Return a connector by ID, if present."""
+
+    @abstractmethod
+    def get_connector_tool_permissions(self, connector_id: int) -> dict[str, str]:
+        """Return explicit permissions; absent tools are disabled."""
+
+    @abstractmethod
+    def set_connector_tool_permissions(
+        self, connector_id: int, permissions: dict[str, ConnectorToolGrantMode]
+    ) -> bool:
+        """Insert or update a connector's tool permissions as one atomic batch.
+
+        Parameters
+        ----------
+        connector_id : int
+            ID of the connector whose tools are being updated.
+        permissions : dict[str, ConnectorToolGrantMode]
+            Nonempty mapping of adapter-normalized tool names to grant modes.
+
+        Returns
+        -------
+        bool
+            ``True`` if all permissions were stored. ``False`` if the connector
+            does not exist, its ID is nonpositive, the mapping is empty, or any
+            tool name is empty. No permissions change when ``False`` is returned.
+        """
 
     @abstractmethod
     def get_agent_connectors(self, agent_id: UUID) -> Sequence[ConnectorRecord]:
@@ -1136,28 +1165,24 @@ class CoreState(ABC):  # pylint: disable=R0904
     def store_automation(  # pylint: disable=too-many-arguments
         self,
         *,
-        federation_id: str | None = None,
         flwr_aid: str,
+        agent_id: UUID,
         start_run_request: StartRunRequest,
-        series_id: int | None = None,
         next_run_at: str,
         fixed_interval: int | None = None,
         max_runs: int | None = None,
-        agent_id: UUID | None = None,
         title: str,
     ) -> Automation:
         """Store an automation and return its metadata.
 
         Parameters
         ----------
-        federation_id : str | None (default: None)
-            Federation ID for a run-series automation; None for an agent automation.
         flwr_aid : str
-            FLWR account ID used to dispatch the automation.
+            FLWR account ID of the agent owner.
+        agent_id : UUID
+            Agent associated with the automation.
         start_run_request : StartRunRequest
-            Unresolved run request to execute for each scheduled occurrence.
-        series_id : int | None (default: None)
-            Run series ID for a run-series automation; None for an agent automation.
+            Prompt to add to the agent's Space for each scheduled occurrence.
         next_run_at : str
             Initial due time as a timestamp string. This is required when
             storing an automation. For one-shot automations, this is the
@@ -1168,8 +1193,6 @@ class CoreState(ABC):  # pylint: disable=R0904
         max_runs : int | None (default: None)
             Maximum number of runs, if finite. The value initializes the
             persisted `remaining_runs` counter.
-        agent_id : UUID | None (default: None)
-            Agent associated with the automation, if any.
         title : str
             Human-readable title describing the automation.
 
@@ -1181,35 +1204,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         Raises
         ------
         ValueError
-            If neither or both automation ownership forms are provided.
-        """
-
-    @abstractmethod
-    def claim_automation(
-        self,
-        automation_id: int,
-        *,
-        previous_next_run_at: str,
-        next_run_at: str | None,
-    ) -> tuple[StartRunRequest, str] | None:
-        """Claim an automation occurrence and return its unresolved run request.
-
-        Parameters
-        ----------
-        automation_id : int
-            Automation ID to claim.
-        previous_next_run_at : str
-            Previously observed due time timestamp string. The claim only succeeds
-            if the stored `next_run_at` still matches this value.
-        next_run_at : str | None
-            Next due time timestamp string. If `None`, the current occurrence is
-            treated as the last finite occurrence.
-
-        Returns
-        -------
-        tuple[StartRunRequest, str] | None
-            A copy of the stored run request and its FLWR account ID if the claim
-            succeeded, otherwise `None`.
+            If the prompt is empty or the agent does not belong to the account.
         """
 
     @abstractmethod

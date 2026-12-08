@@ -24,7 +24,6 @@ from logging import ERROR
 from typing import Any, Literal, cast
 from uuid import UUID, uuid4
 
-from google.protobuf.json_format import MessageToDict
 from sqlalchemy import (
     MetaData,
     and_,
@@ -96,6 +95,7 @@ from flwr.supercore.constant import (
     FLOWER_AGENT_APP_ID,
     OBJECT_PUSH_SESSION_TTL_SECONDS,
     AutomationStatus,
+    ConnectorToolGrantMode,
     EventType,
     SpaceItemType,
 )
@@ -113,6 +113,9 @@ from flwr.supercore.state.schema.corestate_models import (
 from flwr.supercore.state.schema.corestate_models import Connector as ConnectorModel
 from flwr.supercore.state.schema.corestate_models import (
     ConnectorOAuthSession as ConnectorOAuthSessionModel,
+)
+from flwr.supercore.state.schema.corestate_models import (
+    ConnectorToolPermission as ConnectorToolPermissionModel,
 )
 from flwr.supercore.state.schema.corestate_models import Event as EventModel
 from flwr.supercore.state.schema.corestate_models import Fab as FabModel
@@ -160,6 +163,7 @@ from flwr.supercore.typing import ConnectorOAuthSessionRecord, ConnectorRecord
 
 from ..object_store import ObjectStore
 from .corestate import CoreState, _validate_space_item
+from .sql_event_store import store_sql_event
 from .utils import (
     context_from_bytes,
     context_to_bytes,
@@ -984,6 +988,8 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 )
                 if run.agent_id is not None
             ],
+            # Capture recipient notifications after the cursor so changes can replay.
+            notifications=self._notifier.list_notifications(flwr_aid),
             cursor=head or 0,
         )
 
@@ -1015,47 +1021,14 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
     def store_event(
         self,
         event_type: str,
-        payload: Agent | Automation | Space | SpaceItem | ProtoRun | Task,
+        payload: (
+            Agent | Automation | Space | SpaceItem | ProtoRun | Task | Notification
+        ),
         recipients: Sequence[str] | None = None,
         space_id: str | None = None,
     ) -> UUID:
         """Create an event and its deliveries, returning its UUID."""
-        event_id = uuid4()
-        with self.session() as session:
-            if recipients is None:
-                if space_id is None:
-                    raise ValueError("Provide recipients or a space_id")
-                recipients = session.scalars(
-                    select(SpaceParticipantTable.c.flwr_aid).where(
-                        SpaceParticipantTable.c.space_id == space_id,
-                        SpaceParticipantTable.c.flwr_aid.is_not(None),
-                    )
-                ).all()
-            session.execute(
-                insert(EventModel).values(
-                    event_id=event_id,
-                    type=event_type,
-                    space_id=space_id,
-                    payload=MessageToDict(payload, preserving_proto_field_name=True),
-                    created_at=now(),
-                )
-            )
-            for user_id in sorted(set(recipients)):
-                seq = session.execute(
-                    self.dialect_insert(UserEventFeedModel)
-                    .values(user_id=user_id, last_seq=1)
-                    .on_conflict_do_update(
-                        index_elements=[UserEventFeedModel.user_id],
-                        set_={"last_seq": UserEventFeedModel.last_seq + 1},
-                    )
-                    .returning(UserEventFeedModel.last_seq)
-                ).scalar_one()
-                session.execute(
-                    insert(UserEventModel).values(
-                        user_id=user_id, seq=seq, event_id=event_id
-                    )
-                )
-        return event_id
+        return store_sql_event(self, event_type, payload, recipients, space_id)
 
     def get_user_events(
         self, flwr_aid: str, after_seq: int = 0, *, limit: int = 100
@@ -1409,6 +1382,64 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             if row is None:
                 return None
             return _connector_from_model(row)
+
+    def get_connector_tool_permissions(self, connector_id: int) -> dict[str, str]:
+        """Read explicit tool permissions for one connector."""
+        if connector_id <= 0:
+            return {}
+        with self.session() as session:
+            return dict(
+                session.execute(
+                    select(
+                        ConnectorToolPermissionModel.tool_name,
+                        ConnectorToolPermissionModel.permission,
+                    ).where(ConnectorToolPermissionModel.connector_id == connector_id)
+                )
+                .tuples()
+                .all()
+            )
+
+    def set_connector_tool_permissions(
+        self, connector_id: int, permissions: dict[str, ConnectorToolGrantMode]
+    ) -> bool:
+        """Upsert a batch of tool permissions for an existing connector."""
+        if (
+            connector_id <= 0
+            or not permissions
+            or any(not name for name in permissions)
+        ):
+            return False
+        stmt = self.dialect_insert(ConnectorToolPermissionModel).values(
+            [
+                {
+                    "connector_id": connector_id,
+                    "tool_name": name,
+                    "permission": mode.value,
+                }
+                for name, mode in permissions.items()
+            ]
+        )
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[
+                ConnectorToolPermissionModel.connector_id,
+                ConnectorToolPermissionModel.tool_name,
+            ],
+            set_={"permission": stmt.excluded.permission},
+        )
+        with self.session() as session:
+            # Lock the connector so deletion cannot race with the batch upsert.
+            if (
+                session.scalar(
+                    update(ConnectorModel)
+                    .where(ConnectorModel.connector_id == connector_id)
+                    .values(connector_ref=ConnectorModel.connector_ref)
+                    .returning(ConnectorModel.connector_id)
+                )
+                is None
+            ):
+                return False
+            session.execute(stmt)
+            return True
 
     def get_agent_connectors(self, agent_id: UUID) -> Sequence[ConnectorRecord]:
         """List an agent's connectors in ascending connector ID order."""
@@ -2031,34 +2062,23 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
     def store_automation(  # pylint: disable=too-many-arguments,too-many-locals
         self,
         *,
-        federation_id: str | None = None,
         flwr_aid: str,
+        agent_id: UUID,
         start_run_request: StartRunRequest,
-        series_id: int | None = None,
         next_run_at: str,
         fixed_interval: int | None = None,
         max_runs: int | None = None,
-        agent_id: UUID | None = None,
         title: str,
     ) -> Automation:
         """Store an automation and return its metadata."""
-        if not (
-            (agent_id is not None and federation_id is None and series_id is None)
-            or (
-                agent_id is None and federation_id is not None and series_id is not None
-            )
-        ):
-            raise ValueError("Provide agent_id or both federation_id and series_id.")
-        if agent_id is not None and not start_run_request.user_prompt.strip():
+        if not start_run_request.user_prompt.strip():
             raise ValueError("Agent automation prompt must be nonempty")
         current = now()
         stmt = (
             insert(AutomationModel)
             .values(
                 title=title,
-                federation_id=federation_id,
                 status=AutomationStatus.ACTIVE,
-                series_id=series_id,
                 flwr_aid=flwr_aid,
                 start_run_request=start_run_request.SerializeToString(),
                 created_at=current,
@@ -2073,19 +2093,19 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         )
         try:
             with self.session() as session:
-                if agent_id is not None:
-                    active_id = session.scalar(
-                        update(AgentModel)
-                        .where(
-                            AgentModel.agent_id == agent_id,
-                            AgentModel.flwr_aid == flwr_aid,
-                            AgentModel.deleted_at.is_(None),
-                        )
-                        .values(updated_at=AgentModel.updated_at)
-                        .returning(AgentModel.agent_id)
+                # Verify the live owner in the same transaction as the new schedule.
+                active_id = session.scalar(
+                    update(AgentModel)
+                    .where(
+                        AgentModel.agent_id == agent_id,
+                        AgentModel.flwr_aid == flwr_aid,
+                        AgentModel.deleted_at.is_(None),
                     )
-                    if active_id is None:
-                        raise ValueError("Agent not found.")
+                    .values(updated_at=AgentModel.updated_at)
+                    .returning(AgentModel.agent_id)
+                )
+                if active_id is None:
+                    raise ValueError("Agent not found.")
                 automation = _automation_from_model(session.scalars(stmt).one())
                 # Commit the schedule and its owner feed entry in one transaction.
                 self._store_automation_lifecycle_event(
@@ -2094,44 +2114,6 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 return automation
         except IntegrityError as exc:
             raise ValueError(f"Could not store automation: {exc}") from exc
-
-    def claim_automation(
-        self,
-        automation_id: int,
-        *,
-        previous_next_run_at: str,
-        next_run_at: str | None,
-    ) -> tuple[StartRunRequest, str] | None:
-        """Claim an automation occurrence and return its unresolved run request."""
-        query = select(
-            AutomationModel.start_run_request,
-            AutomationModel.flwr_aid,
-        ).where(
-            AutomationModel.automation_id == automation_id,
-            AutomationModel.status == AutomationStatus.ACTIVE,
-            AutomationModel.start_run_request.is_not(None),
-            AutomationModel.next_run_at == datetime.fromisoformat(previous_next_run_at),
-            or_(
-                AutomationModel.remaining_runs.is_(None),
-                AutomationModel.remaining_runs > 0,
-            ),
-        )
-        if next_run_at is None:
-            query = query.where(AutomationModel.remaining_runs <= 1)
-
-        with self.session() as session:
-            row = session.execute(query).first()
-            if row is None or not self.advance_automation(
-                automation_id,
-                previous_next_run_at=previous_next_run_at,
-                next_run_at=next_run_at,
-            ):
-                return None
-
-            start_run_request, flwr_aid = row
-            request = StartRunRequest()
-            request.ParseFromString(start_run_request)
-            return request, flwr_aid
 
     def claim_agent_automation(
         self,

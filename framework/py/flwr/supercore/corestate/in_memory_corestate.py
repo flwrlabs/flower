@@ -77,6 +77,7 @@ from flwr.supercore.constant import (
     FLOWER_AGENT_APP_ID,
     OBJECT_PUSH_SESSION_TTL_SECONDS,
     AutomationStatus,
+    ConnectorToolGrantMode,
     EventType,
     SpaceItemType,
 )
@@ -206,6 +207,8 @@ class InMemoryCoreState(
         self.federation_app_store: dict[tuple[str, str], FederationAppRecord] = {}
         self.lock_federation_app_store = Lock()
         self.connector_store: dict[int, ConnectorRecord] = {}
+        # Share the connector lock so writes and connection deletion stay atomic.
+        self.connector_tool_permission_store: dict[int, dict[str, str]] = {}
         self.connector_id_counter = 0
         self.lock_connector_store = Lock()
         self.run_connector_store: dict[int, set[int]] = {}
@@ -797,6 +800,8 @@ class InMemoryCoreState(
                 )
                 if run.agent_id is not None
             ],
+            # Capture recipient notifications after the cursor so changes can replay.
+            notifications=self._notifier.list_notifications(flwr_aid),
             cursor=head,
         )
 
@@ -828,7 +833,9 @@ class InMemoryCoreState(
     def store_event(
         self,
         event_type: str,
-        payload: Agent | Automation | Space | SpaceItem | ProtoRun | Task,
+        payload: (
+            Agent | Automation | Space | SpaceItem | ProtoRun | Task | Notification
+        ),
         recipients: Sequence[str] | None = None,
         space_id: str | None = None,
     ) -> UUID:
@@ -1120,6 +1127,30 @@ class InMemoryCoreState(
         with self.lock_connector_store:
             return self.connector_store.get(connector_id)
 
+    def get_connector_tool_permissions(self, connector_id: int) -> dict[str, str]:
+        """Return a copy of explicit permissions for one connector."""
+        with self.lock_connector_store:
+            return self.connector_tool_permission_store.get(connector_id, {}).copy()
+
+    def set_connector_tool_permissions(
+        self, connector_id: int, permissions: dict[str, ConnectorToolGrantMode]
+    ) -> bool:
+        """Store a batch only while its connector exists."""
+        if (
+            connector_id <= 0
+            or not permissions
+            or any(not name for name in permissions)
+        ):
+            return False
+        with self.lock_connector_store:
+            if connector_id not in self.connector_store:
+                return False
+            # One lock covers the entire batch and connector deletion.
+            self.connector_tool_permission_store.setdefault(connector_id, {}).update(
+                {name: mode.value for name, mode in permissions.items()}
+            )
+            return True
+
     def get_agent_connectors(self, agent_id: UUID) -> Sequence[ConnectorRecord]:
         """List an agent's connectors in ascending connector ID order."""
         with self.lock_connector_store:
@@ -1173,6 +1204,8 @@ class InMemoryCoreState(
             ):
                 return False
             del self.connector_store[connector_id]
+            # Match the database foreign key cascade when a connection is removed.
+            self.connector_tool_permission_store.pop(connector_id, None)
             return True
 
     def bind_connectors_to_run(self, run_id: int, connector_ids: Sequence[int]) -> bool:
@@ -1572,28 +1605,20 @@ class InMemoryCoreState(
     def store_automation(  # pylint: disable=too-many-arguments,too-many-locals
         self,
         *,
-        federation_id: str | None = None,
         flwr_aid: str,
+        agent_id: UUID,
         start_run_request: StartRunRequest,
-        series_id: int | None = None,
         next_run_at: str,
         fixed_interval: int | None = None,
         max_runs: int | None = None,
-        agent_id: UUID | None = None,
         title: str,
     ) -> Automation:
         """Store an automation and return its metadata."""
-        if not (
-            (agent_id is not None and federation_id is None and series_id is None)
-            or (
-                agent_id is None and federation_id is not None and series_id is not None
-            )
-        ):
-            raise ValueError("Provide agent_id or both federation_id and series_id.")
-        if agent_id is not None and not start_run_request.user_prompt.strip():
+        if not start_run_request.user_prompt.strip():
             raise ValueError("Agent automation prompt must be nonempty")
         with self.lock_automation_store, self.lock_space_store:
-            if agent_id is not None and self.get_agent(flwr_aid, agent_id) is None:
+            # Only a live agent owned by this account can receive scheduled items.
+            if self.get_agent(flwr_aid, agent_id) is None:
                 raise ValueError("Agent not found.")
             current = now()
             automation_id = self._next_automation_id
@@ -1601,15 +1626,13 @@ class InMemoryCoreState(
                 automation_id=automation_id,
                 title=title,
                 status=AutomationStatus.ACTIVE,
-                federation=federation_id or "",
-                series_id=series_id or 0,
                 flwr_aid=flwr_aid,
                 created_at=current.isoformat(),
                 updated_at=current.isoformat(),
                 next_run_at=next_run_at,
                 fixed_interval=fixed_interval,
                 remaining_runs=max_runs,
-                agent_id=str(agent_id) if agent_id is not None else None,
+                agent_id=str(agent_id),
             )
 
             stored_request = StartRunRequest()
@@ -1623,30 +1646,6 @@ class InMemoryCoreState(
             )
             self._next_automation_id += 1
             return automation
-
-    def claim_automation(
-        self,
-        automation_id: int,
-        *,
-        previous_next_run_at: str,
-        next_run_at: str | None,
-    ) -> tuple[StartRunRequest, str] | None:
-        """Claim an automation occurrence and return its unresolved run request."""
-        with self.lock_automation_store:
-            record = self.automation_store.get(automation_id)
-            if record is None:
-                return None
-            request = StartRunRequest()
-            request.CopyFrom(record.start_run_request)
-            flwr_aid = record.automation.flwr_aid
-
-            if not self.advance_automation(
-                automation_id,
-                previous_next_run_at=previous_next_run_at,
-                next_run_at=next_run_at,
-            ):
-                return None
-            return request, flwr_aid
 
     def claim_agent_automation(
         self,

@@ -85,6 +85,12 @@ erDiagram
     VARCHAR state
   }
 
+  connector_tool_permission {
+    INTEGER connector_id PK,FK
+    VARCHAR tool_name PK
+    VARCHAR permission
+  }
+
   events {
     CHAR(32) event_id PK
     VARCHAR space_id FK "nullable"
@@ -355,6 +361,7 @@ erDiagram
   agent ||--o{ compacted_contexts : agent_id
   agent ||--o{ connector : agent_id
   agent ||--o{ connector_oauth_session : agent_id
+  connector ||--o| connector_tool_permission : connector_id
   space ||--o{ events : space_id
   message ||--o{ message : reply_to_message_id
   objects ||--o| object_children : parent_id
@@ -380,7 +387,8 @@ erDiagram
 ```
 <!-- END_SQLALCHEMY_DOCS -->
 
-The `user_events` primary key is `(user_id, seq)`, so each `user_event_feeds` row
-can have many `user_events` rows. Paracelsus renders this relationship as
-zero-or-one because it treats each column in a composite primary key as
+The `user_events` primary key is `(user_id, seq)`, and the
+`connector_tool_permission` primary key is `(connector_id, tool_name)`. Each
+parent can have many rows in these tables. Paracelsus renders the relationships
+as zero-or-one because it treats each column in a composite primary key as
 individually unique.
