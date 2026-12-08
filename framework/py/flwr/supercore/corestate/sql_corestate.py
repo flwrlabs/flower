@@ -49,7 +49,6 @@ from flwr.common.constant import (
     FLWR_TASK_TOKEN_LENGTH,
     HEARTBEAT_DEFAULT_INTERVAL,
     HEARTBEAT_PATIENCE,
-    INT64_MAX_VALUE,
     SERIES_ID_NUM_BYTES,
     TASK_ID_NUM_BYTES,
     Status,
@@ -1372,7 +1371,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
 
     def get_connector_tool_permissions(self, connector_id: int) -> dict[str, str]:
         """Read explicit tool permissions for one connector."""
-        if connector_id <= 0 or connector_id > INT64_MAX_VALUE:
+        if connector_id <= 0:
             return {}
         with self.session() as session:
             return dict(
@@ -1390,12 +1389,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         self, connector_id: int, tool_name: str, permission: str
     ) -> bool:
         """Upsert one explicit tool permission for an existing connector."""
-        if (
-            connector_id <= 0
-            or connector_id > INT64_MAX_VALUE
-            or not tool_name
-            or not permission
-        ):
+        if connector_id <= 0 or not tool_name or not permission:
             return False
         stmt = self.dialect_insert(ConnectorToolPermissionModel).values(
             connector_id=connector_id, tool_name=tool_name, permission=permission

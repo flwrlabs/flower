@@ -35,7 +35,6 @@ from flwr.app import Context, Message, RecordDict
 from flwr.common.constant import (
     HEARTBEAT_DEFAULT_INTERVAL,
     HEARTBEAT_PATIENCE,
-    INT64_MAX_VALUE,
     SUPERLINK_NODE_ID,
     Status,
     SubStatus,
@@ -708,10 +707,6 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
 
         self.assertEqual(state.get_connector_tool_permissions(first_id), {})
         self.assertFalse(state.set_connector_tool_permission(-1, "read", "disabled"))
-        self.assertEqual(state.get_connector_tool_permissions(INT64_MAX_VALUE + 1), {})
-        self.assertFalse(
-            state.set_connector_tool_permission(INT64_MAX_VALUE + 1, "read", "disabled")
-        )
         self.assertFalse(state.set_connector_tool_permission(first_id, "", "disabled"))
         self.assertFalse(state.set_connector_tool_permission(first_id, "read", ""))
         self.assertFalse(
