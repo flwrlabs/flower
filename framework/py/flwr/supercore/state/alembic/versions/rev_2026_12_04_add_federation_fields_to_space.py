@@ -15,7 +15,7 @@
 """Add Federation fields to Space.
 
 Revision ID: 4b30674beb32
-Revises: 220b7d39762e
+Revises: 6f124ac8e2d9
 Create Date: 2026-12-04 11:38:57.176604
 """
 from collections.abc import Sequence
@@ -29,7 +29,7 @@ from flwr.supercore.state.schema.types import UTCDateTime
 
 # revision identifiers, used by Alembic.
 revision: str = "4b30674beb32"
-down_revision: str | Sequence[str] | None = "220b7d39762e"
+down_revision: str | Sequence[str] | None = "6f124ac8e2d9"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

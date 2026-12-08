@@ -94,10 +94,10 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RevokeInvitationResponse,
     SetFederationIconRequest,
     SetFederationIconResponse,
+    SetNotificationStateRequest,
+    SetNotificationStateResponse,
     ShowFederationRequest,
     ShowFederationResponse,
-    StartAutomationRequest,
-    StartAutomationResponse,
     StartRunRequest,
     StartRunResponse,
     StopAutomationRequest,
@@ -178,6 +178,16 @@ def bootstrap(
 ) -> BootstrapResponse:
     """Read the caller's feed cursor followed by its Agents and Spaces."""
     return control_handlers.bootstrap(account, linkstate)
+
+
+@router.post("/set-notification-state")
+def set_notification_state(
+    request: Annotated[SetNotificationStateRequest, Depends(get_protobuf_request)],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+) -> SetNotificationStateResponse:
+    """Set read and archive state for the caller's notification."""
+    return control_handlers.set_notification_state(request, account, linkstate)
 
 
 @router.post("/stream-events")
@@ -389,16 +399,6 @@ def pull_artifacts(
     )
 
 
-@router.post("/start-automation")
-def start_automation(
-    request: Annotated[StartAutomationRequest, Depends(get_protobuf_request)],
-    linkstate: LinkStateDependency,
-    account: AccountDependency,
-) -> StartAutomationResponse:
-    """Start an automation."""
-    return control_handlers.start_automation(request, account, linkstate)
-
-
 @router.post("/list-automations")
 def list_automations(
     request: Annotated[ListAutomationsRequest, Depends(get_protobuf_request)],
@@ -462,7 +462,7 @@ def list_connector_tools(
     linkstate: LinkStateDependency,
     account: AccountDependency,
 ) -> ListConnectorToolsResponse:
-    """Report that connector tool listing is not available yet."""
+    """List tools available through an authenticated connection."""
     return control_handlers.list_connector_tools(request, account, linkstate)
 
 
