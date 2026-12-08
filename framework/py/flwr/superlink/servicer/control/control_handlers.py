@@ -269,11 +269,8 @@ def set_notification_preferences(
     state: LinkState,
 ) -> SetNotificationPreferencesResponse:
     """Apply the batch of channel choices only to the authenticated recipient."""
-    return SetNotificationPreferencesResponse(
-        preferences=state.set_notification_preferences(
-            account.user_id, request.preferences
-        )
-    )
+    state.set_notification_preferences(account.user_id, request.preferences)
+    return SetNotificationPreferencesResponse()
 
 
 def stream_events(

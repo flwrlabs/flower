@@ -1459,7 +1459,6 @@ def test_notification_preferences_use_authenticated_account() -> None:
             activity="agent.activity_error", channels={"in_app": False}
         ),
     ]
-    state.set_notification_preferences.return_value = preferences
     app = _create_app()
     app.dependency_overrides[get_linkstate] = lambda: state
     response = TestClient(app).post(
@@ -1474,7 +1473,7 @@ def test_notification_preferences_use_authenticated_account() -> None:
     )
     assert response.status_code == 200
     result = SetNotificationPreferencesResponse.FromString(response.content)
-    assert list(result.preferences) == preferences
+    assert result == SetNotificationPreferencesResponse()
     state.set_notification_preferences.assert_called_once_with(
         _ACCOUNT.user_id, preferences
     )

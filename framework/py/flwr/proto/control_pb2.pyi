@@ -785,7 +785,8 @@ global___SetNotificationStateResponse = SetNotificationStateResponse
 @typing.final
 class NotificationPreferences(google.protobuf.message.Message):
     """Channel identifiers and supported activities are returned by the server.
-    Preferences apply to future notifications; existing inbox items are unchanged.
+    Preferences apply to future notifications; existing inbox items are
+    unchanged.
     """
 
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
@@ -856,9 +857,9 @@ class SetNotificationPreferencesRequest(google.protobuf.message.Message):
     PREFERENCES_FIELD_NUMBER: builtins.int
     @property
     def preferences(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationPreferences]:
-        """Apply the batch atomically. Duplicate activities or unsupported keys reject it.
-        Omitted activities/channels are preserved; false disables a channel.
-        An empty batch makes no changes.
+        """Apply the batch atomically. Duplicate activities or unsupported keys reject
+        it. Omitted activities/channels are preserved; false disables a channel. An
+        empty batch makes no changes.
         """
 
     def __init__(
@@ -874,17 +875,9 @@ global___SetNotificationPreferencesRequest = SetNotificationPreferencesRequest
 class SetNotificationPreferencesResponse(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
-    PREFERENCES_FIELD_NUMBER: builtins.int
-    @property
-    def preferences(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationPreferences]:
-        """Resolved settings for the requested activities, in request order."""
-
     def __init__(
         self,
-        *,
-        preferences: collections.abc.Iterable[global___NotificationPreferences] | None = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["preferences", b"preferences"]) -> None: ...
 
 global___SetNotificationPreferencesResponse = SetNotificationPreferencesResponse
 

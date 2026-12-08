@@ -182,7 +182,8 @@ message SetNotificationStateRequest {
 message SetNotificationStateResponse { Notification notification = 1; }
 
 // Channel identifiers and supported activities are returned by the server.
-// Preferences apply to future notifications; existing inbox items are unchanged.
+// Preferences apply to future notifications; existing inbox items are
+// unchanged.
 message NotificationPreferences {
   string activity = 1;
   map<string, bool> channels = 2;
@@ -194,15 +195,12 @@ message GetNotificationPreferencesResponse {
   repeated NotificationPreferences preferences = 1;
 }
 message SetNotificationPreferencesRequest {
-  // Apply the batch atomically. Duplicate activities or unsupported keys reject it.
-  // Omitted activities/channels are preserved; false disables a channel.
-  // An empty batch makes no changes.
+  // Apply the batch atomically. Duplicate activities or unsupported keys reject
+  // it. Omitted activities/channels are preserved; false disables a channel. An
+  // empty batch makes no changes.
   repeated NotificationPreferences preferences = 1;
 }
-message SetNotificationPreferencesResponse {
-  // Resolved settings for the requested activities, in request order.
-  repeated NotificationPreferences preferences = 1;
-}
+message SetNotificationPreferencesResponse {}
 
 message Event {
   string event_id = 1;
