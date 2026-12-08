@@ -70,6 +70,7 @@ from flwr.supercore.constant import (
     FLWR_IN_MEMORY_DB_NAME,
     NOOP_FEDERATION_ID,
     AutomationStatus,
+    ConnectorToolGrantMode,
     SpaceItemType,
     TaskType,
 )
@@ -1109,7 +1110,7 @@ def test_list_connector_tools_returns_discovered_actions(scope: str) -> None:
     state = _connector_state(connector)
     state.get_agent.return_value = Mock()
     state.get_connector_tool_permissions.return_value = {
-        "search_threads": "allow_always"
+        "search_threads": ConnectorToolGrantMode.ALLOW_ALWAYS.value
     }
     actions = [
         ActionDefinition("search_threads", "Search", ActionAccess.READ, {}),
@@ -1131,6 +1132,7 @@ def test_list_connector_tools_returns_discovered_actions(scope: str) -> None:
             ListConnectorToolsRequest(connector_id=7), _ACCOUNT, state
         )
 
+    # Keep expected wire values literal so enum value changes fail this test.
     assert response == ListConnectorToolsResponse(
         tools=[
             ConnectorTool(
@@ -1156,7 +1158,10 @@ def test_list_connector_tools_returns_discovered_actions(scope: str) -> None:
 
 
 @pytest.mark.parametrize("scope", ["federation", "agent"])
-@pytest.mark.parametrize("permission", ["disabled", "allow_always"])
+@pytest.mark.parametrize(
+    "permission",
+    [ConnectorToolGrantMode.DISABLED.value, ConnectorToolGrantMode.ALLOW_ALWAYS.value],
+)
 def test_set_connector_tool_grant_stores_owned_permission(
     scope: str, permission: str
 ) -> None:
@@ -1183,10 +1188,10 @@ def test_set_connector_tool_grant_stores_owned_permission(
 @pytest.mark.parametrize(
     ("connector_id", "tool_name", "permission"),
     [
-        (0, "search_threads", "disabled"),
-        (INT64_MAX_VALUE + 1, "search_threads", "disabled"),
-        (7, "", "disabled"),
-        (7, " search_threads ", "disabled"),
+        (0, "search_threads", ConnectorToolGrantMode.DISABLED.value),
+        (INT64_MAX_VALUE + 1, "search_threads", ConnectorToolGrantMode.DISABLED.value),
+        (7, "", ConnectorToolGrantMode.DISABLED.value),
+        (7, " search_threads ", ConnectorToolGrantMode.DISABLED.value),
         (7, "search_threads", "unknown"),
     ],
 )
@@ -1223,7 +1228,9 @@ def test_set_connector_tool_grant_hides_inaccessible_connections(scope: str) -> 
     with pytest.raises(FlowerError) as error:
         control_handlers.set_connector_tool_grant(
             SetConnectorToolGrantRequest(
-                connector_id=7, tool_name="search_threads", permission="disabled"
+                connector_id=7,
+                tool_name="search_threads",
+                permission=ConnectorToolGrantMode.DISABLED.value,
             ),
             _ACCOUNT,
             state,
@@ -1241,7 +1248,9 @@ def test_set_connector_tool_grant_handles_deleted_connector() -> None:
     with pytest.raises(FlowerError) as error:
         control_handlers.set_connector_tool_grant(
             SetConnectorToolGrantRequest(
-                connector_id=7, tool_name="search_threads", permission="disabled"
+                connector_id=7,
+                tool_name="search_threads",
+                permission=ConnectorToolGrantMode.DISABLED.value,
             ),
             _ACCOUNT,
             state,
