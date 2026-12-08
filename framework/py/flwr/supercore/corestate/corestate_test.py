@@ -58,6 +58,7 @@ from flwr.supercore.constant import (
     FLOWER_AGENT_APP_ID,
     OBJECT_PUSH_SESSION_TTL_SECONDS,
     AutomationStatus,
+    ConnectorToolGrantMode,
     EventType,
     SpaceItemType,
     TaskType,
@@ -697,6 +698,62 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             ],
             [first_id],
         )
+
+    def test_connector_tool_permissions(self) -> None:
+        """Keep explicit grants per connector and retain disabled rows."""
+        state = self.state_factory()
+        first_id = state.create_connector("@bob/fed-a", "calendar", "{}", "{}", "bob")
+        second_id = state.create_connector("@bob/fed-a", "calendar", "{}", "{}", "bob")
+        assert first_id is not None and second_id is not None
+
+        self.assertEqual(state.get_connector_tool_permissions(first_id), {})
+        self.assertFalse(
+            state.set_connector_tool_permissions(
+                -1, {"read": ConnectorToolGrantMode.DISABLED}
+            )
+        )
+        self.assertFalse(state.set_connector_tool_permissions(first_id, {}))
+        self.assertFalse(
+            state.set_connector_tool_permissions(
+                first_id,
+                {
+                    "read": ConnectorToolGrantMode.ALLOW_ALWAYS,
+                    "": ConnectorToolGrantMode.DISABLED,
+                },
+            )
+        )
+        self.assertEqual(state.get_connector_tool_permissions(first_id), {})
+        self.assertFalse(
+            state.set_connector_tool_permissions(
+                second_id + 1, {"read": ConnectorToolGrantMode.DISABLED}
+            )
+        )
+        self.assertTrue(
+            state.set_connector_tool_permissions(
+                first_id,
+                {
+                    "read": ConnectorToolGrantMode.ALLOW_ALWAYS,
+                    "write": ConnectorToolGrantMode.ALLOW_ALWAYS,
+                },
+            )
+        )
+        self.assertTrue(
+            state.set_connector_tool_permissions(
+                first_id, {"read": ConnectorToolGrantMode.DISABLED}
+            )
+        )
+        self.assertEqual(
+            state.get_connector_tool_permissions(first_id),
+            {"read": "disabled", "write": "allow_always"},
+        )
+        permissions = state.get_connector_tool_permissions(first_id)
+        permissions["read"] = "allow_always"
+        self.assertEqual(
+            state.get_connector_tool_permissions(first_id)["read"], "disabled"
+        )
+        self.assertEqual(state.get_connector_tool_permissions(second_id), {})
+        self.assertTrue(state.delete_connector("@bob/fed-a", first_id))
+        self.assertEqual(state.get_connector_tool_permissions(first_id), {})
 
     def test_update_connector_credentials(self) -> None:
         """Persist credential updates and roll back failures without changing config."""
