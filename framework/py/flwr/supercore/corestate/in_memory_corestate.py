@@ -76,6 +76,7 @@ from flwr.supercore.constant import (
     FLOWER_AGENT_APP_ID,
     OBJECT_PUSH_SESSION_TTL_SECONDS,
     AutomationStatus,
+    ConnectorToolGrantMode,
     EventType,
     SpaceItemType,
 )
@@ -205,6 +206,8 @@ class InMemoryCoreState(
         self.federation_app_store: dict[tuple[str, str], FederationAppRecord] = {}
         self.lock_federation_app_store = Lock()
         self.connector_store: dict[int, ConnectorRecord] = {}
+        # Share the connector lock so writes and connection deletion stay atomic.
+        self.connector_tool_permission_store: dict[int, dict[str, str]] = {}
         self.connector_id_counter = 0
         self.lock_connector_store = Lock()
         self.run_connector_store: dict[int, set[int]] = {}
@@ -796,6 +799,8 @@ class InMemoryCoreState(
                 )
                 if run.agent_id is not None
             ],
+            # Capture recipient notifications after the cursor so changes can replay.
+            notifications=self._notifier.list_notifications(flwr_aid),
             cursor=head,
         )
 
@@ -815,7 +820,9 @@ class InMemoryCoreState(
     def store_event(
         self,
         event_type: str,
-        payload: Agent | Automation | Space | SpaceItem | ProtoRun | Task,
+        payload: (
+            Agent | Automation | Space | SpaceItem | ProtoRun | Task | Notification
+        ),
         recipients: Sequence[str] | None = None,
         space_id: str | None = None,
     ) -> UUID:
@@ -1107,6 +1114,30 @@ class InMemoryCoreState(
         with self.lock_connector_store:
             return self.connector_store.get(connector_id)
 
+    def get_connector_tool_permissions(self, connector_id: int) -> dict[str, str]:
+        """Return a copy of explicit permissions for one connector."""
+        with self.lock_connector_store:
+            return self.connector_tool_permission_store.get(connector_id, {}).copy()
+
+    def set_connector_tool_permissions(
+        self, connector_id: int, permissions: dict[str, ConnectorToolGrantMode]
+    ) -> bool:
+        """Store a batch only while its connector exists."""
+        if (
+            connector_id <= 0
+            or not permissions
+            or any(not name for name in permissions)
+        ):
+            return False
+        with self.lock_connector_store:
+            if connector_id not in self.connector_store:
+                return False
+            # One lock covers the entire batch and connector deletion.
+            self.connector_tool_permission_store.setdefault(connector_id, {}).update(
+                {name: mode.value for name, mode in permissions.items()}
+            )
+            return True
+
     def get_agent_connectors(self, agent_id: UUID) -> Sequence[ConnectorRecord]:
         """List an agent's connectors in ascending connector ID order."""
         with self.lock_connector_store:
@@ -1160,6 +1191,8 @@ class InMemoryCoreState(
             ):
                 return False
             del self.connector_store[connector_id]
+            # Match the database foreign key cascade when a connection is removed.
+            self.connector_tool_permission_store.pop(connector_id, None)
             return True
 
     def bind_connectors_to_run(self, run_id: int, connector_ids: Sequence[int]) -> bool:

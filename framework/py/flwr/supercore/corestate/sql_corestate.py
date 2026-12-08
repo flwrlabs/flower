@@ -24,7 +24,6 @@ from logging import ERROR
 from typing import Any, Literal, cast
 from uuid import UUID, uuid4
 
-from google.protobuf.json_format import MessageToDict
 from sqlalchemy import (
     MetaData,
     and_,
@@ -95,6 +94,7 @@ from flwr.supercore.constant import (
     FLOWER_AGENT_APP_ID,
     OBJECT_PUSH_SESSION_TTL_SECONDS,
     AutomationStatus,
+    ConnectorToolGrantMode,
     EventType,
     SpaceItemType,
 )
@@ -112,6 +112,9 @@ from flwr.supercore.state.schema.corestate_models import (
 from flwr.supercore.state.schema.corestate_models import Connector as ConnectorModel
 from flwr.supercore.state.schema.corestate_models import (
     ConnectorOAuthSession as ConnectorOAuthSessionModel,
+)
+from flwr.supercore.state.schema.corestate_models import (
+    ConnectorToolPermission as ConnectorToolPermissionModel,
 )
 from flwr.supercore.state.schema.corestate_models import Event as EventModel
 from flwr.supercore.state.schema.corestate_models import Fab as FabModel
@@ -159,6 +162,7 @@ from flwr.supercore.typing import ConnectorOAuthSessionRecord, ConnectorRecord
 
 from ..object_store import ObjectStore
 from .corestate import CoreState, _validate_space_item
+from .sql_event_store import store_sql_event
 from .utils import (
     context_from_bytes,
     context_to_bytes,
@@ -983,6 +987,8 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 )
                 if run.agent_id is not None
             ],
+            # Capture recipient notifications after the cursor so changes can replay.
+            notifications=self._notifier.list_notifications(flwr_aid),
             cursor=head or 0,
         )
 
@@ -1002,47 +1008,14 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
     def store_event(
         self,
         event_type: str,
-        payload: Agent | Automation | Space | SpaceItem | ProtoRun | Task,
+        payload: (
+            Agent | Automation | Space | SpaceItem | ProtoRun | Task | Notification
+        ),
         recipients: Sequence[str] | None = None,
         space_id: str | None = None,
     ) -> UUID:
         """Create an event and its deliveries, returning its UUID."""
-        event_id = uuid4()
-        with self.session() as session:
-            if recipients is None:
-                if space_id is None:
-                    raise ValueError("Provide recipients or a space_id")
-                recipients = session.scalars(
-                    select(SpaceParticipantTable.c.flwr_aid).where(
-                        SpaceParticipantTable.c.space_id == space_id,
-                        SpaceParticipantTable.c.flwr_aid.is_not(None),
-                    )
-                ).all()
-            session.execute(
-                insert(EventModel).values(
-                    event_id=event_id,
-                    type=event_type,
-                    space_id=space_id,
-                    payload=MessageToDict(payload, preserving_proto_field_name=True),
-                    created_at=now(),
-                )
-            )
-            for user_id in sorted(set(recipients)):
-                seq = session.execute(
-                    self.dialect_insert(UserEventFeedModel)
-                    .values(user_id=user_id, last_seq=1)
-                    .on_conflict_do_update(
-                        index_elements=[UserEventFeedModel.user_id],
-                        set_={"last_seq": UserEventFeedModel.last_seq + 1},
-                    )
-                    .returning(UserEventFeedModel.last_seq)
-                ).scalar_one()
-                session.execute(
-                    insert(UserEventModel).values(
-                        user_id=user_id, seq=seq, event_id=event_id
-                    )
-                )
-        return event_id
+        return store_sql_event(self, event_type, payload, recipients, space_id)
 
     def get_user_events(
         self, flwr_aid: str, after_seq: int = 0, *, limit: int = 100
@@ -1396,6 +1369,64 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             if row is None:
                 return None
             return _connector_from_model(row)
+
+    def get_connector_tool_permissions(self, connector_id: int) -> dict[str, str]:
+        """Read explicit tool permissions for one connector."""
+        if connector_id <= 0:
+            return {}
+        with self.session() as session:
+            return dict(
+                session.execute(
+                    select(
+                        ConnectorToolPermissionModel.tool_name,
+                        ConnectorToolPermissionModel.permission,
+                    ).where(ConnectorToolPermissionModel.connector_id == connector_id)
+                )
+                .tuples()
+                .all()
+            )
+
+    def set_connector_tool_permissions(
+        self, connector_id: int, permissions: dict[str, ConnectorToolGrantMode]
+    ) -> bool:
+        """Upsert a batch of tool permissions for an existing connector."""
+        if (
+            connector_id <= 0
+            or not permissions
+            or any(not name for name in permissions)
+        ):
+            return False
+        stmt = self.dialect_insert(ConnectorToolPermissionModel).values(
+            [
+                {
+                    "connector_id": connector_id,
+                    "tool_name": name,
+                    "permission": mode.value,
+                }
+                for name, mode in permissions.items()
+            ]
+        )
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[
+                ConnectorToolPermissionModel.connector_id,
+                ConnectorToolPermissionModel.tool_name,
+            ],
+            set_={"permission": stmt.excluded.permission},
+        )
+        with self.session() as session:
+            # Lock the connector so deletion cannot race with the batch upsert.
+            if (
+                session.scalar(
+                    update(ConnectorModel)
+                    .where(ConnectorModel.connector_id == connector_id)
+                    .values(connector_ref=ConnectorModel.connector_ref)
+                    .returning(ConnectorModel.connector_id)
+                )
+                is None
+            ):
+                return False
+            session.execute(stmt)
+            return True
 
     def get_agent_connectors(self, agent_id: UUID) -> Sequence[ConnectorRecord]:
         """List an agent's connectors in ascending connector ID order."""
