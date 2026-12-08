@@ -131,6 +131,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RemoveNodeFromFederationResponse,
     RevokeInvitationRequest,
     RevokeInvitationResponse,
+    SetConnectorToolGrantRequest,
+    SetConnectorToolGrantResponse,
     SetFederationIconRequest,
     SetFederationIconResponse,
     SetNotificationStateRequest,
@@ -514,6 +516,15 @@ def list_connector_tools(
             for action in actions
         ]
     )
+
+
+def set_connector_tool_grant(
+    request: SetConnectorToolGrantRequest,
+    account: AuthenticatedUser,
+    state: LinkState,
+) -> SetConnectorToolGrantResponse:
+    """Set a connector tool grant once authorization and persistence are implemented."""
+    raise NotImplementedError
 
 
 def disconnect_connector(
