@@ -643,6 +643,16 @@ class CoreState(ABC):  # pylint: disable=R0904
         """Return a connector by ID, if present."""
 
     @abstractmethod
+    def get_connector_tool_permissions(self, connector_id: int) -> dict[str, str]:
+        """Return explicit permissions; absent tools are disabled."""
+
+    @abstractmethod
+    def set_connector_tool_permission(
+        self, connector_id: int, tool_name: str, permission: str
+    ) -> bool:
+        """Upsert one explicit permission; return false for invalid or missing keys."""
+
+    @abstractmethod
     def get_agent_connectors(self, agent_id: UUID) -> Sequence[ConnectorRecord]:
         """List an agent's connectors in ascending connector ID order.
 

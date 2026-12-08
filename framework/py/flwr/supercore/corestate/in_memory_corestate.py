@@ -205,6 +205,8 @@ class InMemoryCoreState(
         self.federation_app_store: dict[tuple[str, str], FederationAppRecord] = {}
         self.lock_federation_app_store = Lock()
         self.connector_store: dict[int, ConnectorRecord] = {}
+        # Share the connector lock so writes and connection deletion stay atomic.
+        self.connector_tool_permission_store: dict[int, dict[str, str]] = {}
         self.connector_id_counter = 0
         self.lock_connector_store = Lock()
         self.run_connector_store: dict[int, set[int]] = {}
@@ -1107,6 +1109,25 @@ class InMemoryCoreState(
         with self.lock_connector_store:
             return self.connector_store.get(connector_id)
 
+    def get_connector_tool_permissions(self, connector_id: int) -> dict[str, str]:
+        """Return a copy of explicit permissions for one connector."""
+        with self.lock_connector_store:
+            return self.connector_tool_permission_store.get(connector_id, {}).copy()
+
+    def set_connector_tool_permission(
+        self, connector_id: int, tool_name: str, permission: str
+    ) -> bool:
+        """Store one permission only while its connector exists."""
+        if connector_id <= 0 or not tool_name or not permission:
+            return False
+        with self.lock_connector_store:
+            if connector_id not in self.connector_store:
+                return False
+            self.connector_tool_permission_store.setdefault(connector_id, {})[
+                tool_name
+            ] = permission
+            return True
+
     def get_agent_connectors(self, agent_id: UUID) -> Sequence[ConnectorRecord]:
         """List an agent's connectors in ascending connector ID order."""
         with self.lock_connector_store:
@@ -1160,6 +1181,8 @@ class InMemoryCoreState(
             ):
                 return False
             del self.connector_store[connector_id]
+            # Match the database foreign key cascade when a connection is removed.
+            self.connector_tool_permission_store.pop(connector_id, None)
             return True
 
     def bind_connectors_to_run(self, run_id: int, connector_ids: Sequence[int]) -> bool:

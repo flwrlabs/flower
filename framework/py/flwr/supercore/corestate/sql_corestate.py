@@ -50,6 +50,7 @@ from flwr.common.constant import (
     FLWR_TASK_TOKEN_LENGTH,
     HEARTBEAT_DEFAULT_INTERVAL,
     HEARTBEAT_PATIENCE,
+    INT64_MAX_VALUE,
     SERIES_ID_NUM_BYTES,
     TASK_ID_NUM_BYTES,
     Status,
@@ -112,6 +113,9 @@ from flwr.supercore.state.schema.corestate_models import (
 from flwr.supercore.state.schema.corestate_models import Connector as ConnectorModel
 from flwr.supercore.state.schema.corestate_models import (
     ConnectorOAuthSession as ConnectorOAuthSessionModel,
+)
+from flwr.supercore.state.schema.corestate_models import (
+    ConnectorToolPermission as ConnectorToolPermissionModel,
 )
 from flwr.supercore.state.schema.corestate_models import Event as EventModel
 from flwr.supercore.state.schema.corestate_models import Fab as FabModel
@@ -1396,6 +1400,52 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             if row is None:
                 return None
             return _connector_from_model(row)
+
+    def get_connector_tool_permissions(self, connector_id: int) -> dict[str, str]:
+        """Read explicit tool permissions for one connector."""
+        if connector_id <= 0 or connector_id > INT64_MAX_VALUE:
+            return {}
+        with self.session() as session:
+            return dict(
+                session.execute(
+                    select(
+                        ConnectorToolPermissionModel.tool_name,
+                        ConnectorToolPermissionModel.permission,
+                    ).where(ConnectorToolPermissionModel.connector_id == connector_id)
+                )
+                .tuples()
+                .all()
+            )
+
+    def set_connector_tool_permission(
+        self, connector_id: int, tool_name: str, permission: str
+    ) -> bool:
+        """Upsert one explicit tool permission for an existing connector."""
+        if (
+            connector_id <= 0
+            or connector_id > INT64_MAX_VALUE
+            or not tool_name
+            or not permission
+        ):
+            return False
+        stmt = self.dialect_insert(ConnectorToolPermissionModel).values(
+            connector_id=connector_id, tool_name=tool_name, permission=permission
+        )
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[
+                ConnectorToolPermissionModel.connector_id,
+                ConnectorToolPermissionModel.tool_name,
+            ],
+            set_={"permission": stmt.excluded.permission},
+        )
+        with self.session() as session:
+            try:
+                # Keep a failed foreign key insert from aborting an outer transaction.
+                with session.begin_nested():
+                    session.execute(stmt)
+            except IntegrityError:
+                return False
+            return True
 
     def get_agent_connectors(self, agent_id: UUID) -> Sequence[ConnectorRecord]:
         """List an agent's connectors in ascending connector ID order."""
