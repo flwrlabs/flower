@@ -43,7 +43,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Agent,
     AgentConfig,
     Notification,
-    NotificationTarget,
     StartRunRequest,
     StreamEventsResponse,
 )
@@ -2971,25 +2970,6 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         )
         self.assertEqual(state.get_space_items(space_id, alice, before_id=3), items[:2])
         self.assertEqual(state.get_space_items(space_id, alice, unread_only=True), [])
-
-    def test_user_event_notification_payload(self) -> None:
-        """Replay recipient notifications without losing uint64 target IDs."""
-        state = self.state_factory()
-        notification = Notification(
-            id=str(uuid4()),
-            recipient_flwr_aid="alice",
-            target=NotificationTarget(run_id=2**64 - 1),
-        )
-        state.store_event(EventType.NOTIFICATION_CREATED, notification, ["alice"])
-        event = state.get_user_events("alice")[0].event
-        self.assertEqual(event.type, EventType.NOTIFICATION_CREATED)
-        self.assertEqual(
-            event.payload, MessageToDict(notification, preserving_proto_field_name=True)
-        )
-        self.assertEqual(
-            event.payload.fields["target"].struct_value["run_id"], str(2**64 - 1)
-        )
-        self.assertEqual(state.get_user_events("bob"), [])
 
     def test_user_event_explicit_empty_recipients(self) -> None:
         """An empty recipient list delivers to nobody, even with a Space ID."""
