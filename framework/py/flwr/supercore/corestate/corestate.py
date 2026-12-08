@@ -656,9 +656,6 @@ class CoreState(ABC):  # pylint: disable=R0904
     ) -> bool:
         """Insert or update a connector's tool permissions as one atomic batch.
 
-        Only the named tools are changed. A ``DISABLED`` permission remains an
-        explicit row rather than removing an existing grant.
-
         Parameters
         ----------
         connector_id : int
