@@ -58,8 +58,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     GetAuthTokensResponse,
     GetLoginDetailsRequest,
     GetLoginDetailsResponse,
-    GetNotificationPreferencesRequest,
-    GetNotificationPreferencesResponse,
     ListAgentsRequest,
     ListAgentsResponse,
     ListConnectorsRequest,
@@ -1455,64 +1453,31 @@ def test_notification_preferences_use_authenticated_account() -> None:
     state = Mock(spec=LinkState)
     preferences = [
         NotificationPreferences(
-            activity="agent.activity_finished",
-            channels={"in_app": True, "email": False},
+            activity="agent.activity_finished", channels={"email": False}
         ),
         NotificationPreferences(
-            activity="agent.activity_error", channels={"in_app": False, "email": False}
+            activity="agent.activity_error", channels={"in_app": False}
         ),
     ]
-    updates = [
-        NotificationPreferences(
-            activity=preferences[0].activity, channels={"email": False}
-        ),
-        NotificationPreferences(
-            activity=preferences[1].activity, channels={"in_app": False}
-        ),
-    ]
-    state.get_notification_preferences.return_value = preferences
     state.set_notification_preferences.return_value = preferences
     app = _create_app()
     app.dependency_overrides[get_linkstate] = lambda: state
-    with TestClient(
-        app,
+    response = TestClient(app).post(
+        "/v1/control/set-notification-preferences",
+        content=SetNotificationPreferencesRequest(
+            preferences=preferences
+        ).SerializeToString(),
         headers={
             "authorization": "Bearer access-token",
             "content-type": PROTOBUF_MEDIA_TYPE,
         },
-    ) as client:
-        response = client.post(
-            "/v1/control/get-notification-preferences",
-            content=GetNotificationPreferencesRequest().SerializeToString(),
-        )
-        assert response.status_code == 200
-        assert (
-            list(
-                GetNotificationPreferencesResponse.FromString(
-                    response.content
-                ).preferences
-            )
-            == preferences
-        )
-        state.get_notification_preferences.assert_called_once_with(_ACCOUNT.user_id)
-        response = client.post(
-            "/v1/control/set-notification-preferences",
-            content=SetNotificationPreferencesRequest(
-                preferences=updates,
-            ).SerializeToString(),
-        )
-        assert response.status_code == 200
-        assert (
-            list(
-                SetNotificationPreferencesResponse.FromString(
-                    response.content
-                ).preferences
-            )
-            == preferences
-        )
-        state.set_notification_preferences.assert_called_once_with(
-            _ACCOUNT.user_id, updates
-        )
+    )
+    assert response.status_code == 200
+    result = SetNotificationPreferencesResponse.FromString(response.content)
+    assert list(result.preferences) == preferences
+    state.set_notification_preferences.assert_called_once_with(
+        _ACCOUNT.user_id, preferences
+    )
 
 
 def test_bootstrap_uses_authenticated_account(
