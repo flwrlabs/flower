@@ -1439,12 +1439,18 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             set_={"permission": stmt.excluded.permission},
         )
         with self.session() as session:
-            try:
-                # Keep a failed foreign key insert from aborting an outer transaction.
-                with session.begin_nested():
-                    session.execute(stmt)
-            except IntegrityError:
+            # Lock the parent and start the write transaction before the upsert.
+            if (
+                session.scalar(
+                    update(ConnectorModel)
+                    .where(ConnectorModel.connector_id == connector_id)
+                    .values(connector_ref=ConnectorModel.connector_ref)
+                    .returning(ConnectorModel.connector_id)
+                )
+                is None
+            ):
                 return False
+            session.execute(stmt)
             return True
 
     def get_agent_connectors(self, agent_id: UUID) -> Sequence[ConnectorRecord]:
