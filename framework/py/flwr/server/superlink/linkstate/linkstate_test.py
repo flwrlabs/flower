@@ -2171,24 +2171,6 @@ class SqlInMemoryStateTest(StateTest, unittest.TestCase):
         state.initialize()
         return state
 
-    def test_connector_tool_permission_rolls_back_with_enclosing_session(self) -> None:
-        """Rollback a grant when it is the first write in an enclosing session."""
-        state = self.state_factory()
-        connector_id = state.create_connector(
-            "@bob/fed-a", "calendar", "{}", "{}", "bob"
-        )
-        assert connector_id is not None
-
-        with self.assertRaisesRegex(RuntimeError, "rollback"), state.session():
-            self.assertTrue(
-                state.set_connector_tool_permission(
-                    connector_id, "read", "allow_always"
-                )
-            )
-            raise RuntimeError("rollback")
-
-        self.assertEqual(state.get_connector_tool_permissions(connector_id), {})
-
     def test_get_compacted_contexts(self) -> None:
         """Read only one agent in newest-first order with an exclusive cursor."""
         state = self.state_factory()

@@ -1439,7 +1439,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             set_={"permission": stmt.excluded.permission},
         )
         with self.session() as session:
-            # Lock the parent and start the write transaction before the upsert.
+            # Lock the connector so deletion cannot race with the grant upsert.
             if (
                 session.scalar(
                     update(ConnectorModel)
