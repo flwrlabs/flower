@@ -181,6 +181,20 @@ message SetNotificationStateRequest {
 }
 message SetNotificationStateResponse { Notification notification = 1; }
 
+message NotificationPreferences {
+  string activity = 1;
+  map<string, bool> channels = 2;
+}
+
+message GetNotificationPreferencesRequest {}
+message GetNotificationPreferencesResponse {
+  repeated NotificationPreferences preferences = 1;
+}
+message SetNotificationPreferencesRequest {
+  repeated NotificationPreferences preferences = 1;
+}
+message SetNotificationPreferencesResponse {}
+
 message Event {
   string event_id = 1;
   string type = 2;
