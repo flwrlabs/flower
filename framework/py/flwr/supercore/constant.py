@@ -91,6 +91,14 @@ SUPERGRID_ADDRESS = os.getenv("FLWR_SUPERGRID_ADDRESS", "api.flower.ai")
 OAUTH_SESSION_TTL = timedelta(minutes=10)
 RUN_SERIES_DESCRIPTION_MAX_LENGTH = 80
 
+
+class ConnectorToolGrantMode(StrEnum):
+    """Grant levels for an action on a configured connector."""
+
+    DISABLED = "disabled"
+    ALLOW_ALWAYS = "allow_always"
+
+
 # Space API constants
 MAX_SPACE_PAGE_SIZE = 100
 

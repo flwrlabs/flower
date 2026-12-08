@@ -49,6 +49,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RefreshAuthTokensRequest,
     RemoveAppRequest,
     RemoveAppResponse,
+    SetConnectorToolGrantRequest,
+    SetConnectorToolGrantResponse,
     StartRunRequest,
     StopAutomationRequest,
     StreamEventsRequest,
@@ -1106,6 +1108,9 @@ def test_list_connector_tools_returns_discovered_actions(scope: str) -> None:
     connector = _connector_record(agent_id=UUID(int=1) if scope == "agent" else None)
     state = _connector_state(connector)
     state.get_agent.return_value = Mock()
+    state.get_connector_tool_permissions.return_value = {
+        "search_threads": "allow_always"
+    }
     actions = [
         ActionDefinition("search_threads", "Search", ActionAccess.READ, {}),
         ActionDefinition("send_message", "Send", ActionAccess.WRITE, {}),
@@ -1138,7 +1143,7 @@ def test_list_connector_tools_returns_discovered_actions(scope: str) -> None:
                 name="send_message",
                 description="Send",
                 action_type="write",
-                permission="allow_always",
+                permission="disabled",
             ),
         ]
     )
@@ -1147,6 +1152,102 @@ def test_list_connector_tools_returns_discovered_actions(scope: str) -> None:
     discover.assert_called_once_with(
         "slack", {"access_token": "secret"}, {"team": "example"}
     )
+    state.get_connector_tool_permissions.assert_called_once_with(7)
+
+
+@pytest.mark.parametrize("scope", ["federation", "agent"])
+@pytest.mark.parametrize("permission", ["disabled", "allow_always"])
+def test_set_connector_tool_grant_stores_owned_permission(
+    scope: str, permission: str
+) -> None:
+    """Store either grant level for a connection owned by the account."""
+    connector = _connector_record(agent_id=UUID(int=1) if scope == "agent" else None)
+    state = _connector_state(connector)
+    state.get_agent.return_value = Mock()
+    state.set_connector_tool_permission.return_value = True
+
+    response = control_handlers.set_connector_tool_grant(
+        SetConnectorToolGrantRequest(
+            connector_id=7, tool_name="search_threads", permission=permission
+        ),
+        _ACCOUNT,
+        state,
+    )
+
+    assert response == SetConnectorToolGrantResponse()
+    state.set_connector_tool_permission.assert_called_once_with(
+        7, "search_threads", permission
+    )
+
+
+@pytest.mark.parametrize(
+    ("connector_id", "tool_name", "permission"),
+    [
+        (0, "search_threads", "disabled"),
+        (INT64_MAX_VALUE + 1, "search_threads", "disabled"),
+        (7, "", "disabled"),
+        (7, " search_threads ", "disabled"),
+        (7, "search_threads", "unknown"),
+    ],
+)
+def test_set_connector_tool_grant_rejects_invalid_request(
+    connector_id: int, tool_name: str, permission: str
+) -> None:
+    """Reject malformed grant keys and permission values before writing state."""
+    state = _connector_state(_connector_record())
+    with pytest.raises(FlowerError) as error:
+        control_handlers.set_connector_tool_grant(
+            SetConnectorToolGrantRequest(
+                connector_id=connector_id, tool_name=tool_name, permission=permission
+            ),
+            _ACCOUNT,
+            state,
+        )
+
+    assert error.value.code == ApiErrorCode.INVALID_CONNECTOR_REQUEST
+    state.set_connector_tool_permission.assert_not_called()
+
+
+@pytest.mark.parametrize("scope", ["missing", "federation", "agent"])
+def test_set_connector_tool_grant_hides_inaccessible_connections(scope: str) -> None:
+    """Return not found for missing and unowned connections without writing."""
+    connector = (
+        None
+        if scope == "missing"
+        else _connector_record(agent_id=UUID(int=1) if scope == "agent" else None)
+    )
+    state = _connector_state(connector)
+    state.federation_manager.has_member.return_value = False
+    state.get_agent.return_value = None
+
+    with pytest.raises(FlowerError) as error:
+        control_handlers.set_connector_tool_grant(
+            SetConnectorToolGrantRequest(
+                connector_id=7, tool_name="search_threads", permission="disabled"
+            ),
+            _ACCOUNT,
+            state,
+        )
+
+    assert error.value.code == ApiErrorCode.CONNECTOR_NOT_FOUND
+    state.set_connector_tool_permission.assert_not_called()
+
+
+def test_set_connector_tool_grant_handles_deleted_connector() -> None:
+    """Return not found if the connection disappears before the state write."""
+    state = _connector_state(_connector_record())
+    state.set_connector_tool_permission.return_value = False
+
+    with pytest.raises(FlowerError) as error:
+        control_handlers.set_connector_tool_grant(
+            SetConnectorToolGrantRequest(
+                connector_id=7, tool_name="search_threads", permission="disabled"
+            ),
+            _ACCOUNT,
+            state,
+        )
+
+    assert error.value.code == ApiErrorCode.CONNECTOR_NOT_FOUND
 
 
 def test_list_connector_tools_distinguishes_empty_catalog_from_failure() -> None:
