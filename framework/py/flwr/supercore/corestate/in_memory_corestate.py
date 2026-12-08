@@ -798,6 +798,8 @@ class InMemoryCoreState(
                 )
                 if run.agent_id is not None
             ],
+            # Capture recipient notifications after the cursor so changes can replay.
+            notifications=self._notifier.list_notifications(flwr_aid),
             cursor=head,
         )
 
@@ -817,7 +819,9 @@ class InMemoryCoreState(
     def store_event(
         self,
         event_type: str,
-        payload: Agent | Automation | Space | SpaceItem | ProtoRun | Task,
+        payload: (
+            Agent | Automation | Space | SpaceItem | ProtoRun | Task | Notification
+        ),
         recipients: Sequence[str] | None = None,
         space_id: str | None = None,
     ) -> UUID:

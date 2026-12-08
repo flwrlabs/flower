@@ -43,6 +43,7 @@ from flwr.common.constant import (
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Agent,
     AgentConfig,
+    Notification,
     StartRunRequest,
     StreamEventsResponse,
 )
@@ -114,6 +115,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         for module in (
             "flwr.supercore.corestate.in_memory_corestate",
             "flwr.supercore.corestate.sql_corestate",
+            "flwr.supercore.corestate.sql_event_store",
             "flwr.supercore.corestate.utils",
         ):
             stack.enter_context(patch(f"{module}.now", return_value=current))
@@ -2839,12 +2841,19 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             "alice", "alice", AgentConfig(name="Agent", app_spec="@test/app")
         )
         assert agent is not None
+        notifier = self.enterContext(patch.object(state, "_notifier"))
+        notification = Notification(id=str(uuid4()), recipient_flwr_aid="alice")
+        notifier.list_notifications.side_effect = [[notification], []]
         snapshot = state.get_bootstrap("alice")
         self.assertEqual(list(snapshot.agents), [agent])
         self.assertEqual(list(snapshot.spaces), list(state.get_spaces("alice")))
         self.assertEqual(list(snapshot.active_runs), [])
+        self.assertEqual(list(snapshot.notifications), [notification])
         self.assertEqual(snapshot.cursor, 2)
-        self.assertEqual(state.get_bootstrap("bob").cursor, 0)
+        bob_snapshot = state.get_bootstrap("bob")
+        self.assertEqual(bob_snapshot.cursor, 0)
+        self.assertEqual(list(bob_snapshot.notifications), [])
+        notifier.list_notifications.assert_has_calls([call("alice"), call("bob")])
         alice = SpaceParticipant(flwr_aid="alice")
         author = SpaceParticipant(agent_id=agent.id)
         space = state.create_space(

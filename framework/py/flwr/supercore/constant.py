@@ -251,6 +251,9 @@ class EventType(StrEnum):
     RUN_CREATED = "run.created"
     TASK_CREATED = "task.created"
     TASK_UPDATED = "task.updated"
+    # Notification snapshots are recipient-only; cleared timestamps are absent.
+    NOTIFICATION_CREATED = "notification.created"
+    NOTIFICATION_UPDATED = "notification.updated"
 
 
 class SpaceItemType(StrEnum):
