@@ -20,6 +20,7 @@ Create Date: 2026-12-09 15:58:31.735735
 """
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from string import ascii_letters, digits
 
 import sqlalchemy as sa
 from alembic import op
@@ -58,25 +59,27 @@ def _alter_space() -> Iterator[None]:
 
 def upgrade() -> None:
     """Validate existing IDs and enforce uniqueness without changing their spelling."""
-    if op.get_context().dialect.name == "sqlite":
-        namespace = "substr(id, 1, instr(id, '/') - 1)"
-        slug = "substr(id, instr(id, '/') + 1)"
-        valid_id = f"""id GLOB '@?*/*' AND instr(id, char(0)) = 0
-            AND substr(id, 2, instr(id, '/') - 2) NOT GLOB '*[^A-Za-z0-9_-]*'
-            AND length({slug}) BETWEEN 1 AND 40
-            AND {slug} NOT GLOB '*[^A-Za-z0-9_-]*'"""
-    else:
-        namespace = """split_part(id::text COLLATE "C", '/', 1)"""
-        slug = """split_part(id::text COLLATE "C", '/', 2)"""
-        valid_id = r"""id COLLATE "C" ~ '\A@[A-Za-z0-9_-]+/[A-Za-z0-9_-]{1,40}\Z'"""
+    # Strip the slug characters to locate the end of the namespace prefix.
+    space_id = sa.column("id", sa.String)
+    id_chars = ascii_letters + digits + "_-"
+    prefix = sa.func.rtrim(space_id, id_chars)
+    prefix_len = sa.func.length(prefix)
+    slug = sa.func.substr(space_id, prefix_len + 1)
+    valid_id = sa.and_(
+        sa.func.substr(space_id, 1, 1) == "@",
+        prefix_len >= 3,
+        sa.func.ltrim(sa.func.substr(prefix, 2), id_chars) == "/",
+        (sa.func.length(space_id) - prefix_len).between(1, 40),
+    )
 
     with _alter_space():
         with op.batch_alter_table("space") as batch:
             batch.create_check_constraint("ck_space_id_format", valid_id)
+        # Fold ASCII I before lower() for PostgreSQL databases using Turkish rules.
         op.create_index(
             "uq_space_namespace_slug",
             "space",
-            [sa.text(namespace), sa.text(f"lower({slug})")],
+            [prefix, sa.func.lower(sa.func.replace(slug, "I", "i"))],
             unique=True,
         )
 

@@ -15,7 +15,7 @@
 """SQLAlchemy declarative model definitions for CoreState."""
 
 from datetime import datetime
-from typing import Any
+from string import ascii_letters, digits
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
@@ -38,16 +38,14 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    and_,
     column,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
-from sqlalchemy.sql.compiler import SQLCompiler
-from sqlalchemy.sql.elements import TextClause
 
-from flwr.supercore.constant import SPACE_ID_PATTERN
 from flwr.supercore.state.schema.types import UInt64, UTCDateTime
 from flwr.supercore.typing import JSONValue
 
@@ -288,50 +286,39 @@ class RunSeries(FlwrBase):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
 
 
-# pylint: disable-next=abstract-method,too-many-ancestors
-class _SpaceIdSQL(TextClause):
-    """Native PostgreSQL and SQLite expressions for Space constraints."""
-
-    def __init__(self, postgresql: str, sqlite: str) -> None:
-        super().__init__(postgresql)
-        self.sqlite = sqlite
-
-
-@compiles(_SpaceIdSQL, "sqlite")
-def _sqlite_space_id_sql(expr: _SpaceIdSQL, _compiler: SQLCompiler, **_kw: Any) -> str:
-    return expr.sqlite
+def _space_id_constraints() -> tuple[CheckConstraint, Index]:
+    """Enforce @namespace/slug IDs with case-insensitive slugs in each namespace."""
+    space_id = column("id", String)
+    id_chars = ascii_letters + digits + "_-"
+    # Trimming trailing slug characters leaves "@namespace/" for a valid ID.
+    prefix = func.rtrim(space_id, id_chars)
+    prefix_len = func.length(prefix)
+    slug = func.substr(space_id, prefix_len + 1)
+    return (
+        CheckConstraint(
+            and_(
+                func.substr(space_id, 1, 1) == "@",
+                prefix_len >= 3,
+                func.ltrim(func.substr(prefix, 2), id_chars) == "/",
+                (func.length(space_id) - prefix_len).between(1, 40),
+            ),
+            name="ck_space_id_format",
+        ),
+        # PostgreSQL lower() maps I to dotless ı in Turkish. Fold ASCII I first.
+        Index(
+            "uq_space_namespace_slug",
+            prefix,
+            func.lower(func.replace(slug, "I", "i")),
+            unique=True,
+        ),
+    )
 
 
 class Space(FlwrBase):
     """Represent a Space keyed by its immutable @owner/slug ID."""
 
     __tablename__ = "space"
-
-    __table_args__ = (
-        CheckConstraint(
-            _SpaceIdSQL(
-                f"""id COLLATE "C" ~ '{SPACE_ID_PATTERN}'""",
-                """id GLOB '@?*/*' AND instr(id, char(0)) = 0
-                AND substr(id, 2, instr(id, '/') - 2) NOT GLOB '*[^A-Za-z0-9_-]*'
-                AND length(substr(id, instr(id, '/') + 1)) BETWEEN 1 AND 40
-                AND substr(id, instr(id, '/') + 1) NOT GLOB '*[^A-Za-z0-9_-]*'""",
-            ),
-            name="ck_space_id_format",
-        ),
-        # Archived Spaces keep their names. Only the slug is case-insensitive.
-        Index(
-            "uq_space_namespace_slug",
-            _SpaceIdSQL(
-                """split_part(id::text COLLATE "C", '/', 1)""",
-                "substr(id, 1, instr(id, '/') - 1)",
-            ),
-            _SpaceIdSQL(
-                """lower(split_part(id::text COLLATE "C", '/', 2))""",
-                "lower(substr(id, instr(id, '/') + 1))",
-            ),
-            unique=True,
-        ),
-    )
+    __table_args__ = _space_id_constraints()
 
     id: Mapped[str] = mapped_column(String, primary_key=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
