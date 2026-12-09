@@ -261,7 +261,13 @@ erDiagram
 
   space {
     VARCHAR id PK
+    TIMESTAMP archived_at "nullable"
+    BOOLEAN can_add_supernodes
+    BOOLEAN can_archive
+    BOOLEAN can_invite_members
     TIMESTAMP created_at
+    VARCHAR description "nullable"
+    BOOLEAN simulation
     VARCHAR title
   }
 
