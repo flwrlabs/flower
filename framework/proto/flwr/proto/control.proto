@@ -172,6 +172,8 @@ message Notification {
   string created_at = 7;
   optional string read_at = 8;
   optional string archived_at = 9;
+  // Activity identifier used by notification delivery preferences.
+  string activity = 10;
 }
 
 message SetNotificationStateRequest {

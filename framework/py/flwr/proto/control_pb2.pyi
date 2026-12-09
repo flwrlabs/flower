@@ -706,6 +706,7 @@ class Notification(google.protobuf.message.Message):
     CREATED_AT_FIELD_NUMBER: builtins.int
     READ_AT_FIELD_NUMBER: builtins.int
     ARCHIVED_AT_FIELD_NUMBER: builtins.int
+    ACTIVITY_FIELD_NUMBER: builtins.int
     id: builtins.str
     recipient_flwr_aid: builtins.str
     title: builtins.str
@@ -713,6 +714,8 @@ class Notification(google.protobuf.message.Message):
     created_at: builtins.str
     read_at: builtins.str
     archived_at: builtins.str
+    activity: builtins.str
+    """Activity identifier used by notification delivery preferences."""
     @property
     def author(self) -> flwr.proto.space_pb2.SpaceParticipant: ...
     @property
@@ -729,9 +732,10 @@ class Notification(google.protobuf.message.Message):
         created_at: builtins.str = ...,
         read_at: builtins.str | None = ...,
         archived_at: builtins.str | None = ...,
+        activity: builtins.str = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["_archived_at", b"_archived_at", "_read_at", b"_read_at", "archived_at", b"archived_at", "author", b"author", "read_at", b"read_at", "target", b"target"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["_archived_at", b"_archived_at", "_read_at", b"_read_at", "archived_at", b"archived_at", "author", b"author", "body", b"body", "created_at", b"created_at", "id", b"id", "read_at", b"read_at", "recipient_flwr_aid", b"recipient_flwr_aid", "target", b"target", "title", b"title"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["_archived_at", b"_archived_at", "_read_at", b"_read_at", "activity", b"activity", "archived_at", b"archived_at", "author", b"author", "body", b"body", "created_at", b"created_at", "id", b"id", "read_at", b"read_at", "recipient_flwr_aid", b"recipient_flwr_aid", "target", b"target", "title", b"title"]) -> None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_archived_at", b"_archived_at"]) -> typing.Literal["archived_at"] | None: ...
     @typing.overload
