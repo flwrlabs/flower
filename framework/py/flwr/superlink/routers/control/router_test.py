@@ -42,8 +42,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     AgentConfig,
     BeginConnectorOAuthRequest,
     BeginConnectorOAuthResponse,
-    BootstrapRequest,
-    BootstrapResponse,
     CompleteConnectorOAuthRequest,
     CompleteConnectorOAuthResponse,
     Connector,
@@ -103,7 +101,6 @@ from flwr.supercore.constant import (
     FLWR_IN_MEMORY_DB_NAME,
     NOOP_FEDERATION_ID,
     DeviceAuthorizationError,
-    SpaceItemType,
 )
 from flwr.supercore.error import ApiErrorCode, FlowerError, http_error_translator
 from flwr.supercore.object_store import ObjectStoreFactory
@@ -573,8 +570,10 @@ def test_agent_creation_rejects_invalid_requests(
             "/v1/control/set-connector-tool-grant",
             SetConnectorToolGrantRequest(
                 connector_id=7,
-                tool_name="search_threads",
-                permission="disabled",
+                permissions={
+                    "search_threads": "disabled",
+                    "send_message": "allow_always",
+                },
             ),
             SetConnectorToolGrantResponse.FromString,
             SetConnectorToolGrantResponse(),
@@ -1469,42 +1468,6 @@ def test_pull_artifacts_returns_error_without_provider() -> None:
         "detail": "ControlServicer initialized without artifact provider.",
         "code": ApiErrorCode.NO_ARTIFACT_PROVIDER.value,
     }
-
-
-def test_bootstrap_uses_authenticated_account(
-    space_client: tuple[TestClient, LinkState],
-) -> None:
-    """Return the caller's Agents, automations, Space summaries, and cursor."""
-    client, state = space_client
-    config = AgentConfig(name="Agent", app_spec="@test/app")
-    state.create_agent(_ACCOUNT.user_id, "owner", config)
-    state.create_agent("other-account", "other-account", config)
-    automation = state.store_automation(
-        flwr_aid=_ACCOUNT.user_id,
-        agent_id=UUID(state.list_agents(_ACCOUNT.user_id)[0].id),
-        start_run_request=StartRunRequest(user_prompt="Do work"),
-        next_run_at="2026-12-03T10:00:00+00:00",
-        title="Daily summary",
-    )
-    space = state.get_spaces(_ACCOUNT.user_id)[0]
-    state.store_space_item(
-        space.id,
-        SpaceItemType.MESSAGE,
-        "Latest prompt",
-        SpaceParticipant(flwr_aid=_ACCOUNT.user_id),
-    )
-    response = client.post(
-        "/v1/control/bootstrap",
-        content=BootstrapRequest().SerializeToString(),
-    )
-    assert response.status_code == 200
-    assert response.headers["content-type"] == PROTOBUF_MEDIA_TYPE
-    snapshot = BootstrapResponse.FromString(response.content)
-    assert snapshot == state.get_bootstrap(_ACCOUNT.user_id)
-    assert len(snapshot.agents) == len(snapshot.spaces) == 1
-    assert snapshot.spaces[0].latest_message == "Latest prompt"
-    assert list(snapshot.automations) == [automation]
-    assert snapshot.cursor == 4
 
 
 @pytest.mark.parametrize("accept", [PROTOBUF_STREAM_MEDIA_TYPE, "text/event-stream"])

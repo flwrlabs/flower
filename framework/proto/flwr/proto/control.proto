@@ -172,6 +172,7 @@ message Notification {
   string created_at = 7;
   optional string read_at = 8;
   optional string archived_at = 9;
+  string activity = 10;
 }
 
 message SetNotificationStateRequest {
@@ -180,6 +181,20 @@ message SetNotificationStateRequest {
   optional bool archived = 3;
 }
 message SetNotificationStateResponse { Notification notification = 1; }
+
+message NotificationPreferences {
+  string activity = 1;
+  map<string, bool> channels = 2;
+}
+
+message GetNotificationPreferencesRequest {}
+message GetNotificationPreferencesResponse {
+  repeated NotificationPreferences preferences = 1;
+}
+message SetNotificationPreferencesRequest {
+  repeated NotificationPreferences preferences = 1;
+}
+message SetNotificationPreferencesResponse {}
 
 message Event {
   string event_id = 1;
@@ -278,12 +293,11 @@ message ConnectorTool {
 }
 message ListConnectorToolsResponse { repeated ConnectorTool tools = 1; }
 
-// Set the permission for one adapter-normalized tool on a configured connector.
+// Set permissions for adapter-normalized tools on a configured connector.
 message SetConnectorToolGrantRequest {
   uint64 connector_id = 1;
-  string tool_name = 2;
-  // V1 permission is "disabled" or "allow_always".
-  string permission = 3;
+  // Map each tool name to "disabled" or "allow_always".
+  map<string, string> permissions = 2;
 }
 message SetConnectorToolGrantResponse {}
 

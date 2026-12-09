@@ -30,6 +30,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Automation,
     BootstrapResponse,
     Notification,
+    NotificationPreferences,
     StartRunRequest,
     StreamEventsResponse,
 )
@@ -461,6 +462,18 @@ class CoreState(ABC):  # pylint: disable=R0904
         """Update recipient-scoped read and archive state."""
 
     @abstractmethod
+    def get_notification_preferences(
+        self, flwr_aid: str
+    ) -> list[NotificationPreferences]:
+        """Return the account's supported activity and channel settings."""
+
+    @abstractmethod
+    def set_notification_preferences(
+        self, flwr_aid: str, preferences: Sequence[NotificationPreferences]
+    ) -> None:
+        """Atomically update supplied activities without changing omitted settings."""
+
+    @abstractmethod
     def store_event(
         self,
         event_type: str,
@@ -667,8 +680,8 @@ class CoreState(ABC):  # pylint: disable=R0904
         -------
         bool
             ``True`` if all permissions were stored. ``False`` if the connector
-            does not exist, its ID is nonpositive, the mapping is empty, or any
-            tool name is empty. No permissions change when ``False`` is returned.
+            does not exist or the mapping is empty. No permissions change when
+            ``False`` is returned.
         """
 
     @abstractmethod
