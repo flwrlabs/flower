@@ -101,7 +101,7 @@ class ConnectorToolGrantMode(StrEnum):
 
 # Space API constants
 # Space IDs retain the Federation namespace syntax and allow UUID slugs.
-SPACE_ID_PATTERN = r"\A@[A-Za-z0-9_-]+/[A-Za-z0-9-]{1,40}\Z"
+SPACE_ID_PATTERN = r"\A@[A-Za-z0-9_-]+/[A-Za-z0-9_-]{1,40}\Z"
 MAX_SPACE_PAGE_SIZE = 100
 
 # Specification for app publishing

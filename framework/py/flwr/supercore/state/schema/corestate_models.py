@@ -314,7 +314,7 @@ class Space(FlwrBase):
                 """id GLOB '@?*/*' AND instr(id, char(0)) = 0
                 AND substr(id, 2, instr(id, '/') - 2) NOT GLOB '*[^A-Za-z0-9_-]*'
                 AND length(substr(id, instr(id, '/') + 1)) BETWEEN 1 AND 40
-                AND substr(id, instr(id, '/') + 1) NOT GLOB '*[^A-Za-z0-9-]*'""",
+                AND substr(id, instr(id, '/') + 1) NOT GLOB '*[^A-Za-z0-9_-]*'""",
             ),
             name="ck_space_id_format",
         ),

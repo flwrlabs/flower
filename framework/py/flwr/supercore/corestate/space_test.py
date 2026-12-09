@@ -51,7 +51,7 @@ def space_state(request: pytest.FixtureRequest) -> CoreState:
         "@/abc",
         "@bad.name/abc",
         "@ns/",
-        "@ns/a_b",
+        "@ns/a.b",
         "@ns/a/b",
         "@ns/" + "x" * 41,
     ],
@@ -65,13 +65,15 @@ def test_create_space_rejects_invalid_id(state: CoreState, space_id: str) -> Non
 def test_space_slug_is_unique_within_exact_namespace(state: CoreState) -> None:
     """Keep IDs as written and reject case-only slug collisions."""
     member = SpaceParticipant(flwr_aid="alice")
-    state.create_space(space_id="@Team_1/7-Study", participants=[member])
+    state.create_space(space_id="@Team_1/My_Project", participants=[member])
     with pytest.raises(ValueError, match="Space ID already exists"):
-        state.create_space(space_id="@Team_1/7-sTUDY", participants=[member])
-    state.create_space(space_id="@team_1/7-study", participants=[member])
+        state.create_space(space_id="@Team_1/my_project", participants=[member])
+    state.create_space(space_id="@team_1/my_project", participants=[member])
+    state.create_space(space_id="@Team_1/my-project", participants=[member])
     assert {space.id for space in state.get_spaces("alice")} == {
-        "@Team_1/7-Study",
-        "@team_1/7-study",
+        "@Team_1/My_Project",
+        "@team_1/my_project",
+        "@Team_1/my-project",
     }
 
 

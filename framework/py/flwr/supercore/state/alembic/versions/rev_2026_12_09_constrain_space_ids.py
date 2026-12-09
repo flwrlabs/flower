@@ -64,11 +64,11 @@ def upgrade() -> None:
         valid_id = f"""id GLOB '@?*/*' AND instr(id, char(0)) = 0
             AND substr(id, 2, instr(id, '/') - 2) NOT GLOB '*[^A-Za-z0-9_-]*'
             AND length({slug}) BETWEEN 1 AND 40
-            AND {slug} NOT GLOB '*[^A-Za-z0-9-]*'"""
+            AND {slug} NOT GLOB '*[^A-Za-z0-9_-]*'"""
     else:
         namespace = """split_part(id::text COLLATE "C", '/', 1)"""
         slug = """split_part(id::text COLLATE "C", '/', 2)"""
-        valid_id = r"""id COLLATE "C" ~ '\A@[A-Za-z0-9_-]+/[A-Za-z0-9-]{1,40}\Z'"""
+        valid_id = r"""id COLLATE "C" ~ '\A@[A-Za-z0-9_-]+/[A-Za-z0-9_-]{1,40}\Z'"""
 
     with _alter_space():
         with op.batch_alter_table("space") as batch:
