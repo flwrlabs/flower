@@ -293,12 +293,11 @@ message ConnectorTool {
 }
 message ListConnectorToolsResponse { repeated ConnectorTool tools = 1; }
 
-// Set the permission for one adapter-normalized tool on a configured connector.
+// Set permissions for adapter-normalized tools on a configured connector.
 message SetConnectorToolGrantRequest {
   uint64 connector_id = 1;
-  string tool_name = 2;
-  // V1 permission is "disabled" or "allow_always".
-  string permission = 3;
+  // Map each tool name to "disabled" or "allow_always".
+  map<string, string> permissions = 2;
 }
 message SetConnectorToolGrantResponse {}
 

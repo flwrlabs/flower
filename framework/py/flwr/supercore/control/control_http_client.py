@@ -369,7 +369,7 @@ class ControlHttpClient(ProtobufClient):  # pylint: disable=too-many-public-meth
     def SetConnectorToolGrant(
         self, request: SetConnectorToolGrantRequest
     ) -> SetConnectorToolGrantResponse:
-        """Request an update to one configured connector tool grant."""
+        """Request a batch update to a connector's tool grants."""
         return self._unary_unary(
             path="/v1/control/set-connector-tool-grant",
             rpc_method="/flwr.proto.Control/SetConnectorToolGrant",

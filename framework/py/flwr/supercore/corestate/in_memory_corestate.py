@@ -1136,11 +1136,7 @@ class InMemoryCoreState(
         self, connector_id: int, permissions: dict[str, ConnectorToolGrantMode]
     ) -> bool:
         """Store a batch only while its connector exists."""
-        if (
-            connector_id <= 0
-            or not permissions
-            or any(not name for name in permissions)
-        ):
+        if not permissions:
             return False
         with self.lock_connector_store:
             if connector_id not in self.connector_store:
