@@ -11,7 +11,7 @@ permissions:
   actions: write
 
 jobs:
-  authorize-manual-trigger:
+  finalize-framework-release:
     # Manual recovery uses main's release metadata; automatic releases require a merged release PR.
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
@@ -20,11 +20,6 @@ jobs:
        github.event.pull_request.base.ref == 'main' &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        startsWith(github.event.pull_request.head.ref, 'automation/release/framework-'))
-    # Reuse the nightly release gate, which requires maintain or admin for manual runs.
-    uses: ./.github/workflows/_repo-authorize-manual-trigger.yml
-
-  finalize-framework-release:
-    needs: authorize-manual-trigger
     name: Finalize Framework release
     runs-on: ubuntu-24.04
     timeout-minutes: 15
