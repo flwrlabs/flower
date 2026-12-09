@@ -95,7 +95,9 @@ def plot_figure11(outputs: Path, args, strategies: list[str], output: Path) -> N
         strategies,
         "Scalability: 30% corrupted clients, severity 3",
     )
-    fig.suptitle(f"{args.dataset.upper()}, label skew, seed {args.seed}")
+    # Title follows the plotted partitioning ("label-skew" -> "label skew")
+    partitioning = args.partitioning.replace("-", " ")
+    fig.suptitle(f"{args.dataset.upper()}, {partitioning}, seed {args.seed}")
     # One shared legend below the panels, so it never covers the bars
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=len(labels), frameon=False)
