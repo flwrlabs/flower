@@ -1403,11 +1403,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         self, connector_id: int, permissions: dict[str, ConnectorToolGrantMode]
     ) -> bool:
         """Upsert a batch of tool permissions for an existing connector."""
-        if (
-            connector_id <= 0
-            or not permissions
-            or any(not name for name in permissions)
-        ):
+        if not permissions:
             return False
         stmt = self.dialect_insert(ConnectorToolPermissionModel).values(
             [

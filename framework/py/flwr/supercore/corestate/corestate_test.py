@@ -708,22 +708,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         assert first_id is not None and second_id is not None
 
         self.assertEqual(state.get_connector_tool_permissions(first_id), {})
-        self.assertFalse(
-            state.set_connector_tool_permissions(
-                -1, {"read": ConnectorToolGrantMode.DISABLED}
-            )
-        )
         self.assertFalse(state.set_connector_tool_permissions(first_id, {}))
-        self.assertFalse(
-            state.set_connector_tool_permissions(
-                first_id,
-                {
-                    "read": ConnectorToolGrantMode.ALLOW_ALWAYS,
-                    "": ConnectorToolGrantMode.DISABLED,
-                },
-            )
-        )
-        self.assertEqual(state.get_connector_tool_permissions(first_id), {})
         self.assertFalse(
             state.set_connector_tool_permissions(
                 second_id + 1, {"read": ConnectorToolGrantMode.DISABLED}
