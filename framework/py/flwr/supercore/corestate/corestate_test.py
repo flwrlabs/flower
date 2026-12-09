@@ -42,6 +42,7 @@ from flwr.common.constant import (
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Agent,
     AgentConfig,
+    Notification,
     StartRunRequest,
     StreamEventsResponse,
 )
@@ -57,6 +58,7 @@ from flwr.supercore.constant import (
     FLOWER_AGENT_APP_ID,
     OBJECT_PUSH_SESSION_TTL_SECONDS,
     AutomationStatus,
+    ConnectorToolGrantMode,
     EventType,
     SpaceItemType,
     TaskType,
@@ -113,6 +115,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         for module in (
             "flwr.supercore.corestate.in_memory_corestate",
             "flwr.supercore.corestate.sql_corestate",
+            "flwr.supercore.corestate.sql_event_store",
             "flwr.supercore.corestate.utils",
         ):
             stack.enter_context(patch(f"{module}.now", return_value=current))
@@ -695,6 +698,62 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             ],
             [first_id],
         )
+
+    def test_connector_tool_permissions(self) -> None:
+        """Keep explicit grants per connector and retain disabled rows."""
+        state = self.state_factory()
+        first_id = state.create_connector("@bob/fed-a", "calendar", "{}", "{}", "bob")
+        second_id = state.create_connector("@bob/fed-a", "calendar", "{}", "{}", "bob")
+        assert first_id is not None and second_id is not None
+
+        self.assertEqual(state.get_connector_tool_permissions(first_id), {})
+        self.assertFalse(
+            state.set_connector_tool_permissions(
+                -1, {"read": ConnectorToolGrantMode.DISABLED}
+            )
+        )
+        self.assertFalse(state.set_connector_tool_permissions(first_id, {}))
+        self.assertFalse(
+            state.set_connector_tool_permissions(
+                first_id,
+                {
+                    "read": ConnectorToolGrantMode.ALLOW_ALWAYS,
+                    "": ConnectorToolGrantMode.DISABLED,
+                },
+            )
+        )
+        self.assertEqual(state.get_connector_tool_permissions(first_id), {})
+        self.assertFalse(
+            state.set_connector_tool_permissions(
+                second_id + 1, {"read": ConnectorToolGrantMode.DISABLED}
+            )
+        )
+        self.assertTrue(
+            state.set_connector_tool_permissions(
+                first_id,
+                {
+                    "read": ConnectorToolGrantMode.ALLOW_ALWAYS,
+                    "write": ConnectorToolGrantMode.ALLOW_ALWAYS,
+                },
+            )
+        )
+        self.assertTrue(
+            state.set_connector_tool_permissions(
+                first_id, {"read": ConnectorToolGrantMode.DISABLED}
+            )
+        )
+        self.assertEqual(
+            state.get_connector_tool_permissions(first_id),
+            {"read": "disabled", "write": "allow_always"},
+        )
+        permissions = state.get_connector_tool_permissions(first_id)
+        permissions["read"] = "allow_always"
+        self.assertEqual(
+            state.get_connector_tool_permissions(first_id)["read"], "disabled"
+        )
+        self.assertEqual(state.get_connector_tool_permissions(second_id), {})
+        self.assertTrue(state.delete_connector("@bob/fed-a", first_id))
+        self.assertEqual(state.get_connector_tool_permissions(first_id), {})
 
     def test_update_connector_credentials(self) -> None:
         """Persist credential updates and roll back failures without changing config."""
@@ -2798,12 +2857,19 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             "alice", "alice", AgentConfig(name="Agent", app_spec="@test/app")
         )
         assert agent is not None
+        notifier = self.enterContext(patch.object(state, "_notifier"))
+        notification = Notification(id=str(uuid4()), recipient_flwr_aid="alice")
+        notifier.list_notifications.side_effect = [[notification], []]
         snapshot = state.get_bootstrap("alice")
         self.assertEqual(list(snapshot.agents), [agent])
         self.assertEqual(list(snapshot.spaces), list(state.get_spaces("alice")))
         self.assertEqual(list(snapshot.active_runs), [])
+        self.assertEqual(list(snapshot.notifications), [notification])
         self.assertEqual(snapshot.cursor, 2)
-        self.assertEqual(state.get_bootstrap("bob").cursor, 0)
+        bob_snapshot = state.get_bootstrap("bob")
+        self.assertEqual(bob_snapshot.cursor, 0)
+        self.assertEqual(list(bob_snapshot.notifications), [])
+        notifier.list_notifications.assert_has_calls([call("alice"), call("bob")])
         alice = SpaceParticipant(flwr_aid="alice")
         author = SpaceParticipant(agent_id=agent.id)
         space = state.create_space(

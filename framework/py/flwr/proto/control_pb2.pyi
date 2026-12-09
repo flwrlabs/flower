@@ -783,6 +783,93 @@ class SetNotificationStateResponse(google.protobuf.message.Message):
 global___SetNotificationStateResponse = SetNotificationStateResponse
 
 @typing.final
+class NotificationPreferences(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    @typing.final
+    class ChannelsEntry(google.protobuf.message.Message):
+        DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+        KEY_FIELD_NUMBER: builtins.int
+        VALUE_FIELD_NUMBER: builtins.int
+        key: builtins.str
+        value: builtins.bool
+        def __init__(
+            self,
+            *,
+            key: builtins.str = ...,
+            value: builtins.bool = ...,
+        ) -> None: ...
+        def ClearField(self, field_name: typing.Literal["key", b"key", "value", b"value"]) -> None: ...
+
+    ACTIVITY_FIELD_NUMBER: builtins.int
+    CHANNELS_FIELD_NUMBER: builtins.int
+    activity: builtins.str
+    @property
+    def channels(self) -> google.protobuf.internal.containers.ScalarMap[builtins.str, builtins.bool]: ...
+    def __init__(
+        self,
+        *,
+        activity: builtins.str = ...,
+        channels: collections.abc.Mapping[builtins.str, builtins.bool] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["activity", b"activity", "channels", b"channels"]) -> None: ...
+
+global___NotificationPreferences = NotificationPreferences
+
+@typing.final
+class GetNotificationPreferencesRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    def __init__(
+        self,
+    ) -> None: ...
+
+global___GetNotificationPreferencesRequest = GetNotificationPreferencesRequest
+
+@typing.final
+class GetNotificationPreferencesResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    PREFERENCES_FIELD_NUMBER: builtins.int
+    @property
+    def preferences(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationPreferences]: ...
+    def __init__(
+        self,
+        *,
+        preferences: collections.abc.Iterable[global___NotificationPreferences] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["preferences", b"preferences"]) -> None: ...
+
+global___GetNotificationPreferencesResponse = GetNotificationPreferencesResponse
+
+@typing.final
+class SetNotificationPreferencesRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    PREFERENCES_FIELD_NUMBER: builtins.int
+    @property
+    def preferences(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationPreferences]: ...
+    def __init__(
+        self,
+        *,
+        preferences: collections.abc.Iterable[global___NotificationPreferences] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["preferences", b"preferences"]) -> None: ...
+
+global___SetNotificationPreferencesRequest = SetNotificationPreferencesRequest
+
+@typing.final
+class SetNotificationPreferencesResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    def __init__(
+        self,
+    ) -> None: ...
+
+global___SetNotificationPreferencesResponse = SetNotificationPreferencesResponse
+
+@typing.final
 class Event(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
@@ -1221,6 +1308,40 @@ class ListConnectorToolsResponse(google.protobuf.message.Message):
     def ClearField(self, field_name: typing.Literal["tools", b"tools"]) -> None: ...
 
 global___ListConnectorToolsResponse = ListConnectorToolsResponse
+
+@typing.final
+class SetConnectorToolGrantRequest(google.protobuf.message.Message):
+    """Set the permission for one adapter-normalized tool on a configured connector."""
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    CONNECTOR_ID_FIELD_NUMBER: builtins.int
+    TOOL_NAME_FIELD_NUMBER: builtins.int
+    PERMISSION_FIELD_NUMBER: builtins.int
+    connector_id: builtins.int
+    tool_name: builtins.str
+    permission: builtins.str
+    """V1 permission is "disabled" or "allow_always"."""
+    def __init__(
+        self,
+        *,
+        connector_id: builtins.int = ...,
+        tool_name: builtins.str = ...,
+        permission: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["connector_id", b"connector_id", "permission", b"permission", "tool_name", b"tool_name"]) -> None: ...
+
+global___SetConnectorToolGrantRequest = SetConnectorToolGrantRequest
+
+@typing.final
+class SetConnectorToolGrantResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    def __init__(
+        self,
+    ) -> None: ...
+
+global___SetConnectorToolGrantResponse = SetConnectorToolGrantResponse
 
 @typing.final
 class DisconnectConnectorRequest(google.protobuf.message.Message):

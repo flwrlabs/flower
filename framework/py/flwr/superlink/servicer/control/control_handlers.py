@@ -89,6 +89,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     GetAuthTokensResponse,
     GetLoginDetailsRequest,
     GetLoginDetailsResponse,
+    GetNotificationPreferencesResponse,
     GetRunSeriesRequest,
     GetRunSeriesResponse,
     ListAgentsRequest,
@@ -131,8 +132,12 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RemoveNodeFromFederationResponse,
     RevokeInvitationRequest,
     RevokeInvitationResponse,
+    SetConnectorToolGrantRequest,
+    SetConnectorToolGrantResponse,
     SetFederationIconRequest,
     SetFederationIconResponse,
+    SetNotificationPreferencesRequest,
+    SetNotificationPreferencesResponse,
     SetNotificationStateRequest,
     SetNotificationStateResponse,
     ShowFederationRequest,
@@ -250,6 +255,25 @@ def set_notification_state(
         archived=request.archived if request.HasField("archived") else None,
     )
     return SetNotificationStateResponse(notification=notification)
+
+
+def get_notification_preferences(
+    account: AuthenticatedUser, state: LinkState
+) -> GetNotificationPreferencesResponse:
+    """Read settings for the authenticated account's supported activities."""
+    return GetNotificationPreferencesResponse(
+        preferences=state.get_notification_preferences(account.user_id)
+    )
+
+
+def set_notification_preferences(
+    request: SetNotificationPreferencesRequest,
+    account: AuthenticatedUser,
+    state: LinkState,
+) -> SetNotificationPreferencesResponse:
+    """Apply the batch of channel choices only to the authenticated recipient."""
+    state.set_notification_preferences(account.user_id, request.preferences)
+    return SetNotificationPreferencesResponse()
 
 
 def stream_events(
@@ -514,6 +538,15 @@ def list_connector_tools(
             for action in actions
         ]
     )
+
+
+def set_connector_tool_grant(
+    request: SetConnectorToolGrantRequest,
+    account: AuthenticatedUser,
+    state: LinkState,
+) -> SetConnectorToolGrantResponse:
+    """Set a connector tool grant once authorization and persistence are implemented."""
+    raise NotImplementedError
 
 
 def disconnect_connector(
