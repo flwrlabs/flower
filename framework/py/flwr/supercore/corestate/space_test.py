@@ -44,37 +44,35 @@ def space_state(request: pytest.FixtureRequest) -> CoreState:
     return state
 
 
-def test_create_space_requires_namespaced_id(state: CoreState) -> None:
-    """Reject a caller-supplied ID without a namespace before inserting a Space."""
+@pytest.mark.parametrize(
+    "space_id",
+    [
+        "missing-owner",
+        "@/abc",
+        "@bad.name/abc",
+        "@ns/",
+        "@ns/a_b",
+        "@ns/a/b",
+        "@ns/" + "x" * 41,
+    ],
+)
+def test_create_space_rejects_invalid_id(state: CoreState, space_id: str) -> None:
+    """Reject IDs outside the shared Space and Federation format."""
     with pytest.raises(ValueError, match="@owner/slug"):
-        state.create_space(space_id="missing-owner", participants=[])
+        state.create_space(space_id=space_id, participants=[])
 
 
 def test_space_slug_is_unique_within_exact_namespace(state: CoreState) -> None:
-    """Reserve the slug across case variants and preserve the stored ID."""
+    """Keep IDs as written and reject case-only slug collisions."""
     member = SpaceParticipant(flwr_aid="alice")
-    state.create_space(space_id="@Team/Study", participants=[member])
+    state.create_space(space_id="@Team_1/7-Study", participants=[member])
     with pytest.raises(ValueError, match="Space ID already exists"):
-        state.create_space(space_id="@Team/sTUDY", participants=[member])
-    state.create_space(space_id="@team/study", participants=[member])
+        state.create_space(space_id="@Team_1/7-sTUDY", participants=[member])
+    state.create_space(space_id="@team_1/7-study", participants=[member])
     assert {space.id for space in state.get_spaces("alice")} == {
-        "@Team/Study",
-        "@team/study",
+        "@Team_1/7-Study",
+        "@team_1/7-study",
     }
-
-
-@pytest.mark.parametrize(
-    ("original", "ascii_variant", "distinct"),
-    [("École", "ÉCOLE", "école"), ("Straße", "STRAßE", "STRASSE")],
-)
-def test_only_ascii_letters_fold_in_space_slugs(
-    state: CoreState, original: str, ascii_variant: str, distinct: str
-) -> None:
-    """Fold ASCII letters inside Unicode slugs and preserve other characters."""
-    state.create_space(space_id=f"@team/{original}", participants=[])
-    with pytest.raises(ValueError, match="Space ID already exists"):
-        state.create_space(space_id=f"@team/{ascii_variant}", participants=[])
-    state.create_space(space_id=f"@team/{distinct}", participants=[])
 
 
 def test_create_and_list_spaces(state: CoreState) -> None:

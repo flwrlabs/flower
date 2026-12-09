@@ -757,9 +757,9 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         with self.session() as session:
             # Insert the Space first so the agent can reference it as its default.
             agent_id = uuid4()
-            space_model = SpaceModel(
-                id=f"@{handle}/{agent_id}", title="", created_at=created_at
-            )
+            space_id = f"@{handle}/{agent_id}"
+            validate_space_id(space_id)
+            space_model = SpaceModel(id=space_id, title="", created_at=created_at)
             session.add(space_model)
             session.flush()
             model = AgentModel(

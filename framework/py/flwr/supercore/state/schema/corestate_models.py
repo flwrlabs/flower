@@ -45,8 +45,9 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.sql.compiler import SQLCompiler
-from sqlalchemy.sql.functions import FunctionElement
+from sqlalchemy.sql.elements import TextClause
 
+from flwr.supercore.constant import SPACE_ID_PATTERN
 from flwr.supercore.state.schema.types import UInt64, UTCDateTime
 from flwr.supercore.typing import JSONValue
 
@@ -288,38 +289,49 @@ class RunSeries(FlwrBase):
 
 
 # pylint: disable-next=abstract-method,too-many-ancestors
-class _SpaceSlugKey(FunctionElement[str]):
-    """Index the original namespace and ASCII-folded slug without changing the ID."""
+class _SpaceIdSQL(TextClause):
+    """Native PostgreSQL and SQLite expressions for Space constraints."""
 
-    type = String()
-    inherit_cache = True
-
-
-@compiles(_SpaceSlugKey, "sqlite")
-def _sqlite_space_slug_key(
-    expr: _SpaceSlugKey, compiler: SQLCompiler, **kw: Any
-) -> str:
-    space_id = compiler.process(expr.clauses, **kw)
-    slash = f"instr({space_id}, '/')"
-    return f"substr({space_id}, 1, {slash}) || lower(substr({space_id}, {slash} + 1))"
+    def __init__(self, postgresql: str, sqlite: str) -> None:
+        super().__init__(postgresql)
+        self.sqlite = sqlite
 
 
-@compiles(_SpaceSlugKey, "postgresql")
-def _postgres_space_slug_key(
-    expr: _SpaceSlugKey, compiler: SQLCompiler, **kw: Any
-) -> str:
-    space_id = compiler.process(expr.clauses, **kw)
-    # C collation matches SQLite's ASCII lower() regardless of the database locale.
-    return (
-        f"""((split_part({space_id}::text COLLATE "C", '/', 1) || '/') || """
-        f"""lower(split_part({space_id}::text COLLATE "C", '/', 2)))"""
-    )
+@compiles(_SpaceIdSQL, "sqlite")
+def _sqlite_space_id_sql(expr: _SpaceIdSQL, _compiler: SQLCompiler, **_kw: Any) -> str:
+    return expr.sqlite
 
 
 class Space(FlwrBase):
     """Represent a Space keyed by its immutable @owner/slug ID."""
 
     __tablename__ = "space"
+
+    __table_args__ = (
+        CheckConstraint(
+            _SpaceIdSQL(
+                f"""id COLLATE "C" ~ '{SPACE_ID_PATTERN}'""",
+                """id GLOB '@?*/*' AND instr(id, char(0)) = 0
+                AND substr(id, 2, instr(id, '/') - 2) NOT GLOB '*[^A-Za-z0-9_-]*'
+                AND length(substr(id, instr(id, '/') + 1)) BETWEEN 1 AND 40
+                AND substr(id, instr(id, '/') + 1) NOT GLOB '*[^A-Za-z0-9-]*'""",
+            ),
+            name="ck_space_id_format",
+        ),
+        # Archived Spaces keep their names. Only the slug is case-insensitive.
+        Index(
+            "uq_space_namespace_slug",
+            _SpaceIdSQL(
+                """split_part(id::text COLLATE "C", '/', 1)""",
+                "substr(id, 1, instr(id, '/') - 1)",
+            ),
+            _SpaceIdSQL(
+                """lower(split_part(id::text COLLATE "C", '/', 2))""",
+                "lower(substr(id, instr(id, '/') + 1))",
+            ),
+            unique=True,
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String, primary_key=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
@@ -339,9 +351,6 @@ class Space(FlwrBase):
     can_archive: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
-
-
-Index("uq_space_namespace_slug", _SpaceSlugKey(Space.id), unique=True)
 
 
 SpaceParticipantTable = Table(

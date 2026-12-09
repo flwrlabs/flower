@@ -78,6 +78,21 @@ def test_declarative_metadata_covers_all_mappable_core_tables() -> None:
     assert core_table_names == model_table_names
 
 
+def test_database_enforces_space_ids() -> None:
+    """Enforce ID format and uniqueness on direct inserts, including archived rows."""
+    space = create_corestate_metadata().tables["space"]
+    engine = create_engine("sqlite:///:memory:")
+    with engine.begin() as conn:
+        space.create(conn)
+        insert = space.insert().values(title="", created_at=datetime.now(UTC))
+        slug = "-" + "A" * 39
+        conn.execute(insert.values(id=f"@Team/{slug}", archived_at=datetime.now(UTC)))
+        with pytest.raises(IntegrityError, match="uq_space_namespace_slug"):
+            conn.execute(insert.values(id=f"@Team/{slug.lower()}"))
+        with pytest.raises(IntegrityError, match="ck_space_id_format"):
+            conn.execute(insert.values(id=f"@Team/{slug}1"))
+
+
 def test_task_mapper_uses_task_id_as_identity_key() -> None:
     """Ensure the mapper-only primary key uses the existing unique task_id column."""
     assert [column.name for column in Task.__mapper__.primary_key] == ["task_id"]
