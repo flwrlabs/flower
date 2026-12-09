@@ -85,7 +85,7 @@ def test_database_enforces_space_ids() -> None:
     with engine.begin() as conn:
         space.create(conn)
         insert = space.insert().values(title="", created_at=datetime.now(UTC))
-        slug = "_" + "a" * 38 + "_"
+        slug = "_" + "a" * 37 + "++"
         conn.execute(insert.values(id=f"@Team/{slug}", archived_at=datetime.now(UTC)))
         conn.execute(insert.values(id=f"@team/{slug}"))
         with pytest.raises(IntegrityError, match="UNIQUE"):

@@ -50,6 +50,7 @@ def space_state(request: pytest.FixtureRequest) -> CoreState:
         "missing-owner",
         "@/abc",
         "@bad.name/abc",
+        "@bad+name/abc",
         "@ns/",
         "@ns/a.b",
         "@Team/My_Project",
@@ -78,7 +79,7 @@ def test_create_and_list_spaces(state: CoreState) -> None:
     first = state.create_space(
         space_id="@alice/shared", participants=[bob, agent_participant, alice, bob]
     )
-    second = state.create_space(space_id="@alice/private", participants=[alice])
+    second = state.create_space(space_id="@Team/c++", participants=[alice])
     empty = state.create_space(space_id="@alice/empty", participants=[])
     assert not empty.participants
     assert first.title == ""

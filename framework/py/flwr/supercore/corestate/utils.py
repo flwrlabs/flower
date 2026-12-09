@@ -35,8 +35,8 @@ def validate_space_id(space_id: str) -> None:
     """Check caller-supplied Space IDs before storing them."""
     if not re.fullmatch(SPACE_ID_PATTERN, space_id):
         raise ValueError(
-            "Expected @owner/slug with an ASCII namespace and a 1–40 character "
-            "slug of lowercase ASCII letters, digits, underscores or hyphens."
+            "Expected @owner/slug with an ASCII namespace and a 1–40 character slug "
+            "of lowercase ASCII letters, digits, underscores, hyphens or plus signs."
         )
 
 

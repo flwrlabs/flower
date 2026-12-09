@@ -63,7 +63,7 @@ def upgrade() -> None:
             "ck_space_id_format",
             sa.column("id")
             .collate("C")
-            .regexp_match(r"\A@[A-Za-z0-9_-]+/[a-z0-9_-]{1,40}\Z"),
+            .regexp_match(r"\A@[A-Za-z0-9_-]+/[a-z0-9_+-]{1,40}\Z"),
         )
 
 
