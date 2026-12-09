@@ -1638,7 +1638,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                     )
                     if active_ids != agent_ids:
                         raise ValueError("Agent participant does not exist")
-                # Let the unique index arbitrate concurrent claims to the same slug.
+                # The primary key reserves the ID even after the Space is archived.
                 model = session.scalars(
                     self.dialect_insert(SpaceModel)
                     .values(id=space_id, title="", created_at=now())

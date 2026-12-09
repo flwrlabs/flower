@@ -15,7 +15,6 @@
 """SQLAlchemy declarative model definitions for CoreState."""
 
 from datetime import datetime
-from string import ascii_letters, digits
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
@@ -38,14 +37,13 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
-    and_,
     column,
-    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from flwr.supercore.constant import SPACE_ID_PATTERN
 from flwr.supercore.state.schema.types import UInt64, UTCDateTime
 from flwr.supercore.typing import JSONValue
 
@@ -286,39 +284,17 @@ class RunSeries(FlwrBase):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
 
 
-def _space_id_constraints() -> tuple[CheckConstraint, Index]:
-    """Enforce @namespace/slug IDs with case-insensitive slugs in each namespace."""
-    space_id = column("id", String)
-    id_chars = ascii_letters + digits + "_-"
-    # Trimming trailing slug characters leaves "@namespace/" for a valid ID.
-    prefix = func.rtrim(space_id, id_chars)
-    prefix_len = func.length(prefix)
-    slug = func.substr(space_id, prefix_len + 1)
-    return (
-        CheckConstraint(
-            and_(
-                func.substr(space_id, 1, 1) == "@",
-                prefix_len >= 3,
-                func.ltrim(func.substr(prefix, 2), id_chars) == "/",
-                (func.length(space_id) - prefix_len).between(1, 40),
-            ),
-            name="ck_space_id_format",
-        ),
-        # PostgreSQL lower() maps I to dotless ı in Turkish. Fold ASCII I first.
-        Index(
-            "uq_space_namespace_slug",
-            prefix,
-            func.lower(func.replace(slug, "I", "i")),
-            unique=True,
-        ),
-    )
-
-
 class Space(FlwrBase):
     """Represent a Space keyed by its immutable @owner/slug ID."""
 
     __tablename__ = "space"
-    __table_args__ = _space_id_constraints()
+    # Canonical slugs make the existing primary key sufficient for uniqueness.
+    __table_args__ = (
+        CheckConstraint(
+            column("id").collate("C").regexp_match(SPACE_ID_PATTERN),
+            name="ck_space_id_format",
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String, primary_key=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)

@@ -221,8 +221,6 @@ class InMemoryCoreState(
         self.agent_run_series_ids: set[int] = set()
         self.lock_run_series_store = Lock()
         self.space_store: dict[str, Space] = {}
-        # Compare slugs within their exact namespace while storing the original IDs.
-        self._space_slug_keys: set[tuple[str, str]] = set()
         self.space_item_store: dict[str, list[SpaceItem]] = {}
         self.space_item_id_counter = 0
         self.lock_space_store = RLock()
@@ -609,15 +607,6 @@ class InMemoryCoreState(
                 )
             head.is_deleted = True
 
-    def _check_new_space_id(self, space_id: str) -> tuple[str, str]:
-        """Check format and uniqueness under the Space lock."""
-        validate_space_id(space_id)
-        namespace, slug = space_id.split("/")
-        key = namespace, slug.lower()
-        if key in self._space_slug_keys:
-            raise ValueError("Space ID already exists")
-        return key
-
     def create_agent(
         self,
         flwr_aid: str,
@@ -635,7 +624,9 @@ class InMemoryCoreState(
             created_at = now().isoformat()
             agent_id = uuid4()
             space_id = f"@{handle}/{agent_id}"
-            slug_key = self._check_new_space_id(space_id)
+            validate_space_id(space_id)
+            if space_id in self.space_store:
+                raise ValueError("Space ID already exists")
             feed = self.user_event_store.setdefault(flwr_aid, [])
             feed_start = len(feed)
             try:
@@ -673,7 +664,6 @@ class InMemoryCoreState(
                 self.space_store.pop(space_id, None)
                 self.space_item_store.pop(space_id, None)
                 raise
-            self._space_slug_keys.add(slug_key)
             return agent
 
     def update_agent(
@@ -1312,6 +1302,7 @@ class InMemoryCoreState(
         participants: Sequence[SpaceParticipant],
     ) -> Space:
         """Create a space and its initial membership atomically."""
+        validate_space_id(space_id)
         members: list[SpaceParticipant] = []
         for participant in participants:
             if not (participant.flwr_aid or participant.agent_id):
@@ -1330,7 +1321,8 @@ class InMemoryCoreState(
                 for member in members
             ):
                 raise ValueError("Agent participant does not exist")
-            slug_key = self._check_new_space_id(space_id)
+            if space_id in self.space_store:
+                raise ValueError("Space ID already exists")
             space = Space(
                 id=space_id,
                 created_at=now().isoformat(),
@@ -1349,7 +1341,6 @@ class InMemoryCoreState(
                 del self.space_store[space_id]
                 del self.space_item_store[space_id]
                 raise
-            self._space_slug_keys.add(slug_key)
             return space
 
     def get_spaces(self, flwr_aid: str) -> Sequence[Space]:

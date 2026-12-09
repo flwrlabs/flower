@@ -20,7 +20,6 @@ Create Date: 2026-12-09 15:58:31.735735
 """
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from string import ascii_letters, digits
 
 import sqlalchemy as sa
 from alembic import op
@@ -42,8 +41,8 @@ def _alter_space() -> Iterator[None]:
         yield
         return
 
-    # Start a write transaction before any SQLite DDL so a conflict rolls back
-    # both constraints. Defer enabled FKs while Alembic replaces the parent.
+    # Start a write transaction before any SQLite DDL so a failed rebuild rolls back.
+    # Defer enabled FKs while Alembic replaces the parent.
     op.execute("UPDATE space SET id = id WHERE 0")
     defer = conn.scalar(sa.text("PRAGMA foreign_keys")) and not conn.scalar(
         sa.text("PRAGMA defer_foreign_keys")
@@ -58,35 +57,17 @@ def _alter_space() -> Iterator[None]:
 
 
 def upgrade() -> None:
-    """Validate existing IDs and enforce uniqueness without changing their spelling."""
-    # Strip the slug characters to locate the end of the namespace prefix.
-    space_id = sa.column("id", sa.String)
-    id_chars = ascii_letters + digits + "_-"
-    prefix = sa.func.rtrim(space_id, id_chars)
-    prefix_len = sa.func.length(prefix)
-    slug = sa.func.substr(space_id, prefix_len + 1)
-    valid_id = sa.and_(
-        sa.func.substr(space_id, 1, 1) == "@",
-        prefix_len >= 3,
-        sa.func.ltrim(sa.func.substr(prefix, 2), id_chars) == "/",
-        (sa.func.length(space_id) - prefix_len).between(1, 40),
-    )
-
-    with _alter_space():
-        with op.batch_alter_table("space") as batch:
-            batch.create_check_constraint("ck_space_id_format", valid_id)
-        # Fold ASCII I before lower() for PostgreSQL databases using Turkish rules.
-        op.create_index(
-            "uq_space_namespace_slug",
-            "space",
-            [prefix, sa.func.lower(sa.func.replace(slug, "I", "i"))],
-            unique=True,
+    """Require canonical slugs so the Space primary key reserves each name."""
+    with _alter_space(), op.batch_alter_table("space") as batch:
+        batch.create_check_constraint(
+            "ck_space_id_format",
+            sa.column("id")
+            .collate("C")
+            .regexp_match(r"\A@[A-Za-z0-9_-]+/[a-z0-9_-]{1,40}\Z"),
         )
 
 
 def downgrade() -> None:
-    """Remove the two constraints and keep the Space rows."""
-    with _alter_space():
-        op.drop_index("uq_space_namespace_slug", table_name="space")
-        with op.batch_alter_table("space") as batch:
-            batch.drop_constraint("ck_space_id_format", type_="check")
+    """Release the format constraint while preserving Space IDs and references."""
+    with _alter_space(), op.batch_alter_table("space") as batch:
+        batch.drop_constraint("ck_space_id_format", type_="check")

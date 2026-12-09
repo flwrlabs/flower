@@ -85,12 +85,13 @@ def test_database_enforces_space_ids() -> None:
     with engine.begin() as conn:
         space.create(conn)
         insert = space.insert().values(title="", created_at=datetime.now(UTC))
-        slug = "_" + "A" * 38 + "_"
+        slug = "_" + "a" * 38 + "_"
         conn.execute(insert.values(id=f"@Team/{slug}", archived_at=datetime.now(UTC)))
-        with pytest.raises(IntegrityError, match="uq_space_namespace_slug"):
-            conn.execute(insert.values(id=f"@Team/{slug.lower()}"))
+        conn.execute(insert.values(id=f"@team/{slug}"))
+        with pytest.raises(IntegrityError, match="UNIQUE"):
+            conn.execute(insert.values(id=f"@Team/{slug}"))
         with pytest.raises(IntegrityError, match="ck_space_id_format"):
-            conn.execute(insert.values(id=f"@Team/{slug}1"))
+            conn.execute(insert.values(id=f"@Team/{slug.upper()}"))
 
 
 def test_task_mapper_uses_task_id_as_identity_key() -> None:
