@@ -30,6 +30,7 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     AcquireTaskRequest,
     GetCompactedContextsRequest,
     GetCompactedContextsResponse,
+    GetConnectorToolPermissionsRequest,
     GetNodesRequest,
     GetNodesResponse,
     GetRunSeriesEventsRequest,
@@ -173,6 +174,20 @@ def test_runtime_routes_declare_expected_security() -> None:
             assert security == []
         else:
             assert security == [{"RuntimeTaskToken": []}]
+
+
+def test_get_connector_tool_permissions_returns_server_error() -> None:
+    """The placeholder raises a standard error until grant lookup is wired."""
+    client = TestClient(_create_app(Mock(spec=LinkState), task=Task(task_id=123)))
+
+    response = _post(
+        client,
+        "/v1/runtime/get-connector-tool-permissions",
+        GetConnectorToolPermissionsRequest(connector_ids=[42, 73]),
+    )
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Internal server error."}
 
 
 def test_get_nodes_delegates_with_authenticated_task(
