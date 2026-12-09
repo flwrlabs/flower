@@ -172,6 +172,7 @@ message Notification {
   string created_at = 7;
   optional string read_at = 8;
   optional string archived_at = 9;
+  string activity = 10;
 }
 
 message SetNotificationStateRequest {
