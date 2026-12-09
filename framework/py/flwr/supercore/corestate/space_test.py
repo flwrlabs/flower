@@ -63,6 +63,20 @@ def test_space_slug_is_unique_within_exact_namespace(state: CoreState) -> None:
     }
 
 
+@pytest.mark.parametrize(
+    ("original", "ascii_variant", "distinct"),
+    [("École", "ÉCOLE", "école"), ("Straße", "STRAßE", "STRASSE")],
+)
+def test_only_ascii_letters_fold_in_space_slugs(
+    state: CoreState, original: str, ascii_variant: str, distinct: str
+) -> None:
+    """Fold ASCII letters inside Unicode slugs and preserve other characters."""
+    state.create_space(space_id=f"@team/{original}", participants=[])
+    with pytest.raises(ValueError, match="Space ID already exists"):
+        state.create_space(space_id=f"@team/{ascii_variant}", participants=[])
+    state.create_space(space_id=f"@team/{distinct}", participants=[])
+
+
 def test_create_and_list_spaces(state: CoreState) -> None:
     """Store explicit participants, deduplicate them, and filter listings."""
     agent = state.create_agent(
