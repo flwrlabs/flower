@@ -50,6 +50,19 @@ def test_create_space_requires_namespaced_id(state: CoreState) -> None:
         state.create_space(space_id="missing-owner", participants=[])
 
 
+def test_space_slug_is_unique_within_exact_namespace(state: CoreState) -> None:
+    """Reserve the slug across case variants and preserve the stored ID."""
+    member = SpaceParticipant(flwr_aid="alice")
+    state.create_space(space_id="@Team/Study", participants=[member])
+    with pytest.raises(ValueError, match="Space ID already exists"):
+        state.create_space(space_id="@Team/sTUDY", participants=[member])
+    state.create_space(space_id="@team/study", participants=[member])
+    assert {space.id for space in state.get_spaces("alice")} == {
+        "@Team/Study",
+        "@team/study",
+    }
+
+
 def test_create_and_list_spaces(state: CoreState) -> None:
     """Store explicit participants, deduplicate them, and filter listings."""
     agent = state.create_agent(

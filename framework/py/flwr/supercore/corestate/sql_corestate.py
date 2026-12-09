@@ -1638,11 +1638,15 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                     )
                     if active_ids != agent_ids:
                         raise ValueError("Agent participant does not exist")
+                # Let the unique index arbitrate concurrent claims to the same slug.
                 model = session.scalars(
-                    insert(SpaceModel)
+                    self.dialect_insert(SpaceModel)
                     .values(id=space_id, title="", created_at=now())
+                    .on_conflict_do_nothing()
                     .returning(SpaceModel)
-                ).one()
+                ).one_or_none()
+                if model is None:
+                    raise ValueError("Space ID already exists")
                 if members:
                     session.execute(
                         insert(SpaceParticipantTable),

@@ -15,6 +15,7 @@
 """SQLAlchemy declarative model definitions for CoreState."""
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
@@ -41,7 +42,10 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.sql.compiler import SQLCompiler
+from sqlalchemy.sql.functions import FunctionElement
 
 from flwr.supercore.state.schema.types import UInt64, UTCDateTime
 from flwr.supercore.typing import JSONValue
@@ -283,6 +287,35 @@ class RunSeries(FlwrBase):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
 
 
+# pylint: disable-next=abstract-method,too-many-ancestors
+class _SpaceSlugKey(FunctionElement[str]):
+    """Index the original namespace and ASCII-folded slug without changing the ID."""
+
+    type = String()
+    inherit_cache = True
+
+
+@compiles(_SpaceSlugKey, "sqlite")
+def _sqlite_space_slug_key(
+    expr: _SpaceSlugKey, compiler: SQLCompiler, **kw: Any
+) -> str:
+    space_id = compiler.process(expr.clauses, **kw)
+    slash = f"instr({space_id}, '/')"
+    return f"substr({space_id}, 1, {slash}) || lower(substr({space_id}, {slash} + 1))"
+
+
+@compiles(_SpaceSlugKey, "postgresql")
+def _postgres_space_slug_key(
+    expr: _SpaceSlugKey, compiler: SQLCompiler, **kw: Any
+) -> str:
+    space_id = compiler.process(expr.clauses, **kw)
+    # C collation matches SQLite's ASCII lower() regardless of the database locale.
+    return (
+        f"""((split_part({space_id}::text COLLATE "C", '/', 1) || '/') || """
+        f"""lower(split_part({space_id}::text COLLATE "C", '/', 2)))"""
+    )
+
+
 class Space(FlwrBase):
     """Represent a Space keyed by its immutable @owner/slug ID."""
 
@@ -306,6 +339,9 @@ class Space(FlwrBase):
     can_archive: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
+
+
+Index("uq_space_namespace_slug", _SpaceSlugKey(Space.id), unique=True)
 
 
 SpaceParticipantTable = Table(
