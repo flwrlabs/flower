@@ -74,6 +74,7 @@ Clients whose data the global model explains poorly (high $E_k$) or whose update
 | `strategy` | `fedagain` | `fedagain`, `fedavg` or `fedmedian` |
 | `epsilon` | `1e-3` | $\varepsilon$ in $T_k$ (Algorithm 2) |
 | `num-server-rounds` | `10` | Communication rounds $R$ |
+| `num-clients` | `10` | Number of clients $K$; must match `num-supernodes` |
 | `fraction-train` | `1.0` | All clients participate in every round |
 | `model` | `resnet18` | `resnet18` or `cnn` |
 | `local-epochs` | `1` | Local epochs $E$ |
@@ -127,6 +128,12 @@ You can override any setting, for example to compare with FedAvg on MNIST with h
 ```bash
 flwr run . --stream --federation-config "num-supernodes=10" \
   --run-config "strategy='fedavg' dataset='mnist' corrupted-fraction=0.5"
+```
+
+To change the number of clients, set `num-supernodes` and `num-clients` to the same value. The ServerApp waits until that many SuperNodes are connected:
+
+```bash
+flwr run . --stream --federation-config "num-supernodes=20" --run-config "num-clients=20"
 ```
 
 ### Fig. 11: corruption level and number of clients

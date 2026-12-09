@@ -136,6 +136,8 @@ strategy = "fedagain"
 # FedAgain constant in T_k = 1 / (E_k * D_k + eps) (Eq. 8 of the paper)
 epsilon = 1e-3
 num-server-rounds = 10
+# Number of clients; must match num-supernodes of the federation
+num-clients = 10
 fraction-train = 1.0
 fraction-evaluate = 0.0
 # Dataset: "cifar10" or "mnist"

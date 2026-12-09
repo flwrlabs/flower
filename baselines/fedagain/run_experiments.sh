@@ -31,6 +31,7 @@ for SCENARIO in "${SCENARIOS[@]}"; do
     CFG="${OUT_DIR}/configs/${DATASET}_n${CLIENTS}_rho${RHO}_sev${SEVERITY}_${STRATEGY}_seed${SEED}.toml"
     cat "conf/${DATASET}.toml" > "${CFG}"
     {
+      echo "num-clients = ${CLIENTS}"
       echo "strategy = \"${STRATEGY}\""
       echo "corrupted-fraction = ${RHO}"
       echo "corruption-severity = ${SEVERITY}"

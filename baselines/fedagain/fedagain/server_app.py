@@ -1,7 +1,7 @@
 """fedagain: Flower ServerApp."""
 
 import time
-from logging import INFO, WARNING
+from logging import INFO
 from pathlib import Path
 from typing import Any, cast
 
@@ -67,23 +67,33 @@ def run_name(run_config: dict, num_clients: int) -> str:
 
 
 def wait_for_nodes(
-    grid: Grid, poll_seconds: float = 1.0, timeout: float = 300.0
+    grid: Grid, expected: int, poll_seconds: float = 0.5, timeout: float = 300.0
 ) -> list[int]:
-    """Return the node IDs once their number is non-zero and stops changing.
+    """Wait until exactly ``expected`` nodes are connected and return their IDs.
 
     The simulation starts the ServerApp before it registers the virtual
     SuperNodes, so the first ``get_node_ids()`` can see only part of them.
+    The ClientApps select the corrupted clients from ``num-partitions``, so a
+    different node count would attribute corruption to the wrong clients.
     """
-    previous: list[int] = []
     deadline = time.time() + timeout
     while time.time() < deadline:
         node_ids = list(grid.get_node_ids())
-        if node_ids and len(node_ids) == len(previous):
+        if len(node_ids) >= expected:
+            # Check once more so that late extra nodes are not missed
+            time.sleep(poll_seconds)
+            node_ids = list(grid.get_node_ids())
+            if len(node_ids) != expected:
+                raise ValueError(
+                    f"num-clients={expected} but {len(node_ids)} SuperNodes are "
+                    "connected. Set num-supernodes to the same value."
+                )
             return node_ids
-        previous = node_ids
         time.sleep(poll_seconds)
-    log(WARNING, "Node count did not settle, using %d nodes", len(previous))
-    return previous
+    raise RuntimeError(
+        f"Timed out waiting for {expected} nodes; "
+        f"only {len(list(grid.get_node_ids()))} connected"
+    )
 
 
 @app.main()
@@ -98,7 +108,7 @@ def main(grid: Grid, context: Context) -> None:
     initial_arrays = ArrayRecord(model.state_dict())
 
     # The number of clients defines the corrupted clients and the result name
-    num_nodes = len(wait_for_nodes(grid))
+    num_nodes = len(wait_for_nodes(grid, int(run_config["num-clients"])))
     strategy = _build_strategy(run_config, max(num_nodes, 2))
     # Same seeded selection as in the ClientApps (dataset.corrupted_clients)
     bad_clients = corrupted_clients(

@@ -181,13 +181,26 @@ def test_corrupted_weight_share_per_round():
     )
 
 
-def test_wait_for_nodes_waits_until_count_settles():
-    class _GrowingGrid:
-        def __init__(self) -> None:
-            self.calls = 0
+class _GrowingGrid:
+    """Grid whose nodes register in batches, with pauses in between."""
 
-        def get_node_ids(self):
-            self.calls += 1
-            return list(range(min(3 * self.calls, 6)))
+    def __init__(self, counts: list[int]) -> None:
+        self.counts = counts
+        self.calls = 0
 
-    assert len(wait_for_nodes(_GrowingGrid(), poll_seconds=0.0)) == 6
+    def get_node_ids(self):
+        count = self.counts[min(self.calls, len(self.counts) - 1)]
+        self.calls += 1
+        return list(range(count))
+
+
+def test_wait_for_nodes_waits_for_expected_count():
+    # A repeated partial count (3, 3) must not end the wait
+    grid = _GrowingGrid([0, 3, 3, 3, 6])
+    assert len(wait_for_nodes(grid, expected=6, poll_seconds=0.0)) == 6
+
+
+def test_wait_for_nodes_rejects_extra_nodes():
+    grid = _GrowingGrid([6, 8])
+    with pytest.raises(ValueError, match="num-supernodes"):
+        wait_for_nodes(grid, expected=6, poll_seconds=0.0)
