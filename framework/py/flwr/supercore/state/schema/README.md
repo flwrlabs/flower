@@ -11,9 +11,9 @@
 ---
 erDiagram
   agent {
-    BIGINT agent_id PK,FK
+    CHAR(32) agent_id PK,FK
     BIGINT config_version FK
-    CHAR(32) default_space_id FK
+    VARCHAR default_space_id FK
     VARCHAR app_spec
     TIMESTAMP created_at
     TIMESTAMP deleted_at "nullable"
@@ -22,7 +22,7 @@ erDiagram
   }
 
   agent_config {
-    BIGINT agent_id PK,FK
+    CHAR(32) agent_id PK,FK
     BIGINT version PK
     VARCHAR avatar
     VARCHAR color
@@ -34,7 +34,7 @@ erDiagram
 
   automation {
     INTEGER automation_id PK
-    BIGINT agent_id FK "nullable"
+    CHAR(32) agent_id FK "nullable"
     TIMESTAMP created_at
     VARCHAR federation_id "nullable"
     BIGINT fixed_interval "nullable"
@@ -45,12 +45,13 @@ erDiagram
     BLOB start_run_request "nullable"
     VARCHAR status
     TIMESTAMP stopped_at "nullable"
+    VARCHAR title
     TIMESTAMP updated_at
   }
 
   compacted_contexts {
     BIGINT id PK
-    BIGINT agent_id FK
+    CHAR(32) agent_id FK
     TIMESTAMP created_at
     TEXT text
     BIGINT through_event_id
@@ -59,7 +60,7 @@ erDiagram
 
   connector {
     INTEGER connector_id PK
-    BIGINT agent_id FK "nullable"
+    CHAR(32) agent_id FK "nullable"
     VARCHAR config_json
     VARCHAR connector_ref
     TIMESTAMP created_at
@@ -72,7 +73,7 @@ erDiagram
 
   connector_oauth_session {
     VARCHAR oauth_session_id PK
-    BIGINT agent_id FK "nullable"
+    CHAR(32) agent_id FK "nullable"
     TIMESTAMP completed_at "nullable"
     VARCHAR connector_ref
     TIMESTAMP created_at
@@ -86,7 +87,7 @@ erDiagram
 
   events {
     CHAR(32) event_id PK
-    CHAR(32) space_id FK "nullable"
+    VARCHAR space_id FK "nullable"
     TIMESTAMP created_at
     JSON payload
     TEXT type
@@ -203,8 +204,8 @@ erDiagram
   }
 
   run {
-    BIGINT agent_id FK "nullable"
-    CHAR(32) space_id FK "nullable"
+    CHAR(32) agent_id FK "nullable"
+    VARCHAR space_id FK "nullable"
     BIGINT trigger_item_id FK "nullable"
     BIGINT bytes_recv "nullable"
     BIGINT bytes_sent "nullable"
@@ -253,37 +254,26 @@ erDiagram
   }
 
   space {
-    CHAR(32) id PK
+    VARCHAR id PK
     TIMESTAMP created_at
     VARCHAR title
   }
 
   space_item {
     BIGINT id PK
-    BIGINT agent_id FK "nullable"
-    CHAR(32) space_id FK
+    CHAR(32) agent_id FK "nullable"
+    VARCHAR space_id FK
     TEXT content
     TIMESTAMP created_at
     VARCHAR flwr_aid "nullable"
     VARCHAR type
   }
 
-  space_message {
-    BIGINT id PK
-    BIGINT agent_id FK "nullable"
-    CHAR(32) space_id FK
-    TEXT content
-    TIMESTAMP created_at
-    VARCHAR flwr_aid "nullable"
-    BOOLEAN hidden
-  }
-
   space_participant {
-    BIGINT agent_id FK "nullable"
-    CHAR(32) space_id FK
+    CHAR(32) agent_id FK "nullable"
+    VARCHAR space_id FK
     VARCHAR flwr_aid "nullable"
     BIGINT read_through_item_id
-    BIGINT read_through_message_id
   }
 
   task {
@@ -297,7 +287,7 @@ erDiagram
     TIMESTAMP pending_at
     BIGINT run_id
     TIMESTAMP running_at "nullable"
-    CHAR(32) space_id "nullable"
+    VARCHAR space_id "nullable"
     TIMESTAMP starting_at "nullable"
     VARCHAR sub_status
     BIGINT task_id UK
@@ -377,8 +367,6 @@ erDiagram
   objects ||--o| run_objects : object_id
   space ||--o{ space_item : space_id
   agent ||--o{ space_item : agent_id
-  space ||--o{ space_message : space_id
-  agent ||--o{ space_message : agent_id
   space ||--o{ space_participant : space_id
   agent ||--o{ space_participant : agent_id
   task ||--o{ task_event : task_id

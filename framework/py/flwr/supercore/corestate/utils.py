@@ -15,6 +15,7 @@
 """Utility functions for CoreState."""
 
 
+import re
 from datetime import UTC, datetime
 from os import urandom
 
@@ -27,6 +28,12 @@ from flwr.supercore.utils import strict_json_loads
 
 # unix timestamp of 28 February 2025 00h:00m:00s UTC
 _MIN_VALID_MESSAGE_CREATED_AT = 1740700800.0
+
+
+def validate_space_id(space_id: str) -> None:
+    """Check caller-supplied Space IDs before storing them."""
+    if not re.fullmatch(r"@[^/\s@]+/[^/\s@]+", space_id):
+        raise ValueError("Expected a Space ID in @owner/slug format.")
 
 
 def validate_event_cursor(after_seq: int, head: int, limit: int) -> None:

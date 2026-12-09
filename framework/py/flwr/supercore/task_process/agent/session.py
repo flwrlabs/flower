@@ -29,7 +29,6 @@ from typing import cast
 from uuid import uuid4
 
 from google.protobuf.json_format import ParseDict
-from httpx import HTTPStatusError
 
 from flwr.agentapp import (
     AgentConnectors,
@@ -365,13 +364,9 @@ class AgentRuntime:
                     connector_ref, refresh=refresh, connector_id=connector_id
                 )
             )
-        except HTTPStatusError as exc:
-            error = FlowerError.from_json(exc.response.text)
-            if (
-                exc.response.status_code == 403
-                and error is not None
-                and error.code == ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE
-            ):
+        except FlowerError as error:
+            # Only an explicit connector-access rejection makes discovery optional.
+            if error.code == ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE:
                 log(
                     ERROR,
                     "Skipping tool discovery for unavailable connector %s "
@@ -543,8 +538,6 @@ class AgentRuntime:
         self, *, call_id: str, arguments: JSONObject
     ) -> JSONObject:
         """Create an automation and emit/persist its activity events."""
-        if self._start_run_request is None:
-            raise NotImplementedError("Automations are unavailable in this session.")
         function_call: JSONObject = {
             "type": "function_call",
             "call_id": call_id,
@@ -574,23 +567,39 @@ class AgentRuntime:
                 "series_id": response.series_id,
                 "next_run_at": response.next_run_at,
             }
-        except Exception:  # pylint: disable=broad-exception-caught
-            error_output: JSONObject = {
-                "error": {
-                    "code": "automation_error",
-                    "message": "Automation execution failed.",
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            # Return confirmed validation rejections so the model can repair its call.
+            # Pylint misses the isinstance guard on the caught exception.
+            # pylint: disable=no-member
+            if (
+                isinstance(exc, FlowerError)
+                and exc.code == ApiErrorCode.INVALID_AUTOMATION_REQUEST
+            ):
+                output = {
+                    "error": {
+                        "code": "invalid_automation_request",
+                        "message": exc.public_details or "Invalid automation request.",
+                    },
+                    "automation_created": False,
                 }
-            }
-            self.push_run_events(
-                [
-                    {
-                        "type": "function_call_output",
-                        "call_id": call_id,
-                        "output": strict_json_dumps(error_output, compact=True),
+            # pylint: enable=no-member
+            else:
+                error_output: JSONObject = {
+                    "error": {
+                        "code": "automation_error",
+                        "message": "Automation execution failed.",
                     }
-                ]
-            )
-            raise
+                }
+                self.push_run_events(
+                    [
+                        {
+                            "type": "function_call_output",
+                            "call_id": call_id,
+                            "output": strict_json_dumps(error_output, compact=True),
+                        }
+                    ]
+                )
+                raise
 
         output_item: JSONObject = {
             "type": "function_call_output",

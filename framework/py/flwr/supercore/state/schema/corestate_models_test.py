@@ -15,7 +15,7 @@
 """Tests for CoreState declarative models."""
 
 from datetime import UTC, datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import create_engine
@@ -32,6 +32,8 @@ from flwr.supercore.state.schema.corestate_models import (
 from flwr.supercore.state.schema.corestate_tables import create_corestate_metadata
 from flwr.supercore.typing import JSONObject
 
+_EXISTING_AGENT_ID = uuid4()
+
 CORESTATE_TABLE_NAMES = {
     "nonce_store",
     "fab",
@@ -42,7 +44,6 @@ CORESTATE_TABLE_NAMES = {
     "agent_config",
     "space",
     "space_participant",
-    "space_message",
     "space_item",
     "events",
     "user_events",
@@ -88,7 +89,7 @@ def test_event_payload_round_trips_nested_json() -> None:
     }
     engine = create_engine("sqlite:///:memory:")
     FlwrBase.metadata.tables["events"].create(engine)
-    event_id = UUID(int=1)
+    event_id = uuid4()
 
     with Session(engine) as session:
         session.add(
@@ -124,22 +125,23 @@ def test_connector_uses_incrementing_id_and_allows_multiple_provider_accounts() 
     ("federation_id", "agent_id", "error"),
     [
         ("@user/fed", None, None),
-        (None, 1, None),
+        (None, _EXISTING_AGENT_ID, None),
         (None, None, "CHECK constraint failed"),
-        ("@user/fed", 1, "CHECK constraint failed"),
-        (None, 2, "FOREIGN KEY constraint failed"),
+        ("@user/fed", _EXISTING_AGENT_ID, "CHECK constraint failed"),
+        (None, uuid4(), "FOREIGN KEY constraint failed"),
     ],
 )
 def test_connector_requires_exactly_one_existing_owner(
     table_name: str,
     federation_id: str | None,
-    agent_id: int | None,
+    agent_id: UUID | None,
     error: str | None,
 ) -> None:
     """Accept one owner and require agent owners to reference an existing agent."""
     table = FlwrBase.metadata.tables[table_name]
     agent_table = FlwrBase.metadata.tables["agent"]
     config_table = FlwrBase.metadata.tables["agent_config"]
+    space_id = "@alice/space"
     space_table = FlwrBase.metadata.tables["space"]
     timestamp = datetime.now(UTC)
     values: dict[str, object] = {
@@ -167,22 +169,22 @@ def test_connector_requires_exactly_one_existing_owner(
         config_table.create(conn)
         table.create(conn)
         conn.execute(
-            space_table.insert().values(id=UUID(int=1), created_at=timestamp, title="")
+            space_table.insert().values(id=space_id, created_at=timestamp, title="")
         )
         conn.execute(
             agent_table.insert().values(
-                agent_id=1,
+                agent_id=_EXISTING_AGENT_ID,
                 flwr_aid="user",
                 app_spec="@user/app",
                 config_version=1,
-                default_space_id=UUID(int=1),
+                default_space_id=space_id,
                 created_at=timestamp,
                 updated_at=timestamp,
             )
         )
         conn.execute(
             config_table.insert().values(
-                agent_id=1,
+                agent_id=_EXISTING_AGENT_ID,
                 version=1,
                 name="Agent",
                 created_at=timestamp,
@@ -201,29 +203,29 @@ def test_task_logs_table_remains_unmapped_without_unique_identity_key() -> None:
     assert TaskLogsTable.primary_key.columns.values() == []
 
 
-@pytest.mark.parametrize("table_name", ["space_participant", "space_message"])
 @pytest.mark.parametrize(
     ("flwr_aid", "agent_id", "valid"),
-    [("user", None, True), (None, 1, True), (None, None, False), ("user", 1, False)],
+    [
+        ("user", None, True),
+        (None, uuid4(), True),
+        (None, None, False),
+        ("user", uuid4(), False),
+    ],
 )
 def test_space_requires_exactly_one_identity(
-    table_name: str,
     flwr_aid: str | None,
-    agent_id: int | None,
+    agent_id: UUID | None,
     valid: bool,
 ) -> None:
-    """Accept either identity and reject both or neither in both tables."""
-    table = FlwrBase.metadata.tables[table_name]
+    """Accept either identity and reject both or neither for participants."""
+    table = FlwrBase.metadata.tables["space_participant"]
     engine = create_engine("sqlite:///:memory:")
     table.create(engine)
     values: dict[str, object] = {
-        "space_id": UUID(int=1),
+        "space_id": "@alice/space",
         "flwr_aid": flwr_aid,
         "agent_id": agent_id,
     }
-    if table_name == "space_message":
-        values.update(content="Hello", created_at=datetime.now(UTC))
-
     with engine.begin() as conn:
         if valid:
             conn.execute(table.insert().values(**values))
@@ -236,9 +238,9 @@ def test_space_requires_exactly_one_identity(
     ("item_type", "flwr_aid", "agent_id", "valid"),
     [
         (SpaceItemType.MESSAGE, "user", None, True),
-        (SpaceItemType.MESSAGE, None, 1, True),
+        (SpaceItemType.MESSAGE, None, uuid4(), True),
         (SpaceItemType.MESSAGE, None, None, False),
-        (SpaceItemType.MESSAGE, "user", 1, False),
+        (SpaceItemType.MESSAGE, "user", uuid4(), False),
         (SpaceItemType.AUTOMATION, None, None, True),
         (SpaceItemType.AUTOMATION, "user", None, False),
     ],
@@ -246,7 +248,7 @@ def test_space_requires_exactly_one_identity(
 def test_space_item_requires_author_only_for_messages(
     item_type: SpaceItemType,
     flwr_aid: str | None,
-    agent_id: int | None,
+    agent_id: UUID | None,
     valid: bool,
 ) -> None:
     """Keep message authors while allowing system-created automation items."""
@@ -254,7 +256,7 @@ def test_space_item_requires_author_only_for_messages(
     engine = create_engine("sqlite:///:memory:")
     table.create(engine)
     values = {
-        "space_id": UUID(int=1),
+        "space_id": "@alice/space",
         "type": item_type,
         "flwr_aid": flwr_aid,
         "agent_id": agent_id,

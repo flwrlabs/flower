@@ -66,7 +66,7 @@ class RunRecord:  # pylint: disable=R0902
 
     run: Run
     federation_config: SimulationConfig | None = None
-    space_id: UUID | None = None
+    space_id: str | None = None
     logs: list[tuple[float, str]] = field(default_factory=list)
     usage_reported_at: str = ""
     log_lock: threading.Lock = field(default_factory=threading.Lock)
@@ -129,7 +129,7 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
             return False
         return self.run_ids[task.run_id].run.primary_task_id == task_id
 
-    def _get_run_ids_for_space(self, space_id: UUID) -> Sequence[int]:
+    def _get_run_ids_for_space(self, space_id: str) -> Sequence[int]:
         """Return IDs of runs associated with the given space."""
         with self.lock:
             return [
@@ -358,8 +358,8 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
         connector_ids: Sequence[int] = (),
         initial_task_event: TaskEvent | None = None,
         user_prompt: str | None = None,
-        space_id: UUID | None = None,
-        agent_id: int | None = None,
+        space_id: str | None = None,
+        agent_id: UUID | None = None,
         trigger_item_id: int | None = None,
     ) -> int:
         """Create a new run."""
@@ -392,7 +392,8 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                 space = self.space_store[space_id]
                 if (
                     agent_id in self.deleted_agent_store
-                    or SpaceParticipant(agent_id=agent_id) not in space.participants
+                    or SpaceParticipant(agent_id=str(agent_id))
+                    not in space.participants
                     or self._agent_has_open_run(space_id, agent_id)
                 ):
                     return 0
@@ -468,7 +469,7 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                 task_id=task_id,
                 type=primary_task_type,
                 run_id=run_id,
-                space_id=str(space_id) if space_id is not None else "",
+                space_id=space_id or "",
                 status=TaskStatus(
                     status=Status.PENDING,
                     sub_status="",
@@ -508,7 +509,7 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                 )
             return run_id
 
-    def _agent_has_open_run(self, space_id: UUID, agent_id: int) -> bool:
+    def _agent_has_open_run(self, space_id: str, agent_id: UUID) -> bool:
         """Check for an unfinished primary Task while state locks are held."""
         return any(
             record.space_id == space_id
@@ -520,8 +521,8 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
 
     def get_agent_run_candidates(
         self, *, limit: int | None = None
-    ) -> Sequence[tuple[UUID, Agent]]:
-        """Find participating agents with unread messages and no open Run."""
+    ) -> Sequence[tuple[str, Agent, int]]:
+        """Find participating agents with unread items and no open Run."""
         if limit is not None and limit <= 0:
             return []
         with (
@@ -532,27 +533,35 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
         ):
             self._cleanup_expired_task_tokens_locked()
             agents = {
-                agent.id: agent
+                agent_id: agent
                 for owned in self.agent_store.values()
-                for agent in owned.values()
-                if agent.id not in self.deleted_agent_store
+                for agent_id, agent in owned.items()
+                if agent_id not in self.deleted_agent_store
             }
             candidates = []
             for space_id, space in self.space_store.items():
                 for member in space.participants:
-                    if member.agent_id not in agents or self._agent_has_open_run(
-                        space_id, member.agent_id
+                    if not member.agent_id:
+                        continue
+                    agent_id = UUID(member.agent_id)
+                    if agent_id not in agents or self._agent_has_open_run(
+                        space_id, agent_id
                     ):
                         continue
-                    cursor = self.space_participant_cursors.get(
-                        (space_id, member.agent_id), 0
+                    cursor = self.space_participant_item_cursors.get(
+                        (space_id, agent_id), 0
                     )
-                    if any(
-                        message.id > cursor
-                        and message.author.agent_id != member.agent_id
-                        for message in self.space_message_store[space_id]
-                    ):
-                        candidates.append((space_id, agents[member.agent_id]))
+                    trigger_item_id = next(
+                        (
+                            item.id
+                            for item in self.space_item_store[space_id]
+                            if item.id > cursor
+                            and item.author.agent_id != member.agent_id
+                        ),
+                        None,
+                    )
+                    if trigger_item_id is not None:
+                        candidates.append((space_id, agents[agent_id], trigger_item_id))
                         if limit is not None and len(candidates) == limit:
                             return candidates
             return candidates
@@ -561,8 +570,8 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
         self,
         *,
         run_ids: Sequence[int] | None = None,
-        space_ids: Sequence[UUID] | None = None,
-        agent_ids: Sequence[int] | None = None,
+        space_ids: Sequence[str] | None = None,
+        agent_ids: Sequence[UUID] | None = None,
         statuses: Sequence[str] | None = None,
         flwr_aids: Sequence[str] | None = None,
         federation_ids: Sequence[str | None] | None = None,
@@ -692,6 +701,8 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                     if record := self.task_token_store.pop(task.task_id, None):
                         self.task_token_to_task_id.pop(record.token, None)
                     self._store_task_lifecycle_event(EventType.TASK_UPDATED, task)
+                    # Cascaded run shutdowns also produce terminal task transitions.
+                    self._notifier.on_task_finished(task)
 
     def finish_task(self, task_id: int, sub_status: str, details: str) -> bool:
         """Move an unfinished task to finished."""
