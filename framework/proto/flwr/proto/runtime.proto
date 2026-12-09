@@ -119,7 +119,9 @@ message ListAgentConnectorsRequest {}
 message ListAgentConnectorsResponse { repeated Connector connectors = 1; }
 
 // Read explicit grants for connections; absent tools are disabled.
-message GetConnectorToolPermissionsRequest { repeated uint64 connector_ids = 1; }
+message GetConnectorToolPermissionsRequest {
+  repeated uint64 connector_ids = 1;
+}
 message ConnectorToolPermissions {
   uint64 connector_id = 1;
   map<string, string> permissions = 2;
