@@ -45,6 +45,8 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     GetCompactedContextsResponse,
     GetConnectorRequest,
     GetConnectorResponse,
+    GetConnectorToolPermissionsRequest,
+    GetConnectorToolPermissionsResponse,
     GetFileRequest,
     GetFileResponse,
     GetNodesRequest,
@@ -344,6 +346,16 @@ def list_agent_connectors(
 ) -> ListAgentConnectorsResponse:
     """List connection metadata for the authenticated agent."""
     return handlers.list_agent_connectors(request, state, task)
+
+
+@router.post("/get-connector-tool-permissions")
+def get_connector_tool_permissions(
+    request: Annotated[GetConnectorToolPermissionsRequest, PROTOBUF_REQUEST_DEPENDENCY],
+    state: RuntimeStateDependency,
+    task: TaskDependency,
+) -> GetConnectorToolPermissionsResponse:
+    """Read current permissions for configured connectors."""
+    return core_runtime_handlers.get_connector_tool_permissions(request, state, task)
 
 
 @router.post("/get-connector")
