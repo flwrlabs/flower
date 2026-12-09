@@ -715,7 +715,6 @@ class Notification(google.protobuf.message.Message):
     read_at: builtins.str
     archived_at: builtins.str
     activity: builtins.str
-    """Activity identifier used by notification delivery preferences."""
     @property
     def author(self) -> flwr.proto.space_pb2.SpaceParticipant: ...
     @property
