@@ -9,7 +9,6 @@ import argparse
 from pathlib import Path
 
 from fedagain.utils import (
-    STRATEGY_COLORS,
     STRATEGY_LABELS,
     corrupted_weight_share,
     load_results,
@@ -41,70 +40,6 @@ def final_accuracy(path: Path) -> float:
     """Return the final centralized test accuracy (%) of the global model."""
     accs = load_results(path)["test_accuracy"]
     return 100 * accs[str(max(int(r) for r in accs))]
-
-
-def _bar_panel(ax, scenarios, outputs, args, strategies, title):
-    """Draw grouped bars of final accuracy, one group per scenario."""
-    width = 0.8 / len(strategies)
-    for i, strategy in enumerate(strategies):
-        xs, ys = [], []
-        for j, (_, clients, rho, sev) in enumerate(scenarios):
-            path = result_file(outputs, args, clients, rho, sev, strategy)
-            if path.exists():
-                xs.append(j + (i - (len(strategies) - 1) / 2) * width)
-                ys.append(final_accuracy(path))
-        bars = ax.bar(
-            xs,
-            ys,
-            width=width * 0.92,  # small surface gap between adjacent bars
-            color=STRATEGY_COLORS[strategy],
-            label=STRATEGY_LABELS[strategy],
-        )
-        ax.bar_label(bars, fmt="%.1f", fontsize=8, padding=2, color="#333333")
-    ax.set_xticks(range(len(scenarios)), [s[0] for s in scenarios])
-    ax.set_ylabel("Final test accuracy (%)")
-    ax.set_title(title, fontsize=10)
-    ax.grid(axis="y", alpha=0.3)
-    ax.set_axisbelow(True)
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-
-
-def plot_figure11(outputs: Path, args, strategies: list[str], output: Path) -> None:
-    """Plot final accuracies with the layout of Fig. 11 of the paper."""
-    # pylint: disable=import-outside-toplevel
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4))
-    _bar_panel(
-        axes[0],
-        CORRUPTION_SCENARIOS,
-        outputs,
-        args,
-        strategies,
-        "Corruption: light (10%, s3), medium (30%, s4), heavy (40%, s5)",
-    )
-    _bar_panel(
-        axes[1],
-        SCALABILITY_SCENARIOS,
-        outputs,
-        args,
-        strategies,
-        "Scalability: 30% corrupted clients, severity 3",
-    )
-    # Title follows the plotted partitioning ("label-skew" -> "label skew")
-    partitioning = args.partitioning.replace("-", " ")
-    fig.suptitle(f"{args.dataset.upper()}, {partitioning}, seed {args.seed}")
-    # One shared legend below the panels, so it never covers the bars
-    handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=len(labels), frameon=False)
-    fig.tight_layout(rect=(0, 0.06, 1, 1))
-    output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output, dpi=150)
-    plt.close(fig)
 
 
 def markdown_table(outputs: Path, args, strategies: list[str]) -> str:
@@ -158,8 +93,6 @@ def main() -> None:
         for s in ("fedavg", "fedmedian", "fedagain")
         if any(outputs.glob(f"{args.dataset}_*_{s}_seed{args.seed}.json"))
     ]
-    plot_figure11(outputs, args, strategies, static / f"{args.dataset}_fig11.png")
-
     # Per-round curves of the medium scenario, with FedAgain's trust weights
     _, clients, rho, sev = CORRUPTION_SCENARIOS[1]
     files = [result_file(outputs, args, clients, rho, sev, s) for s in strategies]

@@ -99,6 +99,7 @@ def weighted_average(
 
 
 def _to_numpy_dict(record: ArrayRecord) -> dict[str, NDArray]:
+    """Convert an ArrayRecord to NumPy arrays, keyed like the model state dict."""
     return {key: array.numpy() for key, array in record.items()}
 
 

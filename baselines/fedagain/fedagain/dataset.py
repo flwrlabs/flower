@@ -235,6 +235,10 @@ def _to_tensors(dataset: Dataset, spec: DatasetSpec) -> tuple[torch.Tensor, ...]
 
 
 def _normalize(images: torch.Tensor, spec: DatasetSpec) -> torch.Tensor:
+    """Standardize a batch of images in [0, 1] with the per-channel dataset stats.
+
+    Any corruption is applied before this step, on the [0, 1] images.
+    """
     mean = torch.tensor(spec.mean).view(1, -1, 1, 1)
     std = torch.tensor(spec.std).view(1, -1, 1, 1)
     return (images - mean) / std

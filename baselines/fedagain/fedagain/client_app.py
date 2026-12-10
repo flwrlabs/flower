@@ -20,6 +20,11 @@ app = ClientApp()
 
 
 def _load_model(msg: Message, run_config: dict):
+    """Build the model of the run config and load the received global weights.
+
+    The ``dataset`` and ``model`` of the run config must match the architecture
+    of the ServerApp, otherwise ``load_state_dict`` fails.
+    """
     spec = get_dataset_spec(str(run_config["dataset"]))
     model = build_model(str(run_config["model"]), spec.num_classes, spec.in_channels)
     arrays = msg.content.array_records["arrays"]

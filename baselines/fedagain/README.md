@@ -178,8 +178,6 @@ Accuracy is the accuracy of the global model on the clean test split after 10 ro
 | 10 clients | 10 | 30% | 3 | 64.11 | 65.46 | 24.4% / 30.0% |
 | 20 clients | 20 | 30% | 3 | 56.00 | 56.53 | 27.4% / 30.0% |
 
-![CIFAR-10, final accuracy](_static/cifar10_fig11.png)
-
 ![CIFAR-10, medium corruption, per round](_static/cifar10_medium_rounds.png)
 
 FedAgain is more accurate than FedAvg in the six scenarios, by 0.5 to 1.5 points, and gives the corrupted clients less weight than data-size weighting in all of them. The reduction is largest under heavy corruption (24% of the weight instead of 40%). It comes mostly from the benchmark error: in the last round of the 10-client scenarios the corrupted clients have a mean $E_k$ of 1.20 to 1.54, against 1.00 to 1.02 for the clean clients, while $D_k$ is similar in both groups except at severity 5. The gap is smaller with 5 and 20 clients (0.6 and 0.5 points), and with 20 clients (about 2,250 training images per client) both strategies lose accuracy.
@@ -194,8 +192,6 @@ FedAgain is more accurate than FedAvg in the six scenarios, by 0.5 to 1.5 points
 | 5 clients | 5 | 30% | 3 | 99.35 | 99.32 | 10.7% / 38.8% |
 | 10 clients | 10 | 30% | 3 | 99.26 | 99.07 | 46.8% / 30.9% |
 | 20 clients | 20 | 30% | 3 | 98.96 | 98.73 | 14.7% / 29.8% |
-
-![MNIST, final accuracy](_static/mnist_fig11.png)
 
 ![MNIST, medium corruption, per round](_static/mnist_medium_rounds.png)
 
