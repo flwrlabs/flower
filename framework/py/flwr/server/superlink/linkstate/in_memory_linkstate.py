@@ -701,6 +701,8 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                     if record := self.task_token_store.pop(task.task_id, None):
                         self.task_token_to_task_id.pop(record.token, None)
                     self._store_task_lifecycle_event(EventType.TASK_UPDATED, task)
+                    # Cascaded run shutdowns also produce terminal task transitions.
+                    self._notifier.on_task_finished(task)
 
     def finish_task(self, task_id: int, sub_status: str, details: str) -> bool:
         """Move an unfinished task to finished."""

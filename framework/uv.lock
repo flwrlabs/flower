@@ -1487,7 +1487,7 @@ wheels = [
 
 [[package]]
 name = "flwr"
-version = "1.46.0"
+version = "1.47.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
@@ -1498,6 +1498,7 @@ dependencies = [
     { name = "grpcio" },
     { name = "httpx" },
     { name = "iterators" },
+    { name = "mcp" },
     { name = "numpy" },
     { name = "packaging" },
     { name = "pathspec" },
@@ -1519,7 +1520,6 @@ dependencies = [
 [package.optional-dependencies]
 agent = [
     { name = "browser-use", extra = ["core"] },
-    { name = "mcp" },
     { name = "trafilatura" },
 ]
 dp = [
@@ -1597,7 +1597,7 @@ requires-dist = [
     { name = "grpcio", specifier = ">=1.70.0,<2.0.0" },
     { name = "httpx", specifier = ">=0.28.1,<1.0.0" },
     { name = "iterators", specifier = ">=0.0.2,<0.0.3" },
-    { name = "mcp", marker = "extra == 'agent'", specifier = ">=1.28.1,<2.0.0" },
+    { name = "mcp", specifier = ">=1.28.1,<2.0.0" },
     { name = "numpy", specifier = ">=1.26.0,<3.0.0" },
     { name = "packaging", specifier = ">=24.0,<27.0" },
     { name = "pathspec", specifier = ">=1.0.4,<2.0.0" },

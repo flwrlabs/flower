@@ -89,12 +89,12 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RemoveNodeFromFederationResponse,
     RevokeInvitationRequest,
     RevokeInvitationResponse,
+    SetConnectorToolGrantRequest,
+    SetConnectorToolGrantResponse,
     SetFederationIconRequest,
     SetFederationIconResponse,
     ShowFederationRequest,
     ShowFederationResponse,
-    StartAutomationRequest,
-    StartAutomationResponse,
     StartRunRequest,
     StartRunResponse,
     StopAutomationRequest,
@@ -122,6 +122,7 @@ from flwr.proto.space_pb2 import (  # pylint: disable=E0611
     SendSpaceItemRequest,
     SendSpaceItemResponse,
 )
+from flwr.supercore.interceptors import FlowerErrorHttpInterceptor
 from flwr.supercore.protobuf.client import ProtobufClient
 
 
@@ -129,6 +130,9 @@ from flwr.supercore.protobuf.client import ProtobufClient
 # pylint: disable=invalid-name
 class ControlHttpClient(ProtobufClient):  # pylint: disable=too-many-public-methods
     """Protobuf-over-HTTP client for the Control API."""
+
+    # Let auth and version interceptors handle responses before error translation.
+    _default_interceptors = (FlowerErrorHttpInterceptor(),)
 
     def Bootstrap(self, request: BootstrapRequest) -> BootstrapResponse:
         """Read the user feed cursor and visible Agents and Spaces."""
@@ -202,17 +206,6 @@ class ControlHttpClient(ProtobufClient):  # pylint: disable=too-many-public-meth
             rpc_method="/flwr.proto.Control/StopRun",
             request=request,
             response_type=StopRunResponse,
-        )
-
-    def StartAutomation(
-        self, request: StartAutomationRequest
-    ) -> StartAutomationResponse:
-        """Start an automation."""
-        return self._unary_unary(
-            path="/v1/control/start-automation",
-            rpc_method="/flwr.proto.Control/StartAutomation",
-            request=request,
-            response_type=StartAutomationResponse,
         )
 
     def ListAutomations(
@@ -371,6 +364,17 @@ class ControlHttpClient(ProtobufClient):  # pylint: disable=too-many-public-meth
             rpc_method="/flwr.proto.Control/ListConnectorTools",
             request=request,
             response_type=ListConnectorToolsResponse,
+        )
+
+    def SetConnectorToolGrant(
+        self, request: SetConnectorToolGrantRequest
+    ) -> SetConnectorToolGrantResponse:
+        """Request a batch update to a connector's tool grants."""
+        return self._unary_unary(
+            path="/v1/control/set-connector-tool-grant",
+            rpc_method="/flwr.proto.Control/SetConnectorToolGrant",
+            request=request,
+            response_type=SetConnectorToolGrantResponse,
         )
 
     def DisconnectConnector(
