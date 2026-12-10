@@ -518,6 +518,75 @@ class ListAgentConnectorsResponse(google.protobuf.message.Message):
 global___ListAgentConnectorsResponse = ListAgentConnectorsResponse
 
 @typing.final
+class GetConnectorToolPermissionsRequest(google.protobuf.message.Message):
+    """Read explicit grants for connections; absent tools are disabled."""
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    CONNECTOR_IDS_FIELD_NUMBER: builtins.int
+    @property
+    def connector_ids(self) -> google.protobuf.internal.containers.RepeatedScalarFieldContainer[builtins.int]: ...
+    def __init__(
+        self,
+        *,
+        connector_ids: collections.abc.Iterable[builtins.int] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["connector_ids", b"connector_ids"]) -> None: ...
+
+global___GetConnectorToolPermissionsRequest = GetConnectorToolPermissionsRequest
+
+@typing.final
+class ConnectorToolPermissions(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    @typing.final
+    class PermissionsEntry(google.protobuf.message.Message):
+        DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+        KEY_FIELD_NUMBER: builtins.int
+        VALUE_FIELD_NUMBER: builtins.int
+        key: builtins.str
+        value: builtins.str
+        def __init__(
+            self,
+            *,
+            key: builtins.str = ...,
+            value: builtins.str = ...,
+        ) -> None: ...
+        def ClearField(self, field_name: typing.Literal["key", b"key", "value", b"value"]) -> None: ...
+
+    CONNECTOR_ID_FIELD_NUMBER: builtins.int
+    PERMISSIONS_FIELD_NUMBER: builtins.int
+    connector_id: builtins.int
+    @property
+    def permissions(self) -> google.protobuf.internal.containers.ScalarMap[builtins.str, builtins.str]: ...
+    def __init__(
+        self,
+        *,
+        connector_id: builtins.int = ...,
+        permissions: collections.abc.Mapping[builtins.str, builtins.str] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["connector_id", b"connector_id", "permissions", b"permissions"]) -> None: ...
+
+global___ConnectorToolPermissions = ConnectorToolPermissions
+
+@typing.final
+class GetConnectorToolPermissionsResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    CONNECTOR_PERMISSIONS_FIELD_NUMBER: builtins.int
+    @property
+    def connector_permissions(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___ConnectorToolPermissions]: ...
+    def __init__(
+        self,
+        *,
+        connector_permissions: collections.abc.Iterable[global___ConnectorToolPermissions] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["connector_permissions", b"connector_permissions"]) -> None: ...
+
+global___GetConnectorToolPermissionsResponse = GetConnectorToolPermissionsResponse
+
+@typing.final
 class GetConnectorRequest(google.protobuf.message.Message):
     """GetConnector messages"""
 

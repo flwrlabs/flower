@@ -27,6 +27,7 @@ import pytest
 
 from flwr.common.constant import (
     ACCESS_TOKEN_KEY,
+    INT64_MAX_VALUE,
     NOOP_ACCOUNT_NAME,
     NOOP_FLWR_AID,
     REFRESH_TOKEN_KEY,
@@ -36,16 +37,20 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     AddAppResponse,
     AgentConfig,
     AppInfo,
+    ConnectorTool,
     ListAppAssociationsRequest,
     ListAppsRequest,
     ListAppsResponse,
     ListAutomationsRequest,
+    ListConnectorToolsRequest,
+    ListConnectorToolsResponse,
     ListRunSeriesEventsRequest,
     ListRunsRequest,
     RefreshAuthTokensRequest,
     RemoveAppRequest,
     RemoveAppResponse,
-    StartAutomationRequest,
+    SetConnectorToolGrantRequest,
+    SetConnectorToolGrantResponse,
     StartRunRequest,
     StopAutomationRequest,
     StreamEventsRequest,
@@ -65,11 +70,18 @@ from flwr.supercore.constant import (
     FLWR_IN_MEMORY_DB_NAME,
     NOOP_FEDERATION_ID,
     AutomationStatus,
+    ConnectorToolGrantMode,
     SpaceItemType,
     TaskType,
 )
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.fab import Fab
+from flwr.supercore.task_process.connector import registry as connector_registry
+from flwr.supercore.task_process.connector.definition import (
+    ActionAccess,
+    ActionDefinition,
+)
+from flwr.supercore.typing import ConnectorRecord
 from flwr.superlink.auth_plugin import ControlAuthnPlugin
 from flwr.superlink.extensions import RESULT_DELIVERY_CHANNEL_CHAT
 from flwr.superlink.federation import NoOpFederationManager
@@ -85,7 +97,6 @@ from .control_handlers import (
     process_pending_agent_runs,
     refresh_auth_tokens,
     remove_app,
-    start_automation,
     start_run,
     stop_automation,
     stream_events,
@@ -93,6 +104,26 @@ from .control_handlers import (
 )
 
 _ACCOUNT = AuthenticatedUser(user_id="alice", handle="Alice")
+
+
+def _connector_state(connector: ConnectorRecord | None) -> Mock:
+    state = Mock(spec=LinkState)
+    state.get_connector_by_id.return_value = connector
+    state.federation_manager = Mock()
+    state.federation_manager.exists.return_value = True
+    state.federation_manager.has_member.return_value = True
+    return state
+
+
+def _connector_record(agent_id: UUID | None = None) -> ConnectorRecord:
+    return ConnectorRecord(
+        connector_id=7,
+        federation_id=None if agent_id else "@alice/federation",
+        connector_ref="slack",
+        credentials_json='{"access_token":"secret"}',
+        config_json='{"team":"example"}',
+        agent_id=agent_id,
+    )
 
 
 class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
@@ -127,10 +158,11 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         """Resolve an AgentApp and create one Run for an unread user item."""
         agent = self.state.create_agent(
             self.account.user_id,
+            "owner",
             AgentConfig(name="Agent", app_spec="@publisher/app"),
         )
         assert agent is not None
-        space_id = UUID(self.state.get_spaces(self.account.user_id)[0].id)
+        space_id = self.state.get_spaces(self.account.user_id)[0].id
         item = self.state.store_space_item(
             space_id,
             SpaceItemType.MESSAGE,
@@ -159,7 +191,7 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
             process_pending_agent_runs(self.state)
         resolve.assert_called_once_with(agent.config.app_spec)
         runs = self.state.get_run()
-        assert len(runs) == 1 and runs[0].agent_id == agent.id
+        assert len(runs) == 1 and runs[0].agent_id == UUID(agent.id)
         assert runs[0].trigger_item_id == item.id
 
     def test_list_runs_defaults_to_twenty(self) -> None:
@@ -185,7 +217,7 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
     def test_list_runs_filters_membership_and_retains_owned_space_runs(self) -> None:
         """Filter federation access before paging while retaining owned Space runs."""
         federation_run_id = self._create_dummy_run()
-        space_id = UUID(self.state.create_space(participants=[]).id)
+        space_id = self.state.create_space(space_id="@alice/shared", participants=[]).id
         space_run_ids = [
             self.state.create_run(
                 "flwr/demo",
@@ -924,213 +956,25 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         self.assertEqual(remove_response, RemoveAppResponse())
         self.assertEqual(self.state.list_apps(NOOP_FEDERATION_ID), [])
 
-    def test_start_automation_preserves_recurrence_and_normalizes_start_at(
-        self,
-    ) -> None:
-        """Normalize the start time and preserve a recurring interval."""
-        # Prepare
-        request = StartAutomationRequest(
-            title="  Daily summary  ",
-            start_at="2026-07-10T04:00:00-05:00",
-            fixed_interval=60,
-            max_runs=3,
-            start_run_request=StartRunRequest(
-                federation=NOOP_FEDERATION_ID,
-                series_id=1,
-            ),
-        )
-
-        # Execute
-        response = start_automation(request, self.account, self.state)
-
-        # Assert
-        automation = self.state.list_automations(
-            automation_ids=[response.automation_id],
-            order_by="updated_at",
-        )[0]
-        self.assertEqual(automation.title, "Daily summary")
-        self.assertEqual(
-            (
-                automation.series_id,
-                automation.next_run_at,
-                automation.fixed_interval,
-                automation.remaining_runs,
-            ),
-            (response.series_id, "2026-07-10T09:00:00+00:00", 60, 3),
-        )
-
-    def test_start_automation_rejects_empty_title(self) -> None:
-        """Reject empty and whitespace-only titles without storing an automation."""
-        for title in ("", " \t\n "):
-            with self.subTest(title=title):
-                request = StartAutomationRequest(
-                    title=title,
-                    start_run_request=StartRunRequest(
-                        federation=NOOP_FEDERATION_ID,
-                        series_id=1,
-                    ),
-                )
-                with self.assertRaises(FlowerError) as error:
-                    start_automation(request, self.account, self.state)
-
-                self.assertEqual(
-                    error.exception.code, ApiErrorCode.INVALID_AUTOMATION_REQUEST
-                )
-                self.assertEqual(
-                    error.exception.public_details,
-                    "The automation title must be nonempty.",
-                )
-
-        self.assertEqual(self.state.list_automations(order_by="updated_at"), [])
-
-    def test_start_automation_omits_interval_for_one_run(self) -> None:
-        """Store and list one-run automations without a recurrence interval."""
-        # Prepare
-        request = StartAutomationRequest(
-            title="Daily summary",
-            fixed_interval=60,
-            max_runs=1,
-            start_run_request=StartRunRequest(
-                federation=NOOP_FEDERATION_ID,
-                series_id=1,
-            ),
-        )
-
-        # Execute
-        response = start_automation(request, self.account, self.state)
-        stored_automation = self.state.list_automations(
-            automation_ids=[response.automation_id],
-            order_by="updated_at",
-        )[0]
-        listed_automation = list_automations(
-            ListAutomationsRequest(federation=NOOP_FEDERATION_ID),
-            self.account,
-            self.state,
-        ).automations[0]
-
-        # Assert
-        self.assertFalse(stored_automation.HasField("fixed_interval"))
-        self.assertFalse(listed_automation.HasField("fixed_interval"))
-        self.assertEqual(listed_automation.title, "Daily summary")
-
-    def test_start_automation_stores_hub_app_without_fab(self) -> None:
-        """Store Hub automations by app ID so dispatch fetches the latest FAB."""
-        fab_content = b"current Hub FAB"
-        self.state.store_app(
-            fab=Fab("", fab_content, {}),
-            federation_id=NOOP_FEDERATION_ID,
-            app_id="@flwr/agent",
-            app_type=TaskType.AGENT_APP,
-            added_by=self.account.user_id,
-            is_hub_app=True,
-        )
-        request = StartAutomationRequest(
-            title="Daily summary",
-            start_run_request=StartRunRequest(
-                federation=NOOP_FEDERATION_ID,
-                series_id=1,
-            ),
-        )
-        request.start_run_request.fab.hash_str = hashlib.sha256(fab_content).hexdigest()
-        request.start_run_request.fab.content = fab_content
-
-        with (
-            patch(
-                "flwr.superlink.servicer.control.control_handlers.get_fab_config",
-                return_value={"tool": {"flwr": {"app": {}}}},
-            ),
-            patch(
-                "flwr.superlink.servicer.control.control_handlers"
-                ".get_metadata_from_config",
-                return_value=("flwr/agent", "1.0.0"),
-            ),
-        ):
-            response = start_automation(request, self.account, self.state)
-
-        claimed = self.state.claim_automation(
-            response.automation_id,
-            previous_next_run_at=response.next_run_at,
-            next_run_at=None,
-        )
-        self.assertIsNotNone(claimed)
-        stored_request, _ = cast(tuple[StartRunRequest, str], claimed)
-        self.assertEqual(stored_request.app_spec, "@flwr/agent")
-        self.assertFalse(stored_request.HasField("fab"))
-
-    def test_start_automation_rejects_start_at_without_timezone(self) -> None:
-        """Reject a start time without timezone information."""
-        # Prepare
-        request = StartAutomationRequest(
-            title="Daily summary",
-            start_at="2026-07-10T09:00:00",
-            start_run_request=StartRunRequest(series_id=1),
-        )
-
-        # Execute
-        with self.assertRaises(FlowerError) as error:
-            start_automation(request, self.account, self.state)
-
-        # Assert
-        self.assertEqual(error.exception.code, ApiErrorCode.INVALID_AUTOMATION_REQUEST)
-        self.assertEqual(
-            error.exception.public_details,
-            "The automation start_at value must be a valid ISO 8601 "
-            "timestamp with a timezone.",
-        )
-
-    def test_list_automations(self) -> None:
-        """List automations for a federation."""
-        # Prepare
-        automation = self.state.store_automation(
-            federation_id=NOOP_FEDERATION_ID,
-            flwr_aid=self.account.user_id,
-            start_run_request=StartRunRequest(series_id=1),
-            series_id=1,
-            next_run_at="2026-07-10T09:00:00+00:00",
-            max_runs=1,
-            title="Daily summary",
-        )
-
-        # Execute
-        response = list_automations(
-            ListAutomationsRequest(federation=NOOP_FEDERATION_ID),
-            self.account,
-            self.state,
-        )
-
-        # Assert
-        self.assertEqual(
-            [item.automation_id for item in response.automations],
-            [automation.automation_id],
-        )
-
     def test_list_agent_automations(self) -> None:
-        """List owned agent automations without changing legacy list results."""
+        """List only automations owned by the requested agent."""
         agent = self.state.create_agent(
-            self.account.user_id, AgentConfig(name="Agent", app_spec="@publisher/app")
+            self.account.user_id,
+            "owner",
+            AgentConfig(name="Agent", app_spec="@publisher/app"),
         )
         other_agent = self.state.create_agent(
-            "other", AgentConfig(name="Other", app_spec="@publisher/app")
+            "other", "other", AgentConfig(name="Other", app_spec="@publisher/app")
         )
         assert agent is not None and other_agent is not None
         agent_automation = self.state.store_automation(
             flwr_aid=self.account.user_id,
-            agent_id=agent.id,
+            agent_id=UUID(agent.id),
             start_run_request=StartRunRequest(user_prompt="Do work"),
             next_run_at="2026-07-10T09:00:00+00:00",
             max_runs=1,
             title="Daily summary",
         )
-        legacy_automation = self.state.store_automation(
-            federation_id=NOOP_FEDERATION_ID,
-            flwr_aid=self.account.user_id,
-            start_run_request=StartRunRequest(series_id=1),
-            series_id=1,
-            next_run_at="2026-07-10T09:00:00+00:00",
-            max_runs=1,
-            title="Daily summary",
-        )
-
         request = ListAutomationsRequest(agent_id=agent.id)
         parsed = ListAutomationsRequest.FromString(request.SerializeToString())
         self.assertTrue(parsed.HasField("agent_id"))
@@ -1138,13 +982,6 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         self.assertEqual(
             [item.automation_id for item in response.automations],
             [agent_automation.automation_id],
-        )
-        legacy_response = list_automations(
-            ListAutomationsRequest(), self.account, self.state
-        )
-        self.assertEqual(
-            [item.automation_id for item in legacy_response.automations],
-            [legacy_automation.automation_id],
         )
         with self.assertRaises(FlowerError) as error:
             list_automations(
@@ -1163,49 +1000,20 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
             )
         self.assertEqual(error.exception.code, ApiErrorCode.INVALID_AUTOMATION_REQUEST)
 
-    def test_stop_automation(self) -> None:
-        """Stop an active automation."""
-        # Prepare
-        automation = self.state.store_automation(
-            federation_id=NOOP_FEDERATION_ID,
-            flwr_aid=self.account.user_id,
-            start_run_request=StartRunRequest(series_id=1),
-            series_id=1,
-            next_run_at="2026-07-10T09:00:00+00:00",
-            max_runs=1,
-            title="Daily summary",
-        )
-
-        # Execute
-        stop_automation(
-            StopAutomationRequest(automation_id=automation.automation_id),
-            self.account,
-            self.state,
-        )
-
-        # Assert
-        stopped = self.state.list_automations(
-            automation_ids=[automation.automation_id],
-            statuses=[AutomationStatus.STOPPED],
-            order_by="updated_at",
-        )
-        self.assertEqual(
-            [item.automation_id for item in stopped],
-            [automation.automation_id],
-        )
-
     def test_stop_agent_automation_checks_owner(self) -> None:
         """Allow the owner to stop an agent automation and reject other accounts."""
         agent = self.state.create_agent(
-            self.account.user_id, AgentConfig(name="Agent", app_spec="@publisher/app")
+            self.account.user_id,
+            "owner",
+            AgentConfig(name="Agent", app_spec="@publisher/app"),
         )
         other_agent = self.state.create_agent(
-            "other", AgentConfig(name="Other", app_spec="@publisher/app")
+            "other", "other", AgentConfig(name="Other", app_spec="@publisher/app")
         )
         assert agent is not None and other_agent is not None
         owned = self.state.store_automation(
             flwr_aid=self.account.user_id,
-            agent_id=agent.id,
+            agent_id=UUID(agent.id),
             start_run_request=StartRunRequest(user_prompt="Do work"),
             next_run_at="2026-07-10T09:00:00+00:00",
             max_runs=1,
@@ -1213,7 +1021,7 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         )
         foreign = self.state.store_automation(
             flwr_aid="other",
-            agent_id=other_agent.id,
+            agent_id=UUID(other_agent.id),
             start_run_request=StartRunRequest(user_prompt="Private"),
             next_run_at="2026-07-10T09:00:00+00:00",
             max_runs=1,
@@ -1293,3 +1101,200 @@ def test_stream_events_rejects_invalid_poll_interval(
     with pytest.raises(ValueError, match="FLWR_USER_EVENTS_STREAM_INTERVAL"):
         stream_events(StreamEventsRequest(), _ACCOUNT, state, lambda: True)
     state.get_user_events.assert_not_called()
+
+
+@pytest.mark.parametrize("scope", ["federation", "agent"])
+def test_list_connector_tools_returns_discovered_actions(scope: str) -> None:
+    """Return owned actions while keeping OAuth credentials server-side."""
+    connector = _connector_record(agent_id=UUID(int=1) if scope == "agent" else None)
+    state = _connector_state(connector)
+    state.get_agent.return_value = Mock()
+    state.get_connector_tool_permissions.return_value = {
+        "search_threads": ConnectorToolGrantMode.ALLOW_ALWAYS.value
+    }
+    actions = [
+        ActionDefinition("search_threads", "Search", ActionAccess.READ, {}),
+        ActionDefinition("send_message", "Send", ActionAccess.WRITE, {}),
+    ]
+    with (
+        patch.object(
+            control_handlers,
+            "load_connector_credentials",
+            return_value={"access_token": "secret"},
+        ) as credentials,
+        patch.object(
+            connector_registry,
+            "discover_connector_actions",
+            return_value=actions,
+        ) as discover,
+    ):
+        response = control_handlers.list_connector_tools(
+            ListConnectorToolsRequest(connector_id=7), _ACCOUNT, state
+        )
+
+    # Keep expected wire values literal so enum value changes fail this test.
+    assert response == ListConnectorToolsResponse(
+        tools=[
+            ConnectorTool(
+                name="search_threads",
+                description="Search",
+                action_type="read",
+                permission="allow_always",
+            ),
+            ConnectorTool(
+                name="send_message",
+                description="Send",
+                action_type="write",
+                permission="disabled",
+            ),
+        ]
+    )
+    assert b"secret" not in response.SerializeToString()
+    credentials.assert_called_once_with(connector, state)
+    discover.assert_called_once_with(
+        "slack", {"access_token": "secret"}, {"team": "example"}
+    )
+    state.get_connector_tool_permissions.assert_called_once_with(7)
+
+
+def test_set_connector_tool_grant_stores_owned_permissions() -> None:
+    """Store a batch of mixed grant levels for an owned connector."""
+    state = _connector_state(_connector_record())
+    state.set_connector_tool_permissions.return_value = True
+    permissions = {
+        "search_threads": ConnectorToolGrantMode.ALLOW_ALWAYS.value,
+        "send_message": ConnectorToolGrantMode.DISABLED.value,
+    }
+
+    response = control_handlers.set_connector_tool_grant(
+        SetConnectorToolGrantRequest(connector_id=7, permissions=permissions),
+        _ACCOUNT,
+        state,
+    )
+
+    assert response == SetConnectorToolGrantResponse()
+    state.set_connector_tool_permissions.assert_called_once_with(
+        7, {name: ConnectorToolGrantMode(value) for name, value in permissions.items()}
+    )
+
+
+@pytest.mark.parametrize(
+    "permissions",
+    [
+        {},
+        {"": ConnectorToolGrantMode.DISABLED.value},
+        {" search_threads ": ConnectorToolGrantMode.DISABLED.value},
+        {
+            "search_threads": ConnectorToolGrantMode.ALLOW_ALWAYS.value,
+            "send_message": "unknown",
+        },
+    ],
+)
+def test_set_connector_tool_grant_rejects_invalid_request(
+    permissions: dict[str, str],
+) -> None:
+    """Reject malformed grant keys and permission values before writing state."""
+    state = _connector_state(_connector_record())
+    with pytest.raises(FlowerError) as error:
+        control_handlers.set_connector_tool_grant(
+            SetConnectorToolGrantRequest(connector_id=7, permissions=permissions),
+            _ACCOUNT,
+            state,
+        )
+
+    assert error.value.code == ApiErrorCode.INVALID_CONNECTOR_REQUEST
+    state.set_connector_tool_permissions.assert_not_called()
+
+
+def test_set_connector_tool_grant_hides_inaccessible_connection() -> None:
+    """Reject a write to another owner's connector."""
+    state = _connector_state(_connector_record())
+    state.federation_manager.has_member.return_value = False
+
+    with pytest.raises(FlowerError) as error:
+        control_handlers.set_connector_tool_grant(
+            SetConnectorToolGrantRequest(
+                connector_id=7,
+                permissions={"search_threads": ConnectorToolGrantMode.DISABLED.value},
+            ),
+            _ACCOUNT,
+            state,
+        )
+
+    assert error.value.code == ApiErrorCode.CONNECTOR_NOT_FOUND
+    state.set_connector_tool_permissions.assert_not_called()
+
+
+def test_set_connector_tool_grant_handles_deleted_connector() -> None:
+    """Return not found if the connection disappears before the state write."""
+    state = _connector_state(_connector_record())
+    state.set_connector_tool_permissions.return_value = False
+
+    with pytest.raises(FlowerError) as error:
+        control_handlers.set_connector_tool_grant(
+            SetConnectorToolGrantRequest(
+                connector_id=7,
+                permissions={"search_threads": ConnectorToolGrantMode.DISABLED.value},
+            ),
+            _ACCOUNT,
+            state,
+        )
+
+    assert error.value.code == ApiErrorCode.CONNECTOR_NOT_FOUND
+
+
+def test_list_connector_tools_distinguishes_empty_catalog_from_failure() -> None:
+    """Keep a successful empty catalog distinct from a sanitized discovery error."""
+    state = _connector_state(_connector_record())
+    with (
+        patch.object(control_handlers, "load_connector_credentials", return_value={}),
+        patch.object(connector_registry, "discover_connector_actions") as discover,
+    ):
+        discover.return_value = []
+        assert (
+            control_handlers.list_connector_tools(
+                ListConnectorToolsRequest(connector_id=7), _ACCOUNT, state
+            )
+            == ListConnectorToolsResponse()
+        )
+        discover.side_effect = RuntimeError("secret token")
+        with pytest.raises(FlowerError) as error:
+            control_handlers.list_connector_tools(
+                ListConnectorToolsRequest(connector_id=7), _ACCOUNT, state
+            )
+
+    assert error.value.code == ApiErrorCode.CONNECTOR_FAILURE
+    assert "secret" not in str(error.value)
+
+
+@pytest.mark.parametrize("connector_id", [0, INT64_MAX_VALUE + 1])
+def test_list_connector_tools_rejects_invalid_id(connector_id: int) -> None:
+    """Reject IDs outside the stored connector range before querying state."""
+    state = _connector_state(None)
+    with pytest.raises(FlowerError) as error:
+        control_handlers.list_connector_tools(
+            ListConnectorToolsRequest(connector_id=connector_id), _ACCOUNT, state
+        )
+    assert error.value.code == ApiErrorCode.INVALID_CONNECTOR_REQUEST
+    state.get_connector_by_id.assert_not_called()
+
+
+@pytest.mark.parametrize("scope", ["missing", "federation", "agent"])
+def test_list_connector_tools_hides_inaccessible_connections(scope: str) -> None:
+    """Return the same error without loading credentials for unowned connections."""
+    connector = (
+        None
+        if scope == "missing"
+        else _connector_record(agent_id=UUID(int=1) if scope == "agent" else None)
+    )
+    state = _connector_state(connector)
+    state.federation_manager.has_member.return_value = False
+    state.get_agent.return_value = None
+    with patch.object(control_handlers, "load_connector_credentials") as credentials:
+        with pytest.raises(FlowerError) as error:
+            control_handlers.list_connector_tools(
+                ListConnectorToolsRequest(connector_id=7), _ACCOUNT, state
+            )
+    assert error.value.code == ApiErrorCode.CONNECTOR_NOT_FOUND
+    assert error.value.public_details is None
+    credentials.assert_not_called()

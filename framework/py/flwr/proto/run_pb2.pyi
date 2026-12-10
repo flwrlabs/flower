@@ -91,7 +91,7 @@ class Run(google.protobuf.message.Message):
     account_name: builtins.str
     space_id: builtins.str
     """Present when the run belongs to a Space."""
-    agent_id: builtins.int
+    agent_id: builtins.str
     """Present when the server binds the run to an executing agent."""
     trigger_item_id: builtins.int
     """ID of the Space item that triggered this run, when applicable."""
@@ -122,7 +122,7 @@ class Run(google.protobuf.message.Message):
         series_id: builtins.int = ...,
         account_name: builtins.str = ...,
         space_id: builtins.str | None = ...,
-        agent_id: builtins.int | None = ...,
+        agent_id: builtins.str | None = ...,
         trigger_item_id: builtins.int | None = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "_primary_task_id", b"_primary_task_id", "_space_id", b"_space_id", "_trigger_item_id", b"_trigger_item_id", "agent_id", b"agent_id", "primary_task_id", b"primary_task_id", "space_id", b"space_id", "status", b"status", "trigger_item_id", b"trigger_item_id"]) -> builtins.bool: ...

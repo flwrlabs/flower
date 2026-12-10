@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Flower main\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-27 00:06+0000\n"
+"POT-Creation-Date: 2026-12-10 00:07+0000\n"
 "PO-Revision-Date: 2026-06-11 04:01+0000\n"
 "Last-Translator: reducedradius <feixiang512@outlook.com>\n"
 "Language: zh_Hans\n"
@@ -48,9 +48,9 @@ msgstr "以问题为导向的 \"如何做 \"指南逐步展示如何实现特定
 msgid "Changelog"
 msgstr "更新日志"
 
-#: ../../source/changelog/v1.45.0.md:2
+#: ../../source/changelog/v1.46.0.md:2
 #, fuzzy
-msgid "v1.45.0 (2026-11-25)"
+msgid "v1.46.0 (2026-12-09)"
 msgstr ""
 
 #: ../../source/changelog/v1.0.0.md:11 ../../source/changelog/v1.1.0.md:4
@@ -76,9 +76,10 @@ msgstr ""
 #: ../../source/changelog/v1.4.0.md:4 ../../source/changelog/v1.40.0.md:4
 #: ../../source/changelog/v1.41.0.md:4 ../../source/changelog/v1.42.0.md:4
 #: ../../source/changelog/v1.43.0.md:4 ../../source/changelog/v1.44.0.md:4
-#: ../../source/changelog/v1.45.0.md:4 ../../source/changelog/v1.5.0.md:4
-#: ../../source/changelog/v1.6.0.md:4 ../../source/changelog/v1.7.0.md:4
-#: ../../source/changelog/v1.8.0.md:4 ../../source/changelog/v1.9.0.md:4
+#: ../../source/changelog/v1.45.0.md:4 ../../source/changelog/v1.46.0.md:4
+#: ../../source/changelog/v1.5.0.md:4 ../../source/changelog/v1.6.0.md:4
+#: ../../source/changelog/v1.7.0.md:4 ../../source/changelog/v1.8.0.md:4
+#: ../../source/changelog/v1.9.0.md:4
 msgid "Thanks to our contributors"
 msgstr "感谢我们的贡献者"
 
@@ -104,20 +105,21 @@ msgstr "感谢我们的贡献者"
 #: ../../source/changelog/v1.4.0.md:6 ../../source/changelog/v1.40.0.md:6
 #: ../../source/changelog/v1.41.0.md:6 ../../source/changelog/v1.42.0.md:6
 #: ../../source/changelog/v1.43.0.md:6 ../../source/changelog/v1.44.0.md:6
-#: ../../source/changelog/v1.45.0.md:6 ../../source/changelog/v1.5.0.md:6
-#: ../../source/changelog/v1.6.0.md:6 ../../source/changelog/v1.7.0.md:6
-#: ../../source/changelog/v1.8.0.md:6 ../../source/changelog/v1.9.0.md:6
+#: ../../source/changelog/v1.45.0.md:6 ../../source/changelog/v1.46.0.md:6
+#: ../../source/changelog/v1.5.0.md:6 ../../source/changelog/v1.6.0.md:6
+#: ../../source/changelog/v1.7.0.md:6 ../../source/changelog/v1.8.0.md:6
+#: ../../source/changelog/v1.9.0.md:6
 msgid ""
 "We would like to give our special thanks to all the contributors who made"
 " the new version of Flower possible (in `git shortlog` order):"
 msgstr "在此，我们要特别感谢所有为 Flower 的新版本做出贡献的人员（按 `git shortlog` 顺序排列）："
 
-#: ../../source/changelog/v1.45.0.md:8
+#: ../../source/changelog/v1.46.0.md:8
 #, fuzzy
 msgid ""
-"`Charles Beauville`, `Chong Shen Ng`, `Daniel J. Beutel`, `Daniel Nata "
-"Nugraha`, `Dimitris Stripelis`, `Heng Pan`, `Javier`, `Laasya priya "
-"Bhadri`, `Mohammad Naseri`"
+"`Ahmad Hassan (B-Ted)`, `Charles Beauville`, `Daniel Nata Nugraha`, `Heng"
+" Pan`, `Javier`, `Julian Rußmeyer`, `Mohammad Naseri`, `Naman Lashkari`, "
+"`Taner Topal`"
 msgstr ""
 
 #: ../../source/changelog/v0.13.0.md:4 ../../source/changelog/v0.14.0.md:4
@@ -146,11 +148,182 @@ msgstr ""
 #: ../../source/changelog/v1.4.0.md:10 ../../source/changelog/v1.40.0.md:10
 #: ../../source/changelog/v1.41.0.md:10 ../../source/changelog/v1.42.0.md:10
 #: ../../source/changelog/v1.43.0.md:10 ../../source/changelog/v1.44.0.md:10
-#: ../../source/changelog/v1.45.0.md:10 ../../source/changelog/v1.5.0.md:10
-#: ../../source/changelog/v1.6.0.md:10 ../../source/changelog/v1.7.0.md:10
-#: ../../source/changelog/v1.8.0.md:10 ../../source/changelog/v1.9.0.md:10
+#: ../../source/changelog/v1.45.0.md:10 ../../source/changelog/v1.46.0.md:10
+#: ../../source/changelog/v1.5.0.md:10 ../../source/changelog/v1.6.0.md:10
+#: ../../source/changelog/v1.7.0.md:10 ../../source/changelog/v1.8.0.md:10
+#: ../../source/changelog/v1.9.0.md:10
 msgid "What's new?"
 msgstr "有什么新内容？"
+
+#: ../../source/changelog/v1.46.0.md:12
+#, fuzzy
+msgid ""
+"**Complete CLI signup in a browser** "
+"([#8628](https://github.com/flwrlabs/flower/pull/8628), "
+"[#8633](https://github.com/flwrlabs/flower/pull/8633), "
+"[#8635](https://github.com/flwrlabs/flower/pull/8635), "
+"[#8636](https://github.com/flwrlabs/flower/pull/8636))"
+msgstr ""
+
+#: ../../source/changelog/v1.46.0.md:14
+msgid ""
+"When SuperGrid advertises browser signup, `flwr login` opens the supplied"
+" URL and waits for completion. The CLI also refreshes credentials that "
+"expire during signup and displays validation details for rejected "
+"handles."
+msgstr ""
+
+#: ../../source/changelog/v1.46.0.md:16
+#, fuzzy
+msgid ""
+"**Keep adaptive clipping stable** "
+"([#8531](https://github.com/flwrlabs/flower/pull/8531))"
+msgstr ""
+
+#: ../../source/changelog/v1.46.0.md:18
+msgid ""
+"Adaptive differential privacy strategies now adjust the clipping norm in "
+"the correct direction, allowing the clipped fraction to converge toward "
+"its configured target quantile."
+msgstr ""
+
+#: ../../source/changelog/v1.46.0.md:20
+#, fuzzy
+msgid ""
+"**Reject unsafe SecAgg+ requests** "
+"([#8644](https://github.com/flwrlabs/flower/pull/8644))"
+msgstr ""
+
+#: ../../source/changelog/v1.46.0.md:22
+msgid ""
+"SecAgg+ clients reject reconstruction thresholds below two and "
+"overlapping or duplicate unmask lists before releasing shares, while "
+"valid rounds and dropout handling remain unchanged."
+msgstr ""
+
+#: ../../source/changelog/v1.46.0.md:24
+#, fuzzy
+msgid ""
+"**Improve the Agent runtime** "
+"([#8615](https://github.com/flwrlabs/flower/pull/8615), "
+"[#8618](https://github.com/flwrlabs/flower/pull/8618), "
+"[#8620](https://github.com/flwrlabs/flower/pull/8620), "
+"[#8622](https://github.com/flwrlabs/flower/pull/8622), "
+"[#8623](https://github.com/flwrlabs/flower/pull/8623), "
+"[#8624](https://github.com/flwrlabs/flower/pull/8624), "
+"[#8629](https://github.com/flwrlabs/flower/pull/8629), "
+"[#8631](https://github.com/flwrlabs/flower/pull/8631), "
+"[#8632](https://github.com/flwrlabs/flower/pull/8632), "
+"[#8634](https://github.com/flwrlabs/flower/pull/8634), "
+"[#8654](https://github.com/flwrlabs/flower/pull/8654), "
+"[#8656](https://github.com/flwrlabs/flower/pull/8656), "
+"[#8657](https://github.com/flwrlabs/flower/pull/8657), "
+"[#8659](https://github.com/flwrlabs/flower/pull/8659), "
+"[#8660](https://github.com/flwrlabs/flower/pull/8660), "
+"[#8661](https://github.com/flwrlabs/flower/pull/8661), "
+"[#8665](https://github.com/flwrlabs/flower/pull/8665), "
+"[#8672](https://github.com/flwrlabs/flower/pull/8672))"
+msgstr ""
+
+#: ../../source/changelog/v1.46.0.md:26
+#, fuzzy
+msgid ""
+"**General improvements** "
+"([#8495](https://github.com/flwrlabs/flower/pull/8495), "
+"[#8617](https://github.com/flwrlabs/flower/pull/8617), "
+"[#8619](https://github.com/flwrlabs/flower/pull/8619), "
+"[#8630](https://github.com/flwrlabs/flower/pull/8630), "
+"[#8642](https://github.com/flwrlabs/flower/pull/8642), "
+"[#8645](https://github.com/flwrlabs/flower/pull/8645), "
+"[#8648](https://github.com/flwrlabs/flower/pull/8648), "
+"[#8651](https://github.com/flwrlabs/flower/pull/8651), "
+"[#8653](https://github.com/flwrlabs/flower/pull/8653), "
+"[#8658](https://github.com/flwrlabs/flower/pull/8658), "
+"[#8662](https://github.com/flwrlabs/flower/pull/8662), "
+"[#8664](https://github.com/flwrlabs/flower/pull/8664), "
+"[#8668](https://github.com/flwrlabs/flower/pull/8668), "
+"[#8669](https://github.com/flwrlabs/flower/pull/8669), "
+"[#8674](https://github.com/flwrlabs/flower/pull/8674), "
+"[#8677](https://github.com/flwrlabs/flower/pull/8677), "
+"[#8678](https://github.com/flwrlabs/flower/pull/8678), "
+"[#8680](https://github.com/flwrlabs/flower/pull/8680), "
+"[#8681](https://github.com/flwrlabs/flower/pull/8681))"
+msgstr ""
+
+#: ../../source/changelog/v1.10.0.md:68 ../../source/changelog/v1.11.0.md:65
+#: ../../source/changelog/v1.12.0.md:64 ../../source/changelog/v1.13.0.md:69
+#: ../../source/changelog/v1.13.1.md:32 ../../source/changelog/v1.14.0.md:63
+#: ../../source/changelog/v1.15.0.md:80 ../../source/changelog/v1.16.0.md:54
+#: ../../source/changelog/v1.17.0.md:85 ../../source/changelog/v1.18.0.md:50
+#: ../../source/changelog/v1.19.0.md:68 ../../source/changelog/v1.20.0.md:66
+#: ../../source/changelog/v1.21.0.md:56 ../../source/changelog/v1.22.0.md:40
+#: ../../source/changelog/v1.23.0.md:48 ../../source/changelog/v1.24.0.md:42
+#: ../../source/changelog/v1.25.0.md:36 ../../source/changelog/v1.26.0.md:44
+#: ../../source/changelog/v1.27.0.md:50 ../../source/changelog/v1.28.0.md:50
+#: ../../source/changelog/v1.29.0.md:46 ../../source/changelog/v1.30.0.md:34
+#: ../../source/changelog/v1.31.0.md:50 ../../source/changelog/v1.32.0.md:44
+#: ../../source/changelog/v1.33.0.md:50 ../../source/changelog/v1.34.0.md:54
+#: ../../source/changelog/v1.35.0.md:50 ../../source/changelog/v1.36.0.md:30
+#: ../../source/changelog/v1.37.0.md:40 ../../source/changelog/v1.38.0.md:36
+#: ../../source/changelog/v1.39.0.md:28 ../../source/changelog/v1.40.0.md:38
+#: ../../source/changelog/v1.41.0.md:24 ../../source/changelog/v1.42.0.md:26
+#: ../../source/changelog/v1.43.0.md:30 ../../source/changelog/v1.44.0.md:22
+#: ../../source/changelog/v1.45.0.md:22 ../../source/changelog/v1.46.0.md:28
+msgid ""
+"As always, many parts of the Flower framework and quality infrastructure "
+"were improved and updated."
+msgstr ""
+
+#: ../../source/changelog/v0.16.0.md:21 ../../source/changelog/v0.17.0.md:33
+#: ../../source/changelog/v0.18.0.md:62 ../../source/changelog/v0.19.0.md:58
+#: ../../source/changelog/v1.0.0.md:17 ../../source/changelog/v1.1.0.md:60
+#: ../../source/changelog/v1.10.0.md:90 ../../source/changelog/v1.11.0.md:78
+#: ../../source/changelog/v1.11.1.md:30 ../../source/changelog/v1.12.0.md:66
+#: ../../source/changelog/v1.13.0.md:77 ../../source/changelog/v1.14.0.md:65
+#: ../../source/changelog/v1.15.0.md:82 ../../source/changelog/v1.16.0.md:56
+#: ../../source/changelog/v1.18.0.md:52 ../../source/changelog/v1.2.0.md:67
+#: ../../source/changelog/v1.20.0.md:68 ../../source/changelog/v1.21.0.md:58
+#: ../../source/changelog/v1.23.0.md:50 ../../source/changelog/v1.24.0.md:44
+#: ../../source/changelog/v1.25.0.md:38 ../../source/changelog/v1.26.0.md:46
+#: ../../source/changelog/v1.27.0.md:52 ../../source/changelog/v1.28.0.md:52
+#: ../../source/changelog/v1.29.0.md:48 ../../source/changelog/v1.3.0.md:56
+#: ../../source/changelog/v1.30.0.md:36 ../../source/changelog/v1.31.0.md:52
+#: ../../source/changelog/v1.32.0.md:46 ../../source/changelog/v1.33.0.md:52
+#: ../../source/changelog/v1.34.0.md:56 ../../source/changelog/v1.35.0.md:52
+#: ../../source/changelog/v1.37.0.md:42 ../../source/changelog/v1.4.0.md:62
+#: ../../source/changelog/v1.40.0.md:40 ../../source/changelog/v1.43.0.md:32
+#: ../../source/changelog/v1.46.0.md:30 ../../source/changelog/v1.5.0.md:82
+#: ../../source/changelog/v1.6.0.md:90 ../../source/changelog/v1.7.0.md:73
+#: ../../source/changelog/v1.8.0.md:62 ../../source/changelog/v1.9.0.md:88
+msgid "Incompatible changes"
+msgstr "不兼容的更改"
+
+#: ../../source/changelog/v1.46.0.md:32
+#, fuzzy
+msgid ""
+"**Name federations with ASCII characters** "
+"([#8641](https://github.com/flwrlabs/flower/pull/8641))"
+msgstr ""
+
+#: ../../source/changelog/v1.46.0.md:34
+msgid ""
+"New federation names must start with an ASCII letter and contain 1–32 "
+"ASCII letters, digits, or hyphens. Existing federation IDs remain "
+"unchanged."
+msgstr ""
+
+#: ../../source/changelog/v1.45.0.md:2
+#, fuzzy
+msgid "v1.45.0 (2026-11-25)"
+msgstr ""
+
+#: ../../source/changelog/v1.45.0.md:8
+#, fuzzy
+msgid ""
+"`Charles Beauville`, `Chong Shen Ng`, `Daniel J. Beutel`, `Daniel Nata "
+"Nugraha`, `Dimitris Stripelis`, `Heng Pan`, `Javier`, `Laasya priya "
+"Bhadri`, `Mohammad Naseri`"
+msgstr ""
 
 #: ../../source/changelog/v1.45.0.md:12
 #, fuzzy
@@ -227,30 +400,6 @@ msgid ""
 "[#8608](https://github.com/flwrlabs/flower/pull/8608), "
 "[#8613](https://github.com/flwrlabs/flower/pull/8613), "
 "[#8621](https://github.com/flwrlabs/flower/pull/8621))"
-msgstr ""
-
-#: ../../source/changelog/v1.10.0.md:68 ../../source/changelog/v1.11.0.md:65
-#: ../../source/changelog/v1.12.0.md:64 ../../source/changelog/v1.13.0.md:69
-#: ../../source/changelog/v1.13.1.md:32 ../../source/changelog/v1.14.0.md:63
-#: ../../source/changelog/v1.15.0.md:80 ../../source/changelog/v1.16.0.md:54
-#: ../../source/changelog/v1.17.0.md:85 ../../source/changelog/v1.18.0.md:50
-#: ../../source/changelog/v1.19.0.md:68 ../../source/changelog/v1.20.0.md:66
-#: ../../source/changelog/v1.21.0.md:56 ../../source/changelog/v1.22.0.md:40
-#: ../../source/changelog/v1.23.0.md:48 ../../source/changelog/v1.24.0.md:42
-#: ../../source/changelog/v1.25.0.md:36 ../../source/changelog/v1.26.0.md:44
-#: ../../source/changelog/v1.27.0.md:50 ../../source/changelog/v1.28.0.md:50
-#: ../../source/changelog/v1.29.0.md:46 ../../source/changelog/v1.30.0.md:34
-#: ../../source/changelog/v1.31.0.md:50 ../../source/changelog/v1.32.0.md:44
-#: ../../source/changelog/v1.33.0.md:50 ../../source/changelog/v1.34.0.md:54
-#: ../../source/changelog/v1.35.0.md:50 ../../source/changelog/v1.36.0.md:30
-#: ../../source/changelog/v1.37.0.md:40 ../../source/changelog/v1.38.0.md:36
-#: ../../source/changelog/v1.39.0.md:28 ../../source/changelog/v1.40.0.md:38
-#: ../../source/changelog/v1.41.0.md:24 ../../source/changelog/v1.42.0.md:26
-#: ../../source/changelog/v1.43.0.md:30 ../../source/changelog/v1.44.0.md:22
-#: ../../source/changelog/v1.45.0.md:22
-msgid ""
-"As always, many parts of the Flower framework and quality infrastructure "
-"were improved and updated."
 msgstr ""
 
 #: ../../source/changelog/v1.44.0.md:2
@@ -460,30 +609,6 @@ msgid ""
 "[#8471](https://github.com/flwrlabs/flower/pull/8471), "
 "[#8472](https://github.com/flwrlabs/flower/pull/8472))"
 msgstr ""
-
-#: ../../source/changelog/v0.16.0.md:21 ../../source/changelog/v0.17.0.md:33
-#: ../../source/changelog/v0.18.0.md:62 ../../source/changelog/v0.19.0.md:58
-#: ../../source/changelog/v1.0.0.md:17 ../../source/changelog/v1.1.0.md:60
-#: ../../source/changelog/v1.10.0.md:90 ../../source/changelog/v1.11.0.md:78
-#: ../../source/changelog/v1.11.1.md:30 ../../source/changelog/v1.12.0.md:66
-#: ../../source/changelog/v1.13.0.md:77 ../../source/changelog/v1.14.0.md:65
-#: ../../source/changelog/v1.15.0.md:82 ../../source/changelog/v1.16.0.md:56
-#: ../../source/changelog/v1.18.0.md:52 ../../source/changelog/v1.2.0.md:67
-#: ../../source/changelog/v1.20.0.md:68 ../../source/changelog/v1.21.0.md:58
-#: ../../source/changelog/v1.23.0.md:50 ../../source/changelog/v1.24.0.md:44
-#: ../../source/changelog/v1.25.0.md:38 ../../source/changelog/v1.26.0.md:46
-#: ../../source/changelog/v1.27.0.md:52 ../../source/changelog/v1.28.0.md:52
-#: ../../source/changelog/v1.29.0.md:48 ../../source/changelog/v1.3.0.md:56
-#: ../../source/changelog/v1.30.0.md:36 ../../source/changelog/v1.31.0.md:52
-#: ../../source/changelog/v1.32.0.md:46 ../../source/changelog/v1.33.0.md:52
-#: ../../source/changelog/v1.34.0.md:56 ../../source/changelog/v1.35.0.md:52
-#: ../../source/changelog/v1.37.0.md:42 ../../source/changelog/v1.4.0.md:62
-#: ../../source/changelog/v1.40.0.md:40 ../../source/changelog/v1.43.0.md:32
-#: ../../source/changelog/v1.5.0.md:82 ../../source/changelog/v1.6.0.md:90
-#: ../../source/changelog/v1.7.0.md:73 ../../source/changelog/v1.8.0.md:62
-#: ../../source/changelog/v1.9.0.md:88
-msgid "Incompatible changes"
-msgstr "不兼容的更改"
 
 #: ../../source/changelog/v1.43.0.md:34
 #, fuzzy
@@ -23537,7 +23662,6 @@ msgstr ""
 #: ../../source/ref-api/flwr.simulation.run_simulation.rst
 #: flwr.agentapp.base.AgentConnectors.tools
 #: flwr.agentapp.base.AgentSpace.get_items
-#: flwr.agentapp.base.AgentSpace.get_messages
 #: flwr.agentapp.base.AgentSpace.send_item
 #: flwr.clientapp.client_app.ClientApp.evaluate
 #: flwr.clientapp.client_app.ClientApp.query
@@ -26891,25 +27015,33 @@ msgstr ""
 
 #: ../../source/how-to-authenticate-accounts.rst:104
 msgid ""
-"Once the login is successful, the credentials returned by the OIDC "
-"provider via the SuperLink will be stored locally. The tokens will be "
-"sent transparently with each subsequent ``flwr`` CLI request to the "
-"SuperLink, and it will relay them to the OIDC provider to perform the "
-"authentication checks."
+"If SuperLink requires you to finish signing up in a browser, ``flwr "
+"login`` saves your credentials once SuperLink confirms your signup status"
+" and displays a second URL. Use the same account to finish signup. If the"
+" browser does not open, copy the URL into a browser. The CLI waits for "
+"SuperLink to confirm signup. If you press Ctrl+C or the wait times out, "
+"you can finish signup in the browser and retry your Flower command with "
+"the saved credentials. Run ``flwr login`` again to reopen signup."
 msgstr ""
 
 #: ../../source/how-to-authenticate-accounts.rst:111
+msgid ""
+"The CLI stores your credentials locally and includes the tokens with "
+"subsequent authenticated requests to SuperLink."
+msgstr ""
+
+#: ../../source/how-to-authenticate-accounts.rst:116
 msgid "Run authenticated ``flwr`` CLI commands"
 msgstr ""
 
-#: ../../source/how-to-authenticate-accounts.rst:113
+#: ../../source/how-to-authenticate-accounts.rst:118
 msgid ""
 "With the above steps completed, you can now run ``flwr`` CLI commands "
 "against a SuperLink setup with account authentication. For example, you "
 "can run the ``flwr run`` command to start a Flower app:"
 msgstr ""
 
-#: ../../source/how-to-authenticate-accounts.rst:122
+#: ../../source/how-to-authenticate-accounts.rst:127
 msgid ""
 "SuperLink uses the authenticated account identity to enforce access to "
 "specific runs and federations through ownership, federation membership "
@@ -28178,14 +28310,14 @@ msgid "SuperNode added to federation"
 msgstr "flower-superlink"
 
 #: ../../source/how-to-connect-supernodes-to-supergrid.rst:211
-#: ../../source/how-to-create-and-manage-federations.rst:159
+#: ../../source/how-to-create-and-manage-federations.rst:162
 #: ../../source/how-to-run-flower-apps-on-supergrid.rst:142
 #, fuzzy
 msgid "Advanced"
 msgstr "高级安装选项"
 
 #: ../../source/how-to-connect-supernodes-to-supergrid.rst:213
-#: ../../source/how-to-create-and-manage-federations.rst:161
+#: ../../source/how-to-create-and-manage-federations.rst:164
 #: ../../source/how-to-run-flower-apps-on-supergrid.rst:144
 msgid ""
 "Everything shown above in the SuperGrid UI can also be done with the "
@@ -28193,7 +28325,7 @@ msgid ""
 msgstr ""
 
 #: ../../source/how-to-connect-supernodes-to-supergrid.rst:216
-#: ../../source/how-to-create-and-manage-federations.rst:164
+#: ../../source/how-to-create-and-manage-federations.rst:167
 #: ../../source/how-to-run-flower-apps-on-supergrid.rst:147
 #, fuzzy
 msgid "Log in to SuperGrid:"
@@ -28282,11 +28414,18 @@ msgid ""
 "federation name and the required configuration."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:44
+#: ../../source/how-to-create-and-manage-federations.rst:42
+msgid ""
+"Use a name of 1 to 32 characters. Start with an ASCII letter (``A-Z`` or "
+"``a-z``). The remaining characters can be ASCII letters, digits "
+"(``0-9``), or hyphens (``-``)."
+msgstr ""
+
+#: ../../source/how-to-create-and-manage-federations.rst:47
 msgid "There is no limit on the number of federations you can create."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:46
+#: ../../source/how-to-create-and-manage-federations.rst:49
 msgid ""
 "To create a simulation federation, click ``New Federation``, select "
 "``Simulation``, choose a federation name, set the number of simulated "
@@ -28295,25 +28434,25 @@ msgid ""
 "SuperNodes, such as 5 or 10, to keep runs fast."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:51
+#: ../../source/how-to-create-and-manage-federations.rst:54
 msgid ""
 "For a deployment federation, choose ``Deployment`` instead of "
 "``Simulation`` when creating the federation. Choose a meaningful name and"
 " click ``Create``."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:54
+#: ../../source/how-to-create-and-manage-federations.rst:57
 msgid ""
 "In the federations dashboard, you can identify the type of each "
 "federation by the label next to its name. The screenshot below shows two "
 "federations, one for simulation and one for deployment."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:58
+#: ../../source/how-to-create-and-manage-federations.rst:61
 msgid "Federation list showing the newly created federations"
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:63
+#: ../../source/how-to-create-and-manage-federations.rst:66
 msgid ""
 "For deployment federations, you also need to add SuperNodes to the "
 "federation. You can add your own SuperNodes now by following the "
@@ -28324,12 +28463,12 @@ msgid ""
 " join."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:71
+#: ../../source/how-to-create-and-manage-federations.rst:74
 #, fuzzy
 msgid "Manage a Federation"
 msgstr "运行模拟"
 
-#: ../../source/how-to-create-and-manage-federations.rst:73
+#: ../../source/how-to-create-and-manage-federations.rst:76
 msgid ""
 "After creating a federation, the owner can invite other Flower users to "
 "collaborate. Invited users become federation members after accepting the "
@@ -28337,34 +28476,34 @@ msgid ""
 "launched in the federation, and submit their own runs."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:78
-msgid "Federation ownership controls administrative actions:"
-msgstr ""
-
-#: ../../source/how-to-create-and-manage-federations.rst:80
-#, fuzzy
-msgid "The owner can invite users."
-msgstr "加入 Flower 社区"
-
 #: ../../source/how-to-create-and-manage-federations.rst:81
-#, fuzzy
-msgid "The owner can remove users from the federation."
-msgstr "flower-superlink"
-
-#: ../../source/how-to-create-and-manage-federations.rst:82
-msgid "The owner can archive the federation when the collaboration is complete."
+msgid "Federation ownership controls administrative actions:"
 msgstr ""
 
 #: ../../source/how-to-create-and-manage-federations.rst:83
 #, fuzzy
+msgid "The owner can invite users."
+msgstr "加入 Flower 社区"
+
+#: ../../source/how-to-create-and-manage-federations.rst:84
+#, fuzzy
+msgid "The owner can remove users from the federation."
+msgstr "flower-superlink"
+
+#: ../../source/how-to-create-and-manage-federations.rst:85
+msgid "The owner can archive the federation when the collaboration is complete."
+msgstr ""
+
+#: ../../source/how-to-create-and-manage-federations.rst:86
+#, fuzzy
 msgid "Members can leave the federation themselves."
 msgstr "flower-superlink"
 
-#: ../../source/how-to-create-and-manage-federations.rst:86
+#: ../../source/how-to-create-and-manage-federations.rst:89
 msgid "Invite Users"
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:88
+#: ../../source/how-to-create-and-manage-federations.rst:91
 msgid ""
 "Invite users when you want multiple people to collaborate in the same "
 "federation, inspect runs, launch new runs, and contribute their own "
@@ -28373,52 +28512,52 @@ msgid ""
 "connected to them."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:93
+#: ../../source/how-to-create-and-manage-federations.rst:96
 msgid ""
 "Open your federation and navigate to the ``Members`` tab. If this is a "
 "new federation, you will see only your own account listed as the owner."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:96
+#: ../../source/how-to-create-and-manage-federations.rst:99
 #, fuzzy
 msgid "Members tab showing the federation owner"
 msgstr "flower-superlink"
 
-#: ../../source/how-to-create-and-manage-federations.rst:101
+#: ../../source/how-to-create-and-manage-federations.rst:104
 msgid ""
 "Click ``Invite User``, enter the username of the Flower account you want "
 "to invite, and click ``Send Invitation``."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:104
+#: ../../source/how-to-create-and-manage-federations.rst:107
 #, fuzzy
 msgid "Invite user dialog in SuperGrid"
 msgstr "使用模拟引擎运行花朵应用程序。"
 
-#: ../../source/how-to-create-and-manage-federations.rst:109
+#: ../../source/how-to-create-and-manage-federations.rst:112
 msgid ""
 "The invitation appears in the member list with status ``Pending`` until "
 "the invited user accepts it. While it is pending, the owner can revoke "
 "the invitation by clicking the delete icon."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:113
+#: ../../source/how-to-create-and-manage-federations.rst:116
 #, fuzzy
 msgid "Pending invitation in the federation members list"
 msgstr "flower-superlink"
 
-#: ../../source/how-to-create-and-manage-federations.rst:118
+#: ../../source/how-to-create-and-manage-federations.rst:121
 msgid ""
 "The invited user will see the invitation when they sign in to `flower.ai "
 "<https://flower.ai/>`__ and open their profile page. The invitation shows"
 " the federation ID and the username of the user who sent it."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:122
+#: ../../source/how-to-create-and-manage-federations.rst:125
 msgid "Pending federation invitation on the invited user's profile page"
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:127
+#: ../../source/how-to-create-and-manage-federations.rst:130
 msgid ""
 "After accepting the invitation, the user becomes a member of the "
 "federation. From that point on, the user can see the federation in their "
@@ -28427,22 +28566,22 @@ msgid ""
 "federation at any time."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:132
+#: ../../source/how-to-create-and-manage-federations.rst:135
 msgid "Federation members list showing an accepted invitation"
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:138
+#: ../../source/how-to-create-and-manage-federations.rst:141
 #, fuzzy
 msgid "Archive a Federation"
 msgstr "使用现有策略"
 
-#: ../../source/how-to-create-and-manage-federations.rst:140
+#: ../../source/how-to-create-and-manage-federations.rst:143
 msgid ""
 "Archive a federation when a project or collaboration has ended. Only the "
 "federation owner can archive it."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:143
+#: ../../source/how-to-create-and-manage-federations.rst:146
 msgid ""
 "To archive a federation, click the archive icon shown in the federations "
 "dashboard. After confirming, the federation is archived and moved to the "
@@ -28450,11 +28589,11 @@ msgid ""
 "/another-federation`` after it has been archived."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:147
+#: ../../source/how-to-create-and-manage-federations.rst:150
 msgid "Archived federation view in SuperGrid"
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:152
+#: ../../source/how-to-create-and-manage-federations.rst:155
 msgid ""
 "Before archiving a federation, make sure the collaboration is complete "
 "and members no longer need to launch workloads in it. Once archived, the "
@@ -28463,23 +28602,30 @@ msgid ""
 "added or removed."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:170
+#: ../../source/how-to-create-and-manage-federations.rst:173
 #, fuzzy
 msgid "Create federations:"
 msgstr "创建新页面"
 
-#: ../../source/how-to-create-and-manage-federations.rst:183
+#: ../../source/how-to-create-and-manage-federations.rst:186
+msgid ""
+"With a federation name alone, the SuperLink uses your personal namespace."
+" To select a namespace explicitly, use ``flwr federation create "
+"@<namespace>/<federation-name> supergrid``."
+msgstr ""
+
+#: ../../source/how-to-create-and-manage-federations.rst:190
 #, fuzzy
 msgid "List federations and show federation details:"
 msgstr "基础镜像的存储库名称。"
 
-#: ../../source/how-to-create-and-manage-federations.rst:192
+#: ../../source/how-to-create-and-manage-federations.rst:199
 msgid ""
 "Configure a simulation federation. For example, change the number of "
 "simulated SuperNodes:"
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:202
+#: ../../source/how-to-create-and-manage-federations.rst:209
 #, fuzzy
 msgid ""
 "For more Simulation Runtime options, see the ``Customize the Simulation "
@@ -28490,18 +28636,18 @@ msgstr ""
 "consultez la :doc:`Simulation Runtime documentation <how-to-run-"
 "simulations>`."
 
-#: ../../source/how-to-create-and-manage-federations.rst:205
+#: ../../source/how-to-create-and-manage-federations.rst:212
 #, fuzzy
 msgid "Manage federation invitations:"
 msgstr "运行模拟"
 
-#: ../../source/how-to-create-and-manage-federations.rst:220
+#: ../../source/how-to-create-and-manage-federations.rst:227
 msgid ""
 "Remove an account from a federation. This can only be done by the "
 "federation owner."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:227
+#: ../../source/how-to-create-and-manage-federations.rst:234
 #, fuzzy
 msgid ""
 "Archive a federation. This action can only be done by the federation "
@@ -35728,8 +35874,7 @@ msgid "``False``"
 msgstr "``FLWR_VERSION``"
 
 #: ../../flwr create:1 federation
-#, fuzzy
-msgid "Name of the federation to create."
+msgid "Federation name or explicit @namespace/name."
 msgstr ""
 
 #: ../../flwr federation invite:1
@@ -36675,7 +36820,6 @@ msgstr ""
 #: ../../source/ref-api/flwr.serverapp.strategy.Strategy.rst
 #: flwr.agentapp.base.AgentConnectors.tools
 #: flwr.agentapp.base.AgentSpace.get_items
-#: flwr.agentapp.base.AgentSpace.get_messages
 #: flwr.agentapp.base.AgentSpace.send_item
 #: flwr.clientapp.client_app.ClientApp.evaluate
 #: flwr.clientapp.client_app.ClientApp.query
@@ -36742,7 +36886,6 @@ msgstr ""
 #: ../../source/ref-api/flwr.serverapp.strategy.Strategy.rst
 #: flwr.agentapp.base.AgentConnectors.tools
 #: flwr.agentapp.base.AgentSpace.get_items
-#: flwr.agentapp.base.AgentSpace.get_messages
 #: flwr.agentapp.base.AgentSpace.send_item
 #: flwr.clientapp.client_app.ClientApp.evaluate
 #: flwr.clientapp.client_app.ClientApp.query
@@ -36777,7 +36920,6 @@ msgstr ""
 
 #: flwr.agentapp.base.AgentConnectors.tools:13
 #: flwr.agentapp.base.AgentSpace.get_items:18
-#: flwr.agentapp.base.AgentSpace.get_messages:17
 #: flwr.agentapp.base.AgentSpace.send_item:10
 #: flwr.client.mod.centraldp_mods.adaptiveclipping_mod:15
 #: flwr.client.mod.centraldp_mods.fixedclipping_mod:13
@@ -37165,18 +37307,6 @@ msgstr ""
 
 #: flwr.agentapp.base.AgentSpace.call:1:<autosummary>:1 of
 #, fuzzy
-msgid ""
-":py:obj:`get_messages <flwr.agentapp.AgentSpace.get_messages>`\\ "
-"\\(\\*\\[\\, limit\\, before\\_id\\, ...\\]\\)"
-msgstr ""
-
-#: flwr.agentapp.base.AgentSpace.call:1:<autosummary>:1
-#: flwr.agentapp.base.AgentSpace.get_messages:1 of
-msgid "Read messages and advance this agent's read cursor."
-msgstr ""
-
-#: flwr.agentapp.base.AgentSpace.call:1:<autosummary>:1 of
-#, fuzzy
 msgid ":py:obj:`send_item <flwr.agentapp.AgentSpace.send_item>`\\ \\(content\\)"
 msgstr ""
 
@@ -37222,34 +37352,6 @@ msgstr ""
 msgid ""
 "Reads select the newest page by default and advance the item cursor "
 "through the newest returned ID."
-msgstr ""
-
-#: flwr.agentapp.base.AgentSpace.get_messages:3 of
-msgid "Maximum number of messages to return, between 1 and 100."
-msgstr ""
-
-#: flwr.agentapp.base.AgentSpace.get_messages:5 of
-msgid "Exclusive upper message ID bound."
-msgstr ""
-
-#: flwr.agentapp.base.AgentSpace.get_messages:7 of
-msgid "Exclusive lower ID bound; selects the oldest matching page."
-msgstr ""
-
-#: flwr.agentapp.base.AgentSpace.get_messages:9 of
-msgid "Select the oldest page after this agent's read cursor."
-msgstr ""
-
-#: flwr.agentapp.base.AgentSpace.get_messages:12 of
-msgid ""
-"Messages in ascending ID order, with id, space_id, author, created_at, "
-"and content. Author contains either flwr_aid or agent_id."
-msgstr ""
-
-#: flwr.agentapp.base.AgentSpace.get_messages:18 of
-msgid ""
-"Reads select the newest page by default. Every read advances the cursor "
-"through the newest returned message, including history reads."
 msgstr ""
 
 #: flwr.agentapp.base.AgentSpace.send_item:3 of
@@ -90586,5 +90688,54 @@ msgstr ""
 #~ "id, space_id, author, created_at, content, "
 #~ "and hidden. Author contains either "
 #~ "flwr_aid or agent_id."
+#~ msgstr ""
+
+#~ msgid "Name of the federation to create."
+#~ msgstr ""
+
+#~ msgid ""
+#~ ":py:obj:`get_messages <flwr.agentapp.AgentSpace.get_messages>`\\"
+#~ " \\(\\*\\[\\, limit\\, before\\_id\\, ...\\]\\)"
+#~ msgstr ""
+
+#~ msgid "Read messages and advance this agent's read cursor."
+#~ msgstr ""
+
+#~ msgid "Maximum number of messages to return, between 1 and 100."
+#~ msgstr ""
+
+#~ msgid "Exclusive upper message ID bound."
+#~ msgstr ""
+
+#~ msgid "Exclusive lower ID bound; selects the oldest matching page."
+#~ msgstr ""
+
+#~ msgid "Select the oldest page after this agent's read cursor."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Messages in ascending ID order, with "
+#~ "id, space_id, author, created_at, and "
+#~ "content. Author contains either flwr_aid "
+#~ "or agent_id."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Reads select the newest page by "
+#~ "default. Every read advances the cursor"
+#~ " through the newest returned message, "
+#~ "including history reads."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Once the login is successful, the "
+#~ "credentials returned by the OIDC "
+#~ "provider via the SuperLink will be "
+#~ "stored locally. The tokens will be "
+#~ "sent transparently with each subsequent "
+#~ "``flwr`` CLI request to the SuperLink,"
+#~ " and it will relay them to the"
+#~ " OIDC provider to perform the "
+#~ "authentication checks."
 #~ msgstr ""
 

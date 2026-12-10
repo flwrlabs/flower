@@ -273,8 +273,8 @@ class LinkState(CoreState):  # pylint: disable=R0904
         connector_ids: Sequence[int] = (),
         initial_task_event: TaskEvent | None = None,
         user_prompt: str | None = None,
-        space_id: UUID | None = None,
-        agent_id: int | None = None,
+        space_id: str | None = None,
+        agent_id: UUID | None = None,
         trigger_item_id: int | None = None,
     ) -> int:
         """Create a new run.
@@ -313,10 +313,10 @@ class LinkState(CoreState):  # pylint: disable=R0904
         user_prompt : str | None (default: None)
             User prompt to store as a Message for an AgentApp run.
             Ignored for other primary task types and when `None`.
-        space_id : UUID | None (default: None)
+        space_id : str | None (default: None)
             Space for an AgentApp run with a fresh context. Cannot be combined
             with federation configuration, a series, or federation connectors.
-        agent_id : int | None (default: None)
+        agent_id : UUID | None (default: None)
             Executing agent assigned by the server for a Space run. Creation
             returns 0 unless the agent participates, has no open Run, and its
             app matches the resolved FAB. The FAB must already be stored.
@@ -338,7 +338,7 @@ class LinkState(CoreState):  # pylint: disable=R0904
     @abc.abstractmethod
     def get_agent_run_candidates(
         self, *, limit: int | None = None
-    ) -> Sequence[tuple[UUID, Agent, int]]:
+    ) -> Sequence[tuple[str, Agent, int]]:
         """Find agents with unread items and no open Run.
 
         Parameters
@@ -348,7 +348,7 @@ class LinkState(CoreState):  # pylint: disable=R0904
 
         Returns
         -------
-        Sequence[tuple[UUID, Agent, int]]
+        Sequence[tuple[str, Agent, int]]
             Eligible Space IDs, agents, and triggering item IDs. This does not
             advance read cursors.
         """

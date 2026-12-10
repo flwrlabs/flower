@@ -1,0 +1,17 @@
+# Table 1 CRAFT run with 10 active writers per round.
+dataset = "femnist"
+model = "mlp"
+# Select CUDA in processes that can access an allocated GPU.
+device = "auto"
+num-server-rounds = 500
+num-clients = 1000
+active-clients = 10
+alpha = 0.1
+seed = 77
+client-lr = 0.01
+server-lr = 0.1
+lr-decay = 0.999
+local-epochs = 1
+batch-size = 50
+eval-every = 25
+eval-merged-batch-size = 1024

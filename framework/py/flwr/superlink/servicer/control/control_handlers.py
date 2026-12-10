@@ -24,7 +24,7 @@ import re
 import secrets
 import time
 from collections.abc import Callable, Generator, Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from logging import ERROR, WARNING
 from threading import Thread
 from typing import Any, cast
@@ -32,7 +32,6 @@ from uuid import UUID
 
 import requests
 
-from flwr.cli.utils import validate_federation_name
 from flwr.common.config import (
     flatten_dict,
     fuse_dicts,
@@ -75,6 +74,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ConfigureSimulationFederationRequest,
     ConfigureSimulationFederationResponse,
     Connector,
+    ConnectorTool,
     CreateAgentRequest,
     CreateAgentResponse,
     CreateFederationRequest,
@@ -89,6 +89,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     GetAuthTokensResponse,
     GetLoginDetailsRequest,
     GetLoginDetailsResponse,
+    GetNotificationPreferencesResponse,
     GetRunSeriesRequest,
     GetRunSeriesResponse,
     ListAgentsRequest,
@@ -101,6 +102,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ListAutomationsResponse,
     ListConnectorsRequest,
     ListConnectorsResponse,
+    ListConnectorToolsRequest,
+    ListConnectorToolsResponse,
     ListFederationsRequest,
     ListFederationsResponse,
     ListInvitationsRequest,
@@ -129,12 +132,16 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RemoveNodeFromFederationResponse,
     RevokeInvitationRequest,
     RevokeInvitationResponse,
+    SetConnectorToolGrantRequest,
+    SetConnectorToolGrantResponse,
     SetFederationIconRequest,
     SetFederationIconResponse,
+    SetNotificationPreferencesRequest,
+    SetNotificationPreferencesResponse,
+    SetNotificationStateRequest,
+    SetNotificationStateResponse,
     ShowFederationRequest,
     ShowFederationResponse,
-    StartAutomationRequest,
-    StartAutomationResponse,
     StartRunRequest,
     StartRunResponse,
     StopAutomationRequest,
@@ -159,8 +166,6 @@ from flwr.proto.federation_pb2 import Federation  # pylint: disable=E0611
 from flwr.proto.node_pb2 import NodeInfo  # pylint: disable=E0611
 from flwr.proto.runseries_pb2 import RunSeries  # pylint: disable=E0611
 from flwr.proto.space_pb2 import (  # pylint: disable=E0611
-    CreateSpaceRequest,
-    CreateSpaceResponse,
     GetSpaceItemsRequest,
     GetSpaceItemsResponse,
     ListSpacesRequest,
@@ -184,6 +189,7 @@ from flwr.supercore.constant import (
     RUN_SERIES_DESCRIPTION_MAX_LENGTH,
     ActionType,
     AutomationStatus,
+    ConnectorToolGrantMode,
     DeviceAuthorizationError,
     RunTime,
     SpaceItemType,
@@ -194,10 +200,12 @@ from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.fab import Fab
 from flwr.supercore.primitives.asymmetric import bytes_to_public_key, uses_nist_ec_curve
 from flwr.supercore.run import Run
+from flwr.supercore.servicer.connector_credentials import load_connector_credentials
 from flwr.supercore.task_process.connector import registry as connector_registry
 from flwr.supercore.task_process.connector.json_utils import connector_display_name
 from flwr.supercore.typing import (
     AcceptInvitationContext,
+    ConnectorRecord,
     CreateFederationContext,
     CreateInvitationContext,
     RegisterSupernodeContext,
@@ -209,6 +217,8 @@ from flwr.supercore.utils import (
     request_download_link,
     resolve_account_ids,
     strict_json_dumps,
+    strict_json_loads_object,
+    validate_federation_name,
     validate_node_location,
 )
 from flwr.superlink import extensions
@@ -224,6 +234,48 @@ from .conversation_title import start_title_generation
 def bootstrap(account: AuthenticatedUser, state: LinkState) -> BootstrapResponse:
     """Read the account's feed cursor followed by its visible Agents and Spaces."""
     return state.get_bootstrap(account.user_id)
+
+
+def set_notification_state(
+    request: SetNotificationStateRequest,
+    account: AuthenticatedUser,
+    state: LinkState,
+) -> SetNotificationStateResponse:
+    """Update a notification belonging to the authenticated recipient."""
+    try:
+        notification_id = UUID(request.notification_id)
+    except ValueError as exc:
+        raise FlowerError(
+            ApiErrorCode.INVALID_NOTIFICATION_REQUEST,
+            "Notification ID must be a UUID.",
+        ) from exc
+    # Preserve field presence: explicit false clears state, omission leaves it alone.
+    notification = state.set_notification_state(
+        account.user_id,
+        notification_id,
+        read=request.read if request.HasField("read") else None,
+        archived=request.archived if request.HasField("archived") else None,
+    )
+    return SetNotificationStateResponse(notification=notification)
+
+
+def get_notification_preferences(
+    account: AuthenticatedUser, state: LinkState
+) -> GetNotificationPreferencesResponse:
+    """Read settings for the authenticated account's supported activities."""
+    return GetNotificationPreferencesResponse(
+        preferences=state.get_notification_preferences(account.user_id)
+    )
+
+
+def set_notification_preferences(
+    request: SetNotificationPreferencesRequest,
+    account: AuthenticatedUser,
+    state: LinkState,
+) -> SetNotificationPreferencesResponse:
+    """Apply the batch of channel choices only to the authenticated recipient."""
+    state.set_notification_preferences(account.user_id, request.preferences)
+    return SetNotificationPreferencesResponse()
 
 
 def stream_events(
@@ -298,7 +350,11 @@ def create_agent(
     except ValueError as exc:
         raise InvalidAgentRequestError(str(exc)) from exc
 
-    agent = state.create_agent(flwr_aid=account.user_id, config=config)
+    agent = state.create_agent(
+        flwr_aid=account.user_id,
+        handle=_require_user_handle(account),
+        config=config,
+    )
     if agent is None:
         raise InvalidAgentRequestError(
             "Unable to create agent with the supplied values."
@@ -313,7 +369,7 @@ def update_agent(
     try:
         agent = state.update_agent(
             flwr_aid=account.user_id,
-            agent_id=request.agent_id,
+            agent_id=UUID(request.agent_id),
             expected_config_version=request.expected_config_version,
             config=request.config,
         )
@@ -328,7 +384,7 @@ def delete_agent(
     request: DeleteAgentRequest, account: AuthenticatedUser, state: LinkState
 ) -> DeleteAgentResponse:
     """Delete an owned agent, including repeated deletion requests."""
-    if not state.delete_agent(account.user_id, request.agent_id):
+    if not state.delete_agent(account.user_id, UUID(request.agent_id)):
         raise FlowerError(
             ApiErrorCode.AGENT_NOT_FOUND,
             "Agent not found or account is not the owner.",
@@ -367,7 +423,7 @@ def _validate_connector_owner(
     state: LinkState,
     flwr_aid: str,
     federation_id: str | None,
-    agent_id: int | None,
+    agent_id: UUID | None,
 ) -> None:
     """Authorize exactly one connector owner for the authenticated account."""
     if (federation_id is None) == (agent_id is None):
@@ -389,7 +445,7 @@ def list_connectors(
 ) -> ListConnectorsResponse:
     """List OAuth connectors available to the requested federation or agent."""
     federation_id = request.federation.strip() or None
-    agent_id = request.agent_id or None
+    agent_id = UUID(request.agent_id) if request.agent_id else None
     if federation_id is None and agent_id is None:
         return ListConnectorsResponse()
 
@@ -436,6 +492,92 @@ def list_connectors(
     return ListConnectorsResponse(connectors=connectors)
 
 
+def _get_owned_connector(
+    connector_id: int, account: AuthenticatedUser, state: LinkState
+) -> ConnectorRecord:
+    """Return an owned connector without revealing another owner's connection."""
+    # SQLite INTEGER cannot represent the full protobuf uint64 range.
+    if connector_id <= 0 or connector_id > INT64_MAX_VALUE:
+        raise InvalidConnectorRequestError("connector_id is invalid")
+    connector = state.get_connector_by_id(connector_id)
+    if connector is None:
+        raise FlowerError(ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found.")
+    # Authorize before exposing credentials or stored permissions.
+    try:
+        _validate_connector_owner(
+            state, account.user_id, connector.federation_id, connector.agent_id
+        )
+    except FlowerError:
+        raise FlowerError(
+            ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found."
+        ) from None
+    return connector
+
+
+def list_connector_tools(
+    request: ListConnectorToolsRequest,
+    account: AuthenticatedUser,
+    state: LinkState,
+) -> ListConnectorToolsResponse:
+    """List an owned OAuth connection's current MCP actions."""
+    connector = _get_owned_connector(request.connector_id, account, state)
+
+    # Reuse the Runtime refresh path while keeping tokens inside SuperLink.
+    credentials = load_connector_credentials(connector, state)
+    try:
+        config = strict_json_loads_object(connector.config_json)
+        actions = connector_registry.discover_connector_actions(
+            connector.connector_ref, credentials, config
+        )
+    # Discovery errors may include OAuth tokens or provider response bodies.
+    except Exception:  # pylint: disable=broad-exception-caught
+        raise ConnectorFailureError("tool discovery failed") from None
+
+    # Missing rows are disabled; keep explicitly disabled rows in state.
+    permissions = state.get_connector_tool_permissions(request.connector_id)
+    return ListConnectorToolsResponse(
+        tools=[
+            ConnectorTool(
+                name=action.name,
+                description=action.description,
+                action_type=action.access.value,
+                permission=permissions.get(
+                    action.name, ConnectorToolGrantMode.DISABLED.value
+                ),
+            )
+            for action in actions
+        ]
+    )
+
+
+def set_connector_tool_grant(
+    request: SetConnectorToolGrantRequest,
+    account: AuthenticatedUser,
+    state: LinkState,
+) -> SetConnectorToolGrantResponse:
+    """Set tool permissions on an owned connector as one batch."""
+    # Reject the entire batch before writing if any tool or grant is invalid.
+    if not request.permissions or any(
+        not name or name != name.strip() for name in request.permissions
+    ):
+        raise InvalidConnectorRequestError("permissions contains an invalid tool name")
+    try:
+        permissions = {
+            name: ConnectorToolGrantMode(value)
+            for name, value in request.permissions.items()
+        }
+    except ValueError:
+        raise InvalidConnectorRequestError("permission is invalid") from None
+    _get_owned_connector(request.connector_id, account, state)
+    # The connector may disappear between authorization and the atomic state write.
+    if not state.set_connector_tool_permissions(
+        request.connector_id,
+        permissions,
+    ):
+        raise FlowerError(ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found.")
+    return SetConnectorToolGrantResponse()
+
+
 def disconnect_connector(
     request: DisconnectConnectorRequest,
     account: AuthenticatedUser,
@@ -444,7 +586,7 @@ def disconnect_connector(
     """Delete one connector belonging to the requested federation or agent."""
     connector_id = request.connector_id
     federation_id = request.federation.strip() or None
-    agent_id = request.agent_id or None
+    agent_id = UUID(request.agent_id) if request.agent_id else None
     _validate_connector_owner(state, account.user_id, federation_id, agent_id)
     # SQLite INTEGER cannot represent the full protobuf uint64 range.
     if connector_id > INT64_MAX_VALUE:
@@ -471,7 +613,7 @@ def begin_connector_oauth(  # pylint: disable=too-many-locals
     """Create an OAuth session for the requested federation or agent."""
     connector_ref = request.connector_ref.strip().lower()
     federation_id = request.federation.strip() or None
-    agent_id = request.agent_id or None
+    agent_id = UUID(request.agent_id) if request.agent_id else None
     _validate_connector_owner(state, account.user_id, federation_id, agent_id)
     if not connector_ref:
         raise InvalidConnectorRequestError("connector_ref is required")
@@ -702,32 +844,6 @@ def _resolve_run_connector_refs(
             )
         connector_ids.append(matching_connectors[0].connector_id)
     return connector_ids
-
-
-def _get_hub_app_id(
-    state: LinkState, federation_id: str, request: StartRunRequest
-) -> str | None:
-    """Return the Hub app ID declared by a StartRun request, if any."""
-    if request.app_spec:
-        try:
-            app_id, _ = parse_app_spec(request.app_spec)
-        except ValueError:
-            return None
-    elif request.fab.content:
-        try:
-            fab_id, _ = get_metadata_from_config(get_fab_config(request.fab.content))
-            app_id = f"@{fab_id}"
-        except ValueError:
-            return None
-    else:
-        return None
-
-    if any(
-        app.app_id == app_id and app.HasField("is_hub_app") and app.is_hub_app
-        for app in state.list_apps(federation_id)
-    ):
-        return app_id
-    return None
 
 
 def _refresh_hub_app_in_thread(
@@ -1140,181 +1256,6 @@ def _stream_run_events(  # pylint: disable=too-many-arguments,too-many-positiona
         time.sleep(poll_interval)
 
 
-def start_automation(  # pylint: disable=too-many-branches,too-many-locals
-    request: StartAutomationRequest,
-    account: AuthenticatedUser,
-    state: LinkState,
-) -> StartAutomationResponse:
-    """Create automation."""
-    request.title = request.title.strip()
-    if not request.title:
-        raise FlowerError(
-            ApiErrorCode.INVALID_AUTOMATION_REQUEST,
-            "Automation title must be nonempty.",
-            public_details="The automation title must be nonempty.",
-        )
-
-    # Validate the run series shared by all runs in this automation.
-    start_run_request = request.start_run_request
-    if not start_run_request.HasField("series_id"):
-        raise FlowerError(
-            ApiErrorCode.INVALID_AUTOMATION_REQUEST,
-            "StartAutomation requires start_run_request.series_id.",
-            public_details="The run `series_id` is required to start an automation.",
-        )
-    if len(start_run_request.fab.content) > FAB_MAX_SIZE:
-        raise FlowerError(
-            ApiErrorCode.INVALID_AUTOMATION_REQUEST,
-            "StartAutomation FAB size exceeds the maximum allowed size of "
-            f"{FAB_MAX_SIZE} bytes.",
-            public_details=(
-                f"The FAB must not exceed {FAB_MAX_SIZE} bytes when starting "
-                "an automation."
-            ),
-        )
-
-    # Resolve the first scheduled run time.
-    if request.HasField("start_at"):
-        try:
-            start_at = datetime.fromisoformat(request.start_at)
-            if start_at.tzinfo is None:
-                raise ValueError("Timezone is required.")
-            next_run_at = start_at.astimezone(UTC).isoformat()
-        except ValueError as e:
-            raise FlowerError(
-                ApiErrorCode.INVALID_AUTOMATION_REQUEST,
-                f"Invalid automation start_at value: {request.start_at}",
-                public_details=(
-                    "The automation start_at value must be a valid ISO 8601 "
-                    "timestamp with a timezone."
-                ),
-            ) from e
-    else:
-        next_run_at = now().isoformat()
-
-    # Resolve recurrence settings and the default one-shot behavior.
-    fixed_interval = (
-        request.fixed_interval if request.HasField("fixed_interval") else None
-    )
-    max_runs = (
-        request.max_runs
-        if request.HasField("max_runs")
-        else 1 if fixed_interval is None else None
-    )
-    if max_runs is not None and max_runs < 1:
-        raise FlowerError(
-            ApiErrorCode.INVALID_AUTOMATION_REQUEST,
-            "`max_runs` must be greater than zero.",
-            public_details="`max_runs` must be greater than zero.",
-        )
-    if fixed_interval is not None and fixed_interval < 1:
-        raise FlowerError(
-            ApiErrorCode.INVALID_AUTOMATION_REQUEST,
-            "`fixed_interval` must be greater than zero.",
-            public_details="`fixed_interval` must be greater than zero.",
-        )
-    if fixed_interval is not None and fixed_interval >= 2**63:
-        raise FlowerError(
-            ApiErrorCode.INVALID_AUTOMATION_REQUEST,
-            "`fixed_interval` must be less than 2**63.",
-            public_details="`fixed_interval` must be less than 2**63.",
-        )
-    if fixed_interval is None and (max_runs is None or max_runs > 1):
-        raise FlowerError(
-            ApiErrorCode.INVALID_AUTOMATION_REQUEST,
-            "`fixed_interval` is required for automations with multiple runs.",
-            public_details=(
-                "`fixed_interval` is required for automations with multiple runs."
-            ),
-        )
-
-    # One-run automations do not recur, so an interval is not meaningful.
-    if max_runs == 1:
-        fixed_interval = None
-
-    # Resolve the account-scoped federation and run configuration.
-    flwr_aid = account.user_id
-    state.federation_manager.ensure_default_federations_exist(flwr_aid=flwr_aid)
-    federation_id = _resolve_federation_id(state, account, start_run_request.federation)
-    stored_start_run_request = StartRunRequest()
-    stored_start_run_request.CopyFrom(start_run_request)
-    stored_start_run_request.federation = federation_id
-    app_id = _get_hub_app_id(state, federation_id, stored_start_run_request)
-    if app_id is not None:
-        # Store Hub automations by unversioned app ID. Each dispatch then resolves
-        # the latest compatible version instead of pinning the current run's FAB.
-        stored_start_run_request.app_spec = app_id
-        stored_start_run_request.ClearField("fab")
-
-    # Persist the unresolved run request so dispatch uses the StartRun workflow.
-    try:
-        automation = state.store_automation(
-            title=request.title,
-            federation_id=federation_id,
-            flwr_aid=flwr_aid,
-            start_run_request=stored_start_run_request,
-            series_id=start_run_request.series_id,
-            next_run_at=next_run_at,
-            fixed_interval=fixed_interval,
-            max_runs=max_runs,
-        )
-    except ValueError as e:
-        raise FlowerError(
-            ApiErrorCode.FAILED_TO_CREATE_RUN,
-            "Failed to create automation for "
-            f"flwr_aid={flwr_aid}, federation_id={federation_id}, "
-            f"series_id={start_run_request.series_id}.",
-        ) from e
-
-    return StartAutomationResponse(
-        automation_id=automation.automation_id,
-        series_id=automation.series_id,
-        next_run_at=automation.next_run_at,
-    )
-
-
-def dispatch_automation(
-    state: LinkState,
-    automation_id: int,
-    *,
-    previous_next_run_at: str,
-    next_run_at: str | None,
-) -> None:
-    """Claim an automation occurrence and execute it through StartRun."""
-    claimed = state.claim_automation(
-        automation_id,
-        previous_next_run_at=previous_next_run_at,
-        next_run_at=next_run_at,
-    )
-    if claimed is None:
-        return
-
-    request, flwr_aid = claimed
-    try:
-        response = start_run(
-            request,
-            AuthenticatedUser(user_id=flwr_aid, handle=""),
-            state,
-            source="automation",
-        )
-    except Exception as exc:  # pylint: disable=broad-exception-caught
-        state.finish_automation(
-            automation_id,
-            status=AutomationStatus.FAILED,
-        )
-        log(ERROR, "Failing automation %d: %s", automation_id, exc)
-        return
-
-    state.finish_automation(
-        automation_id,
-        status=(
-            AutomationStatus.COMPLETED
-            if response.HasField("run_id")
-            else AutomationStatus.FAILED
-        ),
-    )
-
-
 def process_pending_agent_runs(
     state: LinkState, *, limit: int = AGENT_RUN_BATCH_LIMIT
 ) -> None:
@@ -1349,7 +1290,7 @@ def process_pending_agent_runs(
                 flwr_aid=None,
                 primary_task_type=TaskType.AGENT_APP,
                 space_id=space_id,
-                agent_id=agent.id,
+                agent_id=UUID(agent.id),
                 trigger_item_id=trigger_item_id,
             )
             if run_id:
@@ -1358,7 +1299,7 @@ def process_pending_agent_runs(
             # A failed candidate must not prevent other eligible agents from starting.
             log(
                 ERROR,
-                "Unable to start agent %d in Space %s: %s",
+                "Unable to start agent %s in Space %s: %s",
                 agent.id,
                 space_id,
                 exc,
@@ -1388,19 +1329,12 @@ def process_due_automations(
                     + timedelta(seconds=automation.fixed_interval)
                 ).isoformat()
 
-            if automation.HasField("agent_id"):
-                state.claim_agent_automation(
-                    automation.automation_id,
-                    previous_next_run_at=automation.next_run_at,
-                    next_run_at=next_run_at,
-                )
-            else:
-                dispatch_automation(
-                    state,
-                    automation.automation_id,
-                    previous_next_run_at=automation.next_run_at,
-                    next_run_at=next_run_at,
-                )
+            # The retirement migration stops federation schedules before dispatch.
+            state.claim_agent_automation(
+                automation.automation_id,
+                previous_next_run_at=automation.next_run_at,
+                next_run_at=next_run_at,
+            )
         except Exception as exc:  # pylint: disable=broad-exception-caught
             log(ERROR, "Failing automation %d: %s", automation.automation_id, exc)
             state.finish_automation(
@@ -1419,11 +1353,12 @@ def list_automations(
             raise FlowerError(
                 ApiErrorCode.INVALID_AUTOMATION_REQUEST, reason, public_details=reason
             )
-        if state.get_agent(flwr_aid, request.agent_id) is None:
+        agent_id = UUID(request.agent_id)
+        if state.get_agent(flwr_aid, agent_id) is None:
             raise FlowerError(ApiErrorCode.AGENT_NOT_FOUND, "Agent not found.")
         return ListAutomationsResponse(
             automations=state.list_automations(
-                agent_ids=[request.agent_id], order_by="updated_at"
+                agent_ids=[agent_id], order_by="updated_at"
             )
         )
 
@@ -1537,33 +1472,6 @@ class InvalidSpaceRequestError(FlowerError):
         )
 
 
-def create_space(
-    request: CreateSpaceRequest, account: AuthenticatedUser, state: LinkState
-) -> CreateSpaceResponse:
-    """Create an untitled space and enroll the authenticated account."""
-    agent_ids = {
-        participant.agent_id
-        for participant in request.participants
-        if participant.agent_id
-    }
-    if agent_ids and not agent_ids.issubset(
-        {agent.id for agent in state.list_agents(account.user_id)}
-    ):
-        raise InvalidSpaceRequestError(
-            "Agent participants must belong to your account."
-        )
-    try:
-        space = state.create_space(
-            participants=[
-                SpaceParticipant(flwr_aid=account.user_id),
-                *request.participants,
-            ]
-        )
-    except ValueError as exc:
-        raise InvalidSpaceRequestError(str(exc)) from exc
-    return CreateSpaceResponse(space=space)
-
-
 def list_spaces(
     request: ListSpacesRequest, account: AuthenticatedUser, state: LinkState
 ) -> ListSpacesResponse:
@@ -1581,7 +1489,7 @@ def get_space_items(
         raise InvalidSpaceRequestError(f"limit must be at most {MAX_SPACE_PAGE_SIZE}.")
     try:
         items = state.get_space_items(
-            UUID(request.space_id),
+            request.space_id,
             SpaceParticipant(flwr_aid=account.user_id),
             limit=limit,
             before_id=request.before_id if request.HasField("before_id") else None,
@@ -1603,7 +1511,7 @@ def send_space_item(
     """Persist a message item authored by the authenticated account."""
     try:
         item = state.store_space_item(
-            UUID(request.space_id),
+            request.space_id,
             SpaceItemType.MESSAGE,
             request.content,
             SpaceParticipant(flwr_aid=account.user_id),
@@ -1793,6 +1701,7 @@ def get_login_details(
         verification_uri=details.verification_uri,
         user_code=details.user_code,
         supports_cli_signup=details.supports_cli_signup,
+        web_signup_url=details.web_signup_url,
     )
 
 

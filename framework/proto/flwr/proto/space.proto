@@ -20,7 +20,7 @@ package flwr.proto;
 message SpaceParticipant {
   oneof participant {
     string flwr_aid = 1;
-    uint64 agent_id = 2;
+    string agent_id = 2;
   }
 }
 
@@ -31,9 +31,6 @@ message Space {
   repeated SpaceParticipant participants = 4;
   string latest_message = 5;
 }
-
-message CreateSpaceRequest { repeated SpaceParticipant participants = 1; }
-message CreateSpaceResponse { Space space = 1; }
 
 message ListSpacesRequest {}
 message ListSpacesResponse { repeated Space spaces = 1; }
