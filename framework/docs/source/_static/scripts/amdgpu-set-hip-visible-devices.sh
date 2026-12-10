@@ -21,6 +21,7 @@
 # before anything else below relies on its value.
 _amdgpu_export_rocr_visible_devices() {
     [ -n "${ROCR_VISIBLE_DEVICES+x}" ] && export ROCR_VISIBLE_DEVICES
+    return 0
 }
 
 # Prints the number of physical AMD GPUs reported by KFD topology sysfs, or
@@ -53,7 +54,7 @@ _amdgpu_count_physical_gpus() {
 # derived. Assumes ROCR_VISIBLE_DEVICES has already been exported by
 # _amdgpu_export_rocr_visible_devices.
 _amdgpu_rocr_device_count() {
-    [ -n "${ROCR_VISIBLE_DEVICES+x}" ] || return
+    [ -n "${ROCR_VISIBLE_DEVICES+x}" ] || return 0
 
     # An empty string, the `-1` sentinel, and Slurm's `NoDevFiles` sentinel
     # (exported when a GPU GRES allocation has no bound device files) all

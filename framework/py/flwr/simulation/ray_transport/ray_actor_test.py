@@ -383,7 +383,7 @@ def test_kfd_accessible_unknown_vendor_node_denied_reports_both_issues(
                 pool_size_from_resources(client_resources)
 
     output = caplog.text
-    assert "this process cannot open it" in output
+    assert "this process cannot open (/dev/dri/renderD128)" in output
     assert "cannot determine its PCI vendor ID" in output
     assert "opens successfully" not in output
     assert "undetermined too" not in output
@@ -519,7 +519,7 @@ def test_kfd_mixed_unknown_vendor_accessible_and_denied_reports_both(
     output = caplog.text
     assert "opens successfully" in output
     assert "renderD128" in output
-    assert "this process cannot open it" in output
+    assert "this process cannot open (/dev/dri/renderD129)" in output
     assert "undetermined too" not in output
 
 
