@@ -78,6 +78,8 @@ The default configuration runs one FEMNIST/MLP round on CPU with two active clie
 
 Run the commands from `baselines/craft`. The tables compare Flower's round-500 metrics with the results reported in Table 1 of the CRAFT paper.
 
+![Mean client accuracy per round for CIFAR-10 and FEMNIST](results/accuracy.png)
+
 #### CIFAR-10 / ResNet-20
 
 ```bash
@@ -94,7 +96,7 @@ flwr run . --stream \
 | Paper  | 0.806 |    1.000 |     0.479 | 0.159 |
 | Flower | 0.816 |    1.000 |     0.511 | 0.148 |
 
-Training and evaluation took 3,506.26 seconds, averaging 7.01 seconds per round across 500 rounds. The full Flower log is available in [results/cifar10.txt](results/cifar10.txt).
+Training and evaluation took 3,506.26 seconds, averaging 7.01 seconds per round across 500 rounds.
 
 #### FEMNIST / MLP
 
@@ -112,4 +114,4 @@ flwr run . --stream \
 | Paper  | 0.706 |    0.878 |     0.474 | 0.115 |
 | Flower | 0.701 |    0.878 |     0.452 | 0.122 |
 
-Training and evaluation took 611.23 seconds, averaging 1.22 seconds per round across 500 rounds. The full Flower log is available in [results/femnist.txt](results/femnist.txt).
+Training and evaluation took 611.23 seconds, averaging 1.22 seconds per round across 500 rounds.
