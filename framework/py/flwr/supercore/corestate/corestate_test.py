@@ -42,6 +42,7 @@ from flwr.common.constant import (
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Agent,
     AgentConfig,
+    BootstrapResponse,
     Notification,
     StartRunRequest,
     StreamEventsResponse,
@@ -707,22 +708,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         assert first_id is not None and second_id is not None
 
         self.assertEqual(state.get_connector_tool_permissions(first_id), {})
-        self.assertFalse(
-            state.set_connector_tool_permissions(
-                -1, {"read": ConnectorToolGrantMode.DISABLED}
-            )
-        )
         self.assertFalse(state.set_connector_tool_permissions(first_id, {}))
-        self.assertFalse(
-            state.set_connector_tool_permissions(
-                first_id,
-                {
-                    "read": ConnectorToolGrantMode.ALLOW_ALWAYS,
-                    "": ConnectorToolGrantMode.DISABLED,
-                },
-            )
-        )
-        self.assertEqual(state.get_connector_tool_permissions(first_id), {})
         self.assertFalse(
             state.set_connector_tool_permissions(
                 second_id + 1, {"read": ConnectorToolGrantMode.DISABLED}
@@ -2858,9 +2844,15 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         )
         assert agent is not None
         notifier = self.enterContext(patch.object(state, "_notifier"))
-        notification = Notification(id=str(uuid4()), recipient_flwr_aid="alice")
+        notification = Notification(
+            id=str(uuid4()),
+            recipient_flwr_aid="alice",
+            activity="agent.activity_finished",
+        )
         notifier.list_notifications.side_effect = [[notification], []]
-        snapshot = state.get_bootstrap("alice")
+        snapshot = BootstrapResponse.FromString(
+            state.get_bootstrap("alice").SerializeToString()
+        )
         self.assertEqual(list(snapshot.agents), [agent])
         self.assertEqual(list(snapshot.spaces), list(state.get_spaces("alice")))
         self.assertEqual(list(snapshot.active_runs), [])

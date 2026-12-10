@@ -680,8 +680,8 @@ class CoreState(ABC):  # pylint: disable=R0904
         -------
         bool
             ``True`` if all permissions were stored. ``False`` if the connector
-            does not exist, its ID is nonpositive, the mapping is empty, or any
-            tool name is empty. No permissions change when ``False`` is returned.
+            does not exist or the mapping is empty. No permissions change when
+            ``False`` is returned.
         """
 
     @abstractmethod

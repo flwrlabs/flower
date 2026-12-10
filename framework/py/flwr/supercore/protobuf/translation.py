@@ -101,6 +101,7 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     DeleteFileRequest,
     GetCompactedContextsRequest,
     GetConnectorRequest,
+    GetConnectorToolPermissionsRequest,
     GetFileRequest,
     GetNodesRequest,
     GetRunSeriesEventsRequest,
@@ -140,6 +141,10 @@ RouteKey = tuple[str, str]
 
 PROTOBUF_REQUEST_TYPES: dict[RouteKey, type[Message]] = {
     ("POST", "/v1/runtime/list-agent-connectors"): ListAgentConnectorsRequest,
+    (
+        "POST",
+        "/v1/runtime/get-connector-tool-permissions",
+    ): GetConnectorToolPermissionsRequest,
     ("POST", "/v1/control/bootstrap"): BootstrapRequest,
     ("POST", "/v1/control/set-notification-state"): SetNotificationStateRequest,
     (

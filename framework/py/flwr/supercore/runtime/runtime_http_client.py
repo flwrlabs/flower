@@ -41,6 +41,8 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     GetCompactedContextsResponse,
     GetConnectorRequest,
     GetConnectorResponse,
+    GetConnectorToolPermissionsRequest,
+    GetConnectorToolPermissionsResponse,
     GetFileRequest,
     GetFileResponse,
     GetNodesRequest,
@@ -328,6 +330,17 @@ class RuntimeHttpClient(ProtobufClient):  # pylint: disable=too-many-public-meth
             rpc_method="/flwr.proto.Runtime/ListAgentConnectors",
             request=request,
             response_type=ListAgentConnectorsResponse,
+        )
+
+    def GetConnectorToolPermissions(
+        self, request: GetConnectorToolPermissionsRequest
+    ) -> GetConnectorToolPermissionsResponse:
+        """Read current tool permissions for multiple connectors."""
+        return self._unary_unary(
+            path="/v1/runtime/get-connector-tool-permissions",
+            rpc_method="/flwr.proto.Runtime/GetConnectorToolPermissions",
+            request=request,
+            response_type=GetConnectorToolPermissionsResponse,
         )
 
     def GetConnector(self, request: GetConnectorRequest) -> GetConnectorResponse:

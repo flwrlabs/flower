@@ -189,6 +189,7 @@ from flwr.supercore.constant import (
     RUN_SERIES_DESCRIPTION_MAX_LENGTH,
     ActionType,
     AutomationStatus,
+    ConnectorToolGrantMode,
     DeviceAuthorizationError,
     RunTime,
     SpaceItemType,
@@ -204,6 +205,7 @@ from flwr.supercore.task_process.connector import registry as connector_registry
 from flwr.supercore.task_process.connector.json_utils import connector_display_name
 from flwr.supercore.typing import (
     AcceptInvitationContext,
+    ConnectorRecord,
     CreateFederationContext,
     CreateInvitationContext,
     RegisterSupernodeContext,
@@ -490,30 +492,35 @@ def list_connectors(
     return ListConnectorsResponse(connectors=connectors)
 
 
+def _get_owned_connector(
+    connector_id: int, account: AuthenticatedUser, state: LinkState
+) -> ConnectorRecord:
+    """Return an owned connector without revealing another owner's connection."""
+    # SQLite INTEGER cannot represent the full protobuf uint64 range.
+    if connector_id <= 0 or connector_id > INT64_MAX_VALUE:
+        raise InvalidConnectorRequestError("connector_id is invalid")
+    connector = state.get_connector_by_id(connector_id)
+    if connector is None:
+        raise FlowerError(ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found.")
+    # Authorize before exposing credentials or stored permissions.
+    try:
+        _validate_connector_owner(
+            state, account.user_id, connector.federation_id, connector.agent_id
+        )
+    except FlowerError:
+        raise FlowerError(
+            ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found."
+        ) from None
+    return connector
+
+
 def list_connector_tools(
     request: ListConnectorToolsRequest,
     account: AuthenticatedUser,
     state: LinkState,
 ) -> ListConnectorToolsResponse:
     """List an owned OAuth connection's current MCP actions."""
-    connector_id = request.connector_id
-    # SQLite INTEGER cannot represent the full protobuf uint64 range.
-    if connector_id <= 0 or connector_id > INT64_MAX_VALUE:
-        raise InvalidConnectorRequestError("connector_id is invalid")
-
-    connector = state.get_connector_by_id(connector_id)
-    if connector is None:
-        raise FlowerError(ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found.")
-    # Authorize the stored owner before loading credentials or contacting MCP.
-    try:
-        _validate_connector_owner(
-            state, account.user_id, connector.federation_id, connector.agent_id
-        )
-    except FlowerError:
-        # Do not reveal whether another owner's connection exists.
-        raise FlowerError(
-            ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found."
-        ) from None
+    connector = _get_owned_connector(request.connector_id, account, state)
 
     # Reuse the Runtime refresh path while keeping tokens inside SuperLink.
     credentials = load_connector_credentials(connector, state)
@@ -526,14 +533,17 @@ def list_connector_tools(
     except Exception:  # pylint: disable=broad-exception-caught
         raise ConnectorFailureError("tool discovery failed") from None
 
-    # V1 allows every discovered action without consulting stored grants.
+    # Missing rows are disabled; keep explicitly disabled rows in state.
+    permissions = state.get_connector_tool_permissions(request.connector_id)
     return ListConnectorToolsResponse(
         tools=[
             ConnectorTool(
                 name=action.name,
                 description=action.description,
                 action_type=action.access.value,
-                permission="allow_always",
+                permission=permissions.get(
+                    action.name, ConnectorToolGrantMode.DISABLED.value
+                ),
             )
             for action in actions
         ]
@@ -545,8 +555,27 @@ def set_connector_tool_grant(
     account: AuthenticatedUser,
     state: LinkState,
 ) -> SetConnectorToolGrantResponse:
-    """Set a connector tool grant once authorization and persistence are implemented."""
-    raise NotImplementedError
+    """Set tool permissions on an owned connector as one batch."""
+    # Reject the entire batch before writing if any tool or grant is invalid.
+    if not request.permissions or any(
+        not name or name != name.strip() for name in request.permissions
+    ):
+        raise InvalidConnectorRequestError("permissions contains an invalid tool name")
+    try:
+        permissions = {
+            name: ConnectorToolGrantMode(value)
+            for name, value in request.permissions.items()
+        }
+    except ValueError:
+        raise InvalidConnectorRequestError("permission is invalid") from None
+    _get_owned_connector(request.connector_id, account, state)
+    # The connector may disappear between authorization and the atomic state write.
+    if not state.set_connector_tool_permissions(
+        request.connector_id,
+        permissions,
+    ):
+        raise FlowerError(ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found.")
+    return SetConnectorToolGrantResponse()
 
 
 def disconnect_connector(
