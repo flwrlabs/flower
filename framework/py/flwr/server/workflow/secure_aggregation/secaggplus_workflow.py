@@ -270,6 +270,7 @@ class SecAggPlusWorkflow:
         self, state: WorkflowState, owner_ids: set[int] | frozenset[int]
     ) -> bool:
         if not owner_ids:
+            log(ERROR, "Insufficient available nodes.")
             return False
         for node_id in owner_ids:
             active_neighbors = state.nid_to_neighbours[node_id] & state.active_node_ids

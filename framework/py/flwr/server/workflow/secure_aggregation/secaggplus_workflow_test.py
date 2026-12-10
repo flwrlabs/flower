@@ -15,6 +15,7 @@
 """Source-coupled regression tests for SecAgg+ stage-specific share ownership."""
 
 import copy
+from collections.abc import Iterator
 
 import numpy as np
 import pytest
@@ -148,6 +149,16 @@ class _Grid:
         )
 
 
+@pytest.fixture(autouse=True)
+def _restore_numpy_random_state() -> Iterator[None]:
+    """Restore NumPy randomness after each regression test."""
+    state = np.random.get_state()
+    try:
+        yield
+    finally:
+        np.random.set_state(state)
+
+
 def _run_round(monkeypatch, *, n: int, k: int, t: int, down: dict[int, int]):
     """Run real Flower server stages and client cryptographic logic in-process."""
     # Restore the prior process-wide identity after each parametrized test.
@@ -275,9 +286,10 @@ def test_sparse_and_dense_early_dropout(
     _assert_correct(result, expected_contributors=set(range(n)) - {1})
 
 
-def test_mixed_setup_and_post_share_dropout(monkeypatch) -> None:
+@pytest.mark.parametrize("stage", [0, 1])
+def test_mixed_early_and_post_share_dropout(monkeypatch, stage: int) -> None:
     """Exclude never-generated shares while retaining a later dropped owner."""
-    result = _run_round(monkeypatch, n=5, k=5, t=3, down={1: 0, 2: 2})
+    result = _run_round(monkeypatch, n=5, k=5, t=3, down={1: stage, 2: 2})
     _assert_correct(result, expected_contributors={0, 3, 4})
     assert result[1] == {0, 2, 3, 4}
     for request in result[4]:
