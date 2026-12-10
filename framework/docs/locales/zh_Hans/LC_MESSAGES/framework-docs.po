@@ -51,7 +51,7 @@ msgstr "更新日志"
 #: ../../source/changelog/v1.46.0.md:2
 #, fuzzy
 msgid "v1.46.0 (2026-12-09)"
-msgstr "v1.3.0 (2023-02-06)"
+msgstr ""
 
 #: ../../source/changelog/v1.0.0.md:11 ../../source/changelog/v1.1.0.md:4
 #: ../../source/changelog/v1.10.0.md:4 ../../source/changelog/v1.11.0.md:4
@@ -121,11 +121,6 @@ msgid ""
 " Pan`, `Javier`, `Julian Rußmeyer`, `Mohammad Naseri`, `Naman Lashkari`, "
 "`Taner Topal`"
 msgstr ""
-"`Adam Narozniak`, `Anass Anhari`, `Charles Beauville`, `Dana-Farber`, "
-"`Daniel J. Beutel`, `Daniel Nata Nugraha`, `Edoardo Gabrielli`, `Gustavo "
-"Bertoli`, `Heng Pan`, `Javier`, `Mahdi`, `Steven Hé (Sīchàng)`, `Taner "
-"Topal`, `achiverram28`, `danielnugraha`, `eunchung`, `ruthgal` <!---"
-"TOKEN_v1.5.0-->"
 
 #: ../../source/changelog/v0.13.0.md:4 ../../source/changelog/v0.14.0.md:4
 #: ../../source/changelog/v0.15.0.md:4 ../../source/changelog/v0.16.0.md:4
@@ -169,11 +164,6 @@ msgid ""
 "[#8635](https://github.com/flwrlabs/flower/pull/8635), "
 "[#8636](https://github.com/flwrlabs/flower/pull/8636))"
 msgstr ""
-"**引入新的 Flower Baseline： FedProx MNIST** "
-"（[#1513](https://github.com/adap/flower/pull/1513), "
-"[#1680](https://github.com/adap/flower/pull/1680), "
-"[#1681](https://github.com/adap/flower/pull/1681), "
-"[#1679](https://github.com/adap/flower/pull/1679)"
 
 #: ../../source/changelog/v1.46.0.md:14
 msgid ""
@@ -188,7 +178,7 @@ msgstr ""
 msgid ""
 "**Keep adaptive clipping stable** "
 "([#8531](https://github.com/flwrlabs/flower/pull/8531))"
-msgstr "**引入 start_driver**（[#1697](https://github.com/adap/flower/pull/1697)）"
+msgstr ""
 
 #: ../../source/changelog/v1.46.0.md:18
 msgid ""
@@ -203,8 +193,6 @@ msgid ""
 "**Reject unsafe SecAgg+ requests** "
 "([#8644](https://github.com/flwrlabs/flower/pull/8644))"
 msgstr ""
-"**介绍Flower Android SDK** "
-"([#2131](https://github.com/adap/flower/pull/2131))"
 
 #: ../../source/changelog/v1.46.0.md:22
 msgid ""
@@ -236,12 +224,6 @@ msgid ""
 "[#8665](https://github.com/flwrlabs/flower/pull/8665), "
 "[#8672](https://github.com/flwrlabs/flower/pull/8672))"
 msgstr ""
-"**普通改进**（[#1872](https://github.com/adap/flower/pull/1872), "
-"[#1866](https://github.com/adap/flower/pull/1866), "
-"[#1884](https://github.com/adap/flower/pull/1884), "
-"[#1837](https://github.com/adap/flower/pull/1837), "
-"[#1477](https://github.com/adap/flower/pull/1477), "
-"[#2171](https://github.com/adap/flower/pull/2171))"
 
 #: ../../source/changelog/v1.46.0.md:26
 #, fuzzy
@@ -267,12 +249,6 @@ msgid ""
 "[#8680](https://github.com/flwrlabs/flower/pull/8680), "
 "[#8681](https://github.com/flwrlabs/flower/pull/8681))"
 msgstr ""
-"**改进教程** ([#1468](https://github.com/adap/flower/pull/1468), "
-"[#1470](https://github.com/adap/flower/pull/1470), "
-"[#1472](https://github.com/adap/flower/pull/1472), "
-"[#1473](https://github.com/adap/flower/pull/1473), "
-"[#1474](https://github.com/adap/flower/pull/1474), "
-"[#1475](https://github.com/adap/flower/pull/1475)))"
 
 #: ../../source/changelog/v1.10.0.md:68 ../../source/changelog/v1.11.0.md:65
 #: ../../source/changelog/v1.12.0.md:64 ../../source/changelog/v1.13.0.md:69
@@ -327,7 +303,7 @@ msgstr "不兼容的更改"
 msgid ""
 "**Name federations with ASCII characters** "
 "([#8641](https://github.com/flwrlabs/flower/pull/8641))"
-msgstr "**引入 start_driver**（[#1697](https://github.com/adap/flower/pull/1697)）"
+msgstr ""
 
 #: ../../source/changelog/v1.46.0.md:34
 msgid ""
