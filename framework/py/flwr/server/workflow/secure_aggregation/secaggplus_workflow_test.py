@@ -15,10 +15,13 @@
 """Source-coupled regression tests for SecAgg+ stage-specific share ownership."""
 
 import copy
-from collections.abc import Iterator
+import random
+from collections.abc import Iterable, Iterator
+from typing import cast
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from flwr.app import ConfigRecord, Context, Error, Message, RecordDict
 from flwr.app.user_config import UserConfig
@@ -27,18 +30,18 @@ from flwr.common import (
     Code,
     FitIns,
     FitRes,
+    Parameters,
     Status,
     ndarrays_to_parameters,
     parameters_to_ndarrays,
 )
-from flwr.common.secure_aggregation.secaggplus_constants import (
-    RECORD_KEY_CONFIGS,
-    Key,
-)
+from flwr.common.secure_aggregation.secaggplus_constants import RECORD_KEY_CONFIGS, Key
 from flwr.compat.common import recorddict_compat as compat
+from flwr.server.compat.legacy_context import LegacyContext
 from flwr.server.workflow.constant import MAIN_CONFIGS_RECORD, MAIN_PARAMS_RECORD
 from flwr.server.workflow.constant import Key as WorkflowKey
 from flwr.server.workflow.secure_aggregation import secaggplus_workflow
+from flwr.serverapp.grid import Grid
 from flwr.supercore.task_identity import TaskIdentity
 
 
@@ -58,16 +61,25 @@ class _ClientManager:
 class _Strategy:
     def __init__(self, node_ids: list[int]) -> None:
         self.node_ids = node_ids
-        self.aggregate: np.ndarray | None = None
+        self.aggregate: NDArray[np.float64] | None = None
 
-    def configure_fit(self, server_round, parameters, client_manager):
+    def configure_fit(
+        self, server_round: int, parameters: Parameters, client_manager: _ClientManager
+    ) -> list[tuple[_Proxy, FitIns]]:
         return [(_Proxy(node_id), FitIns(parameters, {})) for node_id in self.node_ids]
 
-    def aggregate_fit(self, server_round, results, failures):
+    def aggregate_fit(
+        self,
+        server_round: int,
+        results: list[tuple[_Proxy, FitRes]],
+        failures: list[Exception],
+    ) -> tuple[Parameters | None, dict[str, bool]]:
         if not results:
             return None, {}
         arrays = parameters_to_ndarrays(results[0][1].parameters)
-        self.aggregate = np.concatenate([np.asarray(array).ravel() for array in arrays])
+        self.aggregate = np.concatenate(
+            [np.asarray(array, dtype=np.float64).ravel() for array in arrays]
+        )
         return results[0][1].parameters, {}
 
 
@@ -85,7 +97,7 @@ class _ServerState:
 
 
 class _History:
-    def add_metrics_distributed_fit(self, **kwargs) -> None:
+    def add_metrics_distributed_fit(self, **kwargs: object) -> None:
         pass
 
 
@@ -107,7 +119,9 @@ class _Grid:
         self.errors: list[tuple[int, type[Exception]]] = []
         self.last_requests: list[Message] = []
 
-    def send_and_receive(self, messages, *, timeout=None):
+    def send_and_receive(
+        self, messages: Iterable[Message], *, timeout: float | None = None
+    ) -> list[Message]:
         self.last_requests = list(messages)
         replies = []
         for message in self.last_requests:
@@ -159,7 +173,21 @@ def _restore_numpy_random_state() -> Iterator[None]:
         np.random.set_state(state)
 
 
-def _run_round(monkeypatch, *, n: int, k: int, t: int, down: dict[int, int]):
+_RoundResult = tuple[
+    dict[str, bool],
+    frozenset[int],
+    frozenset[int],
+    NDArray[np.float64] | None,
+    list[Message],
+    _Grid,
+    secaggplus_workflow.SecAggPlusWorkflow,
+    secaggplus_workflow.WorkflowState,
+]
+
+
+def _run_round(
+    monkeypatch: pytest.MonkeyPatch, *, n: int, k: int, t: int, down: dict[int, int]
+) -> _RoundResult:
     """Run real Flower server stages and client cryptographic logic in-process."""
     # Restore the prior process-wide identity after each parametrized test.
     monkeypatch.setattr(TaskIdentity, "_run_id", 1)
@@ -168,7 +196,7 @@ def _run_round(monkeypatch, *, n: int, k: int, t: int, down: dict[int, int]):
 
     np.random.seed(74)
     monkeypatch.setattr(
-        secaggplus_workflow.random,
+        random,
         "shuffle",
         lambda ids: ids.sort(),
     )
@@ -190,15 +218,20 @@ def _run_round(monkeypatch, *, n: int, k: int, t: int, down: dict[int, int]):
         num_shares=k, reconstruction_threshold=t
     )
     state = secaggplus_workflow.WorkflowState()
-    results = {}
-    shares = frozenset()
-    contributors = frozenset()
-    requests = []
-    for index, name in enumerate(
-        ("setup", "share_keys", "collect_masked_vectors", "unmask")
-    ):
+    results: dict[str, bool] = {}
+    shares: frozenset[int] = frozenset()
+    contributors: frozenset[int] = frozenset()
+    requests: list[Message] = []
+    # The test doubles implement only the interfaces exercised by these stages.
+    stages = (
+        ("setup", workflow.setup_stage),
+        ("share_keys", workflow.share_keys_stage),
+        ("collect_masked_vectors", workflow.collect_masked_vectors_stage),
+        ("unmask", workflow.unmask_stage),
+    )
+    for index, (name, stage) in enumerate(stages):
         grid.stage_index = index
-        results[name] = getattr(workflow, name + "_stage")(grid, context, state)
+        results[name] = stage(cast(Grid, grid), cast(LegacyContext, context), state)
         if name == "share_keys":
             shares = frozenset(state.active_node_ids)
         if name == "collect_masked_vectors":
@@ -219,7 +252,7 @@ def _run_round(monkeypatch, *, n: int, k: int, t: int, down: dict[int, int]):
     )
 
 
-def _assert_correct(result, *, expected_contributors: set[int]):
+def _assert_correct(result: _RoundResult, *, expected_contributors: set[int]) -> None:
     stages, owners, contributors, aggregate, requests, grid, workflow, state = result
     assert stages == {
         "setup": True,
@@ -239,8 +272,8 @@ def _assert_correct(result, *, expected_contributors: set[int]):
     # Never ask for private-key shares of sampled nodes that never generated shares.
     for request in requests:
         configs = request.content.config_records[RECORD_KEY_CONFIGS]
-        active = set(configs[Key.ACTIVE_NODE_ID_LIST])
-        dead = set(configs[Key.DEAD_NODE_ID_LIST])
+        active = set(cast(list[int], configs[Key.ACTIVE_NODE_ID_LIST]))
+        dead = set(cast(list[int], configs[Key.DEAD_NODE_ID_LIST]))
         assert active.isdisjoint(dead)
         assert active | dead <= owners
     assert owners == state.share_owner_node_ids
@@ -248,7 +281,7 @@ def _assert_correct(result, *, expected_contributors: set[int]):
 
 @pytest.mark.parametrize("stage", [0, 1])
 def test_dropout_before_share_ownership_is_ignored_at_unmask(
-    monkeypatch, stage: int
+    monkeypatch: pytest.MonkeyPatch, stage: int
 ) -> None:
     """Setup or share-key departure must not create nonexistent recovery shares."""
     result = _run_round(monkeypatch, n=4, k=4, t=3, down={1: stage})
@@ -262,7 +295,7 @@ def test_dropout_before_share_ownership_is_ignored_at_unmask(
 
 @pytest.mark.parametrize("topology", [(4, 4, 3), (8, 5, 3)])
 def test_post_share_dropout_preserves_reconstructable_owner(
-    monkeypatch, topology: tuple[int, int, int]
+    monkeypatch: pytest.MonkeyPatch, topology: tuple[int, int, int]
 ) -> None:
     """A dropped contributor's existing key shares remain needed."""
     n, k, t = topology
@@ -270,7 +303,11 @@ def test_post_share_dropout_preserves_reconstructable_owner(
     _assert_correct(result, expected_contributors=set(range(n)) - {1})
     assert result[1] == set(range(n))
     assert any(
-        1 in request.content.config_records[RECORD_KEY_CONFIGS][Key.DEAD_NODE_ID_LIST]
+        1
+        in cast(
+            list[int],
+            request.content.config_records[RECORD_KEY_CONFIGS][Key.DEAD_NODE_ID_LIST],
+        )
         for request in result[4]
     )
 
@@ -278,7 +315,7 @@ def test_post_share_dropout_preserves_reconstructable_owner(
 @pytest.mark.parametrize("topology", [(4, 4, 3), (8, 5, 3)])
 @pytest.mark.parametrize("stage", [0, 1])
 def test_sparse_and_dense_early_dropout(
-    monkeypatch, topology: tuple[int, int, int], stage: int
+    monkeypatch: pytest.MonkeyPatch, topology: tuple[int, int, int], stage: int
 ) -> None:
     """A pre-share dropout must be ignored for dense and sparse rings."""
     n, k, t = topology
@@ -287,33 +324,40 @@ def test_sparse_and_dense_early_dropout(
 
 
 @pytest.mark.parametrize("stage", [0, 1])
-def test_mixed_early_and_post_share_dropout(monkeypatch, stage: int) -> None:
+def test_mixed_early_and_post_share_dropout(
+    monkeypatch: pytest.MonkeyPatch, stage: int
+) -> None:
     """Exclude never-generated shares while retaining a later dropped owner."""
     result = _run_round(monkeypatch, n=5, k=5, t=3, down={1: stage, 2: 2})
     _assert_correct(result, expected_contributors={0, 3, 4})
     assert result[1] == {0, 2, 3, 4}
     for request in result[4]:
         dead = set(
-            request.content.config_records[RECORD_KEY_CONFIGS][Key.DEAD_NODE_ID_LIST]
+            cast(
+                list[int],
+                request.content.config_records[RECORD_KEY_CONFIGS][
+                    Key.DEAD_NODE_ID_LIST
+                ],
+            )
         )
         assert 1 not in dead
         assert 2 in dead
 
 
-def test_healthy_round_unchanged(monkeypatch) -> None:
+def test_healthy_round_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:
     """A fully responsive cohort must aggregate as before."""
     result = _run_round(monkeypatch, n=4, k=4, t=3, down={})
     _assert_correct(result, expected_contributors=set(range(4)))
 
 
-def test_insufficient_setup_responses_halt(monkeypatch) -> None:
+def test_insufficient_setup_responses_halt(monkeypatch: pytest.MonkeyPatch) -> None:
     """Insufficient setup survivors must cause a clean halt."""
     result = _run_round(monkeypatch, n=4, k=4, t=3, down={1: 0, 2: 0})
     assert result[0] == {"setup": False}
     assert result[3] is None
 
 
-def test_insufficient_unmask_responses_halt(monkeypatch) -> None:
+def test_insufficient_unmask_responses_halt(monkeypatch: pytest.MonkeyPatch) -> None:
     """Insufficient unmask share holders must fail closed."""
     result = _run_round(monkeypatch, n=4, k=4, t=3, down={1: 3, 2: 3})
     assert result[0]["collect_masked_vectors"] is True
