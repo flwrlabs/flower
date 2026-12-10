@@ -127,7 +127,10 @@ message ConnectorToolPermissions {
   map<string, string> permissions = 2;
 }
 message GetConnectorToolPermissionsResponse {
+  // Requested connections unavailable to this agent have no entry.
   repeated ConnectorToolPermissions connector_permissions = 1;
+  // Apply this value to any tool name absent from a connection's permissions.
+  string default_permission = 2;
 }
 
 // GetConnector messages
