@@ -291,6 +291,21 @@ class Space(FlwrBase):
     id: Mapped[str] = mapped_column(String, primary_key=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     title: Mapped[str] = mapped_column(String, nullable=False)
+    description: Mapped[str | None] = mapped_column(String, nullable=True)
+    archived_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    simulation: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
+    # Capabilities describe what the Space supports independently of user permissions.
+    can_invite_members: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
+    can_add_supernodes: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
+    can_archive: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
 
 
 SpaceParticipantTable = Table(
@@ -490,6 +505,21 @@ class Connector(FlwrBase):
     deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     created_by: Mapped[str] = mapped_column(String, nullable=False)
     deleted_by: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class ConnectorToolPermission(FlwrBase):
+    """Store an explicit tool permission; absent rows are disabled."""
+
+    __tablename__ = "connector_tool_permission"
+
+    # Removing a connection must also remove its grants before its ID can be reused.
+    connector_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("connector.connector_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    tool_name: Mapped[str] = mapped_column(String, primary_key=True)
+    permission: Mapped[str] = mapped_column(String, nullable=False)
 
 
 class ConnectorOAuthSession(FlwrBase):

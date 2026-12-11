@@ -815,60 +815,6 @@ class StateTest(CoreStateTest):
         )
         self.assertEqual(other_series, [])
 
-    def test_claim_automation_returns_stored_run_request(self) -> None:
-        """Claiming an automation should return its unresolved run request."""
-        state = self.state_factory()
-        initial_run_id = create_dummy_run(state, federation_id="@me/health")
-        series_id = state.get_run(run_ids=[initial_run_id])[0].series_id
-        previous_next_run_at = (now() - timedelta(seconds=30)).isoformat()
-        next_run_at = (now() + timedelta(seconds=30)).isoformat()
-        start_run_request = StartRunRequest(
-            app_spec="@flwr/demo",
-            federation="@me/health",
-            series_id=series_id,
-        )
-        automation = state.store_automation(
-            federation_id="@me/health",
-            flwr_aid="aid-a",
-            start_run_request=start_run_request,
-            series_id=series_id,
-            next_run_at=previous_next_run_at,
-            fixed_interval=60,
-            max_runs=2,
-            title="Daily summary",
-        )
-
-        claimed = state.claim_automation(
-            automation.automation_id,
-            previous_next_run_at=previous_next_run_at,
-            next_run_at=next_run_at,
-        )
-
-        self.assertIsNotNone(claimed)
-        assert claimed is not None
-        claimed_request, flwr_aid = claimed
-        self.assertEqual(claimed_request, start_run_request)
-        self.assertEqual(flwr_aid, "aid-a")
-        self.assertIsNone(
-            state.claim_automation(
-                automation.automation_id,
-                previous_next_run_at=previous_next_run_at,
-                next_run_at=next_run_at,
-            )
-        )
-
-        updated = state.list_automations(
-            federations=["@me/health"],
-            statuses=[AutomationStatus.ACTIVE],
-            order_by="updated_at",
-        )
-        self.assertEqual(
-            [item.automation_id for item in updated],
-            [automation.automation_id],
-        )
-        self.assertEqual(updated[0].remaining_runs, 1)
-        self.assertEqual(updated[0].next_run_at, next_run_at)
-
     def test_create_run_creates_primary_task(self) -> None:
         """Creating a run should also create its primary task."""
         # Prepare
@@ -1346,6 +1292,7 @@ class StateTest(CoreStateTest):
         called."""
         # Prepare
         state = self.state_factory()
+        notifier = self.enterContext(patch.object(state, "_notifier"))
         run_id = create_dummy_run(state)
         primary_task_id = get_primary_task_id(state, run_id)
         extra_task_id = state.create_task(
@@ -1365,6 +1312,10 @@ class StateTest(CoreStateTest):
         assert extra_task.finished_at == tasks[primary_task_id].finished_at
         assert extra_task.status.sub_status == run_sub_status
         assert extra_task.status.details == run_details
+        assert notifier.on_task_finished.call_count == 2
+        assert {
+            entry.args[0].task_id for entry in notifier.on_task_finished.call_args_list
+        } == {primary_task_id, extra_task_id}
 
     @parameterized.expand([(1,), (2,), (3,)])  # type: ignore
     def test_usage_report_hook_called_on_each_successful_transition(

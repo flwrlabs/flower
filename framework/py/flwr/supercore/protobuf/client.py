@@ -19,7 +19,7 @@ from __future__ import annotations
 import ssl
 from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol, Self, TypeVar
+from typing import TYPE_CHECKING, ClassVar, Protocol, Self, TypeVar
 
 import httpx
 from google.protobuf.message import DecodeError, Message
@@ -104,6 +104,9 @@ def _wrap_interceptor(
 class ProtobufClient:
     """Client providing shared protobuf-over-HTTP request handling."""
 
+    # Subclasses can share stateless interceptors across client instances.
+    _default_interceptors: ClassVar[tuple[ProtobufClientInterceptor, ...]] = ()
+
     def __init__(  # pylint: disable=too-many-arguments
         self,
         base_url: str,
@@ -114,7 +117,7 @@ class ProtobufClient:
         retry_invoker: RetryInvoker | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
-        self._interceptors = tuple(interceptors)
+        self._interceptors = (*self._default_interceptors, *interceptors)
         self._retry_invoker = retry_invoker
         self._client = httpx.Client(
             verify=verify,

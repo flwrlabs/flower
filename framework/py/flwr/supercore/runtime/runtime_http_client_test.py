@@ -51,6 +51,7 @@ _UNARY_UNARY_PATHS = (
     "pull-task-message",
     "record-task-usage",
     "list-agent-connectors",
+    "get-connector-tool-permissions",
     "get-connector",
 )
 _RESPONSE_NAME_OVERRIDES = {
