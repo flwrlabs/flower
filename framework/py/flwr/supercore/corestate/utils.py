@@ -23,6 +23,7 @@ from flwr.app import Context, Message
 from flwr.app.metadata import Metadata
 from flwr.common import serde
 from flwr.proto.message_pb2 import Context as ProtoContext  # pylint: disable=E0611
+from flwr.supercore.constant import SPACE_ID_PATTERN
 from flwr.supercore.date import now
 from flwr.supercore.utils import strict_json_loads
 
@@ -32,8 +33,11 @@ _MIN_VALID_MESSAGE_CREATED_AT = 1740700800.0
 
 def validate_space_id(space_id: str) -> None:
     """Check caller-supplied Space IDs before storing them."""
-    if not re.fullmatch(r"@[^/\s@]+/[^/\s@]+", space_id):
-        raise ValueError("Expected a Space ID in @owner/slug format.")
+    if not re.fullmatch(SPACE_ID_PATTERN, space_id):
+        raise ValueError(
+            "Expected @owner/slug with an ASCII namespace and a 1–40 character slug "
+            "of lowercase ASCII letters, digits, underscores, hyphens or plus signs."
+        )
 
 
 def validate_event_cursor(after_seq: int, head: int, limit: int) -> None:

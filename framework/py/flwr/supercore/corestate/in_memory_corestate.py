@@ -624,6 +624,7 @@ class InMemoryCoreState(
             created_at = now().isoformat()
             agent_id = uuid4()
             space_id = f"@{handle}/{agent_id}"
+            validate_space_id(space_id)
             if space_id in self.space_store:
                 raise ValueError("Space ID already exists")
             feed = self.user_event_store.setdefault(flwr_aid, [])

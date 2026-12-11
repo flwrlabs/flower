@@ -757,9 +757,9 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         with self.session() as session:
             # Insert the Space first so the agent can reference it as its default.
             agent_id = uuid4()
-            space_model = SpaceModel(
-                id=f"@{handle}/{agent_id}", title="", created_at=created_at
-            )
+            space_id = f"@{handle}/{agent_id}"
+            validate_space_id(space_id)
+            space_model = SpaceModel(id=space_id, title="", created_at=created_at)
             session.add(space_model)
             session.flush()
             model = AgentModel(
@@ -1638,11 +1638,15 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                     )
                     if active_ids != agent_ids:
                         raise ValueError("Agent participant does not exist")
+                # The primary key reserves the ID even after the Space is archived.
                 model = session.scalars(
-                    insert(SpaceModel)
+                    self.dialect_insert(SpaceModel)
                     .values(id=space_id, title="", created_at=now())
+                    .on_conflict_do_nothing()
                     .returning(SpaceModel)
-                ).one()
+                ).one_or_none()
+                if model is None:
+                    raise ValueError("Space ID already exists")
                 if members:
                     session.execute(
                         insert(SpaceParticipantTable),
