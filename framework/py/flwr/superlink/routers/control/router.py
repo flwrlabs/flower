@@ -50,6 +50,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     GetAuthTokensResponse,
     GetLoginDetailsRequest,
     GetLoginDetailsResponse,
+    GetNotificationPreferencesRequest,
+    GetNotificationPreferencesResponse,
     GetRunSeriesRequest,
     GetRunSeriesResponse,
     ListAgentsRequest,
@@ -92,8 +94,12 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RemoveNodeFromFederationResponse,
     RevokeInvitationRequest,
     RevokeInvitationResponse,
+    SetConnectorToolGrantRequest,
+    SetConnectorToolGrantResponse,
     SetFederationIconRequest,
     SetFederationIconResponse,
+    SetNotificationPreferencesRequest,
+    SetNotificationPreferencesResponse,
     SetNotificationStateRequest,
     SetNotificationStateResponse,
     ShowFederationRequest,
@@ -188,6 +194,30 @@ def set_notification_state(
 ) -> SetNotificationStateResponse:
     """Set read and archive state for the caller's notification."""
     return control_handlers.set_notification_state(request, account, linkstate)
+
+
+@router.post("/get-notification-preferences")
+def get_notification_preferences(
+    _request: Annotated[
+        GetNotificationPreferencesRequest, Depends(get_protobuf_request)
+    ],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+) -> GetNotificationPreferencesResponse:
+    """Get activity and channel preferences for the authenticated account."""
+    return control_handlers.get_notification_preferences(account, linkstate)
+
+
+@router.post("/set-notification-preferences")
+def set_notification_preferences(
+    request: Annotated[
+        SetNotificationPreferencesRequest, Depends(get_protobuf_request)
+    ],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+) -> SetNotificationPreferencesResponse:
+    """Update a batch of activity/channel settings for the authenticated account."""
+    return control_handlers.set_notification_preferences(request, account, linkstate)
 
 
 @router.post("/stream-events")
@@ -464,6 +494,16 @@ def list_connector_tools(
 ) -> ListConnectorToolsResponse:
     """List tools available through an authenticated connection."""
     return control_handlers.list_connector_tools(request, account, linkstate)
+
+
+@router.post("/set-connector-tool-grant")
+def set_connector_tool_grant(
+    request: Annotated[SetConnectorToolGrantRequest, Depends(get_protobuf_request)],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+) -> SetConnectorToolGrantResponse:
+    """Set tool grants on an authenticated connection."""
+    return control_handlers.set_connector_tool_grant(request, account, linkstate)
 
 
 @router.post("/disconnect-connector")

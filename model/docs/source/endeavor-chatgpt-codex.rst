@@ -32,10 +32,16 @@ in the model selector and defines its capabilities.
 
 .. note::
 
-    The supplied catalog configures a 128,000-token context window and a 96,000-token
+    The supplied catalog configures a 1M-token context window and a 900,000-token
     automatic compaction threshold for this client. API request limits depend on the
     deployment. See :ref:`Context window and limits <endeavor-context-limits>` for
     details.
+
+.. warning::
+
+    Codex limits the text you can submit in a single turn to 1,048,576 characters,
+    independently of Endeavor's context window. If you reach this limit, split your
+    prompt across turns or ask Codex to read the relevant files from your workspace.
 
 In your terminal, copy the file to the Codex configuration directory:
 

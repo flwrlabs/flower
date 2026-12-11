@@ -30,6 +30,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Automation,
     BootstrapResponse,
     Notification,
+    NotificationPreferences,
     StartRunRequest,
     StreamEventsResponse,
 )
@@ -46,6 +47,7 @@ from flwr.proto.space_pb2 import (  # pylint: disable=E0611
     SpaceParticipant,
 )
 from flwr.proto.task_pb2 import Task, TaskEvent, TaskUsage  # pylint: disable=E0611
+from flwr.supercore.constant import ConnectorToolGrantMode
 from flwr.supercore.fab import Fab
 from flwr.supercore.inflatable.inflatable_object import (
     get_all_nested_objects,
@@ -440,10 +442,11 @@ class CoreState(ABC):  # pylint: disable=R0904
 
     @abstractmethod
     def get_bootstrap(self, flwr_aid: str) -> BootstrapResponse:
-        """Read the feed cursor before fetching visible state and Agent automations.
+        """Read the feed cursor before fetching visible state and notifications.
 
         Automations include all statuses for the account's active Agents.
         They are ordered by creation time, oldest first, then automation ID.
+        Notifications include archived items owned by the account.
         Concurrent changes may appear in both this response and subsequent replay.
         """
 
@@ -459,10 +462,24 @@ class CoreState(ABC):  # pylint: disable=R0904
         """Update recipient-scoped read and archive state."""
 
     @abstractmethod
+    def get_notification_preferences(
+        self, flwr_aid: str
+    ) -> list[NotificationPreferences]:
+        """Return the account's supported activity and channel settings."""
+
+    @abstractmethod
+    def set_notification_preferences(
+        self, flwr_aid: str, preferences: Sequence[NotificationPreferences]
+    ) -> None:
+        """Atomically update supplied activities without changing omitted settings."""
+
+    @abstractmethod
     def store_event(
         self,
         event_type: str,
-        payload: Agent | Automation | Space | SpaceItem | ProtoRun | Task,
+        payload: (
+            Agent | Automation | Space | SpaceItem | ProtoRun | Task | Notification
+        ),
         recipients: Sequence[str] | None = None,
         space_id: str | None = None,
     ) -> UUID:
@@ -641,6 +658,31 @@ class CoreState(ABC):  # pylint: disable=R0904
     @abstractmethod
     def get_connector_by_id(self, connector_id: int) -> ConnectorRecord | None:
         """Return a connector by ID, if present."""
+
+    @abstractmethod
+    def get_connector_tool_permissions(self, connector_id: int) -> dict[str, str]:
+        """Return explicit permissions; absent tools are disabled."""
+
+    @abstractmethod
+    def set_connector_tool_permissions(
+        self, connector_id: int, permissions: dict[str, ConnectorToolGrantMode]
+    ) -> bool:
+        """Insert or update a connector's tool permissions as one atomic batch.
+
+        Parameters
+        ----------
+        connector_id : int
+            ID of the connector whose tools are being updated.
+        permissions : dict[str, ConnectorToolGrantMode]
+            Nonempty mapping of adapter-normalized tool names to grant modes.
+
+        Returns
+        -------
+        bool
+            ``True`` if all permissions were stored. ``False`` if the connector
+            does not exist or the mapping is empty. No permissions change when
+            ``False`` is returned.
+        """
 
     @abstractmethod
     def get_agent_connectors(self, agent_id: UUID) -> Sequence[ConnectorRecord]:

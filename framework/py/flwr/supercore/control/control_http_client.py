@@ -89,6 +89,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RemoveNodeFromFederationResponse,
     RevokeInvitationRequest,
     RevokeInvitationResponse,
+    SetConnectorToolGrantRequest,
+    SetConnectorToolGrantResponse,
     SetFederationIconRequest,
     SetFederationIconResponse,
     ShowFederationRequest,
@@ -362,6 +364,17 @@ class ControlHttpClient(ProtobufClient):  # pylint: disable=too-many-public-meth
             rpc_method="/flwr.proto.Control/ListConnectorTools",
             request=request,
             response_type=ListConnectorToolsResponse,
+        )
+
+    def SetConnectorToolGrant(
+        self, request: SetConnectorToolGrantRequest
+    ) -> SetConnectorToolGrantResponse:
+        """Request a batch update to a connector's tool grants."""
+        return self._unary_unary(
+            path="/v1/control/set-connector-tool-grant",
+            rpc_method="/flwr.proto.Control/SetConnectorToolGrant",
+            request=request,
+            response_type=SetConnectorToolGrantResponse,
         )
 
     def DisconnectConnector(
