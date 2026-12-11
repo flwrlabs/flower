@@ -28,6 +28,7 @@ from flwr.proto.log_pb2 import (  # pylint: disable=E0611
 from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     AcquireTaskRequest,
     AcquireTaskResponse,
+    ConnectorToolPermissions,
     CreateTaskRequest,
     CreateTaskResponse,
     DeleteFileRequest,
@@ -72,6 +73,7 @@ from flwr.supercore.constant import (
     TASK_TYPES_ALLOWED_TO_CREATE_TASKS,
     TASK_TYPES_REQUIRING_CONNECTOR_REF,
     TASK_TYPES_REQUIRING_FAB_HASH,
+    ConnectorToolGrantMode,
     SpaceItemType,
     TaskType,
 )
@@ -139,9 +141,24 @@ def authenticate_space_agent(
 def get_connector_tool_permissions(
     request: GetConnectorToolPermissionsRequest, state: CoreState, task: Task
 ) -> GetConnectorToolPermissionsResponse:
-    """Expose a placeholder for reading current connector tool grants."""
-    # Keep grant reads unavailable until connection authorization is implemented.
-    raise NotImplementedError("Runtime connector tool grant reads are not implemented.")
+    """Read grants for the primary Space AgentApp's available connections."""
+    _, participant = authenticate_space_agent(state, task)
+    owned_ids = {
+        connector.connector_id
+        for connector in state.get_agent_connectors(UUID(participant.agent_id))
+    }
+    # Read only current agent connections; omit unavailable IDs from the response.
+    return GetConnectorToolPermissionsResponse(
+        connector_permissions=[
+            ConnectorToolPermissions(
+                connector_id=connector_id,
+                permissions=state.get_connector_tool_permissions(connector_id),
+            )
+            for connector_id in dict.fromkeys(request.connector_ids)
+            if connector_id in owned_ids
+        ],
+        default_permission=ConnectorToolGrantMode.DISABLED.value,
+    )
 
 
 def get_space_items(
