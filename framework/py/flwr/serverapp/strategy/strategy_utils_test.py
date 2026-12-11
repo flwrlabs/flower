@@ -15,6 +15,7 @@
 """Tests for message-based strategy utilities."""
 
 
+from collections.abc import Callable
 from unittest.mock import Mock
 
 import numpy as np
@@ -158,6 +159,27 @@ def test_arrayrecords_aggregation_with_ndim_zero() -> None:
     # Assert consistency
     assert np.isclose(aggrd.to_numpy_ndarrays()[0], avg_list[0])
     assert aggrd.object_id == ArrayRecord([np.array(avg_list[0])]).object_id
+
+
+@pytest.mark.parametrize(
+    "aggregate_fn", [aggregate_arrayrecords, aggregate_metricrecords]
+)
+@pytest.mark.parametrize("weights", [[0.0, 0.0, 0.0], [1.0, -1.0, 0.0], [-1.0, -2.0]])
+def test_aggregation_with_non_positive_total_weight(
+    aggregate_fn: Callable[[list[RecordDict], str], object], weights: list[float]
+) -> None:
+    """Aggregation raises instead of dividing by a non-positive total weight."""
+    records = [
+        RecordDict(
+            {
+                "arrays": ArrayRecord([np.ones((2, 2))]),
+                "metrics": MetricRecord({"weight": w, "acc": 1.0}),
+            }
+        )
+        for w in weights
+    ]
+    with pytest.raises(InconsistentMessageReplies):
+        aggregate_fn(records, "weight")
 
 
 def test_metricrecords_aggregation() -> None:
