@@ -61,12 +61,8 @@ Endeavor is available in two operating modes:
       - ``https://api.flower.ai/v1``
     - - Model name (latest version)
       - :substitution-code:`|endeavor_model|`
-    - - Context window
-      - 128,000 tokens in the supplied Codex configuration, with automatic compaction at
-        96,000 tokens; the supported API limit varies by deployment. See :ref:`Context
-        window and limits <endeavor-context-limits>`.
-    - - Maximum context length
-      - 1M tokens
+    - - Context window (latest version)
+      - Up to 1M tokens. See :ref:`Context window and limits <endeavor-context-limits>`.
     - - Model artifacts
       - Private distribution, with availability and formats confirmed during onboarding
     - - Predecessor
@@ -153,12 +149,14 @@ See :doc:`endeavor-api-key` to set ``FLOWER_API_KEY`` before running the example
 
 .. _endeavor-context-limits:
 
-The supplied Codex configuration uses a 128,000-token context window, with automatic
-compaction configured at 96,000 tokens. These settings control the client's context
-management. Effective API request limits depend on the deployment, upstream provider
-route, requested output budget, and internal processing overhead. Flower Endeavor
-supports up to a 1M-token context window. Confirm the supported limit for your
+Endeavor |endeavor_version| supports a context window of up to 1M tokens. Effective API
+request limits depend on the deployment, upstream provider route, requested output
+budget, and internal processing overhead. Confirm the supported limit for your
 deployment during onboarding.
+
+The supplied Codex catalog configures a 1M-token context window with automatic
+compaction at 900,000 tokens. Codex also limits the number of characters per submitted
+turn. See :doc:`endeavor-chatgpt-codex` for details.
 
 ********************************
  Architecture and configuration
