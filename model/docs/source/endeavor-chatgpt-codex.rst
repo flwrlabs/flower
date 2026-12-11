@@ -32,9 +32,10 @@ in the model selector and defines its capabilities.
 
 .. note::
 
-    The supplied catalog configures a 1M-token context window with automatic compaction
-    at 900,000 tokens. API request limits depend on the deployment. See :ref:`Context
-    window and limits <endeavor-context-limits>` for details.
+    The supplied catalog configures a 1M-token context window and a 900,000-token
+    automatic compaction threshold for this client. API request limits depend on the
+    deployment. See :ref:`Context window and limits <endeavor-context-limits>` for
+    details.
 
 .. warning::
 
@@ -51,9 +52,6 @@ In your terminal, copy the file to the Codex configuration directory:
     printf 'model_catalog_json = "%s/.codex/flower-models.json"\n' "$HOME"
 
 Copy the printed ``model_catalog_json`` line for the next step.
-
-If you've already set up Endeavor, replace the catalog at your configured
-``model_catalog_json`` path with the new download, then restart Codex.
 
 ********************
  2. Configure Codex

@@ -48,9 +48,8 @@ With Flower Model documentation, you can:
   through Flower-managed and private deployments.
 - Review architecture, evaluation, and safety information.
 
-Endeavor is a frontier-class generalist model. The latest release, Endeavor
-|endeavor_version|, supports a :ref:`context window of up to 1M tokens
-<endeavor-context-limits>`. Endeavor 1.0 remains available. See :ref:`Available versions
+Endeavor is a frontier-class generalist model. Endeavor |endeavor_version| is the latest
+release, and Endeavor 1.0 remains available. See :ref:`Available versions
 <endeavor-versions>`.
 
 The first documented model is Lizzy 7B, a UK-oriented assistant model available as both
