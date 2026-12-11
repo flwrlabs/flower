@@ -53,3 +53,6 @@ README.md @jafermarq @tanertopal @danieljanes
 
 # Connectors
 /framework/py/flwr/supercore/task_process/connector/ @tanertopal @danieljanes @dstripelis @danielnugraha @charlesbvll @panh99
+
+# Flower Model Docs
+/model/docs/ @tanertopal @danieljanes @mohammadnaseri @relogu @dstripelis @chongshenng
