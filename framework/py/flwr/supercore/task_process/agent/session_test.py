@@ -34,11 +34,14 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
 from flwr.proto.file_pb2 import File, FileMetadata  # pylint: disable=E0611
 from flwr.proto.runseries_pb2 import CompactedContext  # pylint: disable=E0611
 from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
+    ConnectorToolPermissions,
     CreateTaskRequest,
     CreateTaskResponse,
     DeleteFileRequest,
     GetCompactedContextsRequest,
     GetCompactedContextsResponse,
+    GetConnectorToolPermissionsRequest,
+    GetConnectorToolPermissionsResponse,
     GetFileRequest,
     GetFileResponse,
     GetRunSeriesEventsRequest,
@@ -651,6 +654,28 @@ def test_space_discovery_failure_does_not_hide_healthy_connections(
     assert [item.kwargs["connector_id"] for item in discover.call_args_list] == [1, 2]
     assert "github connection 1" in caplog.text
     assert "credential-secret" not in caplog.text
+
+
+def test_space_session_reads_current_tool_permissions() -> None:
+    """Expose Runtime grant reads through the AgentApp connector session."""
+    stub = Mock()
+    expected = GetConnectorToolPermissionsResponse(
+        connector_permissions=[
+            ConnectorToolPermissions(
+                connector_id=42, permissions={"search": "allow_always"}
+            )
+        ],
+        default_permission="disabled",
+    )
+    stub.GetConnectorToolPermissions.return_value = expected
+    agent = create_space_session(
+        Mock(_runtime_client=stub), Mock(), PullTaskInputResponse()
+    )
+
+    assert agent.connectors.get_tool_permissions([42, 73]) is expected
+    stub.GetConnectorToolPermissions.assert_called_once_with(
+        GetConnectorToolPermissionsRequest(connector_ids=[42, 73])
+    )
 
 
 @pytest.mark.parametrize("title", ["  Daily summary  ", "", "   "])

@@ -23,6 +23,9 @@ from collections.abc import Callable, Sequence
 from flwr.app import Context
 from flwr.proto.control_pb2 import Agent  # pylint: disable=E0611
 from flwr.proto.file_pb2 import File, FileMetadata  # pylint: disable=E0611
+from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
+    GetConnectorToolPermissionsResponse,
+)
 from flwr.supercore.constant import MAX_SPACE_PAGE_SIZE
 from flwr.supercore.typing import JSONObject
 
@@ -49,6 +52,31 @@ class AgentConnectors(ABC):
         list[JSONObject]
             Connection metadata with connector_id, connector_ref, display_name,
             and description.
+
+        Raises
+        ------
+        NotImplementedError
+            If the session does not support agent-owned connections.
+        """
+        raise NotImplementedError("Agent-owned connections require a Space session.")
+
+    def get_tool_permissions(
+        self, connector_ids: Sequence[int]
+    ) -> GetConnectorToolPermissionsResponse:
+        """Read current tool permissions for the given connections.
+
+        The response contains explicit permission values and a default for tool
+        names absent from the grant table. Unavailable connections are omitted.
+
+        Parameters
+        ----------
+        connector_ids : Sequence[int]
+            IDs of the connections whose permissions should be read.
+
+        Returns
+        -------
+        GetConnectorToolPermissionsResponse
+            Current connection grants and the default permission.
 
         Raises
         ------
