@@ -329,6 +329,14 @@ class SecAggPlusWorkflow:
         state.quantization_range = self.quantization_range
         state.mod_range = self.modulus_range
         state.max_weight = self.max_weight
+
+        # The number of shares should better be odd in the SecAgg+ protocol.
+        # Adjust it before building the setup configs: clients create one share per
+        # neighbour, and the neighbour sets below are built from the adjusted value.
+        if num_samples != state.num_shares and state.num_shares & 1 == 0:
+            log(WARN, "Number of shares in the SecAgg+ protocol should be odd.")
+            state.num_shares += 1
+
         sa_params_dict = {
             Key.STAGE: Stage.SETUP,
             Key.SAMPLE_NUMBER: num_samples,
@@ -339,11 +347,6 @@ class SecAggPlusWorkflow:
             Key.MOD_RANGE: state.mod_range,
             Key.MAX_WEIGHT: state.max_weight,
         }
-
-        # The number of shares should better be odd in the SecAgg+ protocol.
-        if num_samples != state.num_shares and state.num_shares & 1 == 0:
-            log(WARN, "Number of shares in the SecAgg+ protocol should be odd.")
-            state.num_shares += 1
 
         # Shuffle node IDs
         random.shuffle(sampled_node_ids)
