@@ -65,9 +65,6 @@ def train(
         perm = torch.randperm(len(y), generator=gen)
         for i in range(0, len(y), batch_size):
             idx = perm[i : i + batch_size]
-            # BatchNorm needs at least two samples per batch.
-            if len(idx) < 2:
-                continue
             opt.zero_grad()
             loss = F.binary_cross_entropy_with_logits(
                 net(x[idx].to(device)), y[idx].to(device)
