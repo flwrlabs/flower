@@ -5,6 +5,7 @@ log1p and standardization, and makes the paper's 70/15/15 train/validation/test
 split. The training split is partitioned IID across nodes with Flower Datasets.
 """
 
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -41,14 +42,31 @@ def _key(cfg: dict[str, Any]) -> tuple:
     return (cfg["name"], cfg["path"], int(cfg["seed"]))
 
 
+def _resolve(path: str) -> Path:
+    """Return the dataset file's path, or explain how to set it if it is missing.
+
+    `flwr run` can start the apps outside the project directory, where a
+    relative path does not resolve, so the README passes an absolute path.
+    """
+    file = Path(path).expanduser()
+    if not file.is_file():
+        raise FileNotFoundError(
+            f"Dataset file not found: {file.resolve()}. Set dataset.path to the "
+            "file's absolute path, for example: flwr run . --run-config "
+            "\"dataset.path='/abs/path/to/KDDTrain+.txt'\""
+        )
+    return file
+
+
 def _read(cfg: dict[str, Any]) -> tuple[pd.DataFrame, np.ndarray]:
     """Read the raw CSV and return the features and binary labels."""
+    path = _resolve(str(cfg["path"]))
     if cfg["name"] == "nslkdd":
-        df = pd.read_csv(cfg["path"], header=None, names=NSL_COLUMNS)
+        df = pd.read_csv(path, header=None, names=NSL_COLUMNS)
         y = (df["label"] != "normal").astype(np.float32).values
         x = df.drop(columns=["label", "difficulty"])
     else:
-        df = pd.read_csv(cfg["path"], encoding="utf-8-sig")
+        df = pd.read_csv(path, encoding="utf-8-sig")
         y = df["label"].astype(np.float32).values
         x = df.drop(columns=[c for c in ("id", "attack_cat", "label") if c in df])
     return x, y

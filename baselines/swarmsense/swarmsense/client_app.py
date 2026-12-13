@@ -7,7 +7,7 @@ from flwr.clientapp import ClientApp
 from swarmsense.dataset import load_partition
 from swarmsense.model import SwarmSenseNode
 from swarmsense.model import train as train_fn
-from swarmsense.utils import byzantine_ids, dataset_config, gaussian_dp
+from swarmsense.utils import byzantine_ids, dataset_config
 
 # Flower ClientApp
 app = ClientApp()
@@ -15,7 +15,7 @@ app = ClientApp()
 
 @app.train()
 def train(msg: Message, context: Context) -> Message:
-    """Train locally and return the (optionally poisoned and noised) model."""
+    """Train locally and return the model (poisoned if this node is an attacker)."""
     cfg = context.run_config
     dcfg = dataset_config(cfg)
     pid = int(context.node_config["partition-id"])
@@ -38,7 +38,7 @@ def train(msg: Message, context: Context) -> Message:
         device=device,
     )
 
-    # Work with the update (new - global) so poisoning and DP act on it.
+    # Work with the update (new - global) so poisoning acts on it.
     local_state = {k: v.cpu() for k, v in model.state_dict().items()}
     update = {
         k: (v - global_state[k]) if v.is_floating_point() else v
@@ -52,14 +52,6 @@ def train(msg: Message, context: Context) -> Message:
         update = {
             k: -3.0 * v if v.is_floating_point() else v for k, v in update.items()
         }
-    if bool(cfg["dp-enabled"]):
-        update = gaussian_dp(
-            update,
-            clip=float(cfg["dp-clip"]),
-            epsilon=float(cfg["dp-epsilon"]),
-            delta=float(cfg["dp-delta"]),
-            num_examples=len(y),
-        )
     new_state = {
         k: (global_state[k] + v) if v.is_floating_point() else v
         for k, v in update.items()

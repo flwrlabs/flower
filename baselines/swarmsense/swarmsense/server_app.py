@@ -47,8 +47,8 @@ def main(grid: Grid, context: Context) -> None:
 
     # Validation split each round, test split after the last round.
     tag = (
-        f"{cfg['strategy']}_{dcfg['name']}_byz{cfg['byzantine-fraction']}"
-        f"_dp{int(bool(cfg['dp-enabled']))}_s{dcfg['seed']}"
+        f"{cfg['strategy']}_{dcfg['name']}"
+        f"_byz{cfg['byzantine-fraction']}_s{dcfg['seed']}"
     )
     history: list[dict] = []
 

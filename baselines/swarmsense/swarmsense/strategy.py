@@ -76,11 +76,12 @@ class SwarmSense(FedAvg):
 
         cluster_models = []
         for members in clusters.values():
-            # Cosine agreement of each update with the cluster's mean update.
+            # Cosine agreement of each update with the cluster's coordinate-wise
+            # median update, which a minority of attackers cannot pull away.
             updates = np.stack([m[2] for m in members])
-            mean = updates.mean(0)
-            agree = (updates @ mean) / (
-                np.linalg.norm(updates, axis=1) * np.linalg.norm(mean) + 1e-12
+            ref = np.median(updates, axis=0)
+            agree = (updates @ ref) / (
+                np.linalg.norm(updates, axis=1) * np.linalg.norm(ref) + 1e-12
             )
             # Pheromone-scaled softmax gives the intra-cluster weights.
             tau = np.array([self.pheromone.get(m[0], 1.0) for m in members])

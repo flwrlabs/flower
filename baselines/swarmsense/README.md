@@ -1,7 +1,7 @@
 ---
 title: "SwarmSense-DNN: A Trustworthy and Decentralized Neural Framework for Proactive Anomaly Defense in Consumer IoT"
 url: https://arxiv.org/abs/2606.11803
-labels: [anomaly detection, intrusion detection, IoT, Byzantine robustness, differential privacy, hierarchical aggregation, cross-device]
+labels: [anomaly detection, intrusion detection, IoT, Byzantine robustness, hierarchical aggregation, cross-device]
 dataset: [NSL-KDD, UNSW-NB15]
 ---
 
@@ -19,11 +19,11 @@ dataset: [NSL-KDD, UNSW-NB15]
 
 ## About this baseline
 
-**What's implemented:** The SwarmSense aggregation strategy (`SwarmSense` in `strategy.py`), the node model (residual Conv1D + BatchNorm blocks, Eq. 5, and 8-head self-attention, Eqs. 7-9), Gaussian differential privacy on node updates, and a Byzantine model-poisoning attack. The baseline compares SwarmSense with FedAvg using the same model on NSL-KDD and UNSW-NB15, with and without 20% Byzantine nodes. This is a reimplementation from the paper by one of its authors; details the paper does not specify are listed under [Differences from the paper](#differences-from-the-paper).
+**What's implemented:** The SwarmSense aggregation strategy (`SwarmSense` in `strategy.py`), the node model (residual Conv1D + BatchNorm blocks, Eq. 5, and 8-head self-attention, Eqs. 7-9), and a Byzantine model-poisoning attack. The baseline compares SwarmSense with FedAvg using the same model on NSL-KDD and UNSW-NB15, with and without 20% Byzantine nodes. This is a reimplementation from the paper by one of its authors; details the paper does not specify are listed under [Differences from the paper](#differences-from-the-paper).
 
 **Datasets:** NSL-KDD (`KDDTrain+`, 125,973 records) and UNSW-NB15 (training set, 175,341 records). Both are small CSV files (about 19 MB and 32 MB). The data is read from local CSV files and partitioned across nodes with [Flower Datasets](https://flower.ai/docs/datasets/index.html).
 
-**Hardware Setup:** CPU only. The results below were produced on a machine with 2 CPU cores and no GPU; one 15-round run with 100 nodes takes about 4 to 5 minutes. Any machine with 2 or more cores can run it.
+**Hardware Setup:** CPU only. The results below were produced on a machine with 2 CPU cores and no GPU; one 15-round run with 100 nodes takes about 3 to 6 minutes. Any machine with 2 or more cores can run it.
 
 **Contributors:** Vijay Govindarajan
 
@@ -41,7 +41,7 @@ dataset: [NSL-KDD, UNSW-NB15]
 | Self-attention (Eqs. 7-9) | 8-head multi-head attention over the sequence, with residual |
 | Head | Mean pooling, Linear(32, 32), ReLU, Linear(32, 1) |
 
-**Aggregation:** Nodes are grouped into clusters of 10. Inside each cluster, each node's update is scored by its cosine agreement with the cluster's mean update, scaled by the node's pheromone and passed through a softmax to give its weight. Each node's pheromone decays at rate rho and is reinforced by positive agreement, so nodes that keep sending inconsistent updates lose influence. The global model is the mean of the cluster models.
+**Aggregation:** Nodes are grouped into clusters of 10. Inside each cluster, each node's update is scored by its cosine agreement with the cluster's coordinate-wise median update, scaled by the node's pheromone and passed through a softmax to give its weight. Each node's pheromone decays at rate rho and is reinforced by positive agreement, so nodes that keep sending inconsistent updates lose influence. The global model is the mean of the cluster models.
 
 **Dataset:**
 
@@ -63,7 +63,6 @@ Categorical columns are one-hot encoded; numeric columns are transformed with lo
 | Batch size | 32 | Paper |
 | Pheromone decay (rho) | 0.1 | Paper |
 | Softmax temperature / reinforcement | 5.0 / 1.0 | This baseline |
-| Differential privacy | Gaussian, epsilon 1.0, delta 1e-5, clip 1.0 | Paper |
 | Byzantine nodes | 20%, each sending its update sign-flipped and scaled by 3 | This baseline |
 
 
@@ -94,44 +93,49 @@ data/
 
 ## Running the Experiments
 
-The default configuration runs SwarmSense on NSL-KDD with 20% Byzantine nodes and differential privacy. FedAvg runs with the same model and no differential privacy.
+The default configuration runs SwarmSense on NSL-KDD with 20% Byzantine nodes. FedAvg runs with the same model.
+
+`flwr run` may start the apps outside the project directory, so pass the dataset file as an absolute path. From the directory with `pyproject.toml`:
 
 ```bash
+NSL="dataset.path='$PWD/data/KDDTrain+.txt'"
+UNSW="dataset.name='unsw' dataset.path='$PWD/data/UNSW_NB15_training-set.csv'"
+
 # NSL-KDD, no attackers
-flwr run . --run-config "strategy='fedavg' dp-enabled=false byzantine-fraction=0.0"
-flwr run . --run-config "byzantine-fraction=0.0"
+flwr run . --run-config "strategy='fedavg' byzantine-fraction=0.0 $NSL"
+flwr run . --run-config "byzantine-fraction=0.0 $NSL"
 
 # NSL-KDD, 20% Byzantine nodes (repeat with dataset.seed=1 and dataset.seed=2)
-flwr run . --run-config "strategy='fedavg' dp-enabled=false"
-flwr run .
+flwr run . --run-config "strategy='fedavg' $NSL"
+flwr run . --run-config "$NSL"
 
 # UNSW-NB15, 20% Byzantine nodes
-flwr run . --run-config "strategy='fedavg' dp-enabled=false dataset.name='unsw' dataset.path='data/UNSW_NB15_training-set.csv'"
-flwr run . --run-config "dataset.name='unsw' dataset.path='data/UNSW_NB15_training-set.csv'"
+flwr run . --run-config "strategy='fedavg' $UNSW"
+flwr run . --run-config "$UNSW"
 ```
 
-Each run writes the per-round validation metrics and the final test metrics to `results/<strategy>_<dataset>_byz<fraction>_dp<0|1>_s<seed>.json`.
+Each run writes the per-round validation metrics and the final test metrics to `results/<strategy>_<dataset>_byz<fraction>_s<seed>.json`.
 
 ### Expected results
 
-Test-set accuracy after 15 rounds with 100 nodes (FedAvg without DP; SwarmSense with Gaussian DP, epsilon = 1.0):
+Test-set accuracy after 15 rounds with 100 nodes:
 
-| Dataset | Byzantine nodes | FedAvg | SwarmSense (with DP) | Seeds |
+| Dataset | Byzantine nodes | FedAvg | SwarmSense | Seeds |
 | :--- | :---: | :---: | :---: | :---: |
-| NSL-KDD | 0% | 98.7% | 98.1% | 1 |
-| NSL-KDD | 20% | 88.8% (90.4 / 86.1 / 90.1) | **97.7%** (98.1 / 97.7 / 97.4) | 3 |
-| UNSW-NB15 | 20% | 91.0% | **93.1%** | 1 |
+| NSL-KDD | 0% | 98.7% | 98.7% | 1 |
+| NSL-KDD | 20% | 88.8% (90.4 / 86.1 / 90.1) | **98.3%** (98.7 / 98.3 / 98.1) | 3 |
+| UNSW-NB15 | 20% | 91.0% | **93.2%** | 1 |
 
-- With no attackers, SwarmSense stays within one point of FedAvg while also adding differential privacy.
-- With 20% Byzantine nodes, SwarmSense keeps its accuracy while FedAvg drops, and FedAvg recovers far more slowly: on NSL-KDD (seed 0), validation accuracy after round 10 is 70.3% for FedAvg and 95.7% for SwarmSense.
+- With no attackers, SwarmSense matches FedAvg.
+- With 20% Byzantine nodes, SwarmSense keeps its accuracy while FedAvg drops, and FedAvg recovers far more slowly: on NSL-KDD (seed 0), validation accuracy after round 10 is 70.3% for FedAvg and 98.3% for SwarmSense.
 - The paper reports 91.4% for SwarmSense under a 20% Byzantine attack.
 
 
 ## Differences from the paper
 
 - 1 local epoch per round and 15 rounds (the paper uses 50 local epochs), to keep CPU run time short.
-- The paper does not give its exact graph construction. Agreement with the cluster's mean update, scaled by pheromone and passed through a softmax, stands in for the graph attention weights.
-- The DP sensitivity is taken as 2C/n per node; the paper states a global sensitivity without its value.
+- The paper does not give its exact graph construction. Agreement with the cluster's coordinate-wise median update, scaled by pheromone and passed through a softmax, stands in for the graph attention weights. The median is used because the cluster mean can be pulled toward the attackers: with the mean as the reference, test accuracy on NSL-KDD with 20% Byzantine nodes (seed 0) fell to 53.7%.
+- Differential privacy (Section III-D of the paper) is not included. This baseline covers the trust-weighted hierarchical aggregation and its robustness to Byzantine nodes.
 - The paper's FedAvg comparison used FedAvg-AD, a different model. Here FedAvg uses the same model as SwarmSense, which is a stricter comparison.
 - The paper reports results on five datasets. This baseline covers the two public ones that need no preprocessing beyond the provided CSVs; the paper's "Industrial IoT" dataset is not named and is not included.
 - The task is binary (normal vs. attack); the paper does not state whether its classification was binary or multi-class.
