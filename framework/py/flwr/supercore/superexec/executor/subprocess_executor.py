@@ -57,9 +57,13 @@ class SubprocessExecutor:
             TASK_TYPE_TO_COMMAND[spec.task_type],
             TASK_TYPE_TO_APPIO_API_ADDRESS_ARG[spec.task_type],
             spec.runtime_api_address,
-            "--token",
-            spec.token,
         ]
+        # Both ends of a dataset request hold task tokens. Keep them out of argv.
+        pipe_token = spec.task_type in {TaskType.CONNECTOR, TaskType.CLIENT_APP}
+        if pipe_token:
+            args.append("--token-stdin")
+        else:
+            args.extend(["--token", spec.token])
 
         if spec.insecure:
             args.append("--insecure")
@@ -72,15 +76,20 @@ class SubprocessExecutor:
         if spec.runtime_dependency_install:
             args.append("--allow-runtime-dependency-installation")
 
-        if spec.suppress_output:
-            subprocess.Popen(  # pylint: disable=consider-using-with
-                args,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            return LaunchResult.accepted()
-
-        subprocess.Popen(args)  # pylint: disable=consider-using-with
+        output = subprocess.DEVNULL if spec.suppress_output else None
+        process = subprocess.Popen(  # pylint: disable=consider-using-with
+            args,
+            stdin=subprocess.PIPE if pipe_token else None,
+            stdout=output,
+            stderr=output,
+        )
+        if pipe_token:
+            assert process.stdin is not None
+            try:
+                with process.stdin:
+                    process.stdin.write(f"{spec.token}\n".encode())
+            except BrokenPipeError:
+                return LaunchResult.failed("Task exited before receiving its token.")
 
         return LaunchResult.accepted()
 

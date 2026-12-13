@@ -17,7 +17,7 @@
 
 import subprocess
 from typing import Any
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -53,10 +53,12 @@ def test_launch_renders_insecure_clientapp_args() -> None:
             "flwr-clientapp",
             "--runtime-api-address",
             "127.0.0.1:9094",
-            "--token",
-            "token",
+            "--token-stdin",
             "--insecure",
-        ]
+        ],
+        stdin=subprocess.PIPE,
+        stdout=None,
+        stderr=None,
     )
     assert result.status == LaunchResultStatus.ACCEPTED
     assert result.message is None
@@ -77,11 +79,13 @@ def test_launch_renders_root_certificates_args() -> None:
             "flwr-clientapp",
             "--runtime-api-address",
             "127.0.0.1:9094",
-            "--token",
-            "token",
+            "--token-stdin",
             "--root-certificates",
             "/path/to/root.pem",
-        ]
+        ],
+        stdin=subprocess.PIPE,
+        stdout=None,
+        stderr=None,
     )
 
 
@@ -108,6 +112,7 @@ def test_launch_suppresses_output_when_requested() -> None:
         result = SubprocessExecutor().launch(_execution_spec(suppress_output=True))
 
     assert popen_mock.call_args.kwargs == {
+        "stdin": subprocess.PIPE,
         "stdout": subprocess.DEVNULL,
         "stderr": subprocess.DEVNULL,
     }
@@ -120,9 +125,8 @@ def test_launch_suppresses_output_when_requested() -> None:
         (TaskType.SERVER_APP, "flwr-serverapp"),
         (TaskType.SIMULATION, "flwr-simulation"),
         (TaskType.AGENT_APP, "flwr-agentapp"),
-        (TaskType.CONNECTOR, "flwr-connector"),
     ],
-    ids=["serverapp", "simulation", "agentapp", "connector"],
+    ids=["serverapp", "simulation", "agentapp"],
 )
 def test_launch_renders_runtime_api_task_args(
     task_type: TaskType, command: str
@@ -139,19 +143,39 @@ def test_launch_renders_runtime_api_task_args(
             "--token",
             "token",
             "--insecure",
-        ]
+        ],
+        stdin=None,
+        stdout=None,
+        stderr=None,
     )
+
+
+def test_early_task_exit() -> None:
+    """Fail the launch if the child closes the pipe before token delivery."""
+    with patch.object(subprocess, "Popen") as popen:
+        popen.return_value.stdin.write.side_effect = BrokenPipeError
+        result = SubprocessExecutor().launch(_execution_spec())
+    assert result.status == LaunchResultStatus.FAILED
+
+
+def test_connector_token_uses_stdin() -> None:
+    """The process list must not reveal the credential-bearing connector token."""
+    with patch.object(subprocess, "Popen") as popen:
+        SubprocessExecutor().launch(_execution_spec(task_type=TaskType.CONNECTOR))
+    args = popen.call_args.args[0]
+    assert args[0] == "flwr-connector"
+    assert "--token-stdin" in args and "token" not in args
+    assert popen.call_args.kwargs["stdin"] == subprocess.PIPE
+    popen.return_value.stdin.write.assert_called_once_with(b"token\n")
 
 
 def test_launch_does_not_suppress_output_by_default() -> None:
     """Test subprocess executor leaves output inherited by default."""
-    popen_mock = Mock()
-
-    with patch.object(subprocess, "Popen", popen_mock):
+    with patch.object(subprocess, "Popen") as popen_mock:
         SubprocessExecutor().launch(_execution_spec())
 
-    assert "stdout" not in popen_mock.call_args.kwargs
-    assert "stderr" not in popen_mock.call_args.kwargs
+    assert popen_mock.call_args.kwargs["stdout"] is None
+    assert popen_mock.call_args.kwargs["stderr"] is None
 
 
 def test_launch_raises_when_subprocess_cannot_start() -> None:

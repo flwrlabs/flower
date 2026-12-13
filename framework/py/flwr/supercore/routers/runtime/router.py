@@ -219,10 +219,11 @@ def confirm_message_received(
 def create_task(
     request: Annotated[CreateTaskRequest, PROTOBUF_REQUEST_DEPENDENCY],
     state: RuntimeStateDependency,
+    handlers: RuntimeHandlersDependency,
     task: TaskDependency,
 ) -> CreateTaskResponse:
     """Create a task."""
-    return core_runtime_handlers.create_task(request, state, task)
+    return handlers.create_task(request, state, task)
 
 
 @router.post("/start-automation")

@@ -592,9 +592,26 @@ class GetConnectorRequest(google.protobuf.message.Message):
 
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
+    REQUESTING_TASK_ID_FIELD_NUMBER: builtins.int
+    DATASET_INPUT_FIELD_NUMBER: builtins.int
+    requesting_task_id: builtins.int
+    """The dataset connector forwards the authenticated sender of its task
+    message. The Runtime resolves the federation and storage binding from local
+    state.
+    """
+    dataset_input: builtins.str
     def __init__(
         self,
+        *,
+        requesting_task_id: builtins.int | None = ...,
+        dataset_input: builtins.str | None = ...,
     ) -> None: ...
+    def HasField(self, field_name: typing.Literal["_dataset_input", b"_dataset_input", "_requesting_task_id", b"_requesting_task_id", "dataset_input", b"dataset_input", "requesting_task_id", b"requesting_task_id"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_dataset_input", b"_dataset_input", "_requesting_task_id", b"_requesting_task_id", "dataset_input", b"dataset_input", "requesting_task_id", b"requesting_task_id"]) -> None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_dataset_input", b"_dataset_input"]) -> typing.Literal["dataset_input"] | None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_requesting_task_id", b"_requesting_task_id"]) -> typing.Literal["requesting_task_id"] | None: ...
 
 global___GetConnectorRequest = GetConnectorRequest
 
@@ -644,7 +661,10 @@ class PullTaskInputResponse(google.protobuf.message.Message):
     FEDERATION_CONFIG_FIELD_NUMBER: builtins.int
     TASK_ID_FIELD_NUMBER: builtins.int
     AGENT_FIELD_NUMBER: builtins.int
+    CONNECTOR_REF_FIELD_NUMBER: builtins.int
     task_id: builtins.int
+    connector_ref: builtins.str
+    """Pin a site-managed task to the connector authorized by the SuperNode."""
     @property
     def context(self) -> flwr.proto.message_pb2.Context: ...
     @property
@@ -664,9 +684,11 @@ class PullTaskInputResponse(google.protobuf.message.Message):
         federation_config: flwr.proto.federation_config_pb2.SimulationConfig | None = ...,
         task_id: builtins.int = ...,
         agent: flwr.proto.control_pb2.Agent | None = ...,
+        connector_ref: builtins.str | None = ...,
     ) -> None: ...
-    def HasField(self, field_name: typing.Literal["agent", b"agent", "context", b"context", "fab", b"fab", "federation_config", b"federation_config", "run", b"run"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["agent", b"agent", "context", b"context", "fab", b"fab", "federation_config", b"federation_config", "run", b"run", "task_id", b"task_id"]) -> None: ...
+    def HasField(self, field_name: typing.Literal["_connector_ref", b"_connector_ref", "agent", b"agent", "connector_ref", b"connector_ref", "context", b"context", "fab", b"fab", "federation_config", b"federation_config", "run", b"run"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_connector_ref", b"_connector_ref", "agent", b"agent", "connector_ref", b"connector_ref", "context", b"context", "fab", b"fab", "federation_config", b"federation_config", "run", b"run", "task_id", b"task_id"]) -> None: ...
+    def WhichOneof(self, oneof_group: typing.Literal["_connector_ref", b"_connector_ref"]) -> typing.Literal["connector_ref"] | None: ...
 
 global___PullTaskInputResponse = PullTaskInputResponse
 

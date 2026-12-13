@@ -17,8 +17,10 @@
 
 from . import mod
 from .client_app import ClientApp as ClientApp
+from .dataset import open_dataset as open_dataset
 
 __all__ = [
     "ClientApp",
     "mod",
+    "open_dataset",
 ]

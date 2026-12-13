@@ -86,6 +86,14 @@ class TestHandleTask(unittest.TestCase):
         )
         self.enterContext(patch.dict(self.connectors_by_tool, clear=True))
 
+    def test_site_task_rejects_substituted_tool(self) -> None:
+        """Never run a tool selected by the caller under a dataset task token."""
+        self._configure_connector("unrelated")
+        with self.assertRaisesRegex(RuntimeError, "does not match"):
+            handle_task(self.stub, expected_ref="dataset")
+        self.provider.assert_not_called()
+        self.stub.GetConnector.assert_not_called()
+
     def _configure_connector(self, name: str, connector_ref: str | None = None) -> None:
         """Configure the request and registry entry for one connector tool."""
         self.pull_connector_request.return_value = _connector_request(name)

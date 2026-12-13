@@ -20,7 +20,7 @@ from dataclasses import replace
 from flwr.supercore.task_process.usage import TaskUsageRecorder
 from flwr.supercore.typing import JSONObject, JSONValue
 
-from . import browser_use, filesystem, web_fetch, web_search
+from . import browser_use, dataset, filesystem, web_fetch, web_search
 from .automation import START_AUTOMATION_TOOL_NAME, make_start_automation_tool
 from .definition import (
     ActionDefinition,
@@ -38,6 +38,7 @@ CONNECTORS = (
     web_fetch.CONNECTOR,
     browser_use.CONNECTOR,
     filesystem.CONNECTOR,
+    dataset.CONNECTOR,
     *load_oauth_connectors(),
 )
 _CONNECTORS_BY_REF = {connector.ref: connector for connector in CONNECTORS}

@@ -41,6 +41,13 @@ def create_app(
     superexec_auth_secret: bytes | None = None,
 ) -> FastAPI:
     """Create the SuperNode FastAPI app."""
+    # Embedded servers must protect task acquisition just like the CLI.
+    if (
+        not superexec_auth_secret
+        and state_factory is not None
+        and state_factory.state().dataset_config is not None
+    ):
+        raise ValueError("Dataset access requires SuperExec authentication.")
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

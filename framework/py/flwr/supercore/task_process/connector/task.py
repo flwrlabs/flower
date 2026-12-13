@@ -45,6 +45,7 @@ from .registry import (
 
 def handle_task(
     client: RuntimeHttpClient,
+    expected_ref: str = "",
 ) -> None:
     """Run one connector task request."""
     with trace_span("connector.request_wait"):
@@ -70,6 +71,12 @@ def handle_task(
     response = None
     name = cast(str, request_message.payload["name"])
     connector_ref = get_connector_ref(name)
+    # Only an explicitly assigned dataset task may use a site credential.
+    if (expected_ref and connector_ref != expected_ref) or (
+        connector_ref == "dataset" and expected_ref != "dataset"
+    ):
+        _push_connector_response(_make_error_response(None))
+        raise RuntimeError("Connector task does not match the requested operation.")
     uses_credentials = requires_connector_credentials(name)
     credential_failure_message = None
     try:
@@ -77,7 +84,7 @@ def handle_task(
         config: JSONObject | None = None
         if uses_credentials:
             with trace_span("connector.credentials"):
-                connector = client.GetConnector(GetConnectorRequest())
+                connector = client.GetConnector(_credential_request(request_message))
             if connector.connector_ref != connector_ref:
                 raise RuntimeError("Connector credentials could not be loaded.")
             credentials = _parse_connector_json(connector.credentials_json)
@@ -115,6 +122,18 @@ def handle_task(
     # as context on the sanitized error.
     if credential_failure_message is not None:
         raise RuntimeError(credential_failure_message)
+
+
+def _credential_request(message: ConnectorRequest) -> GetConnectorRequest:
+    """Forward only the Runtime-authenticated sender and logical dataset name."""
+    lookup = GetConnectorRequest()
+    if message.payload["name"] == "dataset_open":
+        lookup.requesting_task_id = cast(int, message.metadata.src_task_id)
+        args = cast(JSONObject, message.payload["arguments"])
+        # Invalid selectors reach the policy as an empty input for a logged denial.
+        if set(args) == {"name"} and isinstance(args["name"], str):
+            lookup.dataset_input = args["name"]
+    return lookup
 
 
 def _pull_connector_request(client: RuntimeHttpClient) -> ConnectorRequest:

@@ -85,11 +85,13 @@ class SuperNodeLifespanConfig:  # pylint: disable=too-many-instance-attributes
     port: int
     runtime_ssl_certfile: str | None
     runtime_ssl_keyfile: str | None
+    dataset_config: Path | None = None
 
 
 def _parse_supernode_lifespan_config() -> SuperNodeLifespanConfig:
     """Parse SuperNode CLI args and return the startup configuration."""
-    args = _parse_args_run_supernode().parse_args()
+    parser = _parse_args_run_supernode()
+    args = parser.parse_args()
 
     trusted_entities = _try_obtain_trusted_entities(args.trusted_entities)
     if trusted_entities:
@@ -128,7 +130,18 @@ def _parse_supernode_lifespan_config() -> SuperNodeLifespanConfig:
                 f"Failed to load SuperExec auth secret: {err}",
             )
 
+    # An unauthenticated executor could claim a connector and its credentials.
+    if args.dataset_config is not None and (
+        not superexec_auth_secret or args.insecure or runtime_certificates is None
+    ):
+        parser.error(
+            "--dataset-config requires --isolation process, "
+            "--superexec-auth-secret-file "
+            "and TLS for the SuperLink and Runtime API."
+        )
+
     return SuperNodeLifespanConfig(
+        dataset_config=args.dataset_config,
         server_address=args.superlink,
         root_certificates=root_certificates,
         insecure=args.insecure,
@@ -177,6 +190,9 @@ def flower_supernode() -> None:
 
     objectstore_factory = ObjectStoreFactory()
     state_factory = NodeStateFactory(objectstore_factory=objectstore_factory)
+    # Keep operator policy outside node_config, which is visible to Apps.
+    if config.dataset_config is not None:
+        state_factory.state().dataset_config = config.dataset_config.resolve()
     http_server, http_thread = _start_supernode_http_api(config, state_factory)
     runtime_host = f"[{config.host}]" if ":" in config.host else config.host
 
@@ -343,6 +359,11 @@ def _parse_args_run_supernode() -> argparse.ArgumentParser:
             "Example: { fpk_UUID1: 'ssh-ed25519 <key1> [comment1]', "
             "fpk_UUID2: 'ssh-ed25519 <key2> [comment2]' }"
         ),
+    )
+    parser.add_argument(
+        "--dataset-config",
+        type=Path,
+        help="Operator-owned TOML file mapping federation inputs to site datasets.",
     )
     add_superexec_auth_secret_args(parser)
     add_args_runtime_dependency_install(parser)

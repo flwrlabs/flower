@@ -155,7 +155,8 @@ def test_resident_accepts_before_task_and_credentials(
             context=ProtoContext(node_id=101),
         )
 
-    def handle_task(*, client: Mock) -> None:
+    def handle_task(*, client: Mock, expected_ref: str) -> None:
+        assert not expected_ref
         assert accepted
         calls.append("credentials")
         client.GetConnector()

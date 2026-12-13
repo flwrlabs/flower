@@ -14,6 +14,7 @@
 # ==============================================================================
 """SuperNode Runtime HTTP authentication integration tests."""
 
+from pathlib import Path
 from typing import cast
 
 import pytest
@@ -22,6 +23,7 @@ from fastapi.testclient import TestClient
 from google.protobuf.message import Message
 from httpx import Response
 
+from flwr.common.constant import Status
 from flwr.proto.message_pb2 import (  # pylint: disable=E0611
     PullObjectRequest,
     PullObjectResponse,
@@ -31,11 +33,15 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     AcquireTaskResponse,
     CreateTaskRequest,
     CreateTaskResponse,
+    GetConnectorRequest,
+    GetConnectorResponse,
     GetNodesRequest,
     GetRunSeriesEventsRequest,
     GetRunSeriesEventsResponse,
     GetSpaceEventsRequest,
     GetSpaceEventsResponse,
+    PullTaskInputRequest,
+    PullTaskInputResponse,
     PushTaskEventsRequest,
 )
 from flwr.proto.task_pb2 import TaskEvent  # pylint: disable=E0611
@@ -142,6 +148,49 @@ def test_create_task_uses_run_bound_connector(
     assert response.status_code == 200
     task_id = CreateTaskResponse.FromString(response.content).task_id
     assert state.get_tasks(task_ids=[task_id])[0].connector_id == connector_id
+
+
+def test_dataset_connector_task_tokens(
+    client: TestClient, state: NodeState, tmp_path: Path
+) -> None:
+    """The same request succeeds only with the assigned connector's task token."""
+    state.set_node_id(5)
+    state.dataset_config = tmp_path / "policy.toml"
+    state.dataset_config.write_text(
+        '[dataset-mappings.alpha]\ntraining="approved"\n'
+        '[datasets.approved]\nsource="/input"\n'
+    )
+    run = Run.create_empty(99)
+    run.status.status = Status.RUNNING
+    run.federation_id = "alpha"
+    run.fab_hash = "bundle"
+    state.store_run(run)
+    app_id = state.create_task(TaskType.CLIENT_APP, 99, None, fab_hash=run.fab_hash)
+    assert app_id is not None
+    app_token = state.claim_task(app_id)
+    assert app_token and state.activate_task(app_id)
+    created = _post(
+        client,
+        "create-task",
+        CreateTaskRequest(type=TaskType.CONNECTOR, connector_ref="dataset"),
+        token=app_token,
+    )
+    assert created.status_code == 200
+    child_id = CreateTaskResponse.FromString(created.content).task_id
+    connector_token = state.claim_task(child_id)
+    assert connector_token
+    identity = _post(
+        client, "pull-task-input", PullTaskInputRequest(), token=connector_token
+    )
+    assert identity.status_code == 200
+    assert PullTaskInputResponse.FromString(identity.content).connector_ref == "dataset"
+
+    request = GetConnectorRequest(requesting_task_id=app_id, dataset_input="training")
+    assert _post(client, "get-connector", request).status_code == 401
+    assert _post(client, "get-connector", request, token=app_token).status_code == 403
+    allowed = _post(client, "get-connector", request, token=connector_token)
+    assert allowed.status_code == 200
+    assert GetConnectorResponse.FromString(allowed.content).connector_ref == "dataset"
 
 
 def test_pull_object_denied_without_metadata_token(client: TestClient) -> None:

@@ -18,6 +18,7 @@
 
 from logging import DEBUG, ERROR
 
+from flwr.common.constant import Status
 from flwr.common.serde import (
     context_from_proto,
     context_to_proto,
@@ -41,6 +42,8 @@ from flwr.proto.message_pb2 import (  # pylint: disable=E0611
 from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     AcquireTaskRequest,
     AcquireTaskResponse,
+    CreateTaskRequest,
+    CreateTaskResponse,
     GetConnectorRequest,
     GetConnectorResponse,
     GetNodesRequest,
@@ -66,6 +69,45 @@ from flwr.supercore.object_store import NoObjectInStoreError
 from flwr.supercore.servicer.runtime import runtime_handlers as core_runtime_handlers
 from flwr.supernode.nodestate import NodeState
 
+from .datasets import dataset_credentials
+
+
+def create_task(
+    request: CreateTaskRequest, state: NodeState, task: Task
+) -> CreateTaskResponse:
+    """Allow a running ClientApp to request a site-managed connector task."""
+    # On an opted-in node a ClientApp must not dispatch a different tool
+    # (for example a filesystem connector) with the connector's privileges.
+    if state.dataset_config is None or task.type != TaskType.CLIENT_APP:
+        if request.type == TaskType.CONNECTOR and request.connector_ref == "dataset":
+            raise FlowerError(
+                ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE,
+                "Dataset connector unavailable.",
+            )
+        return core_runtime_handlers.create_task(request, state, task)
+
+    # This route selects only the connector. Check the actual input at credential
+    # release, using the authenticated sender of the connector request.
+    if task.status.status != Status.RUNNING or request != CreateTaskRequest(
+        type=TaskType.CONNECTOR, connector_ref="dataset"
+    ):
+        raise FlowerError(
+            ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE,
+            "Dataset connector unavailable.",
+        )
+    task_id = state.create_task(
+        task_type=TaskType.CONNECTOR,
+        run_id=task.run_id,
+        space_id=None,
+        connector_ref="dataset",
+        requesting_task_id=task.task_id,
+    )
+    if task_id is None:
+        raise FlowerError(
+            ApiErrorCode.RUNTIME_TASK_CREATION_FAILED, "Failed to create task."
+        )
+    return CreateTaskResponse(task_id=task_id)
+
 
 def acquire_task(request: AcquireTaskRequest, state: NodeState) -> AcquireTaskResponse:
     """Acquire an eligible pending task."""
@@ -84,6 +126,18 @@ def pull_task_input(
 
     # Retrieve run, context, and FAB for this run
     run = core_runtime_handlers.get_task_run(state, task)
+    # A connector only needs routing identity. Keep App code and state private.
+    if task.type == TaskType.CONNECTOR and task.connector_ref == "dataset":
+        if not state.activate_task(task_id=task.task_id):
+            raise FlowerError(
+                ApiErrorCode.RUNTIME_TASK_START_FAILED, "Failed to start task."
+            )
+        response = PullTaskInputResponse(
+            task_id=task.task_id, connector_ref=task.connector_ref
+        )
+        response.run.run_id = run_id
+        response.context.node_id = state.get_node_id()
+        return response
     series_context = state.get_run_series_context(run.series_id)
     if series_context is None:
         raise FlowerError(
@@ -141,7 +195,7 @@ def push_task_output(
     ):
         log(DEBUG, "Finished task %d of run %s", task.task_id, run_id)
         # Save the context to the state
-        if request.HasField("context"):
+        if task.type != TaskType.CONNECTOR and request.HasField("context"):
             runs = state.get_run(run_ids=[run_id])
             if runs:
                 state.set_run_series_context(
@@ -309,7 +363,9 @@ def get_connector(
     state: NodeState,
     task: Task,
 ) -> GetConnectorResponse:
-    """Reject connector credential requests from ClientApp tasks."""
+    """Release a single binding only to the authenticated dataset connector."""
+    if task.connector_ref == "dataset" or request.HasField("dataset_input"):
+        return dataset_credentials(request, state, task)
     log(DEBUG, "Runtime.GetConnector")
     raise FlowerError(
         ApiErrorCode.RUNTIME_CONNECTOR_CREDENTIALS_NOT_AVAILABLE,

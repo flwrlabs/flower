@@ -64,5 +64,5 @@ def _parse_args_run_flwr_clientapp() -> argparse.ArgumentParser:
         help="Address of SuperNode's Runtime API (IPv4, IPv6, or a domain name)."
         f"By default, it is set to {SUPERNODE_DEFAULT_CLIENT_ADDRESS}.",
     )
-    add_args_flwr_app_common(parser=parser)
+    add_args_flwr_app_common(parser=parser, include_token_stdin=True)
     return parser

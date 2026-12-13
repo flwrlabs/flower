@@ -246,6 +246,10 @@ def list_agent_connectors(
     return ListAgentConnectorsResponse(connectors=connectors)
 
 
+# SuperLink resolves account-bound connectors through the shared Runtime policy.
+create_task = core_runtime_handlers.create_task
+
+
 def get_connector(
     request: GetConnectorRequest,
     state: LinkState,

@@ -15,7 +15,13 @@
 """Tests for SuperNode FastAPI application construction."""
 
 
+from pathlib import Path
+
+import pytest
 from fastapi.routing import iter_route_contexts
+
+from flwr.supercore.object_store import ObjectStoreFactory
+from flwr.supernode.nodestate import NodeStateFactory
 
 from .main import create_app
 
@@ -31,3 +37,11 @@ def test_create_app_mounts_health_without_readiness() -> None:
 
     assert "/health" in paths
     assert "/ready" not in paths
+
+
+def test_protect_dataset_task_acquisition(tmp_path: Path) -> None:
+    """Embedded servers must require authenticated task acquisition."""
+    factory = NodeStateFactory(ObjectStoreFactory())
+    factory.state().dataset_config = tmp_path / "site.toml"
+    with pytest.raises(ValueError, match="SuperExec authentication"):
+        create_app(factory)

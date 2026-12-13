@@ -92,6 +92,18 @@ def test_parse_supernode_deprecated_appio_tls_args(
     assert all("deprecated" in call.args[1] for call in log.call_args_list)
 
 
+def test_dataset_config_requires_secure_runtime(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Never enable dataset credentials on an unauthenticated executor."""
+    monkeypatch.setattr(
+        sys, "argv", ["flower-supernode", "--insecure", "--dataset-config", "site.toml"]
+    )
+    with pytest.raises(SystemExit) as exc:
+        _parse_supernode_lifespan_config()
+    assert exc.value.code == 2
+
+
 def test_parse_supernode_lifespan_config_returns_final_defaults(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

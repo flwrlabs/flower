@@ -33,6 +33,8 @@ from flwr.proto.message_pb2 import (  # pylint: disable=E0611
 from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     AcquireTaskRequest,
     AcquireTaskResponse,
+    CreateTaskRequest,
+    CreateTaskResponse,
     GetConnectorRequest,
     GetConnectorResponse,
     GetNodesRequest,
@@ -75,6 +77,11 @@ class RuntimeHandlers(Protocol[StateT_contra]):
         self, request: ListAgentConnectorsRequest, state: StateT_contra, task: Task
     ) -> ListAgentConnectorsResponse:
         """List connections available to the authenticated agent."""
+
+    def create_task(
+        self, request: CreateTaskRequest, state: StateT_contra, task: Task
+    ) -> CreateTaskResponse:
+        """Create a child task under the component's authorization policy."""
 
     def acquire_task(
         self, request: AcquireTaskRequest, state: StateT_contra

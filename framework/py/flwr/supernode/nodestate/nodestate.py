@@ -16,6 +16,7 @@
 
 
 from abc import abstractmethod
+from pathlib import Path
 
 from flwr.supercore.corestate import CoreState
 from flwr.supercore.run import Run
@@ -23,6 +24,9 @@ from flwr.supercore.run import Run
 
 class NodeState(CoreState):
     """Abstract base class for node state."""
+
+    # Only the trusted SuperNode can opt in to local dataset policy.
+    dataset_config: Path | None = None
 
     @abstractmethod
     def set_node_id(self, node_id: int) -> None:

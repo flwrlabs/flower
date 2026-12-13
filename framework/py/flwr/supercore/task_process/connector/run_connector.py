@@ -115,7 +115,7 @@ class _ConnectorTaskLifecycle:  # pylint: disable=too-many-instance-attributes
 
             event(EventType.FLWR_CONNECTOR_RUN_ENTER)
             with trace_span("connector.execute", attributes=attributes):
-                handle_task(client=self._client)
+                handle_task(client=self._client, expected_ref=task_input.connector_ref)
 
             with self._lock:
                 self._sub_status = SubStatus.COMPLETED

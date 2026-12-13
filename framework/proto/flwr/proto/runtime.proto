@@ -131,7 +131,13 @@ message GetConnectorToolPermissionsResponse {
 }
 
 // GetConnector messages
-message GetConnectorRequest {}
+message GetConnectorRequest {
+  // The dataset connector forwards the authenticated sender of its task
+  // message. The Runtime resolves the federation and storage binding from local
+  // state.
+  optional uint64 requesting_task_id = 1;
+  optional string dataset_input = 2;
+}
 message GetConnectorResponse {
   string connector_ref = 1;
   string credentials_json = 2;
@@ -148,6 +154,8 @@ message PullTaskInputResponse {
   SimulationConfig federation_config = 4;
   uint64 task_id = 5;
   Agent agent = 6;
+  // Pin a site-managed task to the connector authorized by the SuperNode.
+  optional string connector_ref = 7;
 }
 
 // PushTaskOutput messages

@@ -24,6 +24,7 @@ from flwr.app.error import Error
 from flwr.app.message import remove_content_from_message
 from flwr.cli.install import install_from_fab
 from flwr.clientapp.client_app import ClientApp, LoadClientAppError
+from flwr.clientapp.dataset import dataset_session
 from flwr.clientapp.utils import get_load_client_app_fn
 from flwr.common.config import get_project_dir
 from flwr.common.constant import RUNTIME_DEPENDENCY_INSTALL, ErrorCode, SubStatus
@@ -190,8 +191,9 @@ def run_clientapp(  # pylint: disable=R0913, R0914, R0915, R0917
             run.fab_id, run.fab_version, fab.hash_str
         )
 
-        # Execute ClientApp
-        reply_message = client_app(message=message, context=context)
+        # Bind dataset requests to this invocation's authenticated Runtime channel.
+        with dataset_session(context, client):
+            reply_message = client_app(message=message, context=context)
         sub_status = SubStatus.COMPLETED
         details = ""
 
