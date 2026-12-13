@@ -114,7 +114,7 @@ flwr run . --run-config "strategy='fedavg' $UNSW"
 flwr run . --run-config "$UNSW"
 ```
 
-Each run writes the per-round validation metrics and the final test metrics to `results/<strategy>_<dataset>_byz<fraction>_s<seed>.json`.
+Each run writes the per-round validation metrics and the final test metrics to `results/<strategy>_<dataset>_byz<fraction>_s<seed>.json`. Runs are seeded from `dataset.seed`, so the same configuration gives the same results.
 
 ### Expected results
 
@@ -122,12 +122,12 @@ Test-set accuracy after 15 rounds with 100 nodes:
 
 | Dataset | Byzantine nodes | FedAvg | SwarmSense | Seeds |
 | :--- | :---: | :---: | :---: | :---: |
-| NSL-KDD | 0% | 98.7% | 98.7% | 1 |
-| NSL-KDD | 20% | 88.8% (90.4 / 86.1 / 90.1) | **98.3%** (98.7 / 98.3 / 98.1) | 3 |
-| UNSW-NB15 | 20% | 91.0% | **93.2%** | 1 |
+| NSL-KDD | 0% | 98.5% | 98.7% | 1 |
+| NSL-KDD | 20% | 89.0% (91.6 / 85.4 / 90.0) | **98.3%** (98.7 / 98.3 / 98.0) | 3 |
+| UNSW-NB15 | 20% | 90.8% | **93.2%** | 1 |
 
 - With no attackers, SwarmSense matches FedAvg.
-- With 20% Byzantine nodes, SwarmSense keeps its accuracy while FedAvg drops, and FedAvg recovers far more slowly: on NSL-KDD (seed 0), validation accuracy after round 10 is 70.3% for FedAvg and 98.3% for SwarmSense.
+- With 20% Byzantine nodes, SwarmSense keeps its accuracy while FedAvg drops, and FedAvg recovers far more slowly: on NSL-KDD (seed 0), validation accuracy after round 10 is 71.4% for FedAvg and 98.1% for SwarmSense.
 - The paper reports 91.4% for SwarmSense under a 20% Byzantine attack.
 
 

@@ -51,13 +51,18 @@ def train(
     lr: float,
     weight_decay: float,
     device: torch.device,
+    seed: int,
 ) -> float:
-    """Train locally with AdamW and return the mean training loss."""
+    """Train locally with AdamW and return the mean training loss.
+
+    `seed` fixes the minibatch order, so runs are reproducible in any worker.
+    """
     net.to(device).train()
     opt = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=weight_decay)
+    gen = torch.Generator().manual_seed(seed)
     total, batches = 0.0, 0
     for _ in range(epochs):
-        perm = torch.randperm(len(y))
+        perm = torch.randperm(len(y), generator=gen)
         for i in range(0, len(y), batch_size):
             idx = perm[i : i + batch_size]
             # BatchNorm needs at least two samples per batch.

@@ -88,8 +88,11 @@ def _prepare(cfg: dict[str, Any]) -> dict[str, Any]:
         "val": idx[int(0.7 * n) : int(0.85 * n)],
         "test": idx[int(0.85 * n) :],
     }
-    # Standardize with statistics from the training split only.
-    mu, sd = x[splits["train"]].mean(0), x[splits["train"]].std(0) + 1e-6
+    # Standardize with statistics from the training split only. A column that is
+    # constant in training (a category seen only in validation or test) keeps a
+    # unit scale, so held-out values are not blown up by a near-zero std.
+    mu, sd = x[splits["train"]].mean(0), x[splits["train"]].std(0)
+    sd = np.where(sd < 1e-6, 1.0, sd)
     x = (x - mu) / sd
     _DATA[key] = {"x": torch.tensor(x), "y": torch.tensor(y), "splits": splits}
     return _DATA[key]

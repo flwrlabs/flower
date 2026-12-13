@@ -1,7 +1,7 @@
 """swarmsense: A Flower Baseline.
 
 Helpers shared by the ClientApp and ServerApp: reading the run config, choosing
-the Byzantine nodes, and saving the evaluation history.
+the Byzantine nodes, seeding local training, and saving the evaluation history.
 """
 
 import json
@@ -23,6 +23,12 @@ def byzantine_ids(num_partitions: int, fraction: float, seed: int) -> set[int]:
     k = int(fraction * num_partitions)
     rng = np.random.default_rng(seed + 7)
     return {int(i) for i in rng.choice(num_partitions, k, replace=False)}
+
+
+def client_seed(seed: int, partition_id: int, server_round: int) -> int:
+    """Seed for one node's minibatch order in one round."""
+    state = np.random.SeedSequence([seed, partition_id, server_round]).generate_state(1)
+    return int(state[0])
 
 
 def save_history(history: list[dict[str, Any]], path: Path) -> None:

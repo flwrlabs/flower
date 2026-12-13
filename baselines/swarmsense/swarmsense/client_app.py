@@ -1,5 +1,7 @@
 """swarmsense: A Flower Baseline."""
 
+from typing import cast
+
 import torch
 from flwr.app import ArrayRecord, Context, Message, MetricRecord, RecordDict
 from flwr.clientapp import ClientApp
@@ -7,7 +9,7 @@ from flwr.clientapp import ClientApp
 from swarmsense.dataset import load_partition
 from swarmsense.model import SwarmSenseNode
 from swarmsense.model import train as train_fn
-from swarmsense.utils import byzantine_ids, dataset_config
+from swarmsense.utils import byzantine_ids, client_seed, dataset_config
 
 # Flower ClientApp
 app = ClientApp()
@@ -21,6 +23,7 @@ def train(msg: Message, context: Context) -> Message:
     pid = int(context.node_config["partition-id"])
     num_partitions = int(context.node_config["num-partitions"])
     x, y = load_partition(dcfg, pid, num_partitions)
+    server_round = cast(int, msg.content.config_records["config"]["server-round"])
 
     # Load the global model received from the server.
     global_state = msg.content.array_records["arrays"].to_torch_state_dict()
@@ -36,6 +39,7 @@ def train(msg: Message, context: Context) -> Message:
         lr=float(cfg["learning-rate"]),
         weight_decay=float(cfg["weight-decay"]),
         device=device,
+        seed=client_seed(int(dcfg["seed"]), pid, server_round),
     )
 
     # Work with the update (new - global) so poisoning acts on it.
