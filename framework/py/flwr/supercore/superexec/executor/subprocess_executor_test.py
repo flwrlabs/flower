@@ -43,10 +43,11 @@ def _execution_spec(**overrides: Any) -> ExecutionSpec:
     return ExecutionSpec(**base)
 
 
-def test_launch_reports_closed_token_pipe() -> None:
-    """A task that exits before delivery must not be reported as launched."""
+@pytest.mark.parametrize("operation", ["write", "__exit__"])
+def test_launch_reports_closed_token_pipe(operation: str) -> None:
+    """A buffered token write can fail when the pipe is closed."""
     with patch.object(subprocess, "Popen") as popen:
-        popen.return_value.stdin.write.side_effect = BrokenPipeError
+        getattr(popen.return_value.stdin, operation).side_effect = BrokenPipeError
         result = SubprocessExecutor().launch(_execution_spec())
 
     assert result.status == LaunchResultStatus.FAILED
