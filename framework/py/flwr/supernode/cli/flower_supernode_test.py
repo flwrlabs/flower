@@ -17,6 +17,7 @@
 
 import importlib
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -212,10 +213,13 @@ def test_flower_supernode_checks_for_update(
 
 def test_flower_supernode_injects_state_factory(
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     """SuperNode should pass its state factory into the internal startup path."""
     config = Mock()
     config.host = "127.0.0.1"
+    config.dataset_config = tmp_path / "active.toml"
+    config.dataset_config.symlink_to(tmp_path / "policy-v1.toml")
     config.port = 8000
     objectstore_factory = Mock()
     state_factory = Mock()
@@ -253,6 +257,8 @@ def test_flower_supernode_injects_state_factory(
 
     flower_supernode_module.flower_supernode()
 
+    # Follow policy rotations at open time, even if the target changes after startup.
+    assert state_factory.state().dataset_config == config.dataset_config
     node_state_factory.assert_called_once_with(objectstore_factory=objectstore_factory)
     assert start_client_internal.call_args.kwargs["state_factory"] is state_factory
     add_exit_handler.assert_called_once()

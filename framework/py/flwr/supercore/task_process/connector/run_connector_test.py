@@ -36,6 +36,22 @@ run_connector_module = importlib.import_module(
 )
 
 
+def test_connector_runtime_bounds_retries(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A failed poll must eventually return control to the worker."""
+    factory = Mock()
+    monkeypatch.setattr(
+        run_connector_module.RuntimeHttpClient, "from_server_address", factory
+    )
+    _, retry = run_connector_module._create_runtime_client(
+        runtime_api_address="runtime.example:9092",
+        token="token",
+        insecure=True,
+        certificates=None,
+    )
+    assert factory.call_args.kwargs["retry_invoker"] is retry
+    assert retry.max_time == 60
+
+
 @pytest.mark.parametrize(
     ("failure", "returncode", "exit_code", "sub_status", "details"),
     [

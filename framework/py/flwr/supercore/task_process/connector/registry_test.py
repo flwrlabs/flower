@@ -36,14 +36,14 @@ def test_connector_tool_names_are_unique() -> None:
 
 def test_dynamic_tools_resolve_to_their_connector() -> None:
     """Resolve and directly execute tools on their credential-backed connector."""
-    connector = Mock(ref="example", tool_source=Mock(), requires_credentials=True)
+    connector = Mock(ref="example", tool_source=Mock(), credential_request=Mock())
     connector.executors = {}
     with patch.dict(
         registry._CONNECTORS_BY_REF,  # pylint: disable=protected-access
         {"example": connector},
     ):
         assert registry.get_connector_ref("example_read") == "example"
-        assert registry.requires_connector_credentials("example_read")
+        assert registry.credential_request("example_read", {}) is not None
         assert registry.is_dynamic_connector_tool("example_read")
         operation = registry.get_connector_discovery_tool("example")
         assert operation is not None

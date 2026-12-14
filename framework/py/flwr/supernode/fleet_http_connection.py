@@ -20,6 +20,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from logging import ERROR
 from pathlib import Path
+from typing import Protocol
 
 import httpx
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -66,6 +67,13 @@ from .fleet_http_client import FleetHttpClient
 from .node_auth_http_interceptor import NodeAuthHttpInterceptor
 
 
+class GetRun(Protocol):
+    """Fetch a run over the current Fleet connection."""
+
+    def __call__(self, run_id: int, *, retry: bool = True) -> Run:
+        """Use one attempt for time-sensitive authorization."""
+
+
 @contextmanager
 def http_request_response(  # pylint: disable=R0913,R0917,R0914,R0912,R0915
     server_address: str,
@@ -81,7 +89,7 @@ def http_request_response(  # pylint: disable=R0913,R0917,R0914,R0912,R0915
         int,
         Callable[[], tuple[Message, ObjectTree] | None],
         Callable[[Message, ObjectTree, float], tuple[set[str], str]],
-        Callable[[int], Run],
+        GetRun,
         Callable[[str, int], Fab],
         Callable[[int, str], bytes],
         Callable[[int, str, str, bytes], None],
@@ -171,9 +179,14 @@ def http_request_response(  # pylint: disable=R0913,R0917,R0914,R0912,R0915
             )
             return set(response.objects_to_push), response.session_id
 
-        def get_run(run_id: int) -> Run:
-            response = retry_invoker.invoke(
-                client.GetRun, GetRunRequest(node=node, run_id=run_id)
+        def get_run(run_id: int, *, retry: bool = True) -> Run:
+            request = GetRunRequest(node=node, run_id=run_id)
+            # An authorization check must fail closed on a Fleet outage, even
+            # when the main receive loop is configured to retry indefinitely.
+            response = (
+                retry_invoker.invoke(client.GetRun, request)
+                if retry
+                else client.GetRun(request)
             )
             return run_from_proto(response.run)
 

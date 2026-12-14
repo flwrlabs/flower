@@ -69,6 +69,7 @@ from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.json_message.connector_message import ConnectorResponse
 from flwr.supercore.retry import make_simple_http_retry_invoker
 from flwr.supercore.runtime import RuntimeHttpClient
+from flwr.supercore.runtime.connector_client import ConnectorClient
 from flwr.supercore.task_identity import TaskIdentity
 from flwr.supercore.task_process.connector import registry as connector_registry
 from flwr.supercore.task_process.connector.automation import START_AUTOMATION_TOOL_NAME
@@ -578,15 +579,7 @@ def test_pull_task_messages_filters_by_child_task() -> None:
     """Claim only messages sent by the expected child task."""
     stub = Mock()
     stub.PullTaskMessage.return_value = PullTaskMessageResponse()
-    agent_runtime = AgentRuntime(
-        stub=stub,
-        run_id=123,
-        task_id=789,
-        start_run_request=StartRunRequest(),
-        events=Mock(),
-    )
-
-    assert agent_runtime._pull_task_messages(456) == []  # pylint: disable=W0212
+    assert ConnectorClient(stub)._pull_task_messages(456) == []  # pylint: disable=W0212
     stub.PullTaskMessage.assert_called_once_with(
         PullTaskMessageRequest(limit=1, src_task_id=456)
     )
@@ -871,7 +864,7 @@ def test_create_connector_response_resolves_canonical_name() -> None:
             {"example": Mock(ref="example", tools=(), tool_source=Mock())},
         ),
         patch.object(
-            agent_runtime, "_send_and_receive", return_value=reply
+            ConnectorClient, "_send_and_receive", return_value=reply
         ) as send_and_receive,
     ):
         output = agent_runtime.create_connector_response(
@@ -918,7 +911,7 @@ def test_space_builtin_connectors_use_child_tasks(
         reply_to_message_id="request-message-id",
     )
 
-    with patch.object(AgentRuntime, "_send_and_receive", return_value=reply):
+    with patch.object(ConnectorClient, "_send_and_receive", return_value=reply):
         output = agent.connectors.call(
             {"name": tool_name, "call_id": "call-1", "arguments": {}}
         )

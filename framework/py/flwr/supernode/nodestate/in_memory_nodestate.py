@@ -23,7 +23,9 @@ from typing import Literal
 from uuid import UUID
 
 from flwr.app import Message
+from flwr.common.constant import Status, SubStatus
 from flwr.proto.message_pb2 import ObjectTree  # pylint: disable=E0611
+from flwr.proto.task_pb2 import Task  # pylint: disable=E0611
 from flwr.supercore import log
 from flwr.supercore.constant import MESSAGE_TIME_ENTRY_MAX_AGE_SECONDS
 from flwr.supercore.corestate.in_memory_corestate import InMemoryCoreState
@@ -58,6 +60,45 @@ class InMemoryNodeState(
         # Store msg ID to TimeEntry mapping
         self.time_store: dict[str, TimeEntry] = {}
         self.lock_time_store = Lock()
+
+    def get_connector_parent(self, task_id: int) -> Task | None:
+        """Read the live parent and child together, including heartbeat expiry."""
+        with self.lock_task_store:
+            self._cleanup_expired_task_tokens_locked()
+            parent_id = self._connector_parents.get(task_id)
+            if parent_id is None:
+                return None
+            parent = self.task_store[parent_id]
+            child = self.task_store[task_id]
+            if (
+                parent.status.status != Status.RUNNING
+                or child.status.status != Status.RUNNING
+                or parent.run_id != child.run_id
+            ):
+                return None
+            result = Task()
+            result.CopyFrom(parent)
+            return result
+
+    def finish_task(self, task_id: int, sub_status: str, details: str) -> bool:
+        """Stop dependent connectors before releasing the task lock."""
+        with self.lock_task_store:
+            if not super().finish_task(task_id, sub_status, details):
+                return False
+            self._stop_connectors(task_id)
+            return True
+
+    def _on_task_tokens_expired(self, tasks: list[Task]) -> None:
+        """Handle a ClientApp exit without a final PushTaskOutput."""
+        for task in tasks:
+            self._stop_connectors(task.task_id)
+
+    def _stop_connectors(self, parent_id: int) -> None:
+        # Pending children have no heartbeat to expire. Running children may
+        # still be polling for a request that the ClientApp never sent.
+        for child, owner in list(self._connector_parents.items()):
+            if owner == parent_id:
+                super().finish_task(child, SubStatus.STOPPED, "ClientApp finished.")
 
     def set_node_id(self, node_id: int | None) -> None:
         """Set the node ID."""

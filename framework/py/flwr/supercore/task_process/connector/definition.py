@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Literal
 
+from flwr.proto.runtime_pb2 import GetConnectorRequest  # pylint: disable=E0611
 from flwr.supercore.task_process.usage import TaskUsageRecorder
 from flwr.supercore.typing import JSONObject, JSONValue
 
@@ -139,10 +140,10 @@ class ConnectorDefinition:
     ref: str
     tools: tuple[JSONObject, ...]
     executors: Mapping[str, ConnectorExecutor]
-    requires_credentials: bool = False
     provider: ProviderDefinition | None = None
     oauth_flow: OAuthFlow | None = None
     tool_source: ConnectorToolSource | None = None
+    credential_request: Callable[[JSONObject], GetConnectorRequest] | None = None
 
     @classmethod
     def from_provider(
@@ -165,7 +166,7 @@ class ConnectorDefinition:
                 action.tool_name(provider.ref): executors[action.name]
                 for action in provider.actions
             },
-            requires_credentials=True,
+            credential_request=lambda _: GetConnectorRequest(),
             provider=provider,
             oauth_flow=oauth_flow,
             tool_source=tool_source,

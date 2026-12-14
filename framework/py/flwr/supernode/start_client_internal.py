@@ -66,8 +66,9 @@ from flwr.supercore.run import Run, RunNotRunningException
 from flwr.supercore.telemetry import EventType
 from flwr.supercore.tls import get_client_tls_args
 from flwr.supercore.version import package_version
-from flwr.supernode.fleet_http_connection import http_request_response
+from flwr.supernode.fleet_http_connection import GetRun, http_request_response
 from flwr.supernode.nodestate import NodeState, NodeStateFactory
+from flwr.supernode.servicer.runtime.datasets import bind_dataset_connector
 
 FAB_VERIFICATION_ERROR = Error(ErrorCode.INVALID_FAB, "The FAB could not be verified.")
 
@@ -231,32 +232,36 @@ def start_client_internal(
         state.set_node_id(node_id)
         log(INFO, "SuperNode ID: %s", node_id)
 
-        # pylint: disable=too-many-nested-blocks
-        while True:
-            run_id = _pull_and_store_message(
-                state=state,
-                object_store=store,
-                node_config=node_config,
-                receive=receive,
-                get_run=get_run,
-                get_fab=get_fab,
-                pull_object=pull_object,
-                confirm_message_received=confirm_message_received,
-                trusted_entities=trusted_entities,
-            )
+        state.fetch_live_run = partial(get_run, retry=False)
+        try:
+            # pylint: disable=too-many-nested-blocks
+            while True:
+                run_id = _pull_and_store_message(
+                    state=state,
+                    object_store=store,
+                    node_config=node_config,
+                    receive=receive,
+                    get_run=get_run,
+                    get_fab=get_fab,
+                    pull_object=pull_object,
+                    confirm_message_received=confirm_message_received,
+                    trusted_entities=trusted_entities,
+                )
 
-            # No message has been pulled therefore we can skip the push stage.
-            if run_id is None:
-                # If no message was received, wait for a while
-                time.sleep(3)
-                continue
+                # No message has been pulled therefore we can skip the push stage.
+                if run_id is None:
+                    # If no message was received, wait for a while
+                    time.sleep(3)
+                    continue
 
-            _push_messages(
-                state=state,
-                object_store=store,
-                send=send,
-                push_object=push_object,
-            )
+                _push_messages(
+                    state=state,
+                    object_store=store,
+                    send=send,
+                    push_object=push_object,
+                )
+        finally:
+            state.fetch_live_run = None
 
 
 def _insert_message(
@@ -379,6 +384,7 @@ def _pull_and_store_message(  # pylint: disable=too-many-positional-arguments,R0
             state.set_run_series_context(run_info.series_id, context)
             state.store_run(run_info)
             state.store_fab(fab)
+            bind_dataset_connector(state, run_info)
 
         # Create task
         task_id = state.create_task(
@@ -578,7 +584,7 @@ def _init_connection(  # pylint: disable=too-many-positional-arguments
         int,
         Callable[[], tuple[Message, ObjectTree] | None],
         Callable[[Message, ObjectTree, float], tuple[set[str], str]],
-        Callable[[int], Run],
+        GetRun,
         Callable[[str, int], Fab],
         Callable[[int, str], bytes],
         Callable[[int, str, str, bytes], None],

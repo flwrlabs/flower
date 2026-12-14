@@ -21,7 +21,6 @@ from typing import cast
 
 from flwr.common.serde import message_from_proto, message_to_proto
 from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
-    GetConnectorRequest,
     PullTaskMessageRequest,
     PushTaskMessageRequest,
 )
@@ -36,11 +35,9 @@ from flwr.supercore.typing import JSONObject
 from flwr.supercore.utils import strict_json_loads_object
 
 from .http import ConnectorApiError
-from .registry import (
-    get_connector_ref,
-    invoke_connector,
-    requires_connector_credentials,
-)
+from .registry import credential_request, get_connector_ref, invoke_connector
+
+CONNECTOR_REQUEST_TIMEOUT = 60
 
 
 def handle_task(
@@ -71,20 +68,22 @@ def handle_task(
     response = None
     name = cast(str, request_message.payload["name"])
     connector_ref = get_connector_ref(name)
-    # Only an explicitly assigned dataset task may use a site credential.
+    arguments = cast(JSONObject, request_message.payload["arguments"])
+    lookup = credential_request(name, arguments)
+    # Only a pinned task may request scoped credentials. Never run another
+    # provider under that task's identity, even a credential-free tool.
     if (expected_ref and connector_ref != expected_ref) or (
-        connector_ref == "dataset" and expected_ref != "dataset"
+        not expected_ref and lookup is not None and lookup.ListFields()
     ):
         _push_connector_response(_make_error_response(None))
         raise RuntimeError("Connector task does not match the requested operation.")
-    uses_credentials = requires_connector_credentials(name)
     credential_failure_message = None
     try:
         credentials: JSONObject | None = None
         config: JSONObject | None = None
-        if uses_credentials:
+        if lookup is not None:
             with trace_span("connector.credentials"):
-                connector = client.GetConnector(_credential_request(request_message))
+                connector = client.GetConnector(lookup)
             if connector.connector_ref != connector_ref:
                 raise RuntimeError("Connector credentials could not be loaded.")
             credentials = _parse_connector_json(connector.credentials_json)
@@ -93,7 +92,7 @@ def handle_task(
             response = {
                 "output": invoke_connector(
                     tool_name=name,
-                    arguments=cast(JSONObject, request_message.payload["arguments"]),
+                    arguments=arguments,
                     usage_recorder=TaskUsageRecorder(client),
                     credentials=credentials,
                     config=config,
@@ -101,7 +100,7 @@ def handle_task(
                 "error": None,
             }
     except Exception as ex:  # pylint: disable=broad-exception-caught
-        if uses_credentials:
+        if lookup is not None:
             safe_error = ex if isinstance(ex, ConnectorApiError) else None
             response = _make_error_response(safe_error)
             credential_failure_message = (
@@ -124,28 +123,20 @@ def handle_task(
         raise RuntimeError(credential_failure_message)
 
 
-def _credential_request(message: ConnectorRequest) -> GetConnectorRequest:
-    """Forward only the Runtime-authenticated sender and logical dataset name."""
-    lookup = GetConnectorRequest()
-    if message.payload["name"] == "dataset_open":
-        lookup.requesting_task_id = cast(int, message.metadata.src_task_id)
-        args = cast(JSONObject, message.payload["arguments"])
-        # Invalid selectors reach the policy as an empty input for a logged denial.
-        if set(args) == {"name"} and isinstance(args["name"], str):
-            lookup.dataset_input = args["name"]
-    return lookup
-
-
 def _pull_connector_request(client: RuntimeHttpClient) -> ConnectorRequest:
     """Pull one connector request, waiting until it becomes available."""
-    # Keep polling until flwr-agentapp produces a request. If it exits, cleanup
-    # forces flwr-connector to stop, with auth handling revoked tokens.
-    while True:
+    # Creation and the first message are separate calls. A lost creation
+    # response must not leave a heartbeating worker polling forever.
+    deadline = time.monotonic() + CONNECTOR_REQUEST_TIMEOUT
+    while time.monotonic() < deadline:
         pull_response = client.PullTaskMessage(PullTaskMessageRequest(limit=1))
         messages = [message_from_proto(message) for message in pull_response.messages]
         if messages:
             return ConnectorRequest.from_message(messages[0])
-        time.sleep(1)  # Wait for 1 second before trying again.
+        time.sleep(1)
+    raise TimeoutError(
+        f"No connector request received within {CONNECTOR_REQUEST_TIMEOUT} seconds."
+    )
 
 
 def _parse_connector_json(value: str) -> JSONObject:

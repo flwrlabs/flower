@@ -99,6 +99,10 @@ def test_http_connection_provides_worker_callbacks(  # pylint: disable=R0914,R09
         assert receive() == (message, ObjectTree())
         assert send(message, ObjectTree(), 1.0) == ({"object"}, "session")
         assert get_run(3) is run
+        client.GetRun.side_effect = httpx.ConnectError("unavailable")
+        with raises(httpx.ConnectError):
+            get_run(3, retry=False)
+        assert client.GetRun.call_count == 2
         assert get_fab("hash", 3) is fab
         assert pull(3, "object") == b"content"
         push(3, "session", "object", b"content")

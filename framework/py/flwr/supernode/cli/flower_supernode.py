@@ -192,7 +192,7 @@ def flower_supernode() -> None:
     state_factory = NodeStateFactory(objectstore_factory=objectstore_factory)
     # Keep operator policy outside node_config, which is visible to Apps.
     if config.dataset_config is not None:
-        state_factory.state().dataset_config = config.dataset_config.resolve()
+        state_factory.state().dataset_config = config.dataset_config.absolute()
     http_server, http_thread = _start_supernode_http_api(config, state_factory)
     runtime_host = f"[{config.host}]" if ":" in config.host else config.host
 

@@ -57,7 +57,7 @@ from flwr.supercore.task_identity import TaskIdentity
 from flwr.supercore.telemetry import EventType, event
 from flwr.supercore.tracing import PhaseTimings, flush_traces, trace_span
 
-from .task import handle_task
+from .task import CONNECTOR_REQUEST_TIMEOUT, handle_task
 
 
 class _ConnectorTaskLifecycle:  # pylint: disable=too-many-instance-attributes
@@ -347,6 +347,8 @@ def _create_runtime_client(
 ) -> tuple[RuntimeHttpClient, RetryInvoker]:
     """Create a Runtime HTTP client authenticated as the connector task."""
     retry_invoker = make_simple_http_retry_invoker()
+    # A disconnected Runtime must not keep a worker inside one poll indefinitely.
+    retry_invoker.max_time = CONNECTOR_REQUEST_TIMEOUT
     client = RuntimeHttpClient.from_server_address(
         server_address=runtime_api_address,
         insecure=insecure,

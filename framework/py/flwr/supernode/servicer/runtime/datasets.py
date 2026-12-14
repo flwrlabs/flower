@@ -20,8 +20,10 @@ import json
 import os
 import re
 import tomllib
-from collections.abc import Sequence
+from logging import ERROR
 from pathlib import Path
+
+import httpx
 
 from flwr.common.constant import Status
 from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
@@ -29,11 +31,38 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     GetConnectorResponse,
 )
 from flwr.proto.task_pb2 import Task  # pylint: disable=E0611
+from flwr.supercore import log
 from flwr.supercore.constant import TaskType
 from flwr.supercore.date import now
 from flwr.supercore.error import ApiErrorCode, FlowerError
-from flwr.supercore.run import Run
+from flwr.supercore.run import Run, RunNotRunningException
 from flwr.supernode.nodestate import NodeState
+
+
+def bind_dataset_connector(state: NodeState, run: Run) -> None:
+    """Bind one credential-free site connector per federation to each training run."""
+    if (
+        state.dataset_config is None
+        or not run.federation_id
+        or run.primary_task_type != TaskType.SERVER_APP
+        or run.agent_id is not None
+    ):
+        return
+    # The Fleet receive loop is the sole writer. Store no inventory or secrets
+    # on the run. Resolve the mapping from current policy only at open time.
+    connectors = state.get_connectors_by_ref(run.federation_id, "dataset")
+    if not connectors:
+        connector_id = state.create_connector(
+            run.federation_id, "dataset", "{}", "{}", "site"
+        )
+    elif len(connectors) == 1:
+        connector_id = connectors[0].connector_id
+    else:
+        connector_id = None
+    if connector_id is None or not state.bind_connectors_to_run(
+        run.run_id, [connector_id]
+    ):
+        log(ERROR, "Could not bind the dataset connector to run %d.", run.run_id)
 
 
 def _resolve(path: Path, run: Run, name: str) -> tuple[str, GetConnectorResponse]:
@@ -86,22 +115,31 @@ def _audit(path: Path, event: dict[str, str | int]) -> None:
         os.close(fd)
 
 
-def _authorized_sender(run: Run, senders: Sequence[Task]) -> bool:
-    """Require a live federated training run and its actual bundle."""
-    if not run.federation_id or not run.fab_hash or run.status.status != Status.RUNNING:
-        return False
-    return (
-        run.primary_task_type == TaskType.SERVER_APP
-        and len(senders) == 1
-        and senders[0].type == TaskType.CLIENT_APP
-        and senders[0].fab_hash == run.fab_hash
-    )
+def _check_live_run(state: NodeState, run: Run, parent: Task) -> None:
+    """Confirm current membership and run status with Fleet before every grant."""
+    fetch = state.fetch_live_run
+    if (
+        fetch is None
+        or not run.federation_id
+        or not run.fab_hash
+        or parent.fab_hash != run.fab_hash
+    ):
+        raise ValueError
+    live = fetch(run.run_id)
+    if (
+        live.run_id != run.run_id
+        or live.status.status != Status.RUNNING
+        or live.primary_task_type != TaskType.SERVER_APP
+        or live.federation_id != run.federation_id
+        or live.fab_hash != run.fab_hash
+    ):
+        raise ValueError
 
 
 def dataset_credentials(
     request: GetConnectorRequest, state: NodeState, task: Task
 ) -> GetConnectorResponse:
-    """Authorize the connector's authenticated sender at the time of use."""
+    """Resolve the task's authenticated owner and audit policy before disclosure."""
     path = state.dataset_config
     denied = FlowerError(
         ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE, "Dataset access unavailable."
@@ -109,16 +147,10 @@ def dataset_credentials(
     if path is None:
         raise denied
 
-    # Use the token's run and the Runtime-validated message source, never
-    # federation names or dataset IDs supplied by App code.
     runs = state.get_run(run_ids=[task.run_id])
     run = runs[0] if runs else None
-    # Log a direct attempt under the caller's own ID, ignoring forged attribution.
     is_connector = task.type == TaskType.CONNECTOR and task.connector_ref == "dataset"
-    requester = request.requesting_task_id if is_connector else task.task_id
-    senders = state.get_tasks(
-        task_ids=[requester], run_ids=[task.run_id], statuses=[Status.RUNNING]
-    )
+    parent = state.get_connector_parent(task.task_id) if is_connector else None
     name = request.dataset_input
     valid_name = bool(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}", name))
     event: dict[str, str | int] = {
@@ -126,36 +158,41 @@ def dataset_credentials(
         "event": "dataset.authorization",
         "node_id": state.get_node_id(),
         "run_id": task.run_id,
-        "task_id": requester,
+        "task_id": parent.task_id if parent else task.task_id,
         "connector_task_id": task.task_id if is_connector else 0,
         "federation": run.federation_id if run else "",
         "fab_hash": run.fab_hash if run else "",
         "input": name if valid_name else "",
         "decision": "denied",
     }
-    # Only the ClientApp for this run may receive a result. In particular,
-    # reject arbitrary child tasks created by AgentApps.
     grant = None
-    active_connector = is_connector and task.status.status == Status.RUNNING
-    if (
-        active_connector
-        and run is not None
-        and valid_name
-        and request.HasField("requesting_task_id")
-        and _authorized_sender(run, senders)
-    ):
+    if run and parent and valid_name and run.status.status == Status.RUNNING:
         try:
+            _check_live_run(state, run, parent)
             event["dataset_id"], grant = _resolve(path, run, name)
-            event["decision"] = "allowed"
-        except (OSError, KeyError, TypeError, ValueError):
-            # One failure shape for unknown, unauthorized and misconfigured inputs.
+            # A durable policy match is a prerequisite for issuance. It never
+            # asserts that the credential was delivered or the data was read.
+            event["decision"] = "policy_matched"
+        except (
+            OSError,
+            KeyError,
+            TypeError,
+            ValueError,
+            httpx.HTTPError,
+            FlowerError,
+            RunNotRunningException,
+            RuntimeError,
+        ):
+            # Use one public failure shape for unavailable and unauthorized inputs.
             pass
 
-    # The App cannot forge this log via PushTaskEvents. Fail closed on audit I/O.
     try:
         _audit(path, event)
     except OSError:
+        log(ERROR, "Dataset audit failed for task %d. Access blocked.", task.task_id)
         raise denied from None
-    if grant is None:
+    # A parent may finish while Fleet or the disk is slow. Do not keep locks
+    # across network calls or fsync.
+    if grant is None or state.get_connector_parent(task.task_id) is None:
         raise denied
     return grant

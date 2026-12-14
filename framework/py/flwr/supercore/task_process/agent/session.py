@@ -317,7 +317,7 @@ class RuntimeAgentConnectors(AgentConnectors):
 
 
 # pylint: disable-next=too-many-instance-attributes
-class AgentRuntime(ConnectorClient):
+class AgentRuntime:
     """Coordinate AgentApp operations with Runtime services."""
 
     def __init__(  # pylint: disable=too-many-arguments
@@ -329,7 +329,8 @@ class AgentRuntime(ConnectorClient):
         start_run_request: StartRunRequest | None = None,
         events: AgentEvents,
     ) -> None:
-        super().__init__(stub)
+        self._stub = stub
+        self._connectors = ConnectorClient(stub)
         self._run_id = run_id
         self._task_id = task_id
         self._start_run_request = start_run_request
@@ -443,7 +444,7 @@ class AgentRuntime(ConnectorClient):
             if tool is None:
                 raise ValueError(f"Unsupported discovered tool '{name}'.")
             name = cast(str, tool["name"])
-        return self.call_connector(
+        return self._connectors.call_connector(
             connector_ref=connector_ref,
             name=name,
             call_id=call_id,

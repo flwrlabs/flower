@@ -16,8 +16,10 @@
 
 
 from abc import abstractmethod
+from collections.abc import Callable
 from pathlib import Path
 
+from flwr.proto.task_pb2 import Task  # pylint: disable=E0611
 from flwr.supercore.corestate import CoreState
 from flwr.supercore.run import Run
 
@@ -27,6 +29,12 @@ class NodeState(CoreState):
 
     # Only the trusted SuperNode can opt in to local dataset policy.
     dataset_config: Path | None = None
+    # Valid only during the authenticated Fleet connection.
+    fetch_live_run: Callable[[int], Run] | None = None
+
+    @abstractmethod
+    def get_connector_parent(self, task_id: int) -> Task | None:
+        """Return the active ClientApp that created a live connector task."""
 
     @abstractmethod
     def set_node_id(self, node_id: int) -> None:

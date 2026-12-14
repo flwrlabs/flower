@@ -18,6 +18,8 @@ import traceback
 import unittest
 from unittest.mock import ANY, Mock, patch
 
+import pytest
+
 from flwr.common.serde import message_from_proto
 from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     GetConnectorRequest,
@@ -32,7 +34,7 @@ from flwr.supercore.task_identity import TaskIdentity
 from . import registry
 from .definition import ConnectorDefinition, ConnectorExecutionContext
 from .http import ConnectorApiError
-from .task import handle_task
+from .task import _pull_connector_request, handle_task
 
 
 class NotionTestApiError(ConnectorApiError):
@@ -101,7 +103,7 @@ class TestHandleTask(unittest.TestCase):
             ref=connector_ref or name,
             tools=(),
             executors={name: self.provider},
-            requires_credentials=True,
+            credential_request=lambda _: GetConnectorRequest(),
         )
 
     def test_passes_credentials_to_matching_provider(self) -> None:
@@ -190,3 +192,16 @@ class TestHandleTask(unittest.TestCase):
                 "Participants must be email addresses."
             ),
         }
+
+
+def test_missing_initial_message_times_out() -> None:
+    """A lost request cannot leave the connector polling indefinitely."""
+    stub = Mock()
+    stub.PullTaskMessage.return_value.messages = []
+    with (
+        patch("time.monotonic", side_effect=[0, 0, 61]),
+        patch("time.sleep"),
+        pytest.raises(TimeoutError),
+    ):
+        _pull_connector_request(stub)
+    stub.PullTaskMessage.assert_called_once()

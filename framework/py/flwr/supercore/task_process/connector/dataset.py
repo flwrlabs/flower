@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from flwr.proto.runtime_pb2 import GetConnectorRequest  # pylint: disable=E0611
 from flwr.supercore.task_identity import TaskIdentity
 from flwr.supercore.typing import JSONObject
 from flwr.supercore.utils import strict_json_loads_object
@@ -30,6 +31,14 @@ from .definition import ConnectorDefinition, ConnectorExecutionContext
 
 _LIFETIME = 300
 _MAX_MANIFEST_BYTES = 1024 * 1024
+
+
+def _credential_request(arguments: JSONObject) -> GetConnectorRequest:
+    """Send only a logical name. Invalid selectors receive an audited denial."""
+    name = arguments.get("name")
+    if len(arguments) != 1 or not isinstance(name, str):
+        name = ""
+    return GetConnectorRequest(dataset_input=name)
 
 
 def _open_dataset(
@@ -94,7 +103,11 @@ def _open_dataset(
             or target.username is not None
         ):
             raise ValueError("Unexpected dataset download origin.")
-    return {"files": files, "expires_at": expires}
+    return {
+        "files": files,
+        "expires_at": expires,
+        "request_id": str(TaskIdentity.task_id),
+    }
 
 
 # The operation is private to the Runtime and absent from model-facing tools.
@@ -102,5 +115,5 @@ CONNECTOR = ConnectorDefinition(
     ref="dataset",
     tools=(),
     executors={"dataset_open": _open_dataset},
-    requires_credentials=True,
+    credential_request=_credential_request,
 )

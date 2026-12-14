@@ -17,6 +17,7 @@
 from copy import deepcopy
 from dataclasses import replace
 
+from flwr.proto.runtime_pb2 import GetConnectorRequest  # pylint: disable=E0611
 from flwr.supercore.task_process.usage import TaskUsageRecorder
 from flwr.supercore.typing import JSONObject, JSONValue
 
@@ -64,7 +65,9 @@ def invoke_connector(
     connector = _resolve_connector(tool_name)
     if connector is None:
         raise ValueError(f"Unsupported connector '{tool_name}'.")
-    if connector.requires_credentials and (credentials is None or config is None):
+    if connector.credential_request is not None and (
+        credentials is None or config is None
+    ):
         raise RuntimeError("Connector credentials are required.")
     context = ConnectorExecutionContext(
         credentials=credentials or {},
@@ -86,10 +89,14 @@ def invoke_connector(
     raise ValueError(f"Unsupported connector '{tool_name}'.")
 
 
-def requires_connector_credentials(tool_name: str) -> bool:
-    """Return whether a tool's connector uses federation-scoped credentials."""
+def credential_request(
+    tool_name: str, arguments: JSONObject
+) -> GetConnectorRequest | None:
+    """Only forward selectors explicitly defined by a credential-backed connector."""
     connector = _resolve_connector(tool_name)
-    return connector is not None and connector.requires_credentials
+    if connector is None or connector.credential_request is None:
+        return None
+    return connector.credential_request(arguments)
 
 
 def get_connector_ref(tool_name: str) -> str:
@@ -115,7 +122,7 @@ def discover_connector_actions(
     connector = _CONNECTORS_BY_REF.get(connector_ref)
     if (
         connector is None
-        or not connector.requires_credentials
+        or connector.credential_request is None
         or not connector.tool_source
     ):
         raise ValueError(f"Unsupported dynamic connector '{connector_ref}'.")
@@ -176,4 +183,4 @@ def get_oauth_flow(connector_ref: str) -> OAuthFlow:
 def has_builtin_connector(connector_ref: str) -> bool:
     """Return whether a reference identifies a connector without stored credentials."""
     connector = _CONNECTORS_BY_REF.get(connector_ref)
-    return connector is not None and not connector.requires_credentials
+    return connector is not None and connector.credential_request is None

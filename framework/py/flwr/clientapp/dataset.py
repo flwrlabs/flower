@@ -17,39 +17,36 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from http.client import HTTPException, HTTPSConnection
 from pathlib import Path
 from shutil import copyfileobj
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 from uuid import uuid4
-
-from flwr.app import Context
 
 if TYPE_CHECKING:
     from flwr.supercore.runtime import RuntimeHttpClient
 
-_Loader = TypeVar("_Loader")
-_active_task: ContextVar[tuple[Context, RuntimeHttpClient] | None] = ContextVar(
+_active_task: ContextVar[RuntimeHttpClient | None] = ContextVar(
     "flwr_clientapp_dataset_task", default=None
 )
 
 
 @contextmanager
-def dataset_session(context: Context, client: RuntimeHttpClient) -> Iterator[None]:
+def dataset_session(client: RuntimeHttpClient) -> Iterator[None]:
     """Keep the authenticated client out of serializable App state."""
-    token = _active_task.set((context, client))
+    token = _active_task.set(client)
     try:
         yield
     finally:
         _active_task.reset(token)
 
 
-def _download(url: str, path: Path) -> None:
+def _download(url: str, path: Path, request_id: str) -> None:
     """Stream one HTTPS response to disk without logging or redirecting signed URLs."""
     target = urlsplit(url)
     if target.scheme != "https" or not target.hostname or target.username is not None:
@@ -59,7 +56,10 @@ def _download(url: str, path: Path) -> None:
         resource = target.path or "/"
         if target.query:
             resource += "?" + target.query
-        connection.request("GET", resource)
+        # Storage access logs can correlate reads without logging signed queries.
+        connection.request(
+            "GET", resource, headers={"User-Agent": f"flwr-dataset/{request_id}"}
+        )
         with connection.getresponse() as response:
             if response.status != 200:
                 raise ValueError("Unexpected download status.")
@@ -72,37 +72,28 @@ def _download(url: str, path: Path) -> None:
 
 
 @contextmanager
-def open_dataset(
-    name: str,
-    *,
-    context: Context,
-    reader: Callable[[Path], _Loader],
-) -> Iterator[_Loader]:
-    """Open a dataset authorized by the local SuperNode.
+def open_dataset(name: str) -> Iterator[Path]:
+    """Open a directory approved by this site's SuperNode for the active ClientApp.
 
     Parameters
     ----------
     name : str
         Logical input name configured for this federation.
-    context : Context
-        Context of the active ClientApp invocation.
-    reader : Callable[[Path], _Loader]
-        Function accepting a directory and returning an application-specific reader.
 
     Yields
     ------
-    _Loader
-        The reader's result. Consume lazy readers inside the block so staged
-        files remain available.
+    Path
+        Directory containing the dataset. Finish reading inside the block.
+        Remote files are staged temporarily and removed on exit.
     """
     # Import the task transport only in ClientApps that actually request data.
     # pylint: disable-next=import-outside-toplevel
     from flwr.supercore.runtime.connector_client import ConnectorClient
 
     active = _active_task.get()
-    if active is None or active[0] is not context:
-        raise RuntimeError("Dataset access requires the active ClientApp context.")
-    grant = ConnectorClient(active[1]).call_connector(
+    if active is None:
+        raise RuntimeError("Dataset access requires the active ClientApp task.")
+    grant = ConnectorClient(active).call_connector(
         connector_ref="dataset",
         name="dataset_open",
         call_id=uuid4().hex,
@@ -117,13 +108,16 @@ def open_dataset(
         path = Path(directory)
         if not path.is_absolute() or not path.is_dir():
             raise NotADirectoryError("Dataset mount unavailable.")
-        yield reader(path)
+        yield path
         return
 
     # Offer the same directory contract for multi-file remote datasets. The
     # temporary tree is private and is removed even when a later transfer fails.
     files = grant.get("files")
     expires = grant.get("expires_at")
+    request_id = grant.get("request_id")
+    if not isinstance(request_id, str) or not request_id.isdecimal():
+        raise RuntimeError("Invalid dataset request ID.")
     if not isinstance(files, dict) or not files or not isinstance(expires, int):
         raise RuntimeError("Invalid dataset response.")
     with TemporaryDirectory(prefix="flwr-dataset-") as temp:
@@ -141,7 +135,7 @@ def open_dataset(
             destination = Path(temp) / member
             destination.parent.mkdir(parents=True, exist_ok=True)
             try:
-                _download(url, destination)
+                _download(url, destination, request_id)
             except (OSError, ValueError, HTTPException):
                 raise RuntimeError("Dataset download failed.") from None
-        yield reader(Path(temp))
+        yield Path(temp)

@@ -23,7 +23,18 @@ import pytest
 
 from flwr.supercore.typing import JSONObject
 
-from .registry import invoke_connector
+from .registry import credential_request, invoke_connector
+
+
+def test_dataset_selector() -> None:
+    """Extra arguments cannot influence the binding lookup."""
+    request = credential_request("dataset_open", {"name": "training"})
+    assert request is not None and request.dataset_input == "training"
+    invalid = credential_request(
+        "dataset_open", {"name": "training", "source": "/other"}
+    )
+    assert invalid is not None and invalid.HasField("dataset_input")
+    assert invalid.dataset_input == ""
 
 
 def _invoke(manifest: JSONObject) -> JSONObject:
@@ -65,6 +76,7 @@ def test_service_response() -> None:
     assert _invoke({"expires_at": expiry, "files": files, "token": "secret"}) == {
         "expires_at": expiry,
         "files": files,
+        "request_id": "123",
     }
 
 

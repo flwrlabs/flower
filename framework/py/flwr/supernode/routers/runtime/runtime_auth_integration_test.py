@@ -56,6 +56,7 @@ from flwr.supercore.routers.runtime import router
 from flwr.supercore.run import Run
 from flwr.supernode.nodestate import NodeState, NodeStateFactory
 from flwr.supernode.servicer.runtime import runtime_handlers
+from flwr.supernode.servicer.runtime.datasets import bind_dataset_connector
 
 _SUPEREXEC_SECRET = b"test-superexec-secret"
 _ACQUIRE_TASK_METHOD = "/flwr.proto.Runtime/AcquireTask"
@@ -165,6 +166,8 @@ def test_dataset_connector_task_tokens(
     run.federation_id = "alpha"
     run.fab_hash = "bundle"
     state.store_run(run)
+    state.fetch_live_run = lambda _: run
+    bind_dataset_connector(state, run)
     app_id = state.create_task(TaskType.CLIENT_APP, 99, None, fab_hash=run.fab_hash)
     assert app_id is not None
     app_token = state.claim_task(app_id)
@@ -185,7 +188,7 @@ def test_dataset_connector_task_tokens(
     assert identity.status_code == 200
     assert PullTaskInputResponse.FromString(identity.content).connector_ref == "dataset"
 
-    request = GetConnectorRequest(requesting_task_id=app_id, dataset_input="training")
+    request = GetConnectorRequest(dataset_input="training")
     assert _post(client, "get-connector", request).status_code == 401
     assert _post(client, "get-connector", request, token=app_token).status_code == 403
     allowed = _post(client, "get-connector", request, token=connector_token)

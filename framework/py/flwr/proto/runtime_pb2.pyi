@@ -592,26 +592,17 @@ class GetConnectorRequest(google.protobuf.message.Message):
 
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
-    REQUESTING_TASK_ID_FIELD_NUMBER: builtins.int
     DATASET_INPUT_FIELD_NUMBER: builtins.int
-    requesting_task_id: builtins.int
-    """The dataset connector forwards the authenticated sender of its task
-    message. The Runtime resolves the federation and storage binding from local
-    state.
-    """
     dataset_input: builtins.str
+    """The node derives the requester from the authenticated task."""
     def __init__(
         self,
         *,
-        requesting_task_id: builtins.int | None = ...,
         dataset_input: builtins.str | None = ...,
     ) -> None: ...
-    def HasField(self, field_name: typing.Literal["_dataset_input", b"_dataset_input", "_requesting_task_id", b"_requesting_task_id", "dataset_input", b"dataset_input", "requesting_task_id", b"requesting_task_id"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["_dataset_input", b"_dataset_input", "_requesting_task_id", b"_requesting_task_id", "dataset_input", b"dataset_input", "requesting_task_id", b"requesting_task_id"]) -> None: ...
-    @typing.overload
+    def HasField(self, field_name: typing.Literal["_dataset_input", b"_dataset_input", "dataset_input", b"dataset_input"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_dataset_input", b"_dataset_input", "dataset_input", b"dataset_input"]) -> None: ...
     def WhichOneof(self, oneof_group: typing.Literal["_dataset_input", b"_dataset_input"]) -> typing.Literal["dataset_input"] | None: ...
-    @typing.overload
-    def WhichOneof(self, oneof_group: typing.Literal["_requesting_task_id", b"_requesting_task_id"]) -> typing.Literal["requesting_task_id"] | None: ...
 
 global___GetConnectorRequest = GetConnectorRequest
 

@@ -76,37 +76,22 @@ def create_task(
     request: CreateTaskRequest, state: NodeState, task: Task
 ) -> CreateTaskResponse:
     """Allow a running ClientApp to request a site-managed connector task."""
-    # On an opted-in node a ClientApp must not dispatch a different tool
-    # (for example a filesystem connector) with the connector's privileges.
-    if state.dataset_config is None or task.type != TaskType.CLIENT_APP:
-        if request.type == TaskType.CONNECTOR and request.connector_ref == "dataset":
+    # A site credential must never be usable through a caller-selected tool.
+    # Keep task validation, connector resolution and task creation in supercore.
+    if state.dataset_config is not None and task.type == TaskType.CLIENT_APP:
+        if task.status.status != Status.RUNNING or request != CreateTaskRequest(
+            type=TaskType.CONNECTOR, connector_ref="dataset"
+        ):
             raise FlowerError(
                 ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE,
                 "Dataset connector unavailable.",
             )
-        return core_runtime_handlers.create_task(request, state, task)
-
-    # This route selects only the connector. Check the actual input at credential
-    # release, using the authenticated sender of the connector request.
-    if task.status.status != Status.RUNNING or request != CreateTaskRequest(
-        type=TaskType.CONNECTOR, connector_ref="dataset"
-    ):
+    elif request.connector_ref == "dataset":
         raise FlowerError(
             ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE,
             "Dataset connector unavailable.",
         )
-    task_id = state.create_task(
-        task_type=TaskType.CONNECTOR,
-        run_id=task.run_id,
-        space_id=None,
-        connector_ref="dataset",
-        requesting_task_id=task.task_id,
-    )
-    if task_id is None:
-        raise FlowerError(
-            ApiErrorCode.RUNTIME_TASK_CREATION_FAILED, "Failed to create task."
-        )
-    return CreateTaskResponse(task_id=task_id)
+    return core_runtime_handlers.create_task(request, state, task)
 
 
 def acquire_task(request: AcquireTaskRequest, state: NodeState) -> AcquireTaskResponse:

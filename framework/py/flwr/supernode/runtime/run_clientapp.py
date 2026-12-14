@@ -192,7 +192,7 @@ def run_clientapp(  # pylint: disable=R0913, R0914, R0915, R0917
         )
 
         # Bind dataset requests to this invocation's authenticated Runtime channel.
-        with dataset_session(context, client):
+        with dataset_session(client):
             reply_message = client_app(message=message, context=context)
         sub_status = SubStatus.COMPLETED
         details = ""
