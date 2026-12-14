@@ -116,9 +116,9 @@ def test_flwr_app_common_args_reject_token_and_token_file() -> None:
 
 
 def test_flwr_app_common_args_accepts_only_one_token_source() -> None:
-    """The private stdin mode should be opt-in and mutually exclusive."""
+    """All task CLIs should accept stdin as an exclusive token source."""
     parser = argparse.ArgumentParser()
-    add_args_flwr_app_common(parser, include_token_stdin=True)
+    add_args_flwr_app_common(parser)
 
     assert parser.parse_args(["--token-stdin"]).token_stdin is True
 

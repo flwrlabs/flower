@@ -141,7 +141,6 @@ def _parse_args() -> argparse.ArgumentParser:
     dispatch.add_argument("--fab-hash", required=True)
     add_args_flwr_app_common(
         dispatch,
-        include_token_stdin=True,
         include_runtime_dependency_install=False,
     )
     return parser

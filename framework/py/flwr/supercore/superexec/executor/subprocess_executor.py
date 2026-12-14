@@ -57,8 +57,7 @@ class SubprocessExecutor:
             TASK_TYPE_TO_COMMAND[spec.task_type],
             TASK_TYPE_TO_APPIO_API_ADDRESS_ARG[spec.task_type],
             spec.runtime_api_address,
-            "--token",
-            spec.token,
+            "--token-stdin",
         ]
 
         if spec.insecure:
@@ -72,15 +71,18 @@ class SubprocessExecutor:
         if spec.runtime_dependency_install:
             args.append("--allow-runtime-dependency-installation")
 
-        if spec.suppress_output:
-            subprocess.Popen(  # pylint: disable=consider-using-with
-                args,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            return LaunchResult.accepted()
-
-        subprocess.Popen(args)  # pylint: disable=consider-using-with
+        # Keep credentials out of the command line and close the pipe after
+        # one token, without waiting for the task to finish.
+        output = subprocess.DEVNULL if spec.suppress_output else None
+        process = subprocess.Popen(  # pylint: disable=consider-using-with
+            args, stdin=subprocess.PIPE, stdout=output, stderr=output
+        )
+        assert process.stdin is not None
+        try:
+            with process.stdin:
+                process.stdin.write(f"{spec.token}\n".encode("ascii"))
+        except BrokenPipeError:
+            return LaunchResult.failed("Task exited before receiving its token.")
 
         return LaunchResult.accepted()
 

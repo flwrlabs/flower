@@ -87,7 +87,6 @@ def add_args_runtime_dependency_install(
 def add_args_flwr_app_common(
     parser: argparse.ArgumentParser,
     *,
-    include_token_stdin: bool = False,
     include_runtime_dependency_install: bool = True,
 ) -> None:
     """Add common Flower arguments for flwr-*app to the provided parser."""
@@ -105,12 +104,10 @@ def add_args_flwr_app_common(
             "for each app execution"
         ),
     )
-    if include_token_stdin:
-        token_group.add_argument(
-            "--token-stdin",
-            action="store_true",
-            help=argparse.SUPPRESS,
-        )
+    # SuperExec delivers the task token through a pipe for every local task.
+    token_group.add_argument(
+        "--token-stdin", action="store_true", help=argparse.SUPPRESS
+    )
     parser.add_argument(
         "--insecure",
         action="store_true",

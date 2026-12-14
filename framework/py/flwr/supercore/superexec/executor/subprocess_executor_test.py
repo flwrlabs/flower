@@ -17,14 +17,14 @@
 
 import subprocess
 from typing import Any
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import pytest
 
 from flwr.supercore.constant import TaskType
 
 from .subprocess_executor import SubprocessExecutor
-from .types import ExecutionSpec, LaunchResultStatus
+from .types import ExecutionSpec, LaunchResult, LaunchResultStatus
 
 
 def _execution_spec(**overrides: Any) -> ExecutionSpec:
@@ -43,23 +43,13 @@ def _execution_spec(**overrides: Any) -> ExecutionSpec:
     return ExecutionSpec(**base)
 
 
-def test_launch_renders_insecure_clientapp_args() -> None:
-    """Test subprocess executor renders insecure ClientApp args."""
-    with patch.object(subprocess, "Popen") as popen_mock:
+def test_launch_reports_closed_token_pipe() -> None:
+    """A task that exits before delivery must not be reported as launched."""
+    with patch.object(subprocess, "Popen") as popen:
+        popen.return_value.stdin.write.side_effect = BrokenPipeError
         result = SubprocessExecutor().launch(_execution_spec())
 
-    popen_mock.assert_called_once_with(
-        [
-            "flwr-clientapp",
-            "--runtime-api-address",
-            "127.0.0.1:9094",
-            "--token",
-            "token",
-            "--insecure",
-        ]
-    )
-    assert result.status == LaunchResultStatus.ACCEPTED
-    assert result.message is None
+    assert result.status == LaunchResultStatus.FAILED
 
 
 def test_launch_renders_root_certificates_args() -> None:
@@ -77,11 +67,13 @@ def test_launch_renders_root_certificates_args() -> None:
             "flwr-clientapp",
             "--runtime-api-address",
             "127.0.0.1:9094",
-            "--token",
-            "token",
+            "--token-stdin",
             "--root-certificates",
             "/path/to/root.pem",
-        ]
+        ],
+        stdin=subprocess.PIPE,
+        stdout=None,
+        stderr=None,
     )
 
 
@@ -108,6 +100,7 @@ def test_launch_suppresses_output_when_requested() -> None:
         result = SubprocessExecutor().launch(_execution_spec(suppress_output=True))
 
     assert popen_mock.call_args.kwargs == {
+        "stdin": subprocess.PIPE,
         "stdout": subprocess.DEVNULL,
         "stderr": subprocess.DEVNULL,
     }
@@ -117,41 +110,35 @@ def test_launch_suppresses_output_when_requested() -> None:
 @pytest.mark.parametrize(
     ("task_type", "command"),
     [
+        (TaskType.CLIENT_APP, "flwr-clientapp"),
         (TaskType.SERVER_APP, "flwr-serverapp"),
         (TaskType.SIMULATION, "flwr-simulation"),
         (TaskType.AGENT_APP, "flwr-agentapp"),
         (TaskType.CONNECTOR, "flwr-connector"),
     ],
-    ids=["serverapp", "simulation", "agentapp", "connector"],
+    ids=["clientapp", "serverapp", "simulation", "agentapp", "connector"],
 )
 def test_launch_renders_runtime_api_task_args(
     task_type: TaskType, command: str
 ) -> None:
     """Test subprocess executor renders Runtime API task args."""
     with patch.object(subprocess, "Popen") as popen_mock:
-        SubprocessExecutor().launch(_execution_spec(task_type=task_type))
+        result = SubprocessExecutor().launch(_execution_spec(task_type=task_type))
 
     popen_mock.assert_called_once_with(
         [
             command,
             "--runtime-api-address",
             "127.0.0.1:9094",
-            "--token",
-            "token",
+            "--token-stdin",
             "--insecure",
-        ]
+        ],
+        stdin=subprocess.PIPE,
+        stdout=None,
+        stderr=None,
     )
-
-
-def test_launch_does_not_suppress_output_by_default() -> None:
-    """Test subprocess executor leaves output inherited by default."""
-    popen_mock = Mock()
-
-    with patch.object(subprocess, "Popen", popen_mock):
-        SubprocessExecutor().launch(_execution_spec())
-
-    assert "stdout" not in popen_mock.call_args.kwargs
-    assert "stderr" not in popen_mock.call_args.kwargs
+    popen_mock.return_value.stdin.write.assert_called_once_with(b"token\n")
+    assert result == LaunchResult.accepted()
 
 
 def test_launch_raises_when_subprocess_cannot_start() -> None:
