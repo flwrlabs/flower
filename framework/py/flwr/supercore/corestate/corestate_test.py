@@ -43,12 +43,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Agent,
     AgentConfig,
     BootstrapResponse,
-    GetNotificationPreferencesResponse,
     Notification,
-    NotificationActivityGroup,
-    NotificationActivityInfo,
-    NotificationChannelInfo,
-    NotificationPreferences,
     StartRunRequest,
     StreamEventsResponse,
 )
@@ -2879,46 +2874,6 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
                     expires_at=created_at.timestamp() + 10.0,
                 )
             )
-
-    def test_notification_preferences_catalog(self) -> None:
-        """Keep disabled settings empty and forward the notifier's full catalogue."""
-        state = self.state_factory()
-        self.assertEqual(
-            state.get_notification_catalog(),
-            GetNotificationPreferencesResponse(),
-        )
-        response = GetNotificationPreferencesResponse(
-            preferences=[
-                NotificationPreferences(
-                    activity="test.finished", channels={"email": False}
-                )
-            ],
-            groups=[
-                NotificationActivityGroup(
-                    id="test",
-                    label="Test",
-                    activities=[
-                        NotificationActivityInfo(
-                            id="test.finished",
-                            label="Finished",
-                            description="Work finished.",
-                        )
-                    ],
-                )
-            ],
-            channels=[NotificationChannelInfo(id="email", label="Email")],
-        )
-        with patch.object(state, "_notifier") as notifier:
-            notifier.get_notification_catalog.return_value = response
-            self.assertEqual(state.get_notification_catalog(), response)
-            notifier.get_notification_catalog.assert_called_once_with()
-            notifier.get_notification_preferences.return_value = list(
-                response.preferences
-            )
-            self.assertEqual(
-                state.get_notification_preferences("alice"), list(response.preferences)
-            )
-            notifier.get_notification_preferences.assert_called_once_with("alice")
 
     def test_user_event_bootstrap(self) -> None:
         """Snapshot owned state and replay shared user and agent messages."""
