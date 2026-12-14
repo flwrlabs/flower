@@ -102,6 +102,43 @@ from flwr.superlink.servicer.runtime import runtime_handlers
 # pylint: disable=broad-except,too-many-lines
 
 
+def test_connector_input_excludes_app_data() -> None:
+    """Keep the agent identity and App data out of the connector response."""
+    state = Mock(spec=LinkState)
+    state.get_node_id.return_value = SUPERLINK_NODE_ID
+    state.get_run.return_value = [Mock(agent_id=uuid4(), flwr_aid="alice")]
+    task = Task(task_id=123, run_id=42, type=TaskType.CONNECTOR)
+
+    response = runtime_handlers.pull_task_input(PullTaskInputRequest(), state, task)
+
+    expected = PullTaskInputResponse(task_id=123)
+    expected.run.run_id = 42
+    expected.context.node_id = SUPERLINK_NODE_ID
+    assert response == expected
+    state.activate_task.assert_called_once_with(123)
+    state.get_fab.assert_not_called()
+    state.get_run_series_context.assert_not_called()
+    state.get_federation_config.assert_not_called()
+
+
+@pytest.mark.parametrize("agent_available", [True, False])
+def test_connector_input_requires_live_agent_and_activation(
+    agent_available: bool,
+) -> None:
+    """Reject deleted agents and tasks that cannot be activated."""
+    state = Mock(spec=LinkState)
+    state.get_run.return_value = [Mock(agent_id=uuid4(), flwr_aid="alice")]
+    state.get_agent.return_value = Mock() if agent_available else None
+    state.activate_task.return_value = False
+    task = Task(task_id=123, run_id=42, type=TaskType.CONNECTOR)
+
+    with pytest.raises(FlowerError) as exc:
+        runtime_handlers.pull_task_input(PullTaskInputRequest(), state, task)
+
+    assert exc.value.code == ApiErrorCode.RUNTIME_TASK_START_FAILED
+    assert state.activate_task.called == agent_available
+
+
 def test_get_nodes_returns_metadata() -> None:
     """Return names and locations for available nodes."""
     state = Mock(spec=LinkState)
