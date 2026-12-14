@@ -68,11 +68,22 @@ class Notifier(ABC):
             Owned notifications, newest first.
         """
 
+    def get_notification_catalog(self) -> GetNotificationPreferencesResponse:
+        """Return ordered read-only metadata, empty for notifiers without a catalogue.
+
+        Returns
+        -------
+        GetNotificationPreferencesResponse
+            Groups and channel labels without recipient preference values.
+        """
+        # Existing notifiers keep their preference API until they provide settings copy.
+        return GetNotificationPreferencesResponse()
+
     @abstractmethod
     def get_notification_preferences(
         self, flwr_aid: str
-    ) -> GetNotificationPreferencesResponse:
-        """Return the catalogue and the recipient's resolved channel preferences.
+    ) -> list[NotificationPreferences]:
+        """Return the recipient's resolved activity and channel preferences.
 
         Parameters
         ----------
@@ -81,8 +92,8 @@ class Notifier(ABC):
 
         Returns
         -------
-        GetNotificationPreferencesResponse
-            Ordered settings metadata and effective recipient channel settings.
+        list[NotificationPreferences]
+            Supported activities and their effective channel settings.
         """
 
     @abstractmethod

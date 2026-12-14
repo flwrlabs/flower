@@ -134,7 +134,11 @@ def test_get_notification_preferences_preserves_metadata_and_recipient() -> None
         ],
         channels=[NotificationChannelInfo(id="email", label="Email")],
     )
-    state.get_notification_preferences.return_value = response
+    state.get_notification_preferences.return_value = list(response.preferences)
+    metadata = GetNotificationPreferencesResponse()
+    metadata.CopyFrom(response)
+    metadata.ClearField("preferences")
+    state.get_notification_catalog.return_value = metadata
     result = control_handlers.get_notification_preferences(_ACCOUNT, state)
     assert (
         GetNotificationPreferencesResponse.FromString(result.SerializeToString())
@@ -142,6 +146,7 @@ def test_get_notification_preferences_preserves_metadata_and_recipient() -> None
     )
     assert result.preferences[0].channels == {"email": False}
     state.get_notification_preferences.assert_called_once_with("alice")
+    state.get_notification_catalog.assert_called_once_with()
 
 
 def test_set_notification_preferences_keeps_partial_write_contract() -> None:
@@ -1352,3 +1357,15 @@ def test_list_connector_tools_hides_inaccessible_connections(scope: str) -> None
     assert error.value.code == ApiErrorCode.CONNECTOR_NOT_FOUND
     assert error.value.public_details is None
     credentials.assert_not_called()
+
+
+def test_get_notification_preferences_supports_notifiers_without_catalogs() -> None:
+    """A catalogue-free notifier keeps returning its existing preference values."""
+    state = Mock(spec=LinkState)
+    state.get_notification_catalog.return_value = GetNotificationPreferencesResponse()
+    state.get_notification_preferences.return_value = [
+        NotificationPreferences(activity="test.finished", channels={"email": True})
+    ]
+    result = control_handlers.get_notification_preferences(_ACCOUNT, state)
+    assert result.preferences[0].channels == {"email": True}
+    assert not result.groups and not result.channels

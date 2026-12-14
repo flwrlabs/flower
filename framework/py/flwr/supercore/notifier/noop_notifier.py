@@ -18,7 +18,6 @@ from collections.abc import Sequence
 from uuid import UUID
 
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
-    GetNotificationPreferencesResponse,
     Notification,
     NotificationPreferences,
 )
@@ -43,9 +42,9 @@ class NoOpNotifier(Notifier):
 
     def get_notification_preferences(
         self, flwr_aid: str
-    ) -> GetNotificationPreferencesResponse:
+    ) -> list[NotificationPreferences]:
         """Expose no configurable activities when notifications are disabled."""
-        return GetNotificationPreferencesResponse()
+        return []
 
     def set_notification_preferences(
         self, flwr_aid: str, preferences: Sequence[NotificationPreferences]

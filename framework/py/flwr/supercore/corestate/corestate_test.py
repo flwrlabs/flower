@@ -2884,7 +2884,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         """Keep disabled settings empty and forward the notifier's full catalogue."""
         state = self.state_factory()
         self.assertEqual(
-            state.get_notification_preferences("alice"),
+            state.get_notification_catalog(),
             GetNotificationPreferencesResponse(),
         )
         response = GetNotificationPreferencesResponse(
@@ -2909,8 +2909,15 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             channels=[NotificationChannelInfo(id="email", label="Email")],
         )
         with patch.object(state, "_notifier") as notifier:
-            notifier.get_notification_preferences.return_value = response
-            self.assertEqual(state.get_notification_preferences("alice"), response)
+            notifier.get_notification_catalog.return_value = response
+            self.assertEqual(state.get_notification_catalog(), response)
+            notifier.get_notification_catalog.assert_called_once_with()
+            notifier.get_notification_preferences.return_value = list(
+                response.preferences
+            )
+            self.assertEqual(
+                state.get_notification_preferences("alice"), list(response.preferences)
+            )
             notifier.get_notification_preferences.assert_called_once_with("alice")
 
     def test_user_event_bootstrap(self) -> None:

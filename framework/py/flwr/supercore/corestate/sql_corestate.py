@@ -1008,10 +1008,14 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             flwr_aid, notification_id, read=read, archived=archived
         )
 
+    def get_notification_catalog(self) -> GetNotificationPreferencesResponse:
+        """Delegate read-only settings metadata to the configured notifier."""
+        return self._notifier.get_notification_catalog()
+
     def get_notification_preferences(
         self, flwr_aid: str
-    ) -> GetNotificationPreferencesResponse:
-        """Delegate catalogue metadata and recipient settings to the notifier."""
+    ) -> list[NotificationPreferences]:
+        """Delegate recipient-scoped settings to the configured notifier."""
         return self._notifier.get_notification_preferences(flwr_aid)
 
     def set_notification_preferences(
