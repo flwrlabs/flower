@@ -823,7 +823,8 @@ global___NotificationPreferences = NotificationPreferences
 @typing.final
 class NotificationActivityInfo(google.protobuf.message.Message):
     """Settings copy belongs to the backend catalogue. IDs remain the keys used by
-    NotificationPreferences; clients render groups and activities in response order.
+    NotificationPreferences; clients render groups and activities in response
+    order.
     """
 
     DESCRIPTOR: google.protobuf.descriptor.Descriptor

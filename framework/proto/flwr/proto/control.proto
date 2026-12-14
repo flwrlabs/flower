@@ -188,7 +188,8 @@ message NotificationPreferences {
 }
 
 // Settings copy belongs to the backend catalogue. IDs remain the keys used by
-// NotificationPreferences; clients render groups and activities in response order.
+// NotificationPreferences; clients render groups and activities in response
+// order.
 message NotificationActivityInfo {
   string id = 1;
   string label = 2;
