@@ -38,6 +38,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     AgentConfig,
     AppInfo,
     ConnectorTool,
+    GetNotificationPreferencesResponse,
     ListAppAssociationsRequest,
     ListAppsRequest,
     ListAppsResponse,
@@ -46,11 +47,16 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ListConnectorToolsResponse,
     ListRunSeriesEventsRequest,
     ListRunsRequest,
+    NotificationActivityGroup,
+    NotificationActivityInfo,
+    NotificationChannelInfo,
+    NotificationPreferences,
     RefreshAuthTokensRequest,
     RemoveAppRequest,
     RemoveAppResponse,
     SetConnectorToolGrantRequest,
     SetConnectorToolGrantResponse,
+    SetNotificationPreferencesRequest,
     StartRunRequest,
     StopAutomationRequest,
     StreamEventsRequest,
@@ -104,6 +110,54 @@ from .control_handlers import (
 )
 
 _ACCOUNT = AuthenticatedUser(user_id="alice", handle="Alice")
+
+
+def test_get_notification_preferences_preserves_metadata_and_recipient() -> None:
+    """Serialize ordered settings metadata alongside the existing preference field."""
+    state = Mock(spec=LinkState)
+    response = GetNotificationPreferencesResponse(
+        preferences=[
+            NotificationPreferences(activity="test.finished", channels={"email": False})
+        ],
+        groups=[
+            NotificationActivityGroup(
+                id="test",
+                label="Test",
+                activities=[
+                    NotificationActivityInfo(
+                        id="test.finished",
+                        label="Finished",
+                        description="Work finished.",
+                    )
+                ],
+            )
+        ],
+        channels=[NotificationChannelInfo(id="email", label="Email")],
+    )
+    state.get_notification_preferences.return_value = response
+    result = control_handlers.get_notification_preferences(_ACCOUNT, state)
+    assert (
+        GetNotificationPreferencesResponse.FromString(result.SerializeToString())
+        == response
+    )
+    assert result.preferences[0].channels == {"email": False}
+    state.get_notification_preferences.assert_called_once_with("alice")
+
+
+def test_set_notification_preferences_keeps_partial_write_contract() -> None:
+    """Keep writes recipient-scoped and limited to the supplied channel flags."""
+    state = Mock(spec=LinkState)
+    request = SetNotificationPreferencesRequest(
+        preferences=[
+            NotificationPreferences(activity="test.finished", channels={"email": False})
+        ]
+    )
+    decoded = SetNotificationPreferencesRequest.FromString(request.SerializeToString())
+    control_handlers.set_notification_preferences(decoded, _ACCOUNT, state)
+    state.set_notification_preferences.assert_called_once_with(
+        "alice", decoded.preferences
+    )
+    assert decoded.preferences[0].channels == {"email": False}
 
 
 def _connector_state(connector: ConnectorRecord | None) -> Mock:

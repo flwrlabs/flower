@@ -21,6 +21,7 @@ from collections.abc import Sequence
 from uuid import UUID
 
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
+    GetNotificationPreferencesResponse,
     Notification,
     NotificationPreferences,
 )
@@ -70,8 +71,8 @@ class Notifier(ABC):
     @abstractmethod
     def get_notification_preferences(
         self, flwr_aid: str
-    ) -> list[NotificationPreferences]:
-        """Return the recipient's resolved activity and channel preferences.
+    ) -> GetNotificationPreferencesResponse:
+        """Return the catalogue and the recipient's resolved channel preferences.
 
         Parameters
         ----------
@@ -80,8 +81,8 @@ class Notifier(ABC):
 
         Returns
         -------
-        list[NotificationPreferences]
-            Supported activities and their effective channel settings.
+        GetNotificationPreferencesResponse
+            Ordered settings metadata and effective recipient channel settings.
         """
 
     @abstractmethod

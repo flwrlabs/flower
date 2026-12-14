@@ -262,10 +262,8 @@ def set_notification_state(
 def get_notification_preferences(
     account: AuthenticatedUser, state: LinkState
 ) -> GetNotificationPreferencesResponse:
-    """Read settings for the authenticated account's supported activities."""
-    return GetNotificationPreferencesResponse(
-        preferences=state.get_notification_preferences(account.user_id)
-    )
+    """Read the catalogue and resolved settings for the authenticated account."""
+    return state.get_notification_preferences(account.user_id)
 
 
 def set_notification_preferences(

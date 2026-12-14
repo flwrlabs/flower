@@ -821,6 +821,71 @@ class NotificationPreferences(google.protobuf.message.Message):
 global___NotificationPreferences = NotificationPreferences
 
 @typing.final
+class NotificationActivityInfo(google.protobuf.message.Message):
+    """Settings copy belongs to the backend catalogue. IDs remain the keys used by
+    NotificationPreferences; clients render groups and activities in response order.
+    """
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    ID_FIELD_NUMBER: builtins.int
+    LABEL_FIELD_NUMBER: builtins.int
+    DESCRIPTION_FIELD_NUMBER: builtins.int
+    id: builtins.str
+    label: builtins.str
+    description: builtins.str
+    def __init__(
+        self,
+        *,
+        id: builtins.str = ...,
+        label: builtins.str = ...,
+        description: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["description", b"description", "id", b"id", "label", b"label"]) -> None: ...
+
+global___NotificationActivityInfo = NotificationActivityInfo
+
+@typing.final
+class NotificationActivityGroup(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    ID_FIELD_NUMBER: builtins.int
+    LABEL_FIELD_NUMBER: builtins.int
+    ACTIVITIES_FIELD_NUMBER: builtins.int
+    id: builtins.str
+    label: builtins.str
+    @property
+    def activities(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationActivityInfo]: ...
+    def __init__(
+        self,
+        *,
+        id: builtins.str = ...,
+        label: builtins.str = ...,
+        activities: collections.abc.Iterable[global___NotificationActivityInfo] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["activities", b"activities", "id", b"id", "label", b"label"]) -> None: ...
+
+global___NotificationActivityGroup = NotificationActivityGroup
+
+@typing.final
+class NotificationChannelInfo(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    ID_FIELD_NUMBER: builtins.int
+    LABEL_FIELD_NUMBER: builtins.int
+    id: builtins.str
+    label: builtins.str
+    def __init__(
+        self,
+        *,
+        id: builtins.str = ...,
+        label: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["id", b"id", "label", b"label"]) -> None: ...
+
+global___NotificationChannelInfo = NotificationChannelInfo
+
+@typing.final
 class GetNotificationPreferencesRequest(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
@@ -835,14 +900,24 @@ class GetNotificationPreferencesResponse(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     PREFERENCES_FIELD_NUMBER: builtins.int
+    GROUPS_FIELD_NUMBER: builtins.int
+    CHANNELS_FIELD_NUMBER: builtins.int
     @property
     def preferences(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationPreferences]: ...
+    @property
+    def groups(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationActivityGroup]:
+        """Read-only metadata is separate from the unchanged, partial-write contract."""
+
+    @property
+    def channels(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationChannelInfo]: ...
     def __init__(
         self,
         *,
         preferences: collections.abc.Iterable[global___NotificationPreferences] | None = ...,
+        groups: collections.abc.Iterable[global___NotificationActivityGroup] | None = ...,
+        channels: collections.abc.Iterable[global___NotificationChannelInfo] | None = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["preferences", b"preferences"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["channels", b"channels", "groups", b"groups", "preferences", b"preferences"]) -> None: ...
 
 global___GetNotificationPreferencesResponse = GetNotificationPreferencesResponse
 
