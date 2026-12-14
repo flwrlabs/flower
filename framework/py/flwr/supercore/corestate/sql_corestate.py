@@ -49,6 +49,7 @@ from flwr.common.constant import (
     FLWR_TASK_TOKEN_LENGTH,
     HEARTBEAT_DEFAULT_INTERVAL,
     HEARTBEAT_PATIENCE,
+    INT64_MAX_VALUE,
     SERIES_ID_NUM_BYTES,
     TASK_ID_NUM_BYTES,
     Status,
@@ -1383,21 +1384,37 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 return None
             return _connector_from_model(row)
 
-    def get_connector_tool_permissions(self, connector_id: int) -> dict[str, str]:
-        """Read explicit tool permissions for one connector."""
-        if connector_id <= 0:
+    def get_connector_tool_permissions(
+        self, connector_ids: Sequence[int], agent_id: UUID | None = None
+    ) -> dict[int, dict[str, str]]:
+        """Read grants for requested connectors in one query without loading secrets."""
+        # Runtime IDs are uint64, but connector IDs are signed 64-bit in storage.
+        valid_ids = [
+            connector_id
+            for connector_id in connector_ids
+            if 0 < connector_id <= INT64_MAX_VALUE
+        ]
+        if not valid_ids:
             return {}
-        with self.session() as session:
-            return dict(
-                session.execute(
-                    select(
-                        ConnectorToolPermissionModel.tool_name,
-                        ConnectorToolPermissionModel.permission,
-                    ).where(ConnectorToolPermissionModel.connector_id == connector_id)
-                )
-                .tuples()
-                .all()
+        # The outer join retains owned connectors that have no grant rows.
+        stmt = (
+            select(
+                ConnectorModel.connector_id,
+                ConnectorToolPermissionModel.tool_name,
+                ConnectorToolPermissionModel.permission,
             )
+            .outerjoin(ConnectorToolPermissionModel)
+            .where(ConnectorModel.connector_id.in_(valid_ids))
+        )
+        if agent_id is not None:
+            stmt = stmt.where(ConnectorModel.agent_id == agent_id)
+        with self.session() as session:
+            permissions: dict[int, dict[str, str]] = {}
+            for connector_id, tool_name, permission in session.execute(stmt).tuples():
+                grants = permissions.setdefault(connector_id, {})
+                if tool_name is not None:
+                    grants[tool_name] = permission
+            return permissions
 
     def set_connector_tool_permissions(
         self, connector_id: int, permissions: dict[str, ConnectorToolGrantMode]

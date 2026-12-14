@@ -1110,7 +1110,7 @@ def test_list_connector_tools_returns_discovered_actions(scope: str) -> None:
     state = _connector_state(connector)
     state.get_agent.return_value = Mock()
     state.get_connector_tool_permissions.return_value = {
-        "search_threads": ConnectorToolGrantMode.ALLOW_ALWAYS.value
+        7: {"search_threads": ConnectorToolGrantMode.ALLOW_ALWAYS.value}
     }
     actions = [
         ActionDefinition("search_threads", "Search", ActionAccess.READ, {}),
@@ -1154,7 +1154,7 @@ def test_list_connector_tools_returns_discovered_actions(scope: str) -> None:
     discover.assert_called_once_with(
         "slack", {"access_token": "secret"}, {"team": "example"}
     )
-    state.get_connector_tool_permissions.assert_called_once_with(7)
+    state.get_connector_tool_permissions.assert_called_once_with([7])
 
 
 def test_set_connector_tool_grant_stores_owned_permissions() -> None:
