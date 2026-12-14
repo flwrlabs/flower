@@ -665,7 +665,6 @@ def test_space_session_reads_current_tool_permissions() -> None:
                 connector_id=42, permissions={"search": "allow_always"}
             )
         ],
-        default_permission="disabled",
     )
     stub.GetConnectorToolPermissions.return_value = expected
     agent = create_space_session(

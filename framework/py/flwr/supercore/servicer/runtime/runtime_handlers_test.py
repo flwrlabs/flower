@@ -18,7 +18,7 @@
 import unittest
 from logging import ERROR
 from types import SimpleNamespace
-from unittest.mock import Mock, call, patch
+from unittest.mock import Mock, patch
 from uuid import UUID, uuid4
 
 import pytest
@@ -227,30 +227,26 @@ def test_space_access_requires_bound_primary_agent(
 
 @pytest.fixture(name="grant_state")
 def grant_state_fixture() -> tuple[Mock, Task]:
-    """Bind two connections to a primary Space AgentApp task."""
+    """Set up a primary Space AgentApp task for grant reads."""
     state = Mock(spec=CoreState)
     state.get_run.return_value = [
         Mock(space_id="@alice/space", agent_id=uuid4(), primary_task_id=1)
     ]
-    state.get_agent_connectors.return_value = [
-        Mock(connector_id=42),
-        Mock(connector_id=73),
-    ]
     return state, Task(task_id=1, run_id=123, type=TaskType.AGENT_APP)
 
 
-def test_get_connector_tool_permissions_returns_current_and_default_grants(
+def test_get_connector_tool_permissions_returns_owned_grants(
     grant_state: tuple[Mock, Task],
 ) -> None:
-    """Keep explicit modes and deny tool names without stored rows."""
+    """Keep explicit modes and omit unavailable or repeated connection IDs."""
     state, task = grant_state
-    state.get_connector_tool_permissions.side_effect = [
-        {"read": "allow_always", "write": "disabled"},
-        {},
-    ]
+    state.get_connector_tool_permissions.return_value = {
+        42: {"read": "allow_always", "write": "disabled"},
+        73: {},
+    }
 
     response = runtime_handlers.get_connector_tool_permissions(
-        GetConnectorToolPermissionsRequest(connector_ids=[42, 73, 42]), state, task
+        GetConnectorToolPermissionsRequest(connector_ids=[42, 99, 73, 42]), state, task
     )
 
     assert response == GetConnectorToolPermissionsResponse(
@@ -261,46 +257,16 @@ def test_get_connector_tool_permissions_returns_current_and_default_grants(
             ),
             ConnectorToolPermissions(connector_id=73),
         ],
-        default_permission="disabled",
     )
-    assert (
-        response.connector_permissions[0].permissions.get(
-            "new_tool", response.default_permission
-        )
-        == "disabled"
+    state.get_connector_tool_permissions.assert_called_once_with(
+        [42, 99, 73], agent_id=state.get_run.return_value[0].agent_id
     )
-    state.get_agent_connectors.assert_called_once_with(
-        state.get_run.return_value[0].agent_id
-    )
-    assert state.get_connector_tool_permissions.call_args_list == [call(42), call(73)]
-
-
-def test_get_connector_tool_permissions_omits_inaccessible_connections(
-    grant_state: tuple[Mock, Task],
-) -> None:
-    """Return owned grants while ignoring other requested connection IDs."""
-    state, task = grant_state
-    state.get_connector_tool_permissions.return_value = {"read": "allow_always"}
-
-    response = runtime_handlers.get_connector_tool_permissions(
-        GetConnectorToolPermissionsRequest(connector_ids=[42, 99]), state, task
-    )
-
-    assert response == GetConnectorToolPermissionsResponse(
-        connector_permissions=[
-            ConnectorToolPermissions(
-                connector_id=42, permissions={"read": "allow_always"}
-            )
-        ],
-        default_permission="disabled",
-    )
-    state.get_connector_tool_permissions.assert_called_once_with(42)
 
 
 def test_get_connector_tool_permissions_requires_primary_agent(
     grant_state: tuple[Mock, Task],
 ) -> None:
-    """Reject a child task before looking up agent connections."""
+    """Reject a child task before reading any grants."""
     state, task = grant_state
     task.task_id = 2
 
@@ -310,7 +276,7 @@ def test_get_connector_tool_permissions_requires_primary_agent(
         )
 
     assert error.value.code == ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE
-    state.get_agent_connectors.assert_not_called()
+    state.get_connector_tool_permissions.assert_not_called()
 
 
 class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904

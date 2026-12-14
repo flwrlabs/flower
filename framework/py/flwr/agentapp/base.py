@@ -65,8 +65,8 @@ class AgentConnectors(ABC):
     ) -> GetConnectorToolPermissionsResponse:
         """Read current tool permissions for the given connections.
 
-        The response contains explicit permission values and a default for tool
-        names absent from the grant table. Unavailable connections are omitted.
+        The response contains explicit permission values. Tool names without
+        stored grants are absent, as are unavailable connections.
 
         Parameters
         ----------
@@ -76,7 +76,7 @@ class AgentConnectors(ABC):
         Returns
         -------
         GetConnectorToolPermissionsResponse
-            Current connection grants and the default permission.
+            Current explicit connection grants.
 
         Raises
         ------
