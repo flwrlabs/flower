@@ -23,9 +23,6 @@ from collections.abc import Callable, Sequence
 from flwr.app import Context
 from flwr.proto.control_pb2 import Agent  # pylint: disable=E0611
 from flwr.proto.file_pb2 import File, FileMetadata  # pylint: disable=E0611
-from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
-    GetConnectorToolPermissionsResponse,
-)
 from flwr.supercore.constant import MAX_SPACE_PAGE_SIZE
 from flwr.supercore.typing import JSONObject
 
@@ -62,10 +59,10 @@ class AgentConnectors(ABC):
 
     def get_tool_permissions(
         self, connector_ids: Sequence[int]
-    ) -> GetConnectorToolPermissionsResponse:
+    ) -> dict[int, dict[str, str]]:
         """Read current tool permissions for the given connections.
 
-        The response contains explicit permission values. Tool names without
+        The mapping contains explicit permission values. Tool names without
         stored grants are absent, as are unavailable connections.
 
         Parameters
@@ -75,8 +72,8 @@ class AgentConnectors(ABC):
 
         Returns
         -------
-        GetConnectorToolPermissionsResponse
-            Current explicit connection grants.
+        dict[int, dict[str, str]]
+            Current explicit grants keyed by connection ID and tool name.
 
         Raises
         ------

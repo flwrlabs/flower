@@ -662,8 +662,10 @@ def test_space_session_reads_current_tool_permissions() -> None:
     expected = GetConnectorToolPermissionsResponse(
         connector_permissions=[
             ConnectorToolPermissions(
-                connector_id=42, permissions={"search": "allow_always"}
-            )
+                connector_id=42,
+                permissions={"search": "allow_always", "delete": "disabled"},
+            ),
+            ConnectorToolPermissions(connector_id=73),
         ],
     )
     stub.GetConnectorToolPermissions.return_value = expected
@@ -671,9 +673,12 @@ def test_space_session_reads_current_tool_permissions() -> None:
         Mock(_runtime_client=stub), Mock(), PullTaskInputResponse()
     )
 
-    assert agent.connectors.get_tool_permissions([42, 73]) is expected
+    assert agent.connectors.get_tool_permissions([42, 73, 99]) == {
+        42: {"search": "allow_always", "delete": "disabled"},
+        73: {},
+    }
     stub.GetConnectorToolPermissions.assert_called_once_with(
-        GetConnectorToolPermissionsRequest(connector_ids=[42, 73])
+        GetConnectorToolPermissionsRequest(connector_ids=[42, 73, 99])
     )
 
 
