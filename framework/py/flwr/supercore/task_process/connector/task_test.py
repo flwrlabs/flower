@@ -82,7 +82,8 @@ def test_initial_request_times_out() -> None:
 def test_initial_request_after_empty_poll() -> None:
     """An empty poll can be followed by a valid request before the deadline."""
     stub = Mock()
-    request = _connector_request("notion_search")
+    with patch.multiple(TaskIdentity, _task_id=11, _run_id=7, _node_id=1):
+        request = _connector_request("notion_search")
     stub.PullTaskMessage.side_effect = [
         PullTaskMessageResponse(),
         PullTaskMessageResponse(messages=[message_to_proto(request)]),
