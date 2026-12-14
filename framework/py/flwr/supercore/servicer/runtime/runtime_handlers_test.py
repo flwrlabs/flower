@@ -34,10 +34,13 @@ from flwr.proto.log_pb2 import (  # pylint: disable=E0611
 from flwr.proto.runseries_pb2 import CompactedContext  # pylint: disable=E0611
 from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     AcquireTaskRequest,
+    ConnectorToolPermissions,
     CreateTaskRequest,
     CreateTaskResponse,
     DeleteFileRequest,
     GetCompactedContextsRequest,
+    GetConnectorToolPermissionsRequest,
+    GetConnectorToolPermissionsResponse,
     GetFileRequest,
     ListFilesRequest,
     PullTaskMessageRequest,
@@ -220,6 +223,60 @@ def test_space_access_requires_bound_primary_agent(
     assert error.value.code == ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE
     state.get_space_items.assert_not_called()
     state.store_space_item.assert_not_called()
+
+
+@pytest.fixture(name="grant_state")
+def grant_state_fixture() -> tuple[Mock, Task]:
+    """Set up a primary Space AgentApp task for grant reads."""
+    state = Mock(spec=CoreState)
+    state.get_run.return_value = [
+        Mock(space_id="@alice/space", agent_id=uuid4(), primary_task_id=1)
+    ]
+    return state, Task(task_id=1, run_id=123, type=TaskType.AGENT_APP)
+
+
+def test_get_connector_tool_permissions_returns_owned_grants(
+    grant_state: tuple[Mock, Task],
+) -> None:
+    """Keep explicit modes and omit unavailable or repeated connection IDs."""
+    state, task = grant_state
+    state.get_connector_tool_permissions.return_value = {
+        42: {"read": "allow_always", "write": "disabled"},
+        73: {},
+    }
+
+    response = runtime_handlers.get_connector_tool_permissions(
+        GetConnectorToolPermissionsRequest(connector_ids=[42, 99, 73, 42]), state, task
+    )
+
+    assert response == GetConnectorToolPermissionsResponse(
+        connector_permissions=[
+            ConnectorToolPermissions(
+                connector_id=42,
+                permissions={"read": "allow_always", "write": "disabled"},
+            ),
+            ConnectorToolPermissions(connector_id=73),
+        ],
+    )
+    state.get_connector_tool_permissions.assert_called_once_with(
+        [42, 99, 73], agent_id=state.get_run.return_value[0].agent_id
+    )
+
+
+def test_get_connector_tool_permissions_requires_primary_agent(
+    grant_state: tuple[Mock, Task],
+) -> None:
+    """Reject a child task before reading any grants."""
+    state, task = grant_state
+    task.task_id = 2
+
+    with pytest.raises(FlowerError) as error:
+        runtime_handlers.get_connector_tool_permissions(
+            GetConnectorToolPermissionsRequest(connector_ids=[42]), state, task
+        )
+
+    assert error.value.code == ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE
+    state.get_connector_tool_permissions.assert_not_called()
 
 
 class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904

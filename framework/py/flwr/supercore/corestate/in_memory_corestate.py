@@ -1128,10 +1128,22 @@ class InMemoryCoreState(
         with self.lock_connector_store:
             return self.connector_store.get(connector_id)
 
-    def get_connector_tool_permissions(self, connector_id: int) -> dict[str, str]:
-        """Return a copy of explicit permissions for one connector."""
+    def get_connector_tool_permissions(
+        self, connector_ids: Sequence[int], agent_id: UUID | None = None
+    ) -> dict[int, dict[str, str]]:
+        """Return copies of grants for matching connectors under one lock."""
+        permissions: dict[int, dict[str, str]] = {}
         with self.lock_connector_store:
-            return self.connector_tool_permission_store.get(connector_id, {}).copy()
+            for connector_id in connector_ids:
+                connector = self.connector_store.get(connector_id)
+                if connector is None or (
+                    agent_id is not None and connector.agent_id != agent_id
+                ):
+                    continue
+                permissions[connector_id] = self.connector_tool_permission_store.get(
+                    connector_id, {}
+                ).copy()
+        return permissions
 
     def set_connector_tool_permissions(
         self, connector_id: int, permissions: dict[str, ConnectorToolGrantMode]

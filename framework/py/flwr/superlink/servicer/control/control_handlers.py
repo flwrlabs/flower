@@ -534,7 +534,9 @@ def list_connector_tools(
         raise ConnectorFailureError("tool discovery failed") from None
 
     # Missing rows are disabled; keep explicitly disabled rows in state.
-    permissions = state.get_connector_tool_permissions(request.connector_id)
+    permissions = state.get_connector_tool_permissions([request.connector_id]).get(
+        request.connector_id, {}
+    )
     return ListConnectorToolsResponse(
         tools=[
             ConnectorTool(

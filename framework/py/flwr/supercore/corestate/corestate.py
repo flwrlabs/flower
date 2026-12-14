@@ -660,8 +660,14 @@ class CoreState(ABC):  # pylint: disable=R0904
         """Return a connector by ID, if present."""
 
     @abstractmethod
-    def get_connector_tool_permissions(self, connector_id: int) -> dict[str, str]:
-        """Return explicit permissions; absent tools are disabled."""
+    def get_connector_tool_permissions(
+        self, connector_ids: Sequence[int], agent_id: UUID | None = None
+    ) -> dict[int, dict[str, str]]:
+        """Return explicit grants for existing connectors, optionally owned by an agent.
+
+        Include an empty mapping for each matching connector without stored grants.
+        Absent tool names are disabled.
+        """
 
     @abstractmethod
     def set_connector_tool_permissions(
