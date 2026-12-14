@@ -23,7 +23,7 @@ from uuid import uuid4
 
 from parameterized import parameterized
 
-from flwr.common.constant import SUPERLINK_NODE_ID, Status
+from flwr.common.constant import HEARTBEAT_DEFAULT_INTERVAL, SUPERLINK_NODE_ID, Status
 from flwr.proto.task_pb2 import TaskEvent  # pylint: disable=E0611
 from flwr.supercore.constant import TaskType
 from flwr.supercore.corestate.corestate_test import StateTest as CoreStateTest
@@ -98,6 +98,29 @@ class StateTest(CoreStateTest):  # pylint: disable=R0904
         self.assertEqual(len(pulled), 1)
         self.assertEqual(pulled[0].metadata.src_node_id, node_id)
         self.assertEqual(pulled[0].metadata.dst_node_id, node_id)
+
+    def test_connector_keeps_owner_across_launch_retry(self) -> None:
+        """An expired starting claim must not detach the connector from its App."""
+        app_id = self.state.create_task(TaskType.CLIENT_APP, 42, None)
+        assert app_id is not None
+        assert self.state.claim_task(app_id)
+        assert self.state.activate_task(app_id)
+        child_id = self.state.create_task(
+            TaskType.CONNECTOR, 42, None, requesting_task_id=app_id
+        )
+        assert child_id is not None
+        token = self.state.claim_task(child_id)
+        assert token is not None
+
+        # The starting claim expires before the running ClientApp's heartbeat.
+        later = now() + timedelta(seconds=HEARTBEAT_DEFAULT_INTERVAL + 1)
+        with patch("datetime.datetime") as mock_dt:
+            mock_dt.now.return_value = later
+            assert self.state.get_task_by_token(token) is None
+            assert self.state.claim_task(child_id)
+            assert self.state.activate_task(child_id)
+            owner = self.state.get_connector_parent(child_id)
+            assert owner is not None and owner.task_id == app_id
 
     def test_store_and_get_run(self) -> None:
         """Test storing and retrieving a run."""

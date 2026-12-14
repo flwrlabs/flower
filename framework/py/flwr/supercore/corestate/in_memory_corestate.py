@@ -80,7 +80,6 @@ from flwr.supercore.constant import (
     ConnectorToolGrantMode,
     EventType,
     SpaceItemType,
-    TaskType,
 )
 from flwr.supercore.date import now
 from flwr.supercore.error import ApiErrorCode, FlowerError
@@ -235,8 +234,6 @@ class InMemoryCoreState(
         self.lock_automation_store = RLock()
         self._next_automation_id = 1
         self.task_store: dict[int, Task] = {}
-        # Retain the authenticated owner for the life of a ClientApp connector.
-        self._connector_parents: dict[int, int] = {}
         # Store task ID to token mapping
         self.task_token_store: dict[int, TokenRecord] = {}
         # Store token to task ID mapping
@@ -1924,14 +1921,6 @@ class InMemoryCoreState(
                 connector_id=connector_id,
             )
 
-            # Publish ownership and the pending task under the same lock. An
-            # executor can claim the task as soon as this method returns.
-            if (
-                task_type == TaskType.CONNECTOR
-                and requesting_task_id is not None
-                and self.task_store[requesting_task_id].type == TaskType.CLIENT_APP
-            ):
-                self._connector_parents[task_id] = requesting_task_id
             self.task_store[task_id] = task
             self._store_task_lifecycle_event(EventType.TASK_CREATED, task)
             return task_id
@@ -2124,7 +2113,6 @@ class InMemoryCoreState(
                 )
             )
 
-            self._connector_parents.pop(task_id, None)
             # Revoke any existing task token now that the task is finished.
             if (record := self.task_token_store.pop(task_id, None)) is not None:
                 self.task_token_to_task_id.pop(record.token, None)
@@ -2175,10 +2163,6 @@ class InMemoryCoreState(
             src_task = self.task_store.get(src_task_id)
             dst_task = self.task_store.get(dst_task_id)
             if src_task is None or dst_task is None:
-                return False
-            # A connector must only accept requests from its own ClientApp.
-            owner = self._connector_parents.get(dst_task_id)
-            if owner is not None and owner != src_task_id:
                 return False
             if src_task.run_id != dst_task.run_id:
                 log(
@@ -2370,7 +2354,6 @@ class InMemoryCoreState(
                     )
                     expired_task = Task()
                     expired_task.CopyFrom(task)
-                    self._connector_parents.pop(task_id, None)
                     expired_tasks.append(expired_task)
                 del self.task_token_store[task_id]
                 self.task_token_to_task_id.pop(record.token, None)

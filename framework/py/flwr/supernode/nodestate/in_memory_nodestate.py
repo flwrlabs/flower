@@ -27,7 +27,7 @@ from flwr.common.constant import Status, SubStatus
 from flwr.proto.message_pb2 import ObjectTree  # pylint: disable=E0611
 from flwr.proto.task_pb2 import Task  # pylint: disable=E0611
 from flwr.supercore import log
-from flwr.supercore.constant import MESSAGE_TIME_ENTRY_MAX_AGE_SECONDS
+from flwr.supercore.constant import MESSAGE_TIME_ENTRY_MAX_AGE_SECONDS, TaskType
 from flwr.supercore.corestate.in_memory_corestate import InMemoryCoreState
 from flwr.supercore.date import now
 from flwr.supercore.object_store import ObjectStore
@@ -60,6 +60,50 @@ class InMemoryNodeState(
         # Store msg ID to TimeEntry mapping
         self.time_store: dict[str, TimeEntry] = {}
         self.lock_time_store = Lock()
+        # Guard connector ownership with the same lock as the tasks themselves.
+        self._connector_parents: dict[int, int] = {}
+
+    def create_task(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+        self,
+        task_type: str,
+        run_id: int,
+        space_id: str | None,
+        fab_hash: str | None = None,
+        model_ref: str | None = None,
+        connector_ref: str | None = None,
+        connector_id: int | None = None,
+        requesting_task_id: int | None = None,
+    ) -> int | None:
+        """Record the ClientApp owner before an executor can claim its connector."""
+        with self.lock_task_store:
+            task_id = super().create_task(
+                task_type=task_type,
+                run_id=run_id,
+                space_id=space_id,
+                fab_hash=fab_hash,
+                model_ref=model_ref,
+                connector_ref=connector_ref,
+                connector_id=connector_id,
+                requesting_task_id=requesting_task_id,
+            )
+            if (
+                task_id is not None
+                and task_type == TaskType.CONNECTOR
+                and requesting_task_id is not None
+                and self.task_store[requesting_task_id].type == TaskType.CLIENT_APP
+            ):
+                self._connector_parents[task_id] = requesting_task_id
+            return task_id
+
+    def store_task_message(self, message: Message) -> bool:
+        """Only the owning ClientApp may send requests to its connector."""
+        with self.lock_task_store:
+            dst_task_id = message.metadata.dst_task_id
+            if dst_task_id is not None:
+                owner = self._connector_parents.get(dst_task_id)
+                if owner is not None and owner != message.metadata.src_task_id:
+                    return False
+            return super().store_task_message(message)
 
     def get_connector_parent(self, task_id: int) -> Task | None:
         """Read the live parent and child together, including heartbeat expiry."""
@@ -85,20 +129,25 @@ class InMemoryNodeState(
         with self.lock_task_store:
             if not super().finish_task(task_id, sub_status, details):
                 return False
-            self._stop_connectors(task_id)
+            self._cleanup_connectors(task_id)
             return True
 
     def _on_task_tokens_expired(self, tasks: list[Task]) -> None:
-        """Handle a ClientApp exit without a final PushTaskOutput."""
+        """Clean up terminal tasks while preserving ownership across launch retries."""
         for task in tasks:
-            self._stop_connectors(task.task_id)
+            self._cleanup_connectors(task.task_id)
 
-    def _stop_connectors(self, parent_id: int) -> None:
+    def _cleanup_connectors(self, task_id: int) -> None:
+        # A connector can finish independently while its ClientApp keeps running.
+        if self._connector_parents.pop(task_id, None) is not None:
+            return
+
         # Pending children have no heartbeat to expire. Running children may
         # still be polling for a request that the ClientApp never sent.
         for child, owner in list(self._connector_parents.items()):
-            if owner == parent_id:
+            if owner == task_id:
                 super().finish_task(child, SubStatus.STOPPED, "ClientApp finished.")
+                self._connector_parents.pop(child, None)
 
     def set_node_id(self, node_id: int | None) -> None:
         """Set the node ID."""
