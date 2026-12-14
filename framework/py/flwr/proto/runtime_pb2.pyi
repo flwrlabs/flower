@@ -519,7 +519,7 @@ global___ListAgentConnectorsResponse = ListAgentConnectorsResponse
 
 @typing.final
 class GetConnectorToolPermissionsRequest(google.protobuf.message.Message):
-    """Read explicit grants for connections; absent tools are disabled."""
+    """Read explicit grants for connections."""
 
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
@@ -575,9 +575,6 @@ class GetConnectorToolPermissionsResponse(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     CONNECTOR_PERMISSIONS_FIELD_NUMBER: builtins.int
-    DEFAULT_PERMISSION_FIELD_NUMBER: builtins.int
-    default_permission: builtins.str
-    """Apply this value to any tool name absent from a connection's permissions."""
     @property
     def connector_permissions(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___ConnectorToolPermissions]:
         """Requested connections unavailable to this agent have no entry."""
@@ -586,9 +583,8 @@ class GetConnectorToolPermissionsResponse(google.protobuf.message.Message):
         self,
         *,
         connector_permissions: collections.abc.Iterable[global___ConnectorToolPermissions] | None = ...,
-        default_permission: builtins.str = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["connector_permissions", b"connector_permissions", "default_permission", b"default_permission"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["connector_permissions", b"connector_permissions"]) -> None: ...
 
 global___GetConnectorToolPermissionsResponse = GetConnectorToolPermissionsResponse
 

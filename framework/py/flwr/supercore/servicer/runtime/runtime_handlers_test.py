@@ -239,10 +239,10 @@ def grant_state_fixture() -> tuple[Mock, Task]:
     return state, Task(task_id=1, run_id=123, type=TaskType.AGENT_APP)
 
 
-def test_get_connector_tool_permissions_returns_current_and_default_grants(
+def test_get_connector_tool_permissions_returns_current_grants(
     grant_state: tuple[Mock, Task],
 ) -> None:
-    """Keep explicit modes and deny tool names without stored rows."""
+    """Keep explicit modes and omit tool names without stored rows."""
     state, task = grant_state
     state.get_connector_tool_permissions.side_effect = [
         {"read": "allow_always", "write": "disabled"},
@@ -261,13 +261,6 @@ def test_get_connector_tool_permissions_returns_current_and_default_grants(
             ),
             ConnectorToolPermissions(connector_id=73),
         ],
-        default_permission="disabled",
-    )
-    assert (
-        response.connector_permissions[0].permissions.get(
-            "new_tool", response.default_permission
-        )
-        == "disabled"
     )
     state.get_agent_connectors.assert_called_once_with(
         state.get_run.return_value[0].agent_id
@@ -292,7 +285,6 @@ def test_get_connector_tool_permissions_omits_inaccessible_connections(
                 connector_id=42, permissions={"read": "allow_always"}
             )
         ],
-        default_permission="disabled",
     )
     state.get_connector_tool_permissions.assert_called_once_with(42)
 

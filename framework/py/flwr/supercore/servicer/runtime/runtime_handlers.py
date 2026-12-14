@@ -73,7 +73,6 @@ from flwr.supercore.constant import (
     TASK_TYPES_ALLOWED_TO_CREATE_TASKS,
     TASK_TYPES_REQUIRING_CONNECTOR_REF,
     TASK_TYPES_REQUIRING_FAB_HASH,
-    ConnectorToolGrantMode,
     SpaceItemType,
     TaskType,
 )
@@ -157,7 +156,6 @@ def get_connector_tool_permissions(
             for connector_id in dict.fromkeys(request.connector_ids)
             if connector_id in owned_ids
         ],
-        default_permission=ConnectorToolGrantMode.DISABLED.value,
     )
 
 
