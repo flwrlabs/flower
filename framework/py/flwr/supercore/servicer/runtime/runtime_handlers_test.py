@@ -235,10 +235,10 @@ def grant_state_fixture() -> tuple[Mock, Task]:
     return state, Task(task_id=1, run_id=123, type=TaskType.AGENT_APP)
 
 
-def test_get_connector_tool_permissions_returns_current_grants(
+def test_get_connector_tool_permissions_returns_owned_grants(
     grant_state: tuple[Mock, Task],
 ) -> None:
-    """Keep explicit modes and omit tool names without stored rows."""
+    """Keep explicit modes and omit unavailable or repeated connection IDs."""
     state, task = grant_state
     state.get_connector_tool_permissions.return_value = {
         42: {"read": "allow_always", "write": "disabled"},
@@ -246,7 +246,7 @@ def test_get_connector_tool_permissions_returns_current_grants(
     }
 
     response = runtime_handlers.get_connector_tool_permissions(
-        GetConnectorToolPermissionsRequest(connector_ids=[42, 73, 42]), state, task
+        GetConnectorToolPermissionsRequest(connector_ids=[42, 99, 73, 42]), state, task
     )
 
     assert response == GetConnectorToolPermissionsResponse(
@@ -259,30 +259,7 @@ def test_get_connector_tool_permissions_returns_current_grants(
         ],
     )
     state.get_connector_tool_permissions.assert_called_once_with(
-        [42, 73], agent_id=state.get_run.return_value[0].agent_id
-    )
-
-
-def test_get_connector_tool_permissions_omits_inaccessible_connections(
-    grant_state: tuple[Mock, Task],
-) -> None:
-    """Return owned grants while ignoring other requested connection IDs."""
-    state, task = grant_state
-    state.get_connector_tool_permissions.return_value = {42: {"read": "allow_always"}}
-
-    response = runtime_handlers.get_connector_tool_permissions(
-        GetConnectorToolPermissionsRequest(connector_ids=[42, 99]), state, task
-    )
-
-    assert response == GetConnectorToolPermissionsResponse(
-        connector_permissions=[
-            ConnectorToolPermissions(
-                connector_id=42, permissions={"read": "allow_always"}
-            )
-        ],
-    )
-    state.get_connector_tool_permissions.assert_called_once_with(
-        [42, 99], agent_id=state.get_run.return_value[0].agent_id
+        [42, 99, 73], agent_id=state.get_run.return_value[0].agent_id
     )
 
 
