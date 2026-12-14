@@ -21,6 +21,7 @@ from typing import cast
 
 from flwr.agentapp import AgentGrid
 from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
+    GetConnectorToolPermissionsRequest,
     GetSpaceEventsRequest,
     ListAgentConnectorsRequest,
     PullTaskInputResponse,
@@ -101,6 +102,19 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
                 ListAgentConnectorsRequest()
             ).connectors
         ]
+
+    def get_tool_permissions(
+        self, connector_ids: Sequence[int]
+    ) -> dict[int, dict[str, str]]:
+        """Read live grants for the Space agent's requested connections."""
+        response = self._stub.GetConnectorToolPermissions(
+            GetConnectorToolPermissionsRequest(connector_ids=connector_ids)
+        )
+        # Keep the AgentApp API independent of Runtime's protobuf response shape.
+        return {
+            item.connector_id: dict(item.permissions)
+            for item in response.connector_permissions
+        }
 
     def tools(self, names: Sequence[str], refresh: bool = False) -> list[JSONObject]:
         """Return requested built-ins and tools for each owned provider connection."""
