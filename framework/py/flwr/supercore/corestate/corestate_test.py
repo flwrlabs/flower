@@ -707,7 +707,9 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         second_id = state.create_connector("@bob/fed-a", "calendar", "{}", "{}", "bob")
         assert first_id is not None and second_id is not None
 
-        self.assertEqual(state.get_connector_tool_permissions(first_id), {})
+        self.assertEqual(
+            state.get_connector_tool_permissions([first_id]), {first_id: {}}
+        )
         self.assertFalse(state.set_connector_tool_permissions(first_id, {}))
         self.assertFalse(
             state.set_connector_tool_permissions(
@@ -729,17 +731,57 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             )
         )
         self.assertEqual(
-            state.get_connector_tool_permissions(first_id),
-            {"read": "disabled", "write": "allow_always"},
+            state.get_connector_tool_permissions(
+                [first_id, second_id, second_id + 1, 0, (1 << 64) - 1]
+            ),
+            {
+                first_id: {"read": "disabled", "write": "allow_always"},
+                second_id: {},
+            },
         )
-        permissions = state.get_connector_tool_permissions(first_id)
+        permissions = state.get_connector_tool_permissions([first_id])[first_id]
         permissions["read"] = "allow_always"
         self.assertEqual(
-            state.get_connector_tool_permissions(first_id)["read"], "disabled"
+            state.get_connector_tool_permissions([first_id])[first_id]["read"],
+            "disabled",
         )
-        self.assertEqual(state.get_connector_tool_permissions(second_id), {})
+        self.assertEqual(state.get_connector_tool_permissions([]), {})
         self.assertTrue(state.delete_connector("@bob/fed-a", first_id))
-        self.assertEqual(state.get_connector_tool_permissions(first_id), {})
+        self.assertEqual(state.get_connector_tool_permissions([first_id]), {})
+
+    def test_connector_tool_permissions_filter_agent_ownership(self) -> None:
+        """Read only the requested agent's connectors, including empty grants."""
+        state = self.state_factory()
+        first_agent = state.create_agent(
+            "bob", "bob", AgentConfig(name="First", app_spec="@publisher/app")
+        )
+        second_agent = state.create_agent(
+            "bob", "bob", AgentConfig(name="Second", app_spec="@publisher/app")
+        )
+        assert first_agent is not None and second_agent is not None
+        first_agent_id, second_agent_id = UUID(first_agent.id), UUID(second_agent.id)
+        first_id = state.create_connector(
+            None, "calendar", "{}", "{}", "bob", agent_id=first_agent_id
+        )
+        empty_id = state.create_connector(
+            None, "calendar", "{}", "{}", "bob", agent_id=first_agent_id
+        )
+        other_id = state.create_connector(
+            None, "calendar", "{}", "{}", "bob", agent_id=second_agent_id
+        )
+        assert first_id is not None and empty_id is not None and other_id is not None
+        self.assertTrue(
+            state.set_connector_tool_permissions(
+                first_id, {"read": ConnectorToolGrantMode.ALLOW_ALWAYS}
+            )
+        )
+
+        self.assertEqual(
+            state.get_connector_tool_permissions(
+                [first_id, empty_id, other_id], agent_id=first_agent_id
+            ),
+            {first_id: {"read": "allow_always"}, empty_id: {}},
+        )
 
     def test_update_connector_credentials(self) -> None:
         """Persist credential updates and roll back failures without changing config."""

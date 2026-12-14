@@ -142,19 +142,19 @@ def get_connector_tool_permissions(
 ) -> GetConnectorToolPermissionsResponse:
     """Read grants for the primary Space AgentApp's available connections."""
     _, participant = authenticate_space_agent(state, task)
-    owned_ids = {
-        connector.connector_id
-        for connector in state.get_agent_connectors(UUID(participant.agent_id))
-    }
-    # Read only current agent connections; omit unavailable IDs from the response.
+    connector_ids = list(dict.fromkeys(request.connector_ids))
+    permissions = state.get_connector_tool_permissions(
+        connector_ids, agent_id=UUID(participant.agent_id)
+    )
+    # Keep request order while omitting unavailable IDs and repeated IDs.
     return GetConnectorToolPermissionsResponse(
         connector_permissions=[
             ConnectorToolPermissions(
                 connector_id=connector_id,
-                permissions=state.get_connector_tool_permissions(connector_id),
+                permissions=permissions[connector_id],
             )
-            for connector_id in dict.fromkeys(request.connector_ids)
-            if connector_id in owned_ids
+            for connector_id in connector_ids
+            if connector_id in permissions
         ],
     )
 
