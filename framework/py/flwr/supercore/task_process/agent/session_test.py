@@ -36,7 +36,6 @@ from flwr.proto.runseries_pb2 import CompactedContext  # pylint: disable=E0611
 from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     ConnectorToolPermissions,
     CreateTaskRequest,
-    CreateTaskResponse,
     DeleteFileRequest,
     GetCompactedContextsRequest,
     GetCompactedContextsResponse,
@@ -51,8 +50,6 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     ListFilesRequest,
     ListFilesResponse,
     PullTaskInputResponse,
-    PullTaskMessageRequest,
-    PullTaskMessageResponse,
     PushTaskEventsRequest,
     PutCompactedContextRequest,
     PutFileRequest,
@@ -69,9 +66,9 @@ from flwr.proto.space_pb2 import (  # pylint: disable=E0611
 from flwr.proto.task_pb2 import TaskEvent  # pylint: disable=E0611
 from flwr.supercore.constant import TaskType
 from flwr.supercore.error import ApiErrorCode, FlowerError
-from flwr.supercore.json_message.connector_message import ConnectorResponse
 from flwr.supercore.retry import make_simple_http_retry_invoker
 from flwr.supercore.runtime import RuntimeHttpClient
+from flwr.supercore.runtime.connector_client import ConnectorClient
 from flwr.supercore.task_identity import TaskIdentity
 from flwr.supercore.task_process.connector import registry as connector_registry
 from flwr.supercore.task_process.connector.automation import START_AUTOMATION_TOOL_NAME
@@ -577,24 +574,6 @@ def test_agent_events_and_connector_items_use_same_publisher() -> None:
     ]
 
 
-def test_pull_task_messages_filters_by_child_task() -> None:
-    """Claim only messages sent by the expected child task."""
-    stub = Mock()
-    stub.PullTaskMessage.return_value = PullTaskMessageResponse()
-    agent_runtime = AgentRuntime(
-        stub=stub,
-        run_id=123,
-        task_id=789,
-        start_run_request=StartRunRequest(),
-        events=Mock(),
-    )
-
-    assert agent_runtime._pull_task_messages(456) == []  # pylint: disable=W0212
-    stub.PullTaskMessage.assert_called_once_with(
-        PullTaskMessageRequest(limit=1, src_task_id=456)
-    )
-
-
 def test_start_automation_tool_exposes_title_input_and_schedule() -> None:
     """Keep the embedded run request out of the model-facing schema."""
     # Prepare
@@ -875,7 +854,6 @@ def test_connector_call_emits_standard_items() -> None:
 def test_create_connector_response_resolves_canonical_name() -> None:
     """Resolve normalized names and forward original dynamic names and arguments."""
     stub = Mock()
-    stub.CreateTask.return_value = CreateTaskResponse(task_id=456)
     agent_runtime = AgentRuntime(
         stub=stub,
         run_id=123,
@@ -885,23 +863,12 @@ def test_create_connector_response_resolves_canonical_name() -> None:
     )
     # pylint: disable-next=protected-access
     agent_runtime._discovered_tools[("example", None)] = [{"name": "example_Search"}]
-    reply = ConnectorResponse(
-        dst_task_id=789,
-        name="example_Search",
-        call_id="call-1",
-        output="done",
-        error=None,
-        reply_to_message_id="request-message-id",
-    )
-
     with (
         patch.dict(
             connector_registry._CONNECTORS_BY_REF,  # pylint: disable=protected-access
             {"example": Mock(ref="example", tools=(), tool_source=Mock())},
         ),
-        patch.object(
-            agent_runtime, "_send_and_receive", return_value=reply
-        ) as send_and_receive,
+        patch.object(ConnectorClient, "call_connector", return_value="done") as invoke,
     ):
         output = agent_runtime.create_connector_response(
             name=" EXAMPLE_search ",
@@ -909,12 +876,13 @@ def test_create_connector_response_resolves_canonical_name() -> None:
             arguments={"limit": 3},
         )
 
-    stub.CreateTask.assert_called_once_with(
-        CreateTaskRequest(type=TaskType.CONNECTOR, connector_ref="example")
+    invoke.assert_called_once_with(
+        connector_ref="example",
+        name="example_Search",
+        call_id="call-1",
+        arguments={"limit": 3},
+        connector_id=None,
     )
-    request = send_and_receive.call_args.args[0]
-    assert request.payload["name"] == "example_Search"
-    assert request.payload["arguments"] == {"limit": 3}
     assert output == "done"
 
 
@@ -927,34 +895,29 @@ def test_create_connector_response_resolves_canonical_name() -> None:
         ("filesystem", "filesystem_list_directory"),
     ],
 )
-def test_space_builtin_connectors_use_child_tasks(
+def test_space_builtin_connectors_use_connector_client(
     connector_ref: str, tool_name: str
 ) -> None:
-    """Space built-ins use the existing connector Task and event path."""
+    """Space built-ins forward the tool call and emit the usual events."""
     stub = Mock()
-    stub.CreateTask.return_value = CreateTaskResponse(task_id=456)
     grid = Mock(_runtime_client=stub)
     task_input = PullTaskInputResponse(task_id=789)
     task_input.run.run_id = 123
     events = Mock()
     agent = create_space_session(grid, events, task_input)
-    reply = ConnectorResponse(
-        dst_task_id=789,
-        name=tool_name,
-        call_id="call-1",
-        output="done",
-        error=None,
-        reply_to_message_id="request-message-id",
-    )
 
-    with patch.object(AgentRuntime, "_send_and_receive", return_value=reply):
+    with patch.object(ConnectorClient, "call_connector", return_value="done") as invoke:
         output = agent.connectors.call(
             {"name": tool_name, "call_id": "call-1", "arguments": {}}
         )
 
     assert output["output"] == '"done"'
-    stub.CreateTask.assert_called_once_with(
-        CreateTaskRequest(type=TaskType.CONNECTOR, connector_ref=connector_ref)
+    invoke.assert_called_once_with(
+        connector_ref=connector_ref,
+        name=tool_name,
+        call_id="call-1",
+        arguments={},
+        connector_id=None,
     )
     assert events.emit.call_count == 2
     stub.StartAutomation.assert_not_called()
