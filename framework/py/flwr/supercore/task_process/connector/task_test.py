@@ -18,10 +18,13 @@ import traceback
 import unittest
 from unittest.mock import ANY, Mock, patch
 
-from flwr.common.serde import message_from_proto
+import pytest
+
+from flwr.common.serde import message_from_proto, message_to_proto
 from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     GetConnectorRequest,
     GetConnectorResponse,
+    PullTaskMessageResponse,
 )
 from flwr.supercore.json_message.connector_message import (
     ConnectorRequest,
@@ -32,7 +35,7 @@ from flwr.supercore.task_identity import TaskIdentity
 from . import registry
 from .definition import ConnectorDefinition, ConnectorExecutionContext
 from .http import ConnectorApiError
-from .task import handle_task
+from .task import _pull_connector_request, handle_task
 
 
 class NotionTestApiError(ConnectorApiError):
@@ -59,6 +62,36 @@ def _pushed_response(stub: Mock) -> ConnectorResponse:
     """Parse the connector response pushed through a mocked stub."""
     pushed = stub.PushTaskMessage.call_args.args[0].message
     return ConnectorResponse.from_message(message_from_proto(pushed))
+
+
+def test_initial_request_times_out() -> None:
+    """Stop polling when the caller never sends the request."""
+    stub = Mock()
+    stub.PullTaskMessage.return_value = PullTaskMessageResponse()
+
+    with (
+        patch("time.monotonic", side_effect=[0, 0, 60]),
+        patch("time.sleep"),
+        pytest.raises(TimeoutError, match="initial connector request"),
+    ):
+        _pull_connector_request(stub)
+
+    stub.PullTaskMessage.assert_called_once()
+
+
+def test_initial_request_after_empty_poll() -> None:
+    """An empty poll can be followed by a valid request before the deadline."""
+    stub = Mock()
+    request = _connector_request("notion_search")
+    stub.PullTaskMessage.side_effect = [
+        PullTaskMessageResponse(),
+        PullTaskMessageResponse(messages=[message_to_proto(request)]),
+    ]
+
+    with patch("time.sleep"):
+        received = _pull_connector_request(stub)
+
+    assert received.payload == request.payload
 
 
 class TestHandleTask(unittest.TestCase):
