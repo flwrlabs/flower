@@ -77,8 +77,8 @@ class _SharedConnectorTool:
                         "enum": [
                             str(connector_id) for connector_id in self.connections
                         ],
-                        "description": "\n".join(
-                            f"- {connector_id}: {display_name}"
+                        "description": "; ".join(
+                            f"{connector_id}: {display_name}"
                             for connector_id, display_name in self.connections.items()
                         ),
                     },

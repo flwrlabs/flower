@@ -57,7 +57,7 @@ def test_model_tool_adds_the_required_account_selector() -> None:
                 "connector_id": {
                     "type": "string",
                     "enum": ["42", "73"],
-                    "description": "- 42: GitHub · work\n- 73: GitHub · personal",
+                    "description": "42: GitHub · work; 73: GitHub · personal",
                 },
             },
             "required": ["connector_id", "repo"],
