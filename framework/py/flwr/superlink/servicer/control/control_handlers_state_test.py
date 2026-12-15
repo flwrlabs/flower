@@ -327,7 +327,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         assert other_id is not None
 
         response = control_handlers.list_connectors(
-            ListConnectorsRequest(federation=CONNECTOR_FEDERATION_ID),
+            ListConnectorsRequest(federation=" @bob/Fed-A "),
             get_current_account_info(),
             self.state,
         )
@@ -361,9 +361,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
             )
         self.assertEqual(error.exception.code, ApiErrorCode.INVALID_CONNECTOR_REQUEST)
         control_handlers.disconnect_connector(
-            DisconnectConnectorRequest(
-                connector_id=first_id, federation=CONNECTOR_FEDERATION_ID
-            ),
+            DisconnectConnectorRequest(connector_id=first_id, federation="@bob/Fed-A"),
             get_current_account_info(),
             self.state,
         )
@@ -883,7 +881,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         request = StartRunRequest()
         request.fab.hash_str = hashlib.sha256(fab_content).hexdigest()
         request.fab.content = fab_content
-        request.federation = NOOP_FEDERATION_ID
+        request.federation = "@Team/MyProject"
 
         sim_cfg = SimulationConfig() if simulation else None
 
@@ -909,28 +907,32 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
                 "tool": {"flwr": {"app": {"config": {"train": {"lr": 0.1}}}}}
             }
             mock_get_metadata_from_config.return_value = ("flwr/demo", "v1.0.0")
-            _ = control_handlers.start_run(
+            response = control_handlers.start_run(
                 request,
                 get_current_account_info(),
                 self.state,
                 source="unknown",
             )
 
+        manager = cast(Mock, self.state.federation_manager)
+        manager.exists.assert_called_once_with("@Team/myproject")
+        manager.has_member.assert_called_once_with(self.aid, "@Team/myproject")
+        self.assertEqual(response.federation, "@Team/myproject")
         mock_can_execute.assert_called_once_with(
             self.aid,
             ActionType.START_RUN,
-            StartRunContext(federation_id=NOOP_FEDERATION_ID, runtime=expected_runtime),
+            StartRunContext(federation_id="@Team/myproject", runtime=expected_runtime),
         )
 
     def test_list_run_series_filters_by_federation(self) -> None:
-        """Test ListRunSeries filters by an explicit federation."""
+        """Match the slug without crossing case-sensitive namespaces."""
         # Prepare
-        self._create_dummy_run_series(1, federation_id=NOOP_FEDERATION_ID)
-        self._create_dummy_run_series(2, federation_id="@me/other")
+        self._create_dummy_run_series(1, federation_id="@Team/myproject")
+        self._create_dummy_run_series(2, federation_id="@team/myproject")
 
         # Execute
         response = control_handlers.list_run_series(
-            ListRunSeriesRequest(federation_id=NOOP_FEDERATION_ID),
+            ListRunSeriesRequest(federation_id="@Team/MyProject"),
             get_current_account_info(),
             self.state,
         )
@@ -1259,7 +1261,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         works."""
         # Prepare
         description = "A test federation"
-        expected_fed_id = f"@{NOOP_ACCOUNT_NAME}/{name}"
+        expected_fed_id = f"@{NOOP_ACCOUNT_NAME}/{name.lower()}"
         request = CreateFederationRequest(
             federation_name=name,
             description=description,
@@ -1321,7 +1323,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
             flwr_aid=self.aid,
         )
         mock_create.assert_called_once_with(
-            federation_id=expected_fed_id,
+            federation_id=f"@{NOOP_ACCOUNT_NAME}/{name}",
             description=description,
             flwr_aid=self.aid,
             simulation=True,
@@ -1493,7 +1495,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
 
     def test_archive_federation_stops_active_runs(self) -> None:
         """Test ArchiveFederation stops unfinished runs in the federation."""
-        request = ArchiveFederationRequest(federation_name="@me/fed")
+        request = ArchiveFederationRequest(federation_name="@me/Fed")
         # Create an unfinished run in the federation and give it a live token,
         # matching the state that StopRun would normally have to clean up.
         run_id = self.state.create_run(
@@ -1511,11 +1513,12 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
             self.state.federation_manager,
             "archive_federation",
             return_value=None,
-        ):
+        ) as archive:
             response = control_handlers.archive_federation(
                 request, get_current_account_info(), self.state
             )
 
+        archive.assert_called_once_with(flwr_aid=self.aid, federation_id="@me/fed")
         # Archiving should reuse the same stop-run cleanup path as StopRun.
         run = self.state.get_run(run_ids=[run_id])[0]
         self.assertEqual(run.status, RunStatus(Status.FINISHED, SubStatus.STOPPED, ""))
@@ -1633,7 +1636,7 @@ class TestControlHandlersInvitations(unittest.TestCase):
 
     def test_accept_invitation_success(self) -> None:
         """Test AcceptInvitation success path."""
-        request = AcceptInvitationRequest(federation_name="@me/fed")
+        request = AcceptInvitationRequest(federation_name="@me/Fed")
         Mock()
         self.state.federation_manager.can_execute.return_value = None
         self.state.federation_manager.get_simulation_config.return_value = None
