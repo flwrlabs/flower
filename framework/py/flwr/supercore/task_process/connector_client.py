@@ -37,93 +37,88 @@ _DEFAULT_TASK_REPLY_TIMEOUT = 300.0
 _DEFAULT_TASK_REPLY_POLL_INTERVAL = 0.25
 
 
-class ConnectorClient:
-    """Exchange task messages through the authenticated Runtime client."""
-
-    def __init__(self, stub: RuntimeHttpClient) -> None:
-        self._stub = stub
-
-    def call_connector(  # pylint: disable=too-many-arguments
-        self,
-        *,
-        connector_ref: str,
-        name: str,
-        call_id: str,
-        arguments: JSONObject,
-        connector_id: int | None = None,
-    ) -> JSONValue:
-        """Launch a connector and wait for its correlated response."""
-        # The Runtime resolves the connection in the authenticated task's run.
-        create_res = self._stub.CreateTask(
-            CreateTaskRequest(
-                type=TaskType.CONNECTOR,
-                connector_ref=connector_ref,
-                connector_id=connector_id,
-            )
+def call_connector(  # pylint: disable=too-many-arguments
+    client: RuntimeHttpClient,
+    *,
+    connector_ref: str,
+    name: str,
+    call_id: str,
+    arguments: JSONObject,
+    connector_id: int | None = None,
+) -> JSONValue:
+    """Launch a connector through the caller's Runtime client and wait for its reply."""
+    # The Runtime resolves the connection in the authenticated task's run.
+    create_res = client.CreateTask(
+        CreateTaskRequest(
+            type=TaskType.CONNECTOR,
+            connector_ref=connector_ref,
+            connector_id=connector_id,
         )
-        if not create_res.HasField("task_id"):
-            raise RuntimeError("Connector task could not be created.")
+    )
+    if not create_res.HasField("task_id"):
+        raise RuntimeError("Connector task could not be created.")
 
-        connector_task_id = create_res.task_id
-        message = ConnectorRequest(
-            dst_task_id=connector_task_id,
-            name=name,
-            call_id=call_id,
-            arguments=arguments,
-        )
-        response_message = self._send_and_receive(message)
-        response = ConnectorResponse.from_message(response_message)
-        response_payload = response.payload
+    connector_task_id = create_res.task_id
+    message = ConnectorRequest(
+        dst_task_id=connector_task_id,
+        name=name,
+        call_id=call_id,
+        arguments=arguments,
+    )
+    response_message = _send_and_receive(client, message)
+    response = ConnectorResponse.from_message(response_message)
+    response_payload = response.payload
 
-        error = response_payload.get("error")
-        if error is not None:
-            if isinstance(error, dict) and isinstance(error.get("message"), str):
-                raise RuntimeError(f"Connector '{name}' failed: {error['message']}")
-            raise RuntimeError(f"Connector '{name}' failed.")
+    error = response_payload.get("error")
+    if error is not None:
+        if isinstance(error, dict) and isinstance(error.get("message"), str):
+            raise RuntimeError(f"Connector '{name}' failed: {error['message']}")
+        raise RuntimeError(f"Connector '{name}' failed.")
 
-        return response_payload["output"]
+    return response_payload["output"]
 
-    def _push_task_message(self, message: Message) -> None:
-        """Assign the request ID used to match the reply before sending."""
-        message.metadata.__dict__["_message_id"] = message.object_id
-        self._stub.PushTaskMessage(
-            PushTaskMessageRequest(message=message_to_proto(message))
-        )
 
-    def _pull_task_messages(self, src_task_id: int) -> list[Message]:
-        """Pull pending task messages from one child task."""
-        res = self._stub.PullTaskMessage(
-            PullTaskMessageRequest(limit=1, src_task_id=src_task_id)
-        )
-        return [message_from_proto(msg) for msg in res.messages]
+def _push_task_message(client: RuntimeHttpClient, message: Message) -> None:
+    """Assign the request ID used to match the reply before sending."""
+    message.metadata.__dict__["_message_id"] = message.object_id
+    client.PushTaskMessage(PushTaskMessageRequest(message=message_to_proto(message)))
 
-    def _send_and_receive(self, message: Message) -> Message:
-        """Send one message and wait for its destination child task's direct reply.
 
-        Callers expect a strict one-request-one-reply exchange with
-        child tasks, so any non-matching pulled message is treated as an error.
-        """
-        child_task_id = message.metadata.dst_task_id
-        if child_task_id is None:
-            raise ValueError("Task message requires a destination task ID.")
+def _pull_task_messages(client: RuntimeHttpClient, src_task_id: int) -> list[Message]:
+    """Pull pending task messages from one child task."""
+    res = client.PullTaskMessage(
+        PullTaskMessageRequest(limit=1, src_task_id=src_task_id)
+    )
+    return [message_from_proto(msg) for msg in res.messages]
 
-        # Push the message to the child task
-        self._push_task_message(message)
-        message_id = message.metadata.message_id
 
-        # Pull until a message arrives that replies to the pushed message, or timeout
-        deadline = time.monotonic() + _DEFAULT_TASK_REPLY_TIMEOUT
-        while True:
-            # The request destination becomes the source of its reply.
-            for pulled_msg in self._pull_task_messages(src_task_id=child_task_id):
-                if pulled_msg.metadata.reply_to_message_id != message_id:
-                    raise RuntimeError(
-                        "Received a message that does not reply to the request."
-                    )
-                return pulled_msg
+def _send_and_receive(client: RuntimeHttpClient, message: Message) -> Message:
+    """Send one message and wait for its destination child task's direct reply.
 
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise TimeoutError("Timed out waiting for child task response.")
+    Callers expect a strict one-request-one-reply exchange with
+    child tasks, so any non-matching pulled message is treated as an error.
+    """
+    child_task_id = message.metadata.dst_task_id
+    if child_task_id is None:
+        raise ValueError("Task message requires a destination task ID.")
 
-            time.sleep(min(_DEFAULT_TASK_REPLY_POLL_INTERVAL, remaining))
+    # Push the message to the child task
+    _push_task_message(client, message)
+    message_id = message.metadata.message_id
+
+    # Pull until a message arrives that replies to the pushed message, or timeout
+    deadline = time.monotonic() + _DEFAULT_TASK_REPLY_TIMEOUT
+    while True:
+        # The request destination becomes the source of its reply.
+        for pulled_msg in _pull_task_messages(client, src_task_id=child_task_id):
+            if pulled_msg.metadata.reply_to_message_id != message_id:
+                raise RuntimeError(
+                    "Received a message that does not reply to the request."
+                )
+            return pulled_msg
+
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Timed out waiting for child task response.")
+
+        time.sleep(min(_DEFAULT_TASK_REPLY_POLL_INTERVAL, remaining))

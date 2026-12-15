@@ -71,10 +71,10 @@ from flwr.supercore.runtime import RuntimeHttpClient
 from flwr.supercore.task_identity import TaskIdentity
 from flwr.supercore.task_process.connector import registry as connector_registry
 from flwr.supercore.task_process.connector.automation import START_AUTOMATION_TOOL_NAME
-from flwr.supercore.task_process.connector_client import ConnectorClient
 from flwr.supercore.typing import JSONObject
 from flwr.supercore.utils import strict_json_loads
 
+from . import session as agent_session
 from .files import RuntimeAgentFiles
 from .session import (
     AgentRuntime,
@@ -868,7 +868,7 @@ def test_create_connector_response_resolves_canonical_name() -> None:
             connector_registry._CONNECTORS_BY_REF,  # pylint: disable=protected-access
             {"example": Mock(ref="example", tools=(), tool_source=Mock())},
         ),
-        patch.object(ConnectorClient, "call_connector", return_value="done") as invoke,
+        patch.object(agent_session, "call_connector", return_value="done") as invoke,
     ):
         output = agent_runtime.create_connector_response(
             name=" EXAMPLE_search ",
@@ -877,6 +877,7 @@ def test_create_connector_response_resolves_canonical_name() -> None:
         )
 
     invoke.assert_called_once_with(
+        stub,
         connector_ref="example",
         name="example_Search",
         call_id="call-1",
@@ -895,7 +896,7 @@ def test_create_connector_response_resolves_canonical_name() -> None:
         ("filesystem", "filesystem_list_directory"),
     ],
 )
-def test_space_builtin_connectors_use_connector_client(
+def test_space_builtin_connectors_forward_tool_calls(
     connector_ref: str, tool_name: str
 ) -> None:
     """Space built-ins forward the tool call and emit the usual events."""
@@ -906,13 +907,14 @@ def test_space_builtin_connectors_use_connector_client(
     events = Mock()
     agent = create_space_session(grid, events, task_input)
 
-    with patch.object(ConnectorClient, "call_connector", return_value="done") as invoke:
+    with patch.object(agent_session, "call_connector", return_value="done") as invoke:
         output = agent.connectors.call(
             {"name": tool_name, "call_id": "call-1", "arguments": {}}
         )
 
     assert output["output"] == '"done"'
     invoke.assert_called_once_with(
+        stub,
         connector_ref=connector_ref,
         name=tool_name,
         call_id="call-1",

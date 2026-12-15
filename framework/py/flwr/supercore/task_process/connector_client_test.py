@@ -32,7 +32,7 @@ from flwr.supercore.json_message.connector_message import (
 )
 from flwr.supercore.task_identity import TaskIdentity
 
-from .connector_client import ConnectorClient
+from .connector_client import call_connector
 
 
 @pytest.mark.parametrize("matching_reply", [True, False])
@@ -66,10 +66,10 @@ def test_connector_reply(matching_reply: bool) -> None:
         return PullTaskMessageResponse(messages=[message_to_proto(reply)])
 
     stub.PullTaskMessage.side_effect = respond
-    client = ConnectorClient(stub)
 
     def call() -> object:
-        return client.call_connector(
+        return call_connector(
+            stub,
             connector_ref="example",
             name="example_Search",
             call_id="call-1",
