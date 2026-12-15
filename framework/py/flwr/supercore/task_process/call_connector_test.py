@@ -32,7 +32,7 @@ from flwr.supercore.json_message.connector_message import (
 )
 from flwr.supercore.task_identity import TaskIdentity
 
-from .connector_client import call_connector
+from .call_connector import call_connector
 
 
 @pytest.mark.parametrize("matching_reply", [True, False])

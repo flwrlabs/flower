@@ -54,6 +54,7 @@ from flwr.proto.task_pb2 import TaskEvent
 # pylint: enable=E0611
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.runtime import RuntimeHttpClient
+from flwr.supercore.task_process.call_connector import call_connector
 from flwr.supercore.task_process.connector.automation import START_AUTOMATION_TOOL_NAME
 from flwr.supercore.task_process.connector.registry import (
     get_connector_discovery_tool,
@@ -61,7 +62,6 @@ from flwr.supercore.task_process.connector.registry import (
     get_connector_tools,
     is_dynamic_connector_tool,
 )
-from flwr.supercore.task_process.connector_client import call_connector
 from flwr.supercore.typing import JSONObject, JSONValue
 from flwr.supercore.utils import strict_json_dumps, strict_json_loads
 
