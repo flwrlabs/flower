@@ -82,8 +82,11 @@ def pull_task_input(
 
     run_id = task.run_id
 
-    # Retrieve run, context, and FAB for this run
+    # Resolve the run before activating any task. Only Apps need the bundle and context.
     run = core_runtime_handlers.get_task_run(state, task)
+    if task.type == TaskType.CONNECTOR:
+        return core_runtime_handlers.pull_connector_task_input(state, task)
+
     series_context = state.get_run_series_context(run.series_id)
     if series_context is None:
         raise FlowerError(

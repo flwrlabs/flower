@@ -59,6 +59,24 @@ from flwr.supercore.servicer.runtime import runtime_handlers as core_runtime_han
 from . import runtime_handlers
 
 
+def test_connector_input_excludes_app_data() -> None:
+    """Activate the connector without reading the ClientApp bundle or context."""
+    state = Mock()
+    task = Task(task_id=123, run_id=42, type=TaskType.CONNECTOR)
+    state.get_run.return_value = [Run.create_empty(run_id=42)]
+    state.get_node_id.return_value = 7
+
+    response = runtime_handlers.pull_task_input(PullTaskInputRequest(), state, task)
+
+    expected = PullTaskInputResponse(task_id=123)
+    expected.run.run_id = 42
+    expected.context.node_id = 7
+    assert response == expected
+    state.activate_task.assert_called_once_with(123)
+    state.get_run_series_context.assert_not_called()
+    state.get_fab.assert_not_called()
+
+
 class TestSuperNodeRuntimeHandlers(unittest.TestCase):
     """Tests for SuperNode Runtime handlers."""
 

@@ -43,6 +43,7 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     GetSpaceEventsResponse,
     ListFilesRequest,
     ListFilesResponse,
+    PullTaskInputResponse,
     PullTaskMessageRequest,
     PullTaskMessageResponse,
     PushTaskEventsRequest,
@@ -90,6 +91,20 @@ def get_task_run(state: CoreState, task: Task) -> Run:
             ApiErrorCode.RUN_ID_NOT_FOUND, f"Run {task.run_id} not found."
         )
     return runs[0]
+
+
+def pull_connector_task_input(state: CoreState, task: Task) -> PullTaskInputResponse:
+    """Activate a connector and return only the IDs used by its worker."""
+    if not state.activate_task(task.task_id):
+        raise FlowerError(
+            ApiErrorCode.RUNTIME_TASK_START_FAILED,
+            f"Failed to start task {task.task_id} of run {task.run_id}",
+        )
+    # The connector receives its request separately through PullTaskMessage.
+    response = PullTaskInputResponse(task_id=task.task_id)
+    response.run.run_id = task.run_id
+    response.context.node_id = state.get_node_id()
+    return response
 
 
 def get_space_events(

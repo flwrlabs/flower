@@ -44,16 +44,6 @@ class Notifier(ABC):
         """
 
     @abstractmethod
-    def create_notification(self, notification: Notification) -> None:
-        """Persist producer content when notifications are enabled.
-
-        Parameters
-        ----------
-        notification : Notification
-            Content and recipient supplied by a trusted producer.
-        """
-
-    @abstractmethod
     def list_notifications(self, flwr_aid: str) -> list[Notification]:
         """Return a recipient's notifications, including archived items.
 
