@@ -49,6 +49,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Automation,
     BootstrapResponse,
     Event,
+    GetNotificationPreferencesResponse,
     Notification,
     NotificationPreferences,
     StartRunRequest,
@@ -820,7 +821,7 @@ class InMemoryCoreState(
 
     def get_notification_preferences(
         self, flwr_aid: str
-    ) -> list[NotificationPreferences]:
+    ) -> GetNotificationPreferencesResponse:
         """Delegate recipient-scoped settings to the configured notifier."""
         return self._notifier.get_notification_preferences(flwr_aid)
 

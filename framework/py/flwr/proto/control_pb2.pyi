@@ -821,6 +821,92 @@ class NotificationPreferences(google.protobuf.message.Message):
 global___NotificationPreferences = NotificationPreferences
 
 @typing.final
+class NotificationActivityInfo(google.protobuf.message.Message):
+    """Each activity includes settings copy and the recipient's resolved
+    preferences. IDs remain the keys used by NotificationPreferences for partial
+    writes.
+    """
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    @typing.final
+    class ChannelsEntry(google.protobuf.message.Message):
+        DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+        KEY_FIELD_NUMBER: builtins.int
+        VALUE_FIELD_NUMBER: builtins.int
+        key: builtins.str
+        value: builtins.bool
+        def __init__(
+            self,
+            *,
+            key: builtins.str = ...,
+            value: builtins.bool = ...,
+        ) -> None: ...
+        def ClearField(self, field_name: typing.Literal["key", b"key", "value", b"value"]) -> None: ...
+
+    ID_FIELD_NUMBER: builtins.int
+    LABEL_FIELD_NUMBER: builtins.int
+    DESCRIPTION_FIELD_NUMBER: builtins.int
+    CHANNELS_FIELD_NUMBER: builtins.int
+    id: builtins.str
+    label: builtins.str
+    description: builtins.str
+    @property
+    def channels(self) -> google.protobuf.internal.containers.ScalarMap[builtins.str, builtins.bool]: ...
+    def __init__(
+        self,
+        *,
+        id: builtins.str = ...,
+        label: builtins.str = ...,
+        description: builtins.str = ...,
+        channels: collections.abc.Mapping[builtins.str, builtins.bool] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["channels", b"channels", "description", b"description", "id", b"id", "label", b"label"]) -> None: ...
+
+global___NotificationActivityInfo = NotificationActivityInfo
+
+@typing.final
+class NotificationActivityGroup(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    ID_FIELD_NUMBER: builtins.int
+    LABEL_FIELD_NUMBER: builtins.int
+    ACTIVITIES_FIELD_NUMBER: builtins.int
+    id: builtins.str
+    label: builtins.str
+    @property
+    def activities(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationActivityInfo]: ...
+    def __init__(
+        self,
+        *,
+        id: builtins.str = ...,
+        label: builtins.str = ...,
+        activities: collections.abc.Iterable[global___NotificationActivityInfo] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["activities", b"activities", "id", b"id", "label", b"label"]) -> None: ...
+
+global___NotificationActivityGroup = NotificationActivityGroup
+
+@typing.final
+class NotificationChannelInfo(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    ID_FIELD_NUMBER: builtins.int
+    LABEL_FIELD_NUMBER: builtins.int
+    id: builtins.str
+    label: builtins.str
+    def __init__(
+        self,
+        *,
+        id: builtins.str = ...,
+        label: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["id", b"id", "label", b"label"]) -> None: ...
+
+global___NotificationChannelInfo = NotificationChannelInfo
+
+@typing.final
 class GetNotificationPreferencesRequest(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
@@ -834,15 +920,21 @@ global___GetNotificationPreferencesRequest = GetNotificationPreferencesRequest
 class GetNotificationPreferencesResponse(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
-    PREFERENCES_FIELD_NUMBER: builtins.int
+    GROUPS_FIELD_NUMBER: builtins.int
+    CHANNELS_FIELD_NUMBER: builtins.int
     @property
-    def preferences(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationPreferences]: ...
+    def groups(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationActivityGroup]:
+        """Clients render groups, activities, and channels in response order."""
+
+    @property
+    def channels(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationChannelInfo]: ...
     def __init__(
         self,
         *,
-        preferences: collections.abc.Iterable[global___NotificationPreferences] | None = ...,
+        groups: collections.abc.Iterable[global___NotificationActivityGroup] | None = ...,
+        channels: collections.abc.Iterable[global___NotificationChannelInfo] | None = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["preferences", b"preferences"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["channels", b"channels", "groups", b"groups"]) -> None: ...
 
 global___GetNotificationPreferencesResponse = GetNotificationPreferencesResponse
 
