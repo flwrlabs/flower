@@ -67,14 +67,22 @@ def test_parse_flwr_connector_accepts_only_one_token_source() -> None:
         parser.parse_args(["--token", "test-token", "--token-stdin"])
 
 
-def test_flwr_connector_reads_stdin_token_and_acknowledges_start(
+@pytest.mark.parametrize(
+    ("flags", "expected_stdout"),
+    [([], f"{FLWR_TASK_TOKEN_STDIN_ACKNOWLEDGEMENT}\n"), (["--no-token-ack"], "")],
+)
+def test_flwr_connector_reads_stdin_token(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    flags: list[str],
+    expected_stdout: str,
 ) -> None:
-    """The private handoff should consume one token before acknowledging it."""
+    """Read one token and acknowledge only warm dispatch."""
     token_stdin = io.TextIOWrapper(io.BytesIO(f"{_VALID_TASK_TOKEN}\n".encode()))
     monkeypatch.setattr(sys, "stdin", token_stdin)
-    monkeypatch.setattr(sys, "argv", ["flwr-connector", "--token-stdin", "--insecure"])
+    monkeypatch.setattr(
+        sys, "argv", ["flwr-connector", "--token-stdin", "--insecure", *flags]
+    )
 
     with (
         patch.object(flwr_connector_module, "restore_output"),
@@ -83,7 +91,7 @@ def test_flwr_connector_reads_stdin_token_and_acknowledges_start(
         flwr_connector_module.flwr_connector()
 
     assert token_stdin.closed
-    assert FLWR_TASK_TOKEN_STDIN_ACKNOWLEDGEMENT in capsys.readouterr().out
+    assert capsys.readouterr().out == expected_stdout
     assert run_connector.call_args.kwargs["token"] == _VALID_TASK_TOKEN
 
 

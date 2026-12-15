@@ -27,7 +27,7 @@ from .types import ExecutionSpec, LaunchResult
 
 
 class SubprocessExecutor:
-    """Run TaskExecutor processes as local subprocesses."""
+    """Run non-interactive local tasks with stdin reserved for the task token."""
 
     def get_eligible_capacity(
         self,
@@ -58,6 +58,8 @@ class SubprocessExecutor:
             TASK_TYPE_TO_APPIO_API_ADDRESS_ARG[spec.task_type],
             spec.runtime_api_address,
             "--token-stdin",
+            # Only warm dispatch reads the acknowledgement from stdout.
+            "--no-token-ack",
         ]
 
         if spec.insecure:

@@ -31,7 +31,7 @@ def flwr_connector() -> None:
     args = _parse_args_run_flwr_connector().parse_args()
     token = try_obtain_flwr_app_token(args)
 
-    if bool(getattr(args, "token_stdin", False)):
+    if getattr(args, "token_stdin", False) and not args.no_token_ack:
         print(FLWR_TASK_TOKEN_STDIN_ACKNOWLEDGEMENT, flush=True)
 
     log(INFO, "Start `flwr-connector` process")

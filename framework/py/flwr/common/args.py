@@ -108,6 +108,8 @@ def add_args_flwr_app_common(
     token_group.add_argument(
         "--token-stdin", action="store_true", help=argparse.SUPPRESS
     )
+    # Older warm executors depend on the acknowledgement for bare --token-stdin.
+    parser.add_argument("--no-token-ack", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--insecure",
         action="store_true",

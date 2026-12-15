@@ -147,18 +147,24 @@ def test_flwr_agentapp_forwards_cli_args() -> None:
     assert kwargs["runtime_dependency_install"] is True
 
 
-def test_flwr_agentapp_reads_stdin_token_and_acknowledges_start(
+@pytest.mark.parametrize(
+    ("flags", "expected_stdout"),
+    [([], f"{FLWR_AGENTAPP_TOKEN_STDIN_ACKNOWLEDGEMENT}\n"), (["--no-token-ack"], "")],
+)
+def test_flwr_agentapp_reads_stdin_token(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    flags: list[str],
+    expected_stdout: str,
 ) -> None:
-    """An open sender should receive acknowledgement after one token write."""
+    """Read one token without waiting for EOF and acknowledge only warm dispatch."""
     read_fd, write_fd = os.pipe()
     token_stdin = os.fdopen(read_fd, encoding="ascii")
     token_writer = os.fdopen(write_fd, "w", encoding="ascii")
     token_writer.write(f"{_VALID_TASK_TOKEN}\n")
     token_writer.flush()
     monkeypatch.setattr(sys, "stdin", token_stdin)
-    monkeypatch.setattr(sys, "argv", ["flwr-agentapp", "--token-stdin"])
+    monkeypatch.setattr(sys, "argv", ["flwr-agentapp", "--token-stdin", *flags])
 
     try:
         with (
@@ -171,7 +177,7 @@ def test_flwr_agentapp_reads_stdin_token_and_acknowledges_start(
         token_writer.close()
 
     assert token_stdin.closed
-    assert capsys.readouterr().out == f"{FLWR_AGENTAPP_TOKEN_STDIN_ACKNOWLEDGEMENT}\n"
+    assert capsys.readouterr().out == expected_stdout
     run_agentapp.assert_called_once()
     assert run_agentapp.call_args.kwargs["token"] == _VALID_TASK_TOKEN
 
