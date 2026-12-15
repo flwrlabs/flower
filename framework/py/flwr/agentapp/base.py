@@ -101,9 +101,10 @@ class AgentConnectors(ABC):
 
         Notes
         -----
-        Space sessions include only agent-owned connections and built-ins. Their
-        credential-backed tool names identify a connection; pass those names
-        unchanged to ``call``.
+        Space sessions include only agent-owned connections and built-ins.
+        Connector tools with matching schemas share a function definition. The
+        required ``connector_id`` string selects a connection from the latest tool list.
+        Pass the function call unchanged to ``call``.
         """
 
     @abstractmethod

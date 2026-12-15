@@ -462,11 +462,17 @@ class AgentRuntime:
     ) -> JSONObject:
         """Call a connector and emit/persist its activity events."""
         name = name.strip().lower()
+        # Preserve the model's account selection in the call event.
+        event_arguments = (
+            {**arguments, "connector_id": str(connector_id)}
+            if connector_id is not None
+            else arguments
+        )
         function_call: JSONObject = {
             "type": "function_call",
             "call_id": call_id,
             "name": event_name or name,
-            "arguments": strict_json_dumps(arguments, compact=True),
+            "arguments": strict_json_dumps(event_arguments, compact=True),
         }
         self.push_run_events([function_call])
 
