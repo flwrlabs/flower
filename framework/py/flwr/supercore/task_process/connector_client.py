@@ -30,7 +30,7 @@ from flwr.supercore.json_message.connector_message import (
     ConnectorRequest,
     ConnectorResponse,
 )
-from flwr.supercore.runtime.runtime_http_client import RuntimeHttpClient
+from flwr.supercore.runtime import RuntimeHttpClient
 from flwr.supercore.typing import JSONObject, JSONValue
 
 _DEFAULT_TASK_REPLY_TIMEOUT = 300.0

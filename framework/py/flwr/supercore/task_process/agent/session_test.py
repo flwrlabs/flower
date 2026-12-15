@@ -68,10 +68,10 @@ from flwr.supercore.constant import TaskType
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.retry import make_simple_http_retry_invoker
 from flwr.supercore.runtime import RuntimeHttpClient
-from flwr.supercore.runtime.connector_client import ConnectorClient
 from flwr.supercore.task_identity import TaskIdentity
 from flwr.supercore.task_process.connector import registry as connector_registry
 from flwr.supercore.task_process.connector.automation import START_AUTOMATION_TOOL_NAME
+from flwr.supercore.task_process.connector_client import ConnectorClient
 from flwr.supercore.typing import JSONObject
 from flwr.supercore.utils import strict_json_loads
 
