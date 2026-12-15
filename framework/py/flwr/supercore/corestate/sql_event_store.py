@@ -27,7 +27,6 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from flwr.supercore.date import now
-from flwr.supercore.sql_mixin import SqlMixin
 from flwr.supercore.state.schema.corestate_models import Event as EventModel
 from flwr.supercore.state.schema.corestate_models import SpaceParticipantTable
 from flwr.supercore.state.schema.corestate_models import UserEvent as UserEventModel
@@ -37,20 +36,6 @@ from flwr.supercore.state.schema.corestate_models import (
 
 
 def store_sql_event(
-    state: SqlMixin,
-    event_type: str,
-    payload: Message,
-    recipients: Sequence[str] | None = None,
-    space_id: str | None = None,
-) -> UUID:
-    """Store an event and its recipient deliveries in the owning SQL session."""
-    with state.session() as session:
-        return store_sql_event_in_session(
-            session, event_type, payload, recipients, space_id
-        )
-
-
-def store_sql_event_in_session(
     session: Session,
     event_type: str,
     payload: Message,

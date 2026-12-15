@@ -84,7 +84,7 @@ from flwr.supercore.constant import (
 )
 from flwr.supercore.corestate import CoreState
 from flwr.supercore.corestate.corestate_test import StateTest as CoreStateTest
-from flwr.supercore.corestate.sql_event_store import store_sql_event_in_session
+from flwr.supercore.corestate.sql_event_store import store_sql_event
 from flwr.supercore.corestate.utils_test import create_task_message
 from flwr.supercore.date import now
 from flwr.supercore.error import ApiErrorCode, FlowerError
@@ -2180,12 +2180,12 @@ class SqlInMemoryStateTest(StateTest, unittest.TestCase):
             self.assertRaisesRegex(RuntimeError, "Roll back"),
             state.session() as session,
         ):
-            store_sql_event_in_session(session, "test.event", payload, ["alice"])
+            store_sql_event(session, "test.event", payload, ["alice"])
             raise RuntimeError("Roll back")
 
         self.assertEqual(state.get_user_events("alice"), [])
         with state.session() as session:
-            event_id = store_sql_event_in_session(
+            event_id = store_sql_event(
                 session, "test.event", payload, ["alice", "alice"]
             )
         [entry] = state.get_user_events("alice")
