@@ -57,6 +57,31 @@ class AgentConnectors(ABC):
         """
         raise NotImplementedError("Agent-owned connections require a Space session.")
 
+    def get_tool_permissions(
+        self, connector_ids: Sequence[int]
+    ) -> dict[int, dict[str, str]]:
+        """Read current tool permissions for the given connections.
+
+        The mapping contains explicit permission values. Tool names without
+        stored grants are absent, as are unavailable connections.
+
+        Parameters
+        ----------
+        connector_ids : Sequence[int]
+            IDs of the connections whose permissions should be read.
+
+        Returns
+        -------
+        dict[int, dict[str, str]]
+            Current explicit grants keyed by connection ID and tool name.
+
+        Raises
+        ------
+        NotImplementedError
+            If the session does not support agent-owned connections.
+        """
+        raise NotImplementedError("Agent-owned connections require a Space session.")
+
     @abstractmethod
     def tools(self, names: Sequence[str], refresh: bool = False) -> list[JSONObject]:
         """Return model-facing schemas for static and discovered connector tools.
