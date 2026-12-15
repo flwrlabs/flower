@@ -1030,7 +1030,9 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         space_id: str | None = None,
     ) -> UUID:
         """Create an event and its deliveries, returning its UUID."""
-        return store_sql_event(self, event_type, payload, recipients, space_id)
+        # Reuse an active transaction when a state mutation publishes an event.
+        with self.session() as session:
+            return store_sql_event(session, event_type, payload, recipients, space_id)
 
     def get_user_events(
         self, flwr_aid: str, after_seq: int = 0, *, limit: int = 100
