@@ -262,11 +262,8 @@ def set_notification_state(
 def get_notification_preferences(
     account: AuthenticatedUser, state: LinkState
 ) -> GetNotificationPreferencesResponse:
-    """Read the catalogue and resolved settings for the authenticated account."""
-    # Catalogue metadata is optional; the original preference getter stays unchanged.
-    response = state.get_notification_catalog()
-    response.preferences.extend(state.get_notification_preferences(account.user_id))
-    return response
+    """Read grouped settings with resolved values for the authenticated account."""
+    return state.get_notification_preferences(account.user_id)
 
 
 def set_notification_preferences(

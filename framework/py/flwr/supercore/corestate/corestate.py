@@ -463,14 +463,10 @@ class CoreState(ABC):  # pylint: disable=R0904
         """Update recipient-scoped read and archive state."""
 
     @abstractmethod
-    def get_notification_catalog(self) -> GetNotificationPreferencesResponse:
-        """Return ordered read-only activity and channel metadata."""
-
-    @abstractmethod
     def get_notification_preferences(
         self, flwr_aid: str
-    ) -> list[NotificationPreferences]:
-        """Return the account's supported activity and channel settings."""
+    ) -> GetNotificationPreferencesResponse:
+        """Return grouped activities with the account's resolved channel settings."""
 
     @abstractmethod
     def set_notification_preferences(

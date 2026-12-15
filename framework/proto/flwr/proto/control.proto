@@ -187,13 +187,14 @@ message NotificationPreferences {
   map<string, bool> channels = 2;
 }
 
-// Settings copy belongs to the backend catalogue. IDs remain the keys used by
-// NotificationPreferences; clients render groups and activities in response
-// order.
+// Each activity includes settings copy and the recipient's resolved
+// preferences. IDs remain the keys used by NotificationPreferences for partial
+// writes.
 message NotificationActivityInfo {
   string id = 1;
   string label = 2;
   string description = 3;
+  map<string, bool> channels = 4;
 }
 message NotificationActivityGroup {
   string id = 1;
@@ -207,10 +208,9 @@ message NotificationChannelInfo {
 
 message GetNotificationPreferencesRequest {}
 message GetNotificationPreferencesResponse {
-  repeated NotificationPreferences preferences = 1;
-  // Read-only metadata is separate from the unchanged, partial-write contract.
-  repeated NotificationActivityGroup groups = 2;
-  repeated NotificationChannelInfo channels = 3;
+  // Clients render groups, activities, and channels in response order.
+  repeated NotificationActivityGroup groups = 1;
+  repeated NotificationChannelInfo channels = 2;
 }
 message SetNotificationPreferencesRequest {
   repeated NotificationPreferences preferences = 1;
