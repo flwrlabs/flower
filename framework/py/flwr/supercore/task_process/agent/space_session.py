@@ -159,6 +159,7 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
 
     def tools(self, names: Sequence[str], refresh: bool = False) -> list[JSONObject]:
         """Build a flat Responses tool list and its matching routing table."""
+        # Fetch account metadata once when a requested connector needs a connection.
         connections = (
             self.get_connections()
             if any(
@@ -179,13 +180,16 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
                     )
                 )
                 continue
+            # Discover tools per account and share definitions for matching schemas.
             for tool_name, variants in self._tool_groups(
                 name, connections, refresh
             ).items():
                 for signature, group in variants.items():
+                    # Use the schema signature to give variants distinct aliases.
                     alias = _shared_tool_name(
                         name, tool_name, signature if len(variants) > 1 else None
                     )
+                    # Route the model's alias and string account ID to Runtime values.
                     tool_calls[alias] = (
                         tool_name,
                         {
@@ -194,6 +198,7 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
                         },
                     )
                     tools.append(group.model_tool(alias))
+        # Check for collisions across providers and built-ins before saving the routes.
         if len({cast(str, tool["name"]) for tool in tools}) != len(tools):
             raise ValueError("Conflicting connection tool names.")
         # A new list replaces its routes so removed accounts cannot be selected.
@@ -209,6 +214,7 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
             if connection["connector_ref"] != connector_ref:
                 continue
             connector_id = cast(int, connection["connector_id"])
+            # Accounts on the same provider can expose different tool catalogs.
             try:
                 tools = self._agent_runtime.get_connector_tools(
                     connector_ref,
@@ -235,6 +241,7 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
                     continue
                 # Runtime discovery validates the execution name.
                 tool_name = cast(str, tool["name"])
+                # Use the first definition and collect the accounts that advertise it.
                 group = groups[tool_name].setdefault(
                     signature, _SharedConnectorTool(tool)
                 )
@@ -274,12 +281,14 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
 
 
 def _tool_signature(tool: JSONObject) -> str | None:
-    """Identify shareable schemas without overwriting a native connector_id."""
+    """Return a grouping key for a schema that can accept an account selector."""
+    # The selector is added as a property of the top-level arguments object.
     parameters = tool.get("parameters")
     if not isinstance(parameters, dict) or parameters.get("type") != "object":
         return None
     properties = parameters.get("properties", {})
     required = parameters.get("required", [])
+    # Check the fields we extend and reserve connector_id for routing.
     if (
         not isinstance(properties, dict)
         or not isinstance(required, list)
@@ -287,6 +296,7 @@ def _tool_signature(tool: JSONObject) -> str | None:
         or "connector_id" in required
     ):
         return None
+    # Include strictness because it affects validation, and ignore JSON key order.
     return json.dumps([parameters, tool.get("strict", False)], sort_keys=True)
 
 
