@@ -251,8 +251,10 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
     def call(self, tool_call: JSONObject) -> JSONObject:
         """Route advertised tools to their connection and reject federation tools."""
         name = cast(str, tool_call["name"])
+        # Use the exact advertised alias, which may distinguish a schema variant.
         route = self._tool_calls.get(name)
         if route is None:
+            # Built-ins and automation use the parent session's routing.
             normalized = name.strip().lower()
             if normalized == START_AUTOMATION_TOOL_NAME or has_builtin_connector(
                 get_connector_ref(normalized)
@@ -269,8 +271,10 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
         # Extract the routing argument from a copy of the model's arguments.
         native_arguments = dict(arguments)
         selected = native_arguments.pop("connector_id", None)
+        # Only accounts advertised for this tool definition are eligible.
         if not isinstance(selected, str) or selected not in connection_ids:
             raise ValueError(f"Tool '{name}' requires an advertised connector_id.")
+        # Execute using the Runtime name and record the alias in the activity event.
         return self._agent_runtime.call_connector_with_events(
             name=tool_name,
             call_id=cast(str, tool_call["call_id"]),
