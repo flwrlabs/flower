@@ -84,6 +84,7 @@ from flwr.supercore.constant import (
 )
 from flwr.supercore.corestate import CoreState
 from flwr.supercore.corestate.corestate_test import StateTest as CoreStateTest
+from flwr.supercore.corestate.sql_event_store import store_sql_event_in_session
 from flwr.supercore.corestate.utils_test import create_task_message
 from flwr.supercore.date import now
 from flwr.supercore.error import ApiErrorCode, FlowerError
@@ -2170,6 +2171,27 @@ class SqlInMemoryStateTest(StateTest, unittest.TestCase):
         )
         state.initialize()
         return state
+
+    def test_event_writer_uses_callers_transaction(self) -> None:
+        """An event and its feed sequence must roll back with the caller."""
+        state = self.state_factory()
+        payload = AgentConfig(name="Test agent")
+        with (
+            self.assertRaisesRegex(RuntimeError, "Roll back"),
+            state.session() as session,
+        ):
+            store_sql_event_in_session(session, "test.event", payload, ["alice"])
+            raise RuntimeError("Roll back")
+
+        self.assertEqual(state.get_user_events("alice"), [])
+        with state.session() as session:
+            event_id = store_sql_event_in_session(
+                session, "test.event", payload, ["alice", "alice"]
+            )
+        [entry] = state.get_user_events("alice")
+        self.assertEqual(entry.seq, 1)
+        self.assertEqual(entry.event.event_id, str(event_id))
+        self.assertEqual(state.get_user_events("bob"), [])
 
     def test_get_compacted_contexts(self) -> None:
         """Read only one agent in newest-first order with an exclusive cursor."""
