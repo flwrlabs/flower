@@ -43,6 +43,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from flwr.supercore.constant import SPACE_ID_PATTERN
 from flwr.supercore.state.schema.types import UInt64, UTCDateTime
 from flwr.supercore.typing import JSONValue
 
@@ -287,6 +288,13 @@ class Space(FlwrBase):
     """Represent a Space keyed by its immutable @owner/slug ID."""
 
     __tablename__ = "space"
+    # Canonical slugs make the existing primary key sufficient for uniqueness.
+    __table_args__ = (
+        CheckConstraint(
+            column("id").collate("C").regexp_match(SPACE_ID_PATTERN),
+            name="ck_space_id_format",
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String, primary_key=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
