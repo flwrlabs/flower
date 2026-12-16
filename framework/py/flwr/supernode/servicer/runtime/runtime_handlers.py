@@ -109,20 +109,15 @@ def pull_task_input(
 
     run_id = task.run_id
 
-    # Retrieve run, context, and FAB for this run
+    # Resolve the run before activating any task. Only Apps need the bundle and context.
     run = core_runtime_handlers.get_task_run(state, task)
-    # A connector only needs routing identity. Keep App code and state private.
-    if task.type == TaskType.CONNECTOR and task.connector_ref == "dataset":
-        if not state.activate_task(task_id=task.task_id):
-            raise FlowerError(
-                ApiErrorCode.RUNTIME_TASK_START_FAILED, "Failed to start task."
-            )
-        response = PullTaskInputResponse(
-            task_id=task.task_id, connector_ref=task.connector_ref
-        )
-        response.run.run_id = run_id
-        response.context.node_id = state.get_node_id()
+    if task.type == TaskType.CONNECTOR:
+        response = core_runtime_handlers.pull_connector_task_input(state, task)
+        # Pin the worker to the site-approved connector before it reads the request.
+        if task.connector_ref == "dataset":
+            response.connector_ref = task.connector_ref
         return response
+
     series_context = state.get_run_series_context(run.series_id)
     if series_context is None:
         raise FlowerError(

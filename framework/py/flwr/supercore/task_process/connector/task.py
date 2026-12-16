@@ -37,7 +37,7 @@ from flwr.supercore.utils import strict_json_loads_object
 from .http import ConnectorApiError
 from .registry import credential_request, get_connector_ref, invoke_connector
 
-CONNECTOR_REQUEST_TIMEOUT = 60
+_INITIAL_REQUEST_TIMEOUT = 60.0
 
 
 def handle_task(
@@ -124,19 +124,18 @@ def handle_task(
 
 
 def _pull_connector_request(client: RuntimeHttpClient) -> ConnectorRequest:
-    """Pull one connector request, waiting until it becomes available."""
-    # Creation and the first message are separate calls. A lost creation
-    # response must not leave a heartbeating worker polling forever.
-    deadline = time.monotonic() + CONNECTOR_REQUEST_TIMEOUT
+    """Wait for the first request while the connector holds a worker slot."""
+    # A retried CreateTask can leave an earlier connector task without
+    # a request. Bound the wait so it eventually releases its worker.
+    deadline = time.monotonic() + _INITIAL_REQUEST_TIMEOUT
     while time.monotonic() < deadline:
-        pull_response = client.PullTaskMessage(PullTaskMessageRequest(limit=1))
-        messages = [message_from_proto(message) for message in pull_response.messages]
-        if messages:
-            return ConnectorRequest.from_message(messages[0])
+        response = client.PullTaskMessage(PullTaskMessageRequest(limit=1))
+        if response.messages:
+            return ConnectorRequest.from_message(
+                message_from_proto(response.messages[0])
+            )
         time.sleep(1)
-    raise TimeoutError(
-        f"No connector request received within {CONNECTOR_REQUEST_TIMEOUT} seconds."
-    )
+    raise TimeoutError("Timed out waiting for the initial connector request.")
 
 
 def _parse_connector_json(value: str) -> JSONObject:

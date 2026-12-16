@@ -88,12 +88,13 @@ def open_dataset(name: str) -> Iterator[Path]:
     """
     # Import the task transport only in ClientApps that actually request data.
     # pylint: disable-next=import-outside-toplevel
-    from flwr.supercore.runtime.connector_client import ConnectorClient
+    from flwr.supercore.task_process.call_connector import call_connector
 
     active = _active_task.get()
     if active is None:
         raise RuntimeError("Dataset access requires the active ClientApp task.")
-    grant = ConnectorClient(active).call_connector(
+    grant = call_connector(
+        active,
         connector_ref="dataset",
         name="dataset_open",
         call_id=uuid4().hex,

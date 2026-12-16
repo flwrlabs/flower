@@ -17,27 +17,35 @@
 from http.client import HTTPException
 from pathlib import Path
 from time import time
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import ANY, MagicMock, Mock, patch
 
 import pytest
 
 from flwr.clientapp import open_dataset
 from flwr.clientapp.dataset import dataset_session
-from flwr.supercore.runtime.connector_client import ConnectorClient
+from flwr.supercore.task_process import call_connector as connector_module
 
 
 def test_mount_requires_active_session(tmp_path: Path) -> None:
     """Only the current task can use the session. No App identity is forwarded."""
+    client = Mock()
     with (
-        dataset_session(Mock()),
+        dataset_session(client),
         patch.object(
-            ConnectorClient, "call_connector", return_value={"directory": str(tmp_path)}
+            connector_module,
+            "call_connector",
+            return_value={"directory": str(tmp_path)},
         ) as call,
     ):
         with open_dataset("training") as directory:
             assert directory == tmp_path
-        assert call.call_count == 1
-        assert call.call_args.kwargs["arguments"] == {"name": "training"}
+        call.assert_called_once_with(
+            client,
+            connector_ref="dataset",
+            name="dataset_open",
+            call_id=ANY,
+            arguments={"name": "training"},
+        )
     with pytest.raises(RuntimeError, match="active ClientApp"):
         with open_dataset("training"):
             pytest.fail()
@@ -62,7 +70,7 @@ def test_staged_lifetime(failure: str | None) -> None:
     }
     with (
         dataset_session(Mock()),
-        patch.object(ConnectorClient, "call_connector", return_value=grant),
+        patch.object(connector_module, "call_connector", return_value=grant),
         patch("flwr.clientapp.dataset._download", side_effect=download),
     ):
         try:
@@ -92,7 +100,7 @@ def test_reject_unsafe_paths(member: str) -> None:
     }
     with (
         dataset_session(Mock()),
-        patch.object(ConnectorClient, "call_connector", return_value=grant),
+        patch.object(connector_module, "call_connector", return_value=grant),
         patch("flwr.clientapp.dataset._download") as download,
     ):
         with pytest.raises(RuntimeError, match="Invalid dataset member"):
@@ -113,7 +121,7 @@ def test_incomplete_or_redirected_response(status: int, remaining: int) -> None:
     response.read.side_effect = [b"short", b""]
     with (
         dataset_session(Mock()),
-        patch.object(ConnectorClient, "call_connector", return_value=grant),
+        patch.object(connector_module, "call_connector", return_value=grant),
         patch("flwr.clientapp.dataset.HTTPSConnection") as connection,
     ):
         connection.return_value.getresponse.return_value.__enter__.return_value = (

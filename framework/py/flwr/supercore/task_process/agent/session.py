@@ -54,7 +54,7 @@ from flwr.proto.task_pb2 import TaskEvent
 # pylint: enable=E0611
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.runtime import RuntimeHttpClient
-from flwr.supercore.runtime.connector_client import ConnectorClient
+from flwr.supercore.task_process.call_connector import call_connector
 from flwr.supercore.task_process.connector.automation import START_AUTOMATION_TOOL_NAME
 from flwr.supercore.task_process.connector.registry import (
     get_connector_discovery_tool,
@@ -330,7 +330,6 @@ class AgentRuntime:
         events: AgentEvents,
     ) -> None:
         self._stub = stub
-        self._connectors = ConnectorClient(stub)
         self._run_id = run_id
         self._task_id = task_id
         self._start_run_request = start_run_request
@@ -430,7 +429,7 @@ class AgentRuntime:
         arguments: JSONObject,
         connector_id: int | None = None,
     ) -> JSONValue:
-        """Create one connector response."""
+        """Resolve the tool's canonical name before calling the connector."""
         name = name.strip().lower()
         connector_ref = get_connector_ref(name)
         if is_dynamic_connector_tool(name):
@@ -444,7 +443,8 @@ class AgentRuntime:
             if tool is None:
                 raise ValueError(f"Unsupported discovered tool '{name}'.")
             name = cast(str, tool["name"])
-        return self._connectors.call_connector(
+        return call_connector(
+            self._stub,
             connector_ref=connector_ref,
             name=name,
             call_id=call_id,
