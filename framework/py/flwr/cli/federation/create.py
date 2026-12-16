@@ -15,7 +15,6 @@
 """Flower command line interface `federation create` command."""
 
 
-import re
 from typing import Annotated, Literal
 
 import click
@@ -29,7 +28,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     CreateFederationResponse,
 )
 from flwr.supercore.control import ControlHttpClient
-from flwr.supercore.utils import validate_federation_name
+from flwr.supercore.corestate.utils import validate_space_id, validate_space_slug
 
 from ..utils import (
     cli_output_handler,
@@ -43,7 +42,9 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
     ctx: typer.Context,
     federation_name: Annotated[
         str,
-        typer.Argument(help="Federation name or explicit @namespace/name."),
+        typer.Argument(
+            help="Lowercase federation name, optionally prefixed by @namespace/."
+        ),
     ],
     superlink: Annotated[
         str | None,
@@ -79,15 +80,16 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
         # Migrate legacy usage if any
         migrate(superlink, args=ctx.args)
 
-        # Separate the namespace so the same rule can validate the short name.
+        # The SuperLink supplies the personal namespace for a bare slug.
         handle = None
-        if selector := re.fullmatch(r"@([A-Za-z0-9_-]+)/([^/]+)", federation_name):
-            handle, federation_name = selector.groups()
-
-        # Apply the same name rule as SuperLink before contacting a server.
-        valid, error = validate_federation_name(federation_name)
-        if not valid:
-            raise click.ClickException(f"Invalid federation name. {error}")
+        try:
+            if federation_name.startswith("@"):
+                validate_space_id(federation_name)
+                handle, federation_name = federation_name[1:].split("/", 1)
+            else:
+                validate_space_slug(federation_name)
+        except ValueError as err:
+            raise click.ClickException(str(err)) from err
 
         # Read superlink connection configuration
         superlink_connection = read_superlink_connection(superlink)
