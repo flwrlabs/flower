@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Tests for Flower SuperLink app CLI argument parsing."""
+"""Tests for Flower SuperLink CLI parsing and startup."""
 
 
 import argparse
@@ -34,6 +34,7 @@ from .flower_superlink import (
     _obtain_superlink_certificates,
     _parse_args_run_superlink,
     _parse_superlink_lifespan_config,
+    _run_superlink_http_api,
 )
 
 app_module = importlib.import_module("flwr.superlink.cli.flower_superlink")
@@ -276,6 +277,51 @@ def test_flower_superlink_runs_runtime_http_api(
     app_module.flower_superlink()
 
     run_http.assert_called_once_with(lifespan_config=config)
+
+
+@pytest.mark.parametrize(("env_value", "expected"), [(None, 5), ("30", 30), ("0", 0)])
+def test_flower_superlink_http_keep_alive_timeout(
+    env_value: str | None, expected: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SuperLink should pass the configured keep-alive timeout to Uvicorn."""
+    env_var = "FLWR_SUPERLINK_HTTP_KEEP_ALIVE_TIMEOUT"
+    if env_value is None:
+        monkeypatch.delenv(env_var, raising=False)
+    else:
+        monkeypatch.setenv(env_var, env_value)
+    monkeypatch.setattr(app_module.sys, "argv", ["flower-superlink", "--insecure"])
+    monkeypatch.setattr(app_module, "warn_if_flwr_update_available", Mock())
+    monkeypatch.setattr(app_module, "event", Mock())
+    uvicorn_run = Mock()
+    monkeypatch.setattr(app_module.uvicorn, "run", uvicorn_run)
+
+    app_module.flower_superlink()
+
+    uvicorn_run.assert_called_once()
+    assert uvicorn_run.call_args.kwargs["timeout_keep_alive"] == expected
+
+
+@pytest.mark.parametrize("env_value", ["invalid", "-1"])
+def test_flower_superlink_rejects_invalid_http_keep_alive_timeout(
+    env_value: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SuperLink should exit with a configuration error before starting Uvicorn."""
+    env_var = "FLWR_SUPERLINK_HTTP_KEEP_ALIVE_TIMEOUT"
+    monkeypatch.setenv(env_var, env_value)
+    exit_superlink = Mock(side_effect=SystemExit)
+    uvicorn_run = Mock()
+    monkeypatch.setattr(app_module, "flwr_exit", exit_superlink)
+    monkeypatch.setattr(app_module.uvicorn, "run", uvicorn_run)
+
+    with pytest.raises(SystemExit):
+        _run_superlink_http_api(Mock())
+
+    exit_superlink.assert_called_once()
+    assert (
+        exit_superlink.call_args.args[0] == app_module.ExitCode.SUPERLINK_INVALID_ARGS
+    )
+    assert env_var in exit_superlink.call_args.args[1]
+    uvicorn_run.assert_not_called()
 
 
 def test_obtain_superlink_certificates_uses_single_triplet(

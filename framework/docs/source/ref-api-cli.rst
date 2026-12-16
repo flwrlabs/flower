@@ -25,6 +25,10 @@
     :func: _parse_args_run_superlink
     :prog: flower-superlink
 
+Set ``FLWR_SUPERLINK_HTTP_KEEP_ALIVE_TIMEOUT`` to configure how long SuperLink keeps an
+idle HTTP connection open between requests. The value is a non-negative integer in
+seconds and defaults to ``5``.
+
 .. _flower-supernode-apiref:
 
 ``flower-supernode``
