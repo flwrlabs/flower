@@ -34,9 +34,6 @@ class NoOpNotifier(Notifier):
     def on_task_finished(self, task: Task) -> None:
         """Leave task completion notifications disabled."""
 
-    def create_notification(self, notification: Notification) -> None:
-        """Leave producer notifications unpersisted."""
-
     def list_notifications(self, flwr_aid: str) -> list[Notification]:
         """Return an empty inbox."""
         return []
