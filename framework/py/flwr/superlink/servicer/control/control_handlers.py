@@ -20,7 +20,6 @@ import base64
 import hashlib
 import json
 import os
-import re
 import secrets
 import time
 from collections.abc import Callable, Generator, Sequence
@@ -195,7 +194,7 @@ from flwr.supercore.constant import (
     SpaceItemType,
     TaskType,
 )
-from flwr.supercore.corestate.utils import canonical_space_id
+from flwr.supercore.corestate.utils import canonical_space_id, validate_space_id
 from flwr.supercore.date import now
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.fab import Fab
@@ -2109,36 +2108,37 @@ def create_federation(
             public_details=err_msg,
         )
 
-    # Keep explicitly selected namespaces compatible with federation ID consumers.
+    # New IDs must already be valid Space IDs. Only lookups accept legacy casing.
     handle = (
         request.handle if request.HasField("handle") else _require_user_handle(account)
     )
-    if request.HasField("handle") and not re.fullmatch(r"[a-zA-Z0-9_-]+", handle):
+    federation_id = f"@{handle}/{request.federation_name}"
+    try:
+        validate_space_id(federation_id)
+    except ValueError as err:
         raise FlowerError(
             ApiErrorCode.INVALID_FEDERATION_NAME,
-            "Invalid namespace handle in CreateFederation request.",
-            public_details="Namespace must contain only ASCII letters, digits, "
-            "hyphens, or underscores.",
-        )
+            "Invalid federation ID in CreateFederation request.",
+            public_details="New federation names must be lowercase. The namespace "
+            "may contain ASCII letters, digits, hyphens, or underscores.",
+        ) from err
 
     # Preserve default initialization before delegating namespace policy and creation.
     flwr_aid = account.user_id
     state.federation_manager.ensure_default_federations_exist(flwr_aid=flwr_aid)
-    federation_id = f"@{handle}/{request.federation_name}"
 
     runtime = RunTime.SIMULATION if request.simulation else RunTime.DEPLOYMENT
     state.federation_manager.can_execute(
         flwr_aid,
         ActionType.CREATE_FEDERATION,
         CreateFederationContext(
-            federation_id=canonical_space_id(federation_id),
+            federation_id=federation_id,
             runtime=runtime,
             visibility="private",
         ),
     )
 
-    # Keep the original short name for the Space title. The manager authorizes
-    # the selected namespace for the authenticated actor.
+    # The manager authorizes the selected namespace for the authenticated actor.
     federation = state.federation_manager.create_federation(
         federation_id=federation_id,
         description=request.description,

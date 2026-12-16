@@ -1253,7 +1253,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         [
             (handle, name)
             for handle in [None, NOOP_ACCOUNT_NAME]
-            for name in ["test-federation", "Cafe-2"]
+            for name in ["test-federation", "cafe-2"]
         ]
     )  # type: ignore[untyped-decorator]
     def test_create_federation_success(self, handle: str | None, name: str) -> None:
@@ -1261,7 +1261,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         works."""
         # Prepare
         description = "A test federation"
-        expected_fed_id = f"@{NOOP_ACCOUNT_NAME}/{name.lower()}"
+        expected_fed_id = f"@{NOOP_ACCOUNT_NAME}/{name}"
         request = CreateFederationRequest(
             federation_name=name,
             description=description,
@@ -1323,7 +1323,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
             flwr_aid=self.aid,
         )
         mock_create.assert_called_once_with(
-            federation_id=f"@{NOOP_ACCOUNT_NAME}/{name}",
+            federation_id=expected_fed_id,
             description=description,
             flwr_aid=self.aid,
             simulation=True,
@@ -1337,6 +1337,22 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         self.assertTrue(response.federation.simulation)
         self.assertTrue(response.federation.can_invite_members)
         self.assertTrue(response.federation.can_add_supernodes)
+
+    @parameterized.expand([(None,), ("Team",)])  # type: ignore[untyped-decorator]
+    def test_create_federation_rejects_uppercase_slug(self, handle: str | None) -> None:
+        """Reject mixed-case names before any manager operations."""
+        request = CreateFederationRequest(federation_name="myProject", handle=handle)
+        with self.assertRaises(FlowerError) as error:
+            control_handlers.create_federation(
+                request, get_current_account_info(), self.state
+            )
+
+        self.assertEqual(error.exception.code, ApiErrorCode.INVALID_FEDERATION_NAME)
+        self.assertIn("lowercase", error.exception.public_details or "")
+        manager = cast(Mock, self.state.federation_manager)
+        manager.ensure_default_federations_exist.assert_not_called()
+        manager.can_execute.assert_not_called()
+        manager.create_federation.assert_not_called()
 
     def test_create_federation_fails_on_manager_error(self) -> None:
         """Test CreateFederation raises when federation_manager.create_federation
