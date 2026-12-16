@@ -38,32 +38,23 @@ from flwr.agentapp import (
     AgentSession,
     AgentSpace,
 )
-from flwr.app import Message
 from flwr.common.logger import log
-from flwr.common.serde import message_from_proto, message_to_proto
 
 # pylint: disable=E0611
 from flwr.proto.control_pb2 import Agent, StartAutomationRequest, StartRunRequest
 from flwr.proto.runseries_pb2 import CompactedContext
 from flwr.proto.runtime_pb2 import (
-    CreateTaskRequest,
     GetCompactedContextsRequest,
     GetRunSeriesEventsRequest,
-    PullTaskMessageRequest,
     PushTaskEventsRequest,
-    PushTaskMessageRequest,
     PutCompactedContextRequest,
 )
 from flwr.proto.task_pb2 import TaskEvent
 
 # pylint: enable=E0611
-from flwr.supercore.constant import TaskType
 from flwr.supercore.error import ApiErrorCode, FlowerError
-from flwr.supercore.json_message.connector_message import (
-    ConnectorRequest,
-    ConnectorResponse,
-)
 from flwr.supercore.runtime import RuntimeHttpClient
+from flwr.supercore.task_process.call_connector import call_connector
 from flwr.supercore.task_process.connector.automation import START_AUTOMATION_TOOL_NAME
 from flwr.supercore.task_process.connector.registry import (
     get_connector_discovery_tool,
@@ -74,8 +65,6 @@ from flwr.supercore.task_process.connector.registry import (
 from flwr.supercore.typing import JSONObject, JSONValue
 from flwr.supercore.utils import strict_json_dumps, strict_json_loads
 
-_DEFAULT_TASK_REPLY_TIMEOUT = 300.0
-_DEFAULT_TASK_REPLY_POLL_INTERVAL = 0.25
 _EVENT_PUBLISH_BATCH_SIZE = 16
 _EVENT_PUBLISH_QUEUE_SIZE = 256
 _EVENT_PUBLISH_BATCH_WAIT = 0.05
@@ -440,7 +429,7 @@ class AgentRuntime:
         arguments: JSONObject,
         connector_id: int | None = None,
     ) -> JSONValue:
-        """Create one connector response."""
+        """Resolve the tool's canonical name before calling the connector."""
         name = name.strip().lower()
         connector_ref = get_connector_ref(name)
         if is_dynamic_connector_tool(name):
@@ -454,34 +443,14 @@ class AgentRuntime:
             if tool is None:
                 raise ValueError(f"Unsupported discovered tool '{name}'.")
             name = cast(str, tool["name"])
-        create_res = self._stub.CreateTask(
-            CreateTaskRequest(
-                type=TaskType.CONNECTOR,
-                connector_ref=connector_ref,
-                connector_id=connector_id,
-            )
-        )
-        if not create_res.HasField("task_id"):
-            raise RuntimeError("Connector task could not be created.")
-
-        connector_task_id = create_res.task_id
-        message = ConnectorRequest(
-            dst_task_id=connector_task_id,
+        return call_connector(
+            self._stub,
+            connector_ref=connector_ref,
             name=name,
             call_id=call_id,
             arguments=arguments,
+            connector_id=connector_id,
         )
-        response_message = self._send_and_receive(message)
-        response = ConnectorResponse.from_message(response_message)
-        response_payload = response.payload
-
-        error = response_payload.get("error")
-        if error is not None:
-            if isinstance(error, dict) and isinstance(error.get("message"), str):
-                raise RuntimeError(f"Connector '{name}' failed: {error['message']}")
-            raise RuntimeError(f"Connector '{name}' failed.")
-
-        return response_payload["output"]
 
     def call_connector_with_events(  # pylint: disable=too-many-arguments,too-many-positional-arguments
         self,
@@ -613,48 +582,3 @@ class AgentRuntime:
         """Queue structured run events for `StreamRunEvents` clients."""
         for event in events:
             self._events.emit(event)
-
-    def _push_task_message(self, message: Message) -> None:
-        """Push one task message and return its message ID."""
-        message.metadata.__dict__["_message_id"] = message.object_id
-        self._stub.PushTaskMessage(
-            PushTaskMessageRequest(message=message_to_proto(message))
-        )
-
-    def _pull_task_messages(self, src_task_id: int) -> list[Message]:
-        """Pull pending task messages from one child task."""
-        res = self._stub.PullTaskMessage(
-            PullTaskMessageRequest(limit=1, src_task_id=src_task_id)
-        )
-        return [message_from_proto(msg) for msg in res.messages]
-
-    def _send_and_receive(self, message: Message) -> Message:
-        """Send one message and wait for its destination child task's direct reply.
-
-        For now, `flwr-agentapp` expects a strict one-request-one-reply exchange with
-        child tasks, so any non-matching pulled message is treated as an error.
-        """
-        child_task_id = message.metadata.dst_task_id
-        if child_task_id is None:
-            raise ValueError("Task message requires a destination task ID.")
-
-        # Push the message to the child task
-        self._push_task_message(message)
-        message_id = message.metadata.message_id
-
-        # Pull until a message arrives that replies to the pushed message, or timeout
-        deadline = time.monotonic() + _DEFAULT_TASK_REPLY_TIMEOUT
-        while True:
-            # The request destination becomes the source of its reply.
-            for pulled_msg in self._pull_task_messages(src_task_id=child_task_id):
-                if pulled_msg.metadata.reply_to_message_id != message_id:
-                    raise RuntimeError(
-                        "Received a message that does not reply to the request."
-                    )
-                return pulled_msg
-
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise TimeoutError("Timed out waiting for child task response.")
-
-            time.sleep(min(_DEFAULT_TASK_REPLY_POLL_INTERVAL, remaining))

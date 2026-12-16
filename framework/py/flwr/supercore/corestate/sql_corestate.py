@@ -64,6 +64,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     Automation,
     BootstrapResponse,
     Event,
+    GetNotificationPreferencesResponse,
     Notification,
     NotificationPreferences,
     StartRunRequest,
@@ -1009,7 +1010,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
 
     def get_notification_preferences(
         self, flwr_aid: str
-    ) -> list[NotificationPreferences]:
+    ) -> GetNotificationPreferencesResponse:
         """Delegate recipient-scoped settings to the configured notifier."""
         return self._notifier.get_notification_preferences(flwr_aid)
 
@@ -1029,7 +1030,9 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         space_id: str | None = None,
     ) -> UUID:
         """Create an event and its deliveries, returning its UUID."""
-        return store_sql_event(self, event_type, payload, recipients, space_id)
+        # Reuse an active transaction when a state mutation publishes an event.
+        with self.session() as session:
+            return store_sql_event(session, event_type, payload, recipients, space_id)
 
     def get_user_events(
         self, flwr_aid: str, after_seq: int = 0, *, limit: int = 100
