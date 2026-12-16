@@ -14,10 +14,8 @@
 # ==============================================================================
 """Space AgentApp session capabilities."""
 
-import hashlib
 import json
 import re
-from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from logging import ERROR
@@ -172,32 +170,31 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
         tool_calls: dict[str, tuple[str, dict[str, int]]] = {}
         for name in dict.fromkeys(names):
             if name == START_AUTOMATION_TOOL_NAME or has_builtin_connector(name):
-                # Open Responses requires the field even when strictness is unspecified.
                 tools.extend(
-                    {"strict": None, **tool}
-                    for tool in self._agent_runtime.get_connector_tools(
-                        name, refresh=refresh
-                    )
+                    self._agent_runtime.get_connector_tools(name, refresh=refresh)
                 )
                 continue
-            # Discover tools per account and share definitions for matching schemas.
-            for tool_name, variants in self._tool_groups(
+            # Each discovered action has one stable alias across its accounts.
+            for tool_name, group in self._tool_groups(
                 name, connections, refresh
             ).items():
-                for signature, group in variants.items():
-                    # Use the schema signature to give variants distinct aliases.
-                    alias = _shared_tool_name(
-                        name, tool_name, signature if len(variants) > 1 else None
-                    )
-                    # Route the model's alias and string account ID to Runtime values.
-                    tool_calls[alias] = (
+                alias = _shared_tool_name(name, tool_name)
+                if alias is None:
+                    log(
+                        ERROR,
+                        "Skipping connector tool %s with invalid name.",
                         tool_name,
-                        {
-                            str(connector_id): connector_id
-                            for connector_id in group.connections
-                        },
                     )
-                    tools.append(group.model_tool(alias))
+                    continue
+                # Route the model's alias and string account ID to Runtime values.
+                tool_calls[alias] = (
+                    tool_name,
+                    {
+                        str(connector_id): connector_id
+                        for connector_id in group.connections
+                    },
+                )
+                tools.append(group.model_tool(alias))
         # Check for collisions across providers and built-ins before saving the routes.
         if len({cast(str, tool["name"]) for tool in tools}) != len(tools):
             raise ValueError("Conflicting connection tool names.")
@@ -207,9 +204,9 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
 
     def _tool_groups(
         self, connector_ref: str, connections: Sequence[JSONObject], refresh: bool
-    ) -> dict[str, dict[str, _SharedConnectorTool]]:
-        """Group a provider's tools by execution name and compatible schema."""
-        groups: defaultdict[str, dict[str, _SharedConnectorTool]] = defaultdict(dict)
+    ) -> dict[str, _SharedConnectorTool]:
+        """Collect accounts that expose one agreed schema per provider action."""
+        groups: dict[str, tuple[str, _SharedConnectorTool] | None] = {}
         for connection in connections:
             if connection["connector_ref"] != connector_ref:
                 continue
@@ -241,17 +238,28 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
                     continue
                 # Runtime discovery validates the execution name.
                 tool_name = cast(str, tool["name"])
-                # Use the first definition and collect the accounts that advertise it.
-                group = groups[tool_name].setdefault(
-                    signature, _SharedConnectorTool(tool)
+                entry = groups.setdefault(
+                    tool_name, (signature, _SharedConnectorTool(tool))
                 )
+                # A conflict excludes the action for the rest of this discovery pass.
+                if entry is None:
+                    continue
+                group_signature, group = entry
+                if signature != group_signature:
+                    log(
+                        ERROR,
+                        "Skipping connector tool %s with conflicting schemas.",
+                        tool_name,
+                    )
+                    groups[tool_name] = None
+                    continue
                 group.connections[connector_id] = cast(str, connection["display_name"])
-        return groups
+        return {name: entry[1] for name, entry in groups.items() if entry is not None}
 
     def call(self, tool_call: JSONObject) -> JSONObject:
         """Route advertised tools to their connection and reject federation tools."""
         name = cast(str, tool_call["name"])
-        # Use the exact advertised alias, which may distinguish a schema variant.
+        # The advertised alias maps to the Runtime name and eligible accounts.
         route = self._tool_calls.get(name)
         if route is None:
             # Built-ins and automation use the parent session's routing.
@@ -296,26 +304,23 @@ def _tool_signature(tool: JSONObject) -> str | None:
     if (
         not isinstance(properties, dict)
         or not isinstance(required, list)
+        or any(not isinstance(field_name, str) for field_name in required)
         or "connector_id" in properties
         or "connector_id" in required
     ):
         return None
-    # Include strictness because it affects validation, and ignore JSON key order.
-    return json.dumps([parameters, tool.get("strict", False)], sort_keys=True)
+    # Normalize field order for comparison and preserve the advertised schema.
+    normalized = {**parameters, "required": sorted(cast(list[str], required))}
+    # Strictness affects validation and must match across accounts.
+    return json.dumps([normalized, tool.get("strict", False)], sort_keys=True)
 
 
-def _shared_tool_name(connector_ref: str, tool_name: str, variant: str | None) -> str:
+def _shared_tool_name(connector_ref: str, tool_name: str) -> str | None:
     """Keep names provider-prefixed and valid for Open Responses."""
     # Discovery names already include the provider prefix.
     action_name = tool_name.removeprefix(f"{connector_ref}_")
-    original = f"{connector_ref}__{action_name}"
-    name = re.sub(r"[^a-zA-Z0-9_-]", "_", original)
-    if variant is None and original == name and len(name) <= 64:
-        return name
-    # A hash separates schema variants and names that sanitize to the same text.
-    digest = hashlib.sha256(f"{original}\0{variant or ''}".encode()).hexdigest()[:12]
-    suffix = f"__{digest}"
-    return f"{name[:64 - len(suffix)]}{suffix}"
+    name = f"{connector_ref}__{action_name}"
+    return name if re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", name) else None
 
 
 class _SpaceAgentGrid(AgentGrid):

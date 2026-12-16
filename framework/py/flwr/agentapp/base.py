@@ -102,9 +102,10 @@ class AgentConnectors(ABC):
         Notes
         -----
         Space sessions include only agent-owned connections and built-ins.
-        Connector tools with matching schemas share a function definition. The
-        required ``connector_id`` string selects a connection from the latest tool list.
-        Pass the function call unchanged to ``call``.
+        Connections with matching schemas for a connector action share a function
+        definition. Space omits the action if its discovered schemas disagree.
+        The required ``connector_id`` string selects a connection from the latest
+        tool list. Pass the function call unchanged to ``call``.
         """
 
     @abstractmethod

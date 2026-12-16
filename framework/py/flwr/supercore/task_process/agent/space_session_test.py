@@ -14,7 +14,6 @@
 # ==============================================================================
 """Unit tests for Space connector tool schemas and aliases."""
 
-import re
 from unittest.mock import Mock
 
 import pytest
@@ -88,8 +87,8 @@ def test_tool_signature_rejects_incompatible_parameters(parameters: JSONObject) 
     assert _tool_signature({"parameters": parameters}) is None
 
 
-def test_tool_groups_keep_each_schema_with_its_own_accounts() -> None:
-    """Group matching schemas and retain account membership for variants."""
+def test_tool_groups_omit_actions_with_conflicting_schemas() -> None:
+    """Keep matching tools available when another action has conflicting schemas."""
     runtime = Mock()
     connectors = _SpaceAgentConnectors(runtime, Mock())
     connections: list[JSONObject] = [
@@ -97,34 +96,37 @@ def test_tool_groups_keep_each_schema_with_its_own_accounts() -> None:
         {"connector_id": 73, "connector_ref": "github", "display_name": "Personal"},
         {"connector_id": 99, "connector_ref": "github", "display_name": "Other"},
     ]
-    tool = {"name": "github_search", "parameters": {"type": "object"}}
-    variant = {**tool, "parameters": {"type": "object", "additionalProperties": False}}
-    runtime.get_connector_tools.side_effect = [[tool], [tool], [variant]]
+    search = {"name": "github_search", "parameters": {"type": "object"}}
+    variant = {
+        **search,
+        "parameters": {"type": "object", "additionalProperties": False},
+    }
+    list_issues = {**search, "name": "github_list_issues"}
+    runtime.get_connector_tools.side_effect = [
+        [search, list_issues],
+        [variant, list_issues],
+        [search],
+    ]
 
     # pylint: disable-next=protected-access
     groups = connectors._tool_groups("github", connections, refresh=False)
 
-    assert [group.connections for group in groups["github_search"].values()] == [
-        {42: "Work", 73: "Personal"},
-        {99: "Other"},
-    ]
+    assert set(groups) == {"github_list_issues"}
+    assert groups["github_list_issues"].connections == {42: "Work", 73: "Personal"}
 
 
 @pytest.mark.parametrize(
-    ("tool_name", "variant", "other_name", "other_variant"),
+    ("tool_name", "expected"),
     [
-        ("github_" + "a" * 70 + "x", None, "github_" + "a" * 70 + "y", None),
-        ("github_issue.search", None, "github_issue_search", None),
-        ("github_search", "schema-1", "github_search", "schema-2"),
+        ("github_search", "github__search"),
+        ("github_issue-search", "github__issue-search"),
+        ("github_" + "a" * 56, "github__" + "a" * 56),
+        ("github_" + "a" * 57, None),
+        ("github_issue.search", None),
     ],
 )
-def test_shared_tool_name_keeps_aliases_valid_and_distinct(
-    tool_name: str, variant: str | None, other_name: str, other_variant: str | None
+def test_shared_tool_name_validates_stable_alias(
+    tool_name: str, expected: str | None
 ) -> None:
-    """Keep truncated names, sanitized names, and schema variants distinct."""
-    alias = _shared_tool_name("github", tool_name, variant)
-    other = _shared_tool_name("github", other_name, other_variant)
-
-    assert re.fullmatch(r"github__[a-zA-Z0-9_-]{1,56}", alias)
-    assert re.fullmatch(r"github__[a-zA-Z0-9_-]{1,56}", other)
-    assert alias != other
+    """Use a stable provider prefix and reject unsupported function names."""
+    assert _shared_tool_name("github", tool_name) == expected
