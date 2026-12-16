@@ -29,6 +29,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     AppInfo,
     Automation,
     BootstrapResponse,
+    GetNotificationPreferencesResponse,
     Notification,
     NotificationPreferences,
     StartRunRequest,
@@ -464,8 +465,8 @@ class CoreState(ABC):  # pylint: disable=R0904
     @abstractmethod
     def get_notification_preferences(
         self, flwr_aid: str
-    ) -> list[NotificationPreferences]:
-        """Return the account's supported activity and channel settings."""
+    ) -> GetNotificationPreferencesResponse:
+        """Return grouped activities with the account's resolved channel settings."""
 
     @abstractmethod
     def set_notification_preferences(
@@ -660,8 +661,14 @@ class CoreState(ABC):  # pylint: disable=R0904
         """Return a connector by ID, if present."""
 
     @abstractmethod
-    def get_connector_tool_permissions(self, connector_id: int) -> dict[str, str]:
-        """Return explicit permissions; absent tools are disabled."""
+    def get_connector_tool_permissions(
+        self, connector_ids: Sequence[int], agent_id: UUID | None = None
+    ) -> dict[int, dict[str, str]]:
+        """Return explicit grants for existing connectors, optionally owned by an agent.
+
+        Include an empty mapping for each matching connector without stored grants.
+        Absent tool names are disabled.
+        """
 
     @abstractmethod
     def set_connector_tool_permissions(

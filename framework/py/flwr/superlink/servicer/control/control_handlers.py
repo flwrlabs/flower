@@ -262,10 +262,8 @@ def set_notification_state(
 def get_notification_preferences(
     account: AuthenticatedUser, state: LinkState
 ) -> GetNotificationPreferencesResponse:
-    """Read settings for the authenticated account's supported activities."""
-    return GetNotificationPreferencesResponse(
-        preferences=state.get_notification_preferences(account.user_id)
-    )
+    """Read grouped settings with resolved values for the authenticated account."""
+    return state.get_notification_preferences(account.user_id)
 
 
 def set_notification_preferences(
@@ -534,7 +532,9 @@ def list_connector_tools(
         raise ConnectorFailureError("tool discovery failed") from None
 
     # Missing rows are disabled; keep explicitly disabled rows in state.
-    permissions = state.get_connector_tool_permissions(request.connector_id)
+    permissions = state.get_connector_tool_permissions([request.connector_id]).get(
+        request.connector_id, {}
+    )
     return ListConnectorToolsResponse(
         tools=[
             ConnectorTool(
