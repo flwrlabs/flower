@@ -28,7 +28,7 @@ _amdgpu_export_rocr_visible_devices() {
 # nothing if that topology cannot be verified (missing, or partially
 # unreadable, which undercounts just as surely as a fully unreadable one).
 _amdgpu_count_physical_gpus() {
-    [ -d /sys/class/kfd/kfd/topology/nodes ] || return
+    [ -d /sys/class/kfd/kfd/topology/nodes ] || return 0
     local n=0 n_total=0 n_read=0 node_dir gpu_id_file gpu_id
     for node_dir in /sys/class/kfd/kfd/topology/nodes/*/; do
         n_total=$((n_total + 1))

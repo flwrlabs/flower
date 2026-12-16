@@ -568,8 +568,13 @@ what else it can detect about device access:
 
 - If the process cannot open ``/dev/kfd`` -- the missing ``render``-group access covered
   in `Check that ROCm can reach the GPU`_ -- Flower reports a permissions problem and
-  states explicitly that fixing ``ROCM_PATH`` will not help; follow that warning's
-  instructions instead, not the ``ROCM_PATH`` steps below.
+  states explicitly that fixing ``ROCM_PATH`` will not fix *this* access issue; follow
+  that warning's instructions to restore device access, which the ML framework needs
+  for ``ClientApp`` compute regardless. That fix alone does not guarantee Ray stops
+  reporting zero GPUs, though: Ray's own GPU count comes from ``amdsmi`` rather than
+  opening ``/dev/kfd`` directly, so a concurrently missing or unimportable ``amdsmi`` is
+  a separate, still-possible cause -- if Ray still reports no GPU once device access is
+  fixed, also work through `Point Ray at the ROCm SMI library`_ below.
 - If opening ``/dev/kfd`` fails for a reason other than permissions (for example
   ``ENODEV``, ``EIO``, or this process running out of file descriptors), Flower reports
   this as inconclusive rather than a permissions problem, and does not suggest the
