@@ -32,7 +32,7 @@ from flwr.supercore.constant import (
     FEDERATION_NAME_REQUIREMENTS,
 )
 from flwr.supercore.control import ControlHttpClient
-from flwr.supercore.corestate.utils import validate_space_id
+from flwr.supercore.corestate.utils import validate_space_id, validate_space_slug
 
 from ..utils import (
     cli_output_handler,
@@ -84,24 +84,21 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
         # Migrate legacy usage if any
         migrate(superlink, args=ctx.args)
 
-        # Validate the entire selector before splitting it. For a short name,
-        # the SuperLink supplies the personal namespace, so use a placeholder here.
+        # The SuperLink supplies the personal namespace for a bare slug.
         has_handle = federation_name.startswith("@")
+        handle = None
         try:
-            validate_space_id(
-                federation_name if has_handle else f"@owner/{federation_name}"
-            )
+            if has_handle:
+                validate_space_id(federation_name)
+                handle, federation_name = federation_name[1:].split("/", 1)
+            else:
+                validate_space_slug(federation_name)
         except ValueError:
             raise click.ClickException(
                 FEDERATION_ID_REQUIREMENTS
                 if has_handle
                 else FEDERATION_NAME_REQUIREMENTS
             ) from None
-
-        # Send a handle only when the caller chose a namespace.
-        handle = None
-        if has_handle:
-            handle, federation_name = federation_name[1:].split("/", 1)
 
         # Read superlink connection configuration
         superlink_connection = read_superlink_connection(superlink)

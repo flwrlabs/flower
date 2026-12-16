@@ -100,8 +100,12 @@ class ConnectorToolGrantMode(StrEnum):
 
 
 # Space API constants
-# Preserve namespace spelling and store a single lowercase spelling for each slug.
-SPACE_ID_PATTERN = r"\A@[A-Za-z0-9_-]+/[a-z0-9_+-]{1,40}\Z"
+# Bare slugs and full IDs share the same rule, including the database CHECK.
+SPACE_SLUG_PATTERN = r"[a-z0-9_+-]{1,40}"
+SPACE_ID_PATTERN = rf"\A@[A-Za-z0-9_-]+/{SPACE_SLUG_PATTERN}\Z"
+SPACE_SLUG_REQUIREMENTS = (
+    "1–40 lowercase ASCII letters, digits, hyphens, underscores, or plus signs"
+)
 MAX_SPACE_PAGE_SIZE = 100
 
 # Specification for app publishing
@@ -139,8 +143,7 @@ MAX_NAME_LENGTH = 32  # Maximum length for app names.
 # Constants for federations
 # Keep the CLI and RPC guidance in sync without mentioning an implicit namespace.
 FEDERATION_NAME_REQUIREMENTS = (
-    "Federation names must be 1–40 characters long and contain only lowercase "
-    "ASCII letters, digits, hyphens, underscores, or plus signs."
+    f"Federation names must contain {SPACE_SLUG_REQUIREMENTS}."
 )
 FEDERATION_ID_REQUIREMENTS = FEDERATION_NAME_REQUIREMENTS + (
     " If you specify a namespace, use only ASCII letters, digits, hyphens, or "
