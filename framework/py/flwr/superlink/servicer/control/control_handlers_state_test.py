@@ -299,19 +299,12 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
             exc_info.exception.code, ApiErrorCode.INVALID_CONNECTOR_REQUEST
         )
 
-    def test_list_connectors_uses_canonical_federation_id(self) -> None:
-        """Use the authorized ID for the connector lookup."""
-        with patch.object(
-            self.state, "get_connectors_by_ref", return_value=[]
-        ) as lookup:
-            control_handlers.list_connectors(
-                ListConnectorsRequest(federation="@Team/MyProject"),
-                self.account_info,
-                self.state,
-            )
-        lookup.assert_called_once_with("@Team/myproject", "slack")
-
-    def test_list_and_disconnect_connectors_are_federation_scoped(self) -> None:
+    @parameterized.expand(  # type: ignore[untyped-decorator]
+        [CONNECTOR_FEDERATION_ID, "@bob/Fed-A"]
+    )
+    def test_list_and_disconnect_connectors_are_federation_scoped(
+        self, requested_id: str
+    ) -> None:
         """List and disconnect only the requested federation's connector."""
         first_id = self.state.create_connector(
             federation_id=CONNECTOR_FEDERATION_ID,
@@ -339,7 +332,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         assert other_id is not None
 
         response = control_handlers.list_connectors(
-            ListConnectorsRequest(federation=CONNECTOR_FEDERATION_ID),
+            ListConnectorsRequest(federation=requested_id),
             get_current_account_info(),
             self.state,
         )
@@ -883,19 +876,24 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
 
     @parameterized.expand(
         [
-            (RunTime.DEPLOYMENT, False),
-            (RunTime.SIMULATION, True),
+            (RunTime.DEPLOYMENT, False, NOOP_FEDERATION_ID, NOOP_FEDERATION_ID),
+            (RunTime.SIMULATION, True, NOOP_FEDERATION_ID, NOOP_FEDERATION_ID),
+            (RunTime.DEPLOYMENT, False, "@Team/MyProject", "@Team/myproject"),
         ]
     )  # type: ignore
     def test_start_run_calls_can_execute_with_expected_args(
-        self, expected_runtime: RunTime, simulation: bool
+        self,
+        expected_runtime: RunTime,
+        simulation: bool,
+        requested_id: str,
+        stored_id: str,
     ) -> None:
         """Test StartRun calls can_execute with correct runtime in StartRunContext."""
         fab_content = b"test FAB content 777"
         request = StartRunRequest()
         request.fab.hash_str = hashlib.sha256(fab_content).hexdigest()
         request.fab.content = fab_content
-        request.federation = NOOP_FEDERATION_ID
+        request.federation = requested_id
 
         sim_cfg = SimulationConfig() if simulation else None
 
@@ -921,60 +919,23 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
                 "tool": {"flwr": {"app": {"config": {"train": {"lr": 0.1}}}}}
             }
             mock_get_metadata_from_config.return_value = ("flwr/demo", "v1.0.0")
-            _ = control_handlers.start_run(
+            response = control_handlers.start_run(
                 request,
                 get_current_account_info(),
                 self.state,
                 source="unknown",
             )
 
-        mock_can_execute.assert_called_once_with(
-            self.aid,
-            ActionType.START_RUN,
-            StartRunContext(federation_id=NOOP_FEDERATION_ID, runtime=expected_runtime),
-        )
-
-    def test_start_run_uses_canonical_federation_id(self) -> None:
-        """Authorize the same ID used for the connector, app, and run."""
-        stored_id = "@Team/myproject"
-        connector_id = self.state.create_connector(
-            federation_id=stored_id,
-            connector_ref="slack",
-            credentials_json="{}",
-            config_json="{}",
-            created_by=self.aid,
-        )
-        assert connector_id is not None
-        request = StartRunRequest(
-            federation="@Team/MyProject", connector_ids=[connector_id]
-        )
-        request.fab.content = b"test FAB"
-        with (
-            patch.object(
-                control_handlers,
-                "get_fab_config",
-                return_value={"tool": {"flwr": {"app": {}}}},
-            ),
-            patch.object(
-                control_handlers,
-                "get_metadata_from_config",
-                return_value=("flwr/demo", "1.0.0"),
-            ),
-        ):
-            response = control_handlers.start_run(
-                request, self.account_info, self.state
-            )
-
         manager = cast(Mock, self.state.federation_manager)
         manager.exists.assert_called_once_with(stored_id)
         manager.has_member.assert_called_once_with(self.aid, stored_id)
-        manager.can_execute.assert_called_once_with(
-            self.aid,
-            ActionType.START_RUN,
-            StartRunContext(federation_id=stored_id, runtime=RunTime.DEPLOYMENT),
-        )
         self.assertEqual(response.federation, stored_id)
         self.assertEqual(self.state.list_apps(stored_id)[0].app_id, "@flwr/demo")
+        mock_can_execute.assert_called_once_with(
+            self.aid,
+            ActionType.START_RUN,
+            StartRunContext(federation_id=stored_id, runtime=expected_runtime),
+        )
 
     def test_list_run_series_preserves_namespace_case(self) -> None:
         """A mixed-case slug must not select another namespace's series."""
@@ -1401,25 +1362,6 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         self.assertTrue(response.federation.can_invite_members)
         self.assertTrue(response.federation.can_add_supernodes)
 
-    @parameterized.expand([(None,), ("Team",)])  # type: ignore[untyped-decorator]
-    def test_create_federation_rejects_uppercase_slug(self, handle: str | None) -> None:
-        """Reject mixed-case names before any manager operations."""
-        request = CreateFederationRequest(federation_name="myProject", handle=handle)
-        with self.assertRaises(FlowerError) as error:
-            control_handlers.create_federation(
-                request, get_current_account_info(), self.state
-            )
-
-        self.assertEqual(error.exception.code, ApiErrorCode.INVALID_FEDERATION_NAME)
-        details = error.exception.public_details or ""
-        self.assertIn("lowercase ASCII letters", details)
-        self.assertIn("plus signs", details)
-        self.assertEqual("namespace" in details, handle is not None)
-        manager = cast(Mock, self.state.federation_manager)
-        manager.ensure_default_federations_exist.assert_not_called()
-        manager.can_execute.assert_not_called()
-        manager.create_federation.assert_not_called()
-
     def test_create_federation_fails_on_manager_error(self) -> None:
         """Test CreateFederation raises when federation_manager.create_federation
         raises."""
@@ -1547,7 +1489,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         manager.create_federation.assert_not_called()
 
     @parameterized.expand(  # type: ignore[untyped-decorator]
-        ["Invalid Federation Name!", "café", "a" * 41, "a/b"]
+        ["Invalid Federation Name!", "café", "a" * 41, "a/b", "myProject"]
     )
     def test_create_federation_raises_on_invalid_name(self, name: str) -> None:
         """Test CreateFederation raises when federation name is invalid."""
@@ -1563,6 +1505,20 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
 
         self.assertEqual(cm.exception.code, ApiErrorCode.INVALID_FEDERATION_NAME)
 
+    @parameterized.expand(  # type: ignore[untyped-decorator]
+        ["@Team/\u212a", "@Team/a/b", "@Team/" + "a" * 41]
+    )
+    def test_archive_rejects_invalid_space_id(self, space_id: str) -> None:
+        """An invalid slug must never select an existing Space."""
+        with self.assertRaises(FlowerError) as error:
+            control_handlers.archive_federation(
+                ArchiveFederationRequest(federation_name=space_id),
+                self.account_info,
+                self.state,
+            )
+        self.assertEqual(error.exception.code, ApiErrorCode.INVALID_FEDERATION_NAME)
+        cast(Mock, self.state.federation_manager).archive_federation.assert_not_called()
+
     def test_archive_federation_fails_on_manager_error(self) -> None:
         """Test ArchiveFederation raises when federation_manager.archive_federation
         raises."""
@@ -1577,27 +1533,10 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
                 request, get_current_account_info(), self.state
             )
 
-    def test_archive_uses_canonical_federation_id(self) -> None:
-        """Archive and look up runs under the same ID for a legacy spelling."""
-        with (
-            patch.object(
-                self.state.federation_manager, "archive_federation"
-            ) as archive,
-            patch.object(self.state, "get_run", return_value=[]) as lookup,
-        ):
-            control_handlers.archive_federation(
-                ArchiveFederationRequest(federation_name="@Team/MyProject"),
-                self.account_info,
-                self.state,
-            )
-        archive.assert_called_once_with(
-            flwr_aid=self.aid, federation_id="@Team/myproject"
-        )
-        lookup.assert_called_once_with(federation_ids=["@Team/myproject"])
-
-    def test_archive_federation_stops_active_runs(self) -> None:
-        """Test ArchiveFederation stops unfinished runs in the federation."""
-        request = ArchiveFederationRequest(federation_name="@me/fed")
+    @parameterized.expand(["@me/fed", "@me/Fed"])  # type: ignore[untyped-decorator]
+    def test_archive_federation_stops_active_runs(self, requested_id: str) -> None:
+        """Test ArchiveFederation stops unfinished runs in the stored federation."""
+        request = ArchiveFederationRequest(federation_name=requested_id)
         # Create an unfinished run in the federation and give it a live token,
         # matching the state that StopRun would normally have to clean up.
         run_id = self.state.create_run(
@@ -1615,11 +1554,12 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
             self.state.federation_manager,
             "archive_federation",
             return_value=None,
-        ):
+        ) as archive:
             response = control_handlers.archive_federation(
                 request, get_current_account_info(), self.state
             )
 
+        archive.assert_called_once_with(flwr_aid=self.aid, federation_id="@me/fed")
         # Archiving should reuse the same stop-run cleanup path as StopRun.
         run = self.state.get_run(run_ids=[run_id])[0]
         self.assertEqual(run.status, RunStatus(Status.FINISHED, SubStatus.STOPPED, ""))
@@ -1735,26 +1675,10 @@ class TestControlHandlersInvitations(unittest.TestCase):
         self.assertEqual(cm.exception.entitlement_code, 104)
         self.state.federation_manager.create_invitation.assert_not_called()
 
-    def test_accept_invitation_uses_canonical_federation_id(self) -> None:
-        """Resolve a legacy slug before authorizing and accepting an invitation."""
-        manager = self.state.federation_manager
-        control_handlers.accept_invitation(
-            AcceptInvitationRequest(federation_name="@Team/MyProject"),
-            get_current_account_info(),
-            self.state,
-        )
-        self.assertEqual(
-            manager.can_execute.call_args.kwargs["context"].federation_id,
-            "@Team/myproject",
-        )
-        manager.accept_invitation.assert_called_once_with(
-            flwr_aid=self.flwr_aid, federation_id="@Team/myproject"
-        )
-
-    def test_accept_invitation_success(self) -> None:
-        """Test AcceptInvitation success path."""
-        request = AcceptInvitationRequest(federation_name="@me/fed")
-        Mock()
+    @parameterized.expand(["@me/fed", "@me/Fed"])  # type: ignore[untyped-decorator]
+    def test_accept_invitation_success(self, requested_id: str) -> None:
+        """Test AcceptInvitation uses the stored ID throughout."""
+        request = AcceptInvitationRequest(federation_name=requested_id)
         self.state.federation_manager.can_execute.return_value = None
         self.state.federation_manager.get_simulation_config.return_value = None
 

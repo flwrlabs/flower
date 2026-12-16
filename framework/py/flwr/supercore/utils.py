@@ -34,12 +34,7 @@ from flwr.proto.federation_config_pb2 import SimulationConfig  # pylint: disable
 from flwr.supercore import log
 from flwr.supercore.version import package_version as flwr_version
 
-from .constant import (
-    APP_ID_PATTERN,
-    APP_VERSION_PATTERN,
-    MAX_NAME_LENGTH,
-    SPACE_ID_PATTERN,
-)
+from .constant import APP_ID_PATTERN, APP_VERSION_PATTERN, MAX_NAME_LENGTH
 from .typing import JSONObject, JSONValue
 
 PR_SET_DUMPABLE = 4  # from /usr/include/linux/prctl.h
@@ -390,28 +385,6 @@ def humanize_bytes(num_bytes: int) -> str:
         value /= 1024
 
     raise RuntimeError("Unreachable code")  # Make mypy happy
-
-
-def check_federation_format(federation_id: str) -> None:
-    """Check if the federation ID string is valid.
-
-    Parameters
-    ----------
-    federation_id : str
-        The federation ID string to check.
-
-    Raises
-    ------
-    ValueError
-        If the federation ID string is not valid. The expected
-        format is '@<account-name>/<federation-name>'.
-    """
-    # Accept legacy mixed-case slugs for lookups without changing the namespace.
-    if not re.fullmatch(SPACE_ID_PATTERN, federation_id, re.ASCII | re.IGNORECASE):
-        raise ValueError(
-            f"Invalid federation ID format: {federation_id}. "
-            f"Expected format: '@<account-name>/<federation-name>'."
-        )
 
 
 def is_valid_name(name: str) -> tuple[bool, str]:

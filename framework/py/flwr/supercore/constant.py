@@ -141,14 +141,6 @@ MIME_MAP = {
 MAX_NAME_LENGTH = 32  # Maximum length for app names.
 
 # Constants for federations
-# Keep the CLI and RPC guidance in sync without mentioning an implicit namespace.
-FEDERATION_NAME_REQUIREMENTS = (
-    f"Federation names must contain {SPACE_SLUG_REQUIREMENTS}."
-)
-FEDERATION_ID_REQUIREMENTS = FEDERATION_NAME_REQUIREMENTS + (
-    " If you specify a namespace, use only ASCII letters, digits, hyphens, or "
-    "underscores."
-)
 NOOP_FEDERATION_ID = f"@{NOOP_ACCOUNT_NAME}/default"
 NOOP_FEDERATION_DESCRIPTION = "A federation for testing and development purposes."
 DEFAULT_SIMULATION_CONFIG = SimulationConfig(

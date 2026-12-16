@@ -27,10 +27,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     CreateFederationRequest,
     CreateFederationResponse,
 )
-from flwr.supercore.constant import (
-    FEDERATION_ID_REQUIREMENTS,
-    FEDERATION_NAME_REQUIREMENTS,
-)
 from flwr.supercore.control import ControlHttpClient
 from flwr.supercore.corestate.utils import validate_space_id, validate_space_slug
 
@@ -85,20 +81,15 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
         migrate(superlink, args=ctx.args)
 
         # The SuperLink supplies the personal namespace for a bare slug.
-        has_handle = federation_name.startswith("@")
         handle = None
         try:
-            if has_handle:
+            if federation_name.startswith("@"):
                 validate_space_id(federation_name)
                 handle, federation_name = federation_name[1:].split("/", 1)
             else:
                 validate_space_slug(federation_name)
-        except ValueError:
-            raise click.ClickException(
-                FEDERATION_ID_REQUIREMENTS
-                if has_handle
-                else FEDERATION_NAME_REQUIREMENTS
-            ) from None
+        except ValueError as err:
+            raise click.ClickException(str(err)) from err
 
         # Read superlink connection configuration
         superlink_connection = read_superlink_connection(superlink)

@@ -22,12 +22,7 @@ from flwr.app.message import make_message
 from flwr.common.constant import SUPERLINK_NODE_ID
 from flwr.supercore.date import now
 
-from .utils import (
-    canonical_space_id,
-    generate_rand_int_from_bytes,
-    validate_space_slug,
-    validate_task_message,
-)
+from .utils import generate_rand_int_from_bytes, validate_task_message
 
 
 def create_task_message(  # pylint: disable=too-many-arguments
@@ -76,22 +71,6 @@ def _assert_has_error(errors: list[str], expected: str) -> None:
 
 class UtilsTest(unittest.TestCase):
     """Test CoreState utils code."""
-
-    def test_canonical_space_id(self) -> None:
-        """Fold ASCII slugs without changing namespaces or validating input."""
-        self.assertEqual(canonical_space_id("@Team/1_My+Lab"), "@Team/1_my+lab")
-        self.assertEqual(canonical_space_id("@Team/1_my+lab"), "@Team/1_my+lab")
-        self.assertEqual(canonical_space_id(""), "")
-
-    def test_validate_space_slug(self) -> None:
-        """Accept standalone slugs and reject full IDs or invalid spellings."""
-        for slug in ("1", "2_my-lab++", "a" * 40):
-            with self.subTest(slug=slug):
-                validate_space_slug(slug)
-
-        for slug in ("", "@Team/lab", "Lab", "fed２", "lab\n", "a" * 41):
-            with self.subTest(slug=slug), self.assertRaises(ValueError):
-                validate_space_slug(slug)
 
     def test_generate_rand_int_from_bytes_unsigned_int(self) -> None:
         """Test that the generated integer is unsigned (non-negative)."""

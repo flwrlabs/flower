@@ -79,6 +79,8 @@ def test_new_command() -> None:
     "name",
     [
         "Demo-2",
+        "fed２",
+        "lab\n",
         "@Team/myProject",
         "café",
         "@team/café",
