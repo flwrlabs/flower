@@ -91,6 +91,7 @@ from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.fab import Fab
 from flwr.supercore.inflatable.inflatable_object import get_object_tree
 from flwr.supercore.inflatable.inflatable_utils import pull_and_inflate_object_from_tree
+from flwr.supercore.logger import LOGGER_NAME
 from flwr.supercore.object_store.object_store_factory import ObjectStoreFactory
 from flwr.supercore.primitives.asymmetric import generate_key_pairs, public_key_to_bytes
 from flwr.supercore.state.schema.corestate_models import (
@@ -1804,6 +1805,33 @@ class StateTest(CoreStateTest):
 
         # Assert
         assert not is_successful
+
+    def test_node_heartbeat_timeout_logs_once(self) -> None:
+        """Log the last heartbeat once when checking an expired deadline."""
+        state = self.state_factory()
+        node_id = create_dummy_node(state)
+        other_node_id = create_dummy_node(state)
+        heartbeat_at = now() + timedelta(seconds=1)
+        heartbeat_interval = 90.0
+        deadline = heartbeat_at + timedelta(
+            seconds=HEARTBEAT_PATIENCE * heartbeat_interval
+        )
+
+        with self.assertLogs(LOGGER_NAME, level="WARNING") as captured:
+            assert state.deactivate_node(other_node_id)
+            with patch("datetime.datetime") as mock_dt:
+                mock_dt.now.return_value = heartbeat_at
+                assert state.acknowledge_node_heartbeat(node_id, heartbeat_interval)
+                mock_dt.now.return_value = deadline
+                assert state.get_node_info(node_ids=[node_id])[0].status == (
+                    NodeStatus.OFFLINE
+                )
+                state.get_node_info(node_ids=[node_id])
+
+        assert [record.getMessage() for record in captured.records] == [
+            f"SuperNode {node_id} heartbeat timed out "
+            f"(last seen {heartbeat_at.isoformat()})"
+        ]
 
     def test_create_run_with_and_without_federation_config(self) -> None:
         """Test that run federation config is stored on the run."""
