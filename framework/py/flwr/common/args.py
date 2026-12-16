@@ -104,12 +104,14 @@ def add_args_flwr_app_common(
             "for each app execution"
         ),
     )
-    # SuperExec delivers the task token through a pipe for every local task.
+    # Existing warm executors pass the bare flag and wait for an acknowledgement.
     token_group.add_argument(
-        "--token-stdin", action="store_true", help=argparse.SUPPRESS
+        "--token-stdin",
+        nargs="?",
+        const="warm",
+        choices=("local", "warm"),
+        help=argparse.SUPPRESS,
     )
-    # Older warm executors depend on the acknowledgement for bare --token-stdin.
-    parser.add_argument("--no-token-ack", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--insecure",
         action="store_true",
@@ -138,8 +140,9 @@ def add_args_flwr_app_common(
 
 def try_obtain_flwr_app_token(args: argparse.Namespace) -> str:
     """Validate and return the token from a CLI argument, file, or standard input."""
-    if bool(getattr(args, "token_stdin", False)):
-        return read_task_token_from_stdin()
+    # Only the local executor closes its end of the pipe after writing the token.
+    if mode := getattr(args, "token_stdin", None):
+        return read_task_token_from_stdin(local=mode == "local")
 
     token = cast(str | None, getattr(args, "token", None))
     if token is not None:

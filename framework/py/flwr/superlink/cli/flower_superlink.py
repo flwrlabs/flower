@@ -481,10 +481,9 @@ def _add_args_common(parser: argparse.ArgumentParser) -> None:
             ISOLATION_MODE_SUBPROCESS,
             ISOLATION_MODE_PROCESS,
         ],
-        help="Isolation mode when running a `ServerApp` (`subprocess` by default, "
-        "possible values: `subprocess`, `process`). Use `subprocess` to configure "
-        "SuperLink to run a `ServerApp` in a subprocess. Use `process` to indicate "
-        "that a separate independent process gets created outside of SuperLink.",
+        help="With `subprocess` (default), SuperLink starts SuperExec and "
+        "ServerApps run without interactive input. Use `process` to manage "
+        "SuperExec separately.",
     )
     parser.add_argument(
         "--database",

@@ -32,7 +32,7 @@ def flwr_agentapp() -> None:
     args = _parse_args_run_flwr_agentapp().parse_args()
     token = try_obtain_flwr_app_token(args)
 
-    if getattr(args, "token_stdin", False) and not args.no_token_ack:
+    if args.token_stdin == "warm":
         # Older SuperExec instances recognize this AgentApp-specific value only.
         print(FLWR_AGENTAPP_TOKEN_STDIN_ACKNOWLEDGEMENT, flush=True)
 

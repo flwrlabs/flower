@@ -15,6 +15,8 @@
 """Subprocess executor for SuperExec TaskExecutor processes."""
 
 
+import errno
+import os
 import subprocess
 
 from flwr.supercore.constant import (
@@ -57,9 +59,7 @@ class SubprocessExecutor:
             TASK_TYPE_TO_COMMAND[spec.task_type],
             TASK_TYPE_TO_APPIO_API_ADDRESS_ARG[spec.task_type],
             spec.runtime_api_address,
-            "--token-stdin",
-            # Only warm dispatch reads the acknowledgement from stdout.
-            "--no-token-ack",
+            "--token-stdin=local",
         ]
 
         if spec.insecure:
@@ -83,8 +83,13 @@ class SubprocessExecutor:
         try:
             with process.stdin:
                 process.stdin.write(f"{spec.token}\n".encode("ascii"))
-        except BrokenPipeError:
-            return LaunchResult.failed("Task exited before receiving its token.")
+        except OSError as err:
+            # Windows can report a closed pipe as EINVAL on write or flush.
+            if isinstance(err, BrokenPipeError) or (
+                os.name == "nt" and err.errno == errno.EINVAL
+            ):
+                return LaunchResult.failed("Task closed its token pipe early.")
+            raise
 
         return LaunchResult.accepted()
 

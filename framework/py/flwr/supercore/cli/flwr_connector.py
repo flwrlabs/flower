@@ -31,7 +31,8 @@ def flwr_connector() -> None:
     args = _parse_args_run_flwr_connector().parse_args()
     token = try_obtain_flwr_app_token(args)
 
-    if getattr(args, "token_stdin", False) and not args.no_token_ack:
+    # Only warm dispatch waits for confirmation that the token was read.
+    if args.token_stdin == "warm":
         print(FLWR_TASK_TOKEN_STDIN_ACKNOWLEDGEMENT, flush=True)
 
     log(INFO, "Start `flwr-connector` process")
