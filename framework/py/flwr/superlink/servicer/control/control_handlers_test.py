@@ -920,7 +920,7 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         ):
             response = add_app(
                 AddAppRequest(
-                    federation_id=f"@{NOOP_ACCOUNT_NAME}/Default",
+                    federation_id=NOOP_FEDERATION_ID,
                     app_id="@flwr/demo",
                 ),
                 self.account,
@@ -946,7 +946,7 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
 
         remove_response = remove_app(
             RemoveAppRequest(
-                federation_id=f"@{NOOP_ACCOUNT_NAME}/Default",
+                federation_id=NOOP_FEDERATION_ID,
                 app_id="@flwr/demo",
             ),
             self.account,
