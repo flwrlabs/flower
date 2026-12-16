@@ -27,6 +27,7 @@ from typer.testing import CliRunner
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     CreateFederationRequest,
     CreateFederationResponse,
+    StartRunResponse,
 )
 from flwr.proto.federation_pb2 import Federation  # pylint: disable=E0611
 from flwr.supercore.version import package_version
@@ -77,6 +78,8 @@ def test_new_command() -> None:
 @pytest.mark.parametrize(
     ("name", "error"),
     [
+        ("Demo-2", "lowercase"),
+        ("@Team/myProject", "lowercase"),
         ("café", "ASCII"),
         ("@team/café", "ASCII"),
         ("@téam/demo", "ASCII"),
@@ -104,8 +107,8 @@ def test_federation_create_rejects_invalid_name_before_connecting(
 @pytest.mark.parametrize(
     ("name", "handle", "returned_id"),
     [
-        ("Demo-2", None, "@personal/Demo-2"),
-        ("@team_dev/Demo-2", "team_dev", "@team_dev/Demo-2"),
+        ("demo-2", None, "@personal/demo-2"),
+        ("@Team_dev/demo-2", "Team_dev", "@Team_dev/demo-2"),
     ],
 )
 def test_federation_create_sends_selected_namespace(
@@ -123,7 +126,7 @@ def test_federation_create_sends_selected_namespace(
         result = _invoke_flwr(["federation", "create", name])
 
     create.assert_called_once_with(
-        CreateFederationRequest(federation_name="Demo-2", handle=handle)
+        CreateFederationRequest(federation_name="demo-2", handle=handle)
     )
     assert result.exit_code == 0, result.output
     assert f"Federation '{returned_id}' created successfully." in result.output
@@ -157,6 +160,22 @@ def test_run_command_accepts_remote_app_spec() -> None:
     assert result.exit_code == 0
     assert mock_run_with_control_api.call_args is not None
     assert mock_run_with_control_api.call_args.args[-1] == "@flwrlabs/quickstart-numpy"
+
+
+def test_run_accepts_mixed_case_federation() -> None:
+    """Forward the original ID and show the federation returned by Control."""
+    with (
+        patch.object(run_module, "read_superlink_connection") as connection,
+        patch.object(run_module, "init_http_client_from_connection") as init,
+    ):
+        connection.return_value.options = None
+        start = init.return_value.StartRun
+        start.return_value = StartRunResponse(run_id=1, federation="@Team/myproject")
+        result = _invoke_flwr(["run", "@flwr/demo", "--federation=@Team/MyProject"])
+
+    assert result.exit_code == 0, result.output
+    assert start.call_args.args[0].federation == "@Team/MyProject"
+    assert "@Team/myproject" in result.output
 
 
 def test_build_command() -> None:

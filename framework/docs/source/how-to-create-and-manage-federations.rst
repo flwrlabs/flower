@@ -183,9 +183,11 @@ Create federations:
         --description "<federation-description>" \
         --simulation
 
-With a federation name alone, the SuperLink uses your personal namespace. To select a
-namespace explicitly, use ``flwr federation create @<namespace>/<federation-name>
-supergrid``.
+The CLI requires a lowercase name when creating a federation. With a name alone, the
+SuperLink uses your personal namespace. To select a namespace explicitly, preserve
+its capitalization, as in ``flwr federation create @Team/myproject supergrid``.
+You can still refer to an existing federation by its original ID, such as
+``@Team/MyProject``.
 
 List federations and show federation details:
 

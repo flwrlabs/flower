@@ -29,6 +29,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     CreateFederationResponse,
 )
 from flwr.supercore.control import ControlHttpClient
+from flwr.supercore.corestate.utils import validate_space_id
 from flwr.supercore.utils import validate_federation_name
 
 from ..utils import (
@@ -43,7 +44,9 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
     ctx: typer.Context,
     federation_name: Annotated[
         str,
-        typer.Argument(help="Federation name or explicit @namespace/name."),
+        typer.Argument(
+            help="Lowercase federation name, optionally prefixed by @namespace/."
+        ),
     ],
     superlink: Annotated[
         str | None,
@@ -88,6 +91,15 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
         valid, error = validate_federation_name(federation_name)
         if not valid:
             raise click.ClickException(f"Invalid federation name. {error}")
+
+        # Only creation requires a lowercase slug. Use a placeholder when the
+        # SuperLink will supply the personal namespace.
+        try:
+            validate_space_id(f"@{handle or 'owner'}/{federation_name}")
+        except ValueError:
+            raise click.ClickException(
+                "New federation names must be lowercase."
+            ) from None
 
         # Read superlink connection configuration
         superlink_connection = read_superlink_connection(superlink)
