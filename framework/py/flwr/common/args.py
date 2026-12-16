@@ -87,7 +87,6 @@ def add_args_runtime_dependency_install(
 def add_args_flwr_app_common(
     parser: argparse.ArgumentParser,
     *,
-    include_token_stdin: bool = False,
     include_runtime_dependency_install: bool = True,
 ) -> None:
     """Add common Flower arguments for flwr-*app to the provided parser."""
@@ -105,12 +104,14 @@ def add_args_flwr_app_common(
             "for each app execution"
         ),
     )
-    if include_token_stdin:
-        token_group.add_argument(
-            "--token-stdin",
-            action="store_true",
-            help=argparse.SUPPRESS,
-        )
+    # Existing warm executors pass the bare flag and wait for an acknowledgement.
+    token_group.add_argument(
+        "--token-stdin",
+        nargs="?",
+        const="warm",
+        choices=("local", "warm"),
+        help=argparse.SUPPRESS,
+    )
     parser.add_argument(
         "--insecure",
         action="store_true",
@@ -139,8 +140,9 @@ def add_args_flwr_app_common(
 
 def try_obtain_flwr_app_token(args: argparse.Namespace) -> str:
     """Validate and return the token from a CLI argument, file, or standard input."""
-    if bool(getattr(args, "token_stdin", False)):
-        return read_task_token_from_stdin()
+    # Only the local executor closes its end of the pipe after writing the token.
+    if mode := getattr(args, "token_stdin", None):
+        return read_task_token_from_stdin(local=mode == "local")
 
     token = cast(str | None, getattr(args, "token", None))
     if token is not None:

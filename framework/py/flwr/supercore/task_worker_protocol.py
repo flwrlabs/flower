@@ -23,7 +23,7 @@ import sys
 import threading
 import time
 from collections.abc import Iterable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from io import BufferedReader
 from pathlib import Path
 from queue import Empty, Full, Queue
@@ -304,24 +304,28 @@ _TASK_TOKEN_PATTERN = re.compile(rf"[0-9a-f]{{{FLWR_TASK_TOKEN_LENGTH * 2}}}")
 _TOKEN_STDIN_READ_LIMIT = FLWR_TASK_TOKEN_LENGTH * 2 + 2
 
 
-def read_task_token_from_stdin() -> str:
+def read_task_token_from_stdin(*, local: bool = False) -> str:
     """Return one bounded task token received over standard input."""
     try:
         token_bytes = bytearray()
         token_stdin = cast(BufferedReader, sys.stdin.buffer)
-        while b"\n" not in token_bytes and len(token_bytes) < _TOKEN_STDIN_READ_LIMIT:
+        # Local writers send EOF. Warm dispatch waits for an acknowledgement
+        # with the stream still open, so stop at the first newline there.
+        while len(token_bytes) < _TOKEN_STDIN_READ_LIMIT:
             chunk = token_stdin.read1(_TOKEN_STDIN_READ_LIMIT - len(token_bytes))
             if not chunk:
                 break
             token_bytes.extend(chunk)
+            if not local and b"\n" in chunk:
+                break
         token_input = token_bytes.decode("ascii")
     except (AttributeError, OSError, UnicodeError):
         sys.exit("Standard input does not contain exactly one valid task token.")
     finally:
-        try:
-            sys.stdin.close()
-        except OSError:
-            pass
+        # Leave local stdin at EOF so Apps can still call sys.stdin.isatty().
+        if not local:
+            with suppress(OSError):
+                sys.stdin.close()
 
     token = token_input.removesuffix("\n")
     if _TASK_TOKEN_PATTERN.fullmatch(token) is None:
