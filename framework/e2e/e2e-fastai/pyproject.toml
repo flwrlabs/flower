@@ -11,6 +11,7 @@ dependencies = [
     "flwr[simulation] @ {root:parent:parent:uri}",
     "fastai>=2.7.12,<3.0.0",
     "fastprogress==1.0.5",
+    # FastAI imports torch.jit.script, which PyTorch 2.16 removed.
     "torch>=2.10.0,<2.16.0",
     "plum-dispatch<2.10.0",
     "spacy==3.8.7",
