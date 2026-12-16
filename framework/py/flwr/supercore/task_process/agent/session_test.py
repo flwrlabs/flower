@@ -603,6 +603,7 @@ def test_runtime_connectors_expand_one_connector_into_multiple_tools() -> None:
 
     runtime.get_connector_tools.return_value = tools
     assert connectors.tools(["example"]) == tools
+    assert connectors.get_original_tool_name("example_search") == "example_search"
     runtime.get_connector_tools.assert_called_once_with("example", refresh=False)
 
 
@@ -658,6 +659,54 @@ def test_space_session_reads_current_tool_permissions() -> None:
     }
     stub.GetConnectorToolPermissions.assert_called_once_with(
         GetConnectorToolPermissionsRequest(connector_ids=[42, 73, 99])
+    )
+
+
+@pytest.mark.parametrize(
+    ("connector_ref", "original_name"),
+    [
+        ("github", "search__issues_2"),
+        ("google_drive", "ListFiles"),
+        ("google_drive", "ListFiles" + "_with_a_very_long_name" * 3),
+    ],
+)
+def test_space_connectors_resolve_original_tool_name(
+    connector_ref: str, original_name: str
+) -> None:
+    """Recover the full provider name while keeping the alias usable for calls."""
+    stub = Mock()
+    stub.ListAgentConnectors.return_value.connectors = [
+        Mock(connector_id=42, connector_ref=connector_ref, display_name="Account")
+    ]
+    agent = create_space_session(
+        Mock(_runtime_client=stub), Mock(), PullTaskInputResponse()
+    )
+    connector_tool_name = f"{connector_ref}_{original_name}"
+
+    with patch.object(
+        agent_session,
+        "call_connector",
+        side_effect=[[{"name": connector_tool_name}], "done"],
+    ) as invoke:
+        (tool,) = agent.connectors.tools([connector_ref])
+        alias = tool["name"]
+        assert isinstance(alias, str)
+        assert alias.endswith("__42")
+        assert len(alias) <= 64
+        assert agent.connectors.get_original_tool_name(alias) == original_name
+
+        output = agent.connectors.call(
+            {"name": alias, "call_id": "call-1", "arguments": {}}
+        )
+
+    assert output["output"] == '"done"'
+    invoke.assert_called_with(
+        stub,
+        connector_ref=connector_ref,
+        name=connector_tool_name,
+        call_id="call-1",
+        arguments={},
+        connector_id=42,
     )
 
 
@@ -906,6 +955,8 @@ def test_space_builtin_connectors_forward_tool_calls(
     task_input.run.run_id = 123
     events = Mock()
     agent = create_space_session(grid, events, task_input)
+
+    assert agent.connectors.get_original_tool_name(tool_name) == tool_name
 
     with patch.object(agent_session, "call_connector", return_value="done") as invoke:
         output = agent.connectors.call(

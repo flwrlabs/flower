@@ -341,7 +341,12 @@ class AgentRuntime:
         self._discovery_lock = Lock()
 
     def get_connector_tools(
-        self, connector_ref: str, refresh: bool = False, connector_id: int | None = None
+        self,
+        connector_ref: str,
+        refresh: bool = False,
+        connector_id: int | None = None,
+        *,
+        preserve_tool_names: bool = False,
     ) -> list[JSONObject]:
         """Return static tools plus a copied, run-scoped dynamic catalog."""
         tools = get_connector_tools(connector_ref)
@@ -367,8 +372,10 @@ class AgentRuntime:
                 )
                 return []
             raise
-        for tool in discovered:
-            tool["name"] = cast(str, tool["name"]).lower()
+        # Space sessions retain the provider spelling before generating aliases.
+        if not preserve_tool_names:
+            for tool in discovered:
+                tool["name"] = cast(str, tool["name"]).lower()
         return tools + discovered
 
     def _discover_connector_tools(

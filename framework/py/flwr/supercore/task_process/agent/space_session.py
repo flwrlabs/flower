@@ -87,7 +87,8 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
     def __init__(self, agent_runtime: AgentRuntime, stub: RuntimeHttpClient) -> None:
         super().__init__(agent_runtime)
         self._stub = stub
-        self._tool_calls: dict[str, tuple[str, int]] = {}
+        # Store the routing name, connection ID, and original provider name by alias.
+        self._tool_calls: dict[str, tuple[str, int, str]] = {}
 
     def get_connections(self) -> list[JSONObject]:
         """Read current connection metadata from the task-authenticated Runtime."""
@@ -116,6 +117,11 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
             for item in response.connector_permissions
         }
 
+    def get_original_tool_name(self, name: str) -> str:
+        """Resolve advertised aliases, including shortened names, from discovery."""
+        tool = self._tool_calls.get(name.strip().lower())
+        return name if tool is None else tool[2]
+
     def tools(self, names: Sequence[str], refresh: bool = False) -> list[JSONObject]:
         """Return requested built-ins and tools for each owned provider connection."""
         connections = (
@@ -139,7 +145,10 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
                 connector_id = cast(int, connection["connector_id"])
                 try:
                     connection_tools = self._agent_runtime.get_connector_tools(
-                        name, refresh=refresh, connector_id=connector_id
+                        name,
+                        refresh=refresh,
+                        connector_id=connector_id,
+                        preserve_tool_names=True,
                     )
                 except Exception:  # pylint: disable=broad-exception-caught
                     log(
@@ -150,12 +159,20 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
                     )
                     continue
                 for tool in connection_tools:
-                    tool_name = cast(str, tool["name"])
+                    original_name = cast(str, tool["name"])
+                    tool_name = original_name.lower()
                     alias = _connection_tool_name(tool_name, connector_id)
                     previous = self._tool_calls.get(alias)
-                    if previous is not None and previous != (tool_name, connector_id):
+                    if previous is not None and previous[:2] != (
+                        tool_name,
+                        connector_id,
+                    ):
                         raise ValueError("Conflicting connection tool names.")
-                    self._tool_calls[alias] = (tool_name, connector_id)
+                    self._tool_calls[alias] = (
+                        tool_name,
+                        connector_id,
+                        original_name.removeprefix(f"{name}_"),
+                    )
                     tool["name"] = alias
                     tool["description"] = (
                         f"{tool.get('description', '')}\n"
@@ -173,7 +190,7 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
             return super().call(tool_call)
         if name not in self._tool_calls:
             raise ValueError(f"Tool '{name}' is not available in this Space session.")
-        tool_name, connector_id = self._tool_calls[name]
+        tool_name, connector_id, _ = self._tool_calls[name]
         arguments = tool_call["arguments"]
         if isinstance(arguments, str):
             arguments = strict_json_loads(arguments)

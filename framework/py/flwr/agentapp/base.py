@@ -73,7 +73,8 @@ class AgentConnectors(ABC):
         Returns
         -------
         dict[int, dict[str, str]]
-            Current explicit grants keyed by connection ID and tool name.
+            Current explicit grants keyed by connection ID and original tool name.
+            Use :meth:`get_original_tool_name` to look up an advertised name.
 
         Raises
         ------
@@ -81,6 +82,23 @@ class AgentConnectors(ABC):
             If the session does not support agent-owned connections.
         """
         raise NotImplementedError("Agent-owned connections require a Space session.")
+
+    def get_original_tool_name(self, name: str) -> str:
+        """Resolve a model-facing name to its original connector tool name.
+
+        Parameters
+        ----------
+        name : str
+            Model-facing tool name returned by :meth:`tools`.
+
+        Returns
+        -------
+        str
+            Provider tool name, with its original spelling and capitalization,
+            for a connection tool advertised by this session. Other names are
+            returned unchanged.
+        """
+        return name
 
     @abstractmethod
     def tools(self, names: Sequence[str], refresh: bool = False) -> list[JSONObject]:
@@ -103,7 +121,8 @@ class AgentConnectors(ABC):
         -----
         Space sessions include only agent-owned connections and built-ins. Their
         credential-backed tool names identify a connection; pass those names
-        unchanged to ``call``.
+        unchanged to ``call``. Use :meth:`get_original_tool_name` to read the
+        provider tool name.
         """
 
     @abstractmethod
