@@ -179,6 +179,8 @@ from flwr.supercore.auth.typing import AuthenticatedUser
 from flwr.supercore.constant import (
     AGENT_RUN_BATCH_LIMIT,
     DEFAULT_FEDERATION_SIMULATION,
+    FEDERATION_ID_REQUIREMENTS,
+    FEDERATION_NAME_REQUIREMENTS,
     FLOWER_AGENT_APP_ID,
     FLWR_SUPERGRID_API_URL,
     HUB_APP_REFRESH_INTERVAL,
@@ -218,7 +220,6 @@ from flwr.supercore.utils import (
     resolve_account_ids,
     strict_json_dumps,
     strict_json_loads_object,
-    validate_federation_name,
     validate_node_location,
 )
 from flwr.superlink import extensions
@@ -2098,20 +2099,9 @@ def create_federation(
     if not request.federation_name:
         raise FederationNotSpecified()
 
-    # Ensure valid federation name is provided
-    success, err_msg = validate_federation_name(request.federation_name)
-    if not success:
-        raise FlowerError(
-            ApiErrorCode.INVALID_FEDERATION_NAME,
-            f"Invalid federation name in CreateFederation request: "
-            f"federation_name={request.federation_name}. {err_msg}",
-            public_details=err_msg,
-        )
-
     # New IDs must already be valid Space IDs. Only lookups accept legacy casing.
-    handle = (
-        request.handle if request.HasField("handle") else _require_user_handle(account)
-    )
+    has_handle = request.HasField("handle")
+    handle = request.handle if has_handle else _require_user_handle(account)
     federation_id = f"@{handle}/{request.federation_name}"
     try:
         validate_space_id(federation_id)
@@ -2119,8 +2109,11 @@ def create_federation(
         raise FlowerError(
             ApiErrorCode.INVALID_FEDERATION_NAME,
             "Invalid federation ID in CreateFederation request.",
-            public_details="New federation names must be lowercase. The namespace "
-            "may contain ASCII letters, digits, hyphens, or underscores.",
+            public_details=(
+                FEDERATION_ID_REQUIREMENTS
+                if has_handle
+                else FEDERATION_NAME_REQUIREMENTS
+            ),
         ) from err
 
     # Preserve default initialization before delegating namespace policy and creation.

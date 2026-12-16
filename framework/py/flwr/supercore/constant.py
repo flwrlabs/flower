@@ -134,9 +134,18 @@ MIME_MAP = {
     ".md": "text/markdown; charset=utf-8",
     ".toml": "application/toml; charset=utf-8",
 }
-MAX_NAME_LENGTH = 32  # max length for app names; also used for federation names
+MAX_NAME_LENGTH = 32  # Maximum length for app names.
 
 # Constants for federations
+# Keep the CLI and RPC guidance in sync without mentioning an implicit namespace.
+FEDERATION_NAME_REQUIREMENTS = (
+    "Federation names must be 1–40 characters long and contain only lowercase "
+    "ASCII letters, digits, hyphens, underscores, or plus signs."
+)
+FEDERATION_ID_REQUIREMENTS = FEDERATION_NAME_REQUIREMENTS + (
+    " If you specify a namespace, use only ASCII letters, digits, hyphens, or "
+    "underscores."
+)
 NOOP_FEDERATION_ID = f"@{NOOP_ACCOUNT_NAME}/default"
 NOOP_FEDERATION_DESCRIPTION = "A federation for testing and development purposes."
 DEFAULT_SIMULATION_CONFIG = SimulationConfig(

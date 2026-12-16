@@ -15,7 +15,6 @@
 """Flower command line interface `federation create` command."""
 
 
-import re
 from typing import Annotated, Literal
 
 import click
@@ -28,9 +27,12 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     CreateFederationRequest,
     CreateFederationResponse,
 )
+from flwr.supercore.constant import (
+    FEDERATION_ID_REQUIREMENTS,
+    FEDERATION_NAME_REQUIREMENTS,
+)
 from flwr.supercore.control import ControlHttpClient
 from flwr.supercore.corestate.utils import validate_space_id
-from flwr.supercore.utils import validate_federation_name
 
 from ..utils import (
     cli_output_handler,
@@ -82,24 +84,24 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
         # Migrate legacy usage if any
         migrate(superlink, args=ctx.args)
 
-        # Separate the namespace so the same rule can validate the short name.
-        handle = None
-        if selector := re.fullmatch(r"@([A-Za-z0-9_-]+)/([^/]+)", federation_name):
-            handle, federation_name = selector.groups()
-
-        # Apply the same name rule as SuperLink before contacting a server.
-        valid, error = validate_federation_name(federation_name)
-        if not valid:
-            raise click.ClickException(f"Invalid federation name. {error}")
-
-        # Only creation requires a lowercase slug. Use a placeholder when the
-        # SuperLink will supply the personal namespace.
+        # Validate the entire selector before splitting it. For a short name,
+        # the SuperLink supplies the personal namespace, so use a placeholder here.
+        has_handle = federation_name.startswith("@")
         try:
-            validate_space_id(f"@{handle or 'owner'}/{federation_name}")
+            validate_space_id(
+                federation_name if has_handle else f"@owner/{federation_name}"
+            )
         except ValueError:
             raise click.ClickException(
-                "New federation names must be lowercase."
+                FEDERATION_ID_REQUIREMENTS
+                if has_handle
+                else FEDERATION_NAME_REQUIREMENTS
             ) from None
+
+        # Send a handle only when the caller chose a namespace.
+        handle = None
+        if has_handle:
+            handle, federation_name = federation_name[1:].split("/", 1)
 
         # Read superlink connection configuration
         superlink_connection = read_superlink_connection(superlink)

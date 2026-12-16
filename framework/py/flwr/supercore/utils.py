@@ -34,7 +34,12 @@ from flwr.proto.federation_config_pb2 import SimulationConfig  # pylint: disable
 from flwr.supercore import log
 from flwr.supercore.version import package_version as flwr_version
 
-from .constant import APP_ID_PATTERN, APP_VERSION_PATTERN, MAX_NAME_LENGTH
+from .constant import (
+    APP_ID_PATTERN,
+    APP_VERSION_PATTERN,
+    MAX_NAME_LENGTH,
+    SPACE_ID_PATTERN,
+)
 from .typing import JSONObject, JSONValue
 
 PR_SET_DUMPABLE = 4  # from /usr/include/linux/prctl.h
@@ -401,7 +406,8 @@ def check_federation_format(federation_id: str) -> None:
         If the federation ID string is not valid. The expected
         format is '@<account-name>/<federation-name>'.
     """
-    if not re.match(r"^@[a-zA-Z0-9\-_]+/[a-zA-Z0-9\-_]+$", federation_id):
+    # Accept legacy mixed-case slugs for lookups without changing the namespace.
+    if not re.fullmatch(SPACE_ID_PATTERN, federation_id, re.ASCII | re.IGNORECASE):
         raise ValueError(
             f"Invalid federation ID format: {federation_id}. "
             f"Expected format: '@<account-name>/<federation-name>'."
@@ -409,7 +415,7 @@ def check_federation_format(federation_id: str) -> None:
 
 
 def is_valid_name(name: str) -> tuple[bool, str]:
-    """Check if the given string is a valid name for an app or federation.
+    """Check if the given string is a valid name for an app.
 
     A valid name must start with a letter and can only contain letters, digits, and
     hyphens. It must be less than or equal to MAX_NAME_LENGTH characters.
@@ -431,28 +437,6 @@ def is_valid_name(name: str) -> tuple[bool, str]:
             return False, "Can only contain letters, digits, and hyphens."
 
     return True, ""
-
-
-def validate_federation_name(name: str) -> tuple[bool, str]:
-    """Validate a federation name based on specific security and formatting rules.
-
-    Federation names use the project-name syntax and must be ASCII.
-
-    Parameters
-    ----------
-    name : str
-        The federation name to validate.
-
-    Returns
-    -------
-        tuple: (bool, str)
-               - A boolean indicating if the name is valid (True/False).
-               - A string containing a success message or a detailed error message.
-    """
-    # Use characters that work directly in URL paths and in CLI federation IDs.
-    if not name.isascii():
-        return False, "Can only contain ASCII letters, digits, and hyphens."
-    return is_valid_name(name)
 
 
 def get_metadata_str_checked(
