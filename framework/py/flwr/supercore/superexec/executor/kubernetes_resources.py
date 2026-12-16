@@ -119,6 +119,7 @@ _FORBIDDEN_TASKEXECUTOR_ENV_NAMES = frozenset(
         "BRAVE_API_KEY",
         "TAVILY_API_KEY",
         "EXA_API_KEY",
+        "CONTEXT_DEV_API_KEY",
     }
 )
 _KUBERNETES_ENV_NAME_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
