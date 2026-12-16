@@ -195,6 +195,7 @@ from flwr.supercore.constant import (
     SpaceItemType,
     TaskType,
 )
+from flwr.supercore.corestate.utils import canonical_space_id
 from flwr.supercore.date import now
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.fab import Fab
@@ -442,7 +443,7 @@ def list_connectors(
     state: LinkState,
 ) -> ListConnectorsResponse:
     """List OAuth connectors available to the requested federation or agent."""
-    federation_id = _canonical_federation_id(request.federation.strip())
+    federation_id = canonical_space_id(request.federation.strip())
     agent_id = UUID(request.agent_id) if request.agent_id else None
     if not federation_id and agent_id is None:
         return ListConnectorsResponse()
@@ -586,7 +587,7 @@ def disconnect_connector(
 ) -> DisconnectConnectorResponse:
     """Delete one connector belonging to the requested federation or agent."""
     connector_id = request.connector_id
-    federation_id = _canonical_federation_id(request.federation.strip()) or None
+    federation_id = canonical_space_id(request.federation.strip()) or None
     agent_id = UUID(request.agent_id) if request.agent_id else None
     _validate_connector_owner(state, account.user_id, federation_id, agent_id)
     # SQLite INTEGER cannot represent the full protobuf uint64 range.
@@ -613,7 +614,7 @@ def begin_connector_oauth(  # pylint: disable=too-many-locals
 ) -> BeginConnectorOAuthResponse:
     """Create an OAuth session for the requested federation or agent."""
     connector_ref = request.connector_ref.strip().lower()
-    federation_id = _canonical_federation_id(request.federation.strip()) or None
+    federation_id = canonical_space_id(request.federation.strip()) or None
     agent_id = UUID(request.agent_id) if request.agent_id else None
     _validate_connector_owner(state, account.user_id, federation_id, agent_id)
     if not connector_ref:
@@ -1364,7 +1365,7 @@ def list_automations(
         )
 
     if request.federation:
-        federation_id = _canonical_federation_id(request.federation)
+        federation_id = canonical_space_id(request.federation)
         _validate_federation_membership_in_request(state, flwr_aid, federation_id)
         federations = [federation_id]
     else:
@@ -1540,7 +1541,7 @@ def list_run_series(
     is_agent = request.is_agent if request.HasField("is_agent") else None
 
     if request.HasField("federation_id"):
-        federation_id = _canonical_federation_id(request.federation_id)
+        federation_id = canonical_space_id(request.federation_id)
         _validate_federation_membership_in_request(state, flwr_aid, federation_id)
         federation_ids = [federation_id]
     else:
@@ -1955,7 +1956,7 @@ def list_apps(
     request: ListAppsRequest, account: AuthenticatedUser, state: LinkState
 ) -> ListAppsResponse:
     """List apps associated with a federation."""
-    federation_id = _canonical_federation_id(request.federation_id)
+    federation_id = canonical_space_id(request.federation_id)
     _validate_federation_membership_in_request(state, account.user_id, federation_id)
     limit = request.limit if request.HasField("limit") else None
     apps = list(state.list_apps(federation_id, limit))
@@ -1999,7 +2000,7 @@ def add_app(
     state: LinkState,
 ) -> AddAppResponse:
     """Add a Hub app to a federation."""
-    federation_id = _canonical_federation_id(request.federation_id)
+    federation_id = canonical_space_id(request.federation_id)
     _validate_federation_membership_in_request(state, account.user_id, federation_id)
     fab_file, verification_dict, _ = _get_remote_fab(request.app_id)
     try:
@@ -2031,7 +2032,7 @@ def remove_app(
     request: RemoveAppRequest, account: AuthenticatedUser, state: LinkState
 ) -> RemoveAppResponse:
     """Remove an app from a federation."""
-    federation_id = _canonical_federation_id(request.federation_id)
+    federation_id = canonical_space_id(request.federation_id)
     _validate_federation_membership_in_request(state, account.user_id, federation_id)
     state.delete_app(federation_id, request.app_id)
     return RemoveAppResponse()
@@ -2042,7 +2043,7 @@ def show_federation(
 ) -> ShowFederationResponse:
     """Show details of a specific Federation."""
     # Ensure flwr_aid is a member of the requested federation
-    federation_id = _canonical_federation_id(request.federation_name)
+    federation_id = canonical_space_id(request.federation_name)
     flwr_aid = account.user_id
     state.federation_manager.ensure_default_federations_exist(flwr_aid=flwr_aid)
     if not state.federation_manager.has_member(flwr_aid, federation_id):
@@ -2084,7 +2085,7 @@ def set_federation_icon(
     icon_key = request.icon_key if request.HasField("icon_key") else None
     state.federation_manager.set_icon_key(
         flwr_aid=account.user_id,
-        federation_id=_canonical_federation_id(request.federation_name),
+        federation_id=canonical_space_id(request.federation_name),
         icon_key=icon_key,
     )
     return SetFederationIconResponse()
@@ -2130,7 +2131,7 @@ def create_federation(
         flwr_aid,
         ActionType.CREATE_FEDERATION,
         CreateFederationContext(
-            federation_id=_canonical_federation_id(federation_id),
+            federation_id=canonical_space_id(federation_id),
             runtime=runtime,
             visibility="private",
         ),
@@ -2167,7 +2168,7 @@ def archive_federation(
         raise FederationNotSpecified()
 
     # Archive and stop runs under the same stored ID.
-    federation_id = _canonical_federation_id(request.federation_name)
+    federation_id = canonical_space_id(request.federation_name)
     state.federation_manager.archive_federation(
         flwr_aid=account.user_id,
         federation_id=federation_id,
@@ -2186,7 +2187,7 @@ def add_node_to_federation(
     # Validate federation, node ID, and ownership
     flwr_aid = account.user_id
     state.federation_manager.ensure_default_federations_exist(flwr_aid=flwr_aid)
-    federation_id = _canonical_federation_id(request.federation_name)
+    federation_id = canonical_space_id(request.federation_name)
     _validate_federation_and_node_in_request(
         state, flwr_aid, federation_id, request.node_id
     )
@@ -2209,7 +2210,7 @@ def remove_node_from_federation(
     """Remove a node from a Federation."""
     # Validate federation, node ID, and ownership
     flwr_aid = account.user_id
-    federation_id = _canonical_federation_id(request.federation_name)
+    federation_id = canonical_space_id(request.federation_name)
     _validate_federation_and_node_in_request(
         state, flwr_aid, federation_id, request.node_id
     )
@@ -2230,7 +2231,7 @@ def remove_account_from_federation(
     state: LinkState,
 ) -> RemoveAccountFromFederationResponse:
     """Remove an account from a Federation."""
-    federation_id = _canonical_federation_id(request.federation_name)
+    federation_id = canonical_space_id(request.federation_name)
     target_account = None if not request.account_name else request.account_name
 
     removed_flwr_aid = state.federation_manager.remove_account(
@@ -2254,7 +2255,7 @@ def create_invitation(
     """Create an invitation."""
     flwr_aid = account.user_id
     state.federation_manager.ensure_default_federations_exist(flwr_aid=flwr_aid)
-    federation_id = _canonical_federation_id(request.federation_name)
+    federation_id = canonical_space_id(request.federation_name)
     invitee_account_name = request.invitee_account_name
 
     runtime = (
@@ -2301,7 +2302,7 @@ def accept_invitation(
 ) -> AcceptInvitationResponse:
     """Accept an invitation."""
     flwr_aid = account.user_id
-    federation_id = _canonical_federation_id(request.federation_name)
+    federation_id = canonical_space_id(request.federation_name)
 
     runtime = (
         RunTime.SIMULATION
@@ -2331,7 +2332,7 @@ def reject_invitation(
     """Reject an invitation."""
     state.federation_manager.reject_invitation(
         flwr_aid=account.user_id,
-        federation_id=_canonical_federation_id(request.federation_name),
+        federation_id=canonical_space_id(request.federation_name),
     )
     return RejectInvitationResponse()
 
@@ -2342,7 +2343,7 @@ def revoke_invitation(
     """Revoke an invitation."""
     state.federation_manager.revoke_invitation(
         flwr_aid=account.user_id,
-        federation_id=_canonical_federation_id(request.federation_name),
+        federation_id=canonical_space_id(request.federation_name),
         invitee_account_name=request.invitee_account_name,
     )
     return RevokeInvitationResponse()
@@ -2385,18 +2386,12 @@ def _require_user_handle(user: AuthenticatedUser) -> str:
     return user.handle
 
 
-def _canonical_federation_id(federation_id: str) -> str:
-    """Match stored Space slugs while preserving the case-sensitive namespace."""
-    namespace, separator, slug = federation_id.partition("/")
-    return f"{namespace}{separator}{slug.lower()}"
-
-
 def _resolve_federation_id(
     state: LinkState, account: AuthenticatedUser, federation_id: str
 ) -> str:
     """Canonicalize an explicit federation ID or derive the default ID."""
     if federation_id:
-        return _canonical_federation_id(federation_id)
+        return canonical_space_id(federation_id)
     if isinstance(state.federation_manager, NoOpFederationManager):
         return NOOP_FEDERATION_ID
     return f"@{_require_user_handle(account)}/{DEFAULT_FEDERATION_SIMULATION}"

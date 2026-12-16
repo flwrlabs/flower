@@ -30,6 +30,15 @@ from flwr.supercore.utils import strict_json_loads
 _MIN_VALID_MESSAGE_CREATED_AT = 1740700800.0
 
 
+def canonical_space_id(space_id: str) -> str:
+    """Lowercase only the ASCII slug and preserve the namespace as supplied."""
+    namespace, separator, slug = space_id.partition("/")
+    # Unicode lowercasing can turn an invalid slug into a valid ASCII one.
+    if not slug.isascii():
+        return space_id
+    return f"{namespace}{separator}{slug.lower()}"
+
+
 def validate_space_id(space_id: str) -> None:
     """Check caller-supplied Space IDs before storing them."""
     if not re.fullmatch(r"@[^/\s@]+/[^/\s@]+", space_id):
