@@ -77,6 +77,7 @@ from .linkstate import LinkState
 from .utils import (
     create_user_prompt_message,
     generate_rand_int_from_bytes,
+    log_node_heartbeat_timeout,
     validate_run_scope,
 )
 
@@ -310,7 +311,9 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
     def _check_and_tag_offline_nodes(self, node_ids: list[int] | None = None) -> None:
         """Check and tag offline nodes."""
         current_time = now().timestamp()
-        stmt = select(NodeModel.node_id, NodeModel.online_until).where(
+        stmt = select(
+            NodeModel.node_id, NodeModel.online_until, NodeModel.heartbeat_interval
+        ).where(
             NodeModel.online_until <= current_time,
             NodeModel.status == NodeStatus.ONLINE,
         )
@@ -349,9 +352,15 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
                         cast(float, online_until), tz=UTC
                     ).isoformat(),
                 }
-                for node_id, online_until in rows
+                for node_id, online_until, _ in rows
             ]
             session.execute(update_stmt, update_params)
+
+        # Report the expired deadlines observed before the guarded batch update.
+        for node_id, online_until, heartbeat_interval in rows:
+            log_node_heartbeat_timeout(
+                node_id, cast(float, online_until), heartbeat_interval
+            )
 
     def get_node_info(  # pylint: disable=too-many-locals
         self,
