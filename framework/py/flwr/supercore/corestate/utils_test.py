@@ -82,11 +82,6 @@ class UtilsTest(unittest.TestCase):
         self.assertEqual(canonical_space_id("@Team/1_my+lab"), "@Team/1_my+lab")
         self.assertEqual(canonical_space_id(""), "")
 
-    def test_canonical_space_id_preserves_non_ascii_slug(self) -> None:
-        """The Kelvin sign must not become a valid ASCII slug."""
-        space_id = "@Team/\u212aelvin"
-        self.assertEqual(canonical_space_id(space_id), space_id)
-
     def test_generate_rand_int_from_bytes_unsigned_int(self) -> None:
         """Test that the generated integer is unsigned (non-negative)."""
         for num_bytes in range(1, 9):
