@@ -160,60 +160,37 @@ def test_get_nodes_returns_metadata() -> None:
     )
 
 
-@pytest.mark.parametrize("space_id", [None, "@alice/shared"])
 @pytest.mark.parametrize(
     "task_type", [TaskType.SERVER_APP, TaskType.AGENT_APP, TaskType.SIMULATION]
 )
-def test_pull_task_input_for_run_with_series(
-    task_type: TaskType, space_id: str | None
-) -> None:
-    """Restore series context and simulation settings with either scope."""
+def test_pull_task_input_without_series(task_type: TaskType) -> None:
+    """Start a run without a series and load settings only for simulations."""
     state = Mock(spec=LinkState)
     run = Run.create_empty(42)
     run.fab_hash = "hash"
-    run.space_id = space_id
-    run.federation_id = NOOP_FEDERATION_ID if space_id is None else ""
-    run.series_id = 123
+    run.space_id = "@alice/shared"
     run.primary_task_type = task_type
     state.get_run.return_value = [run]
     state.get_fab.return_value = Fab(run.fab_hash, b"fab", {})
-    state.get_run_series_context.return_value = Context(
-        run.run_id, SUPERLINK_NODE_ID, {}, RecordDict(), {}, series_id=run.series_id
-    )
     state.get_federation_config.return_value = DEFAULT_SIMULATION_CONFIG
     task = Task(task_id=1, run_id=run.run_id, type=task_type)
 
     response = runtime_handlers.pull_task_input(PullTaskInputRequest(), state, task)
 
-    state.get_run_series_context.assert_called_once_with(run.series_id)
-    assert response.context.series_id == run.series_id
+    state.get_run_series_context.assert_not_called()
+    assert response.context.run_id == run.run_id
+    assert response.context.series_id == 0
     if task_type == TaskType.SIMULATION:
+        state.get_federation_config.assert_called_once_with(run.run_id)
         assert response.federation_config == DEFAULT_SIMULATION_CONFIG
     else:
         state.get_federation_config.assert_not_called()
         assert not response.HasField("federation_config")
 
 
-def test_pull_task_input_rejects_missing_series() -> None:
-    """Do not start a manual run with a fresh context if its series is missing."""
-    state = Mock(spec=LinkState)
-    run = Run.create_empty(42)
-    run.fab_hash = "hash"
-    run.federation_id = NOOP_FEDERATION_ID
-    state.get_run.return_value = [run]
-    state.get_fab.return_value = Fab(run.fab_hash, b"fab", {})
-    task = Task(task_id=1, run_id=run.run_id, type=TaskType.SERVER_APP)
-
-    with pytest.raises(FlowerError) as exc:
-        runtime_handlers.pull_task_input(PullTaskInputRequest(), state, task)
-
-    assert exc.value.code == ApiErrorCode.RUNTIME_TASK_START_FAILED
-    state.activate_task.assert_not_called()
-
-
 @pytest.mark.parametrize("backend", ["memory", "sqlite"])
 def test_space_run_input_and_output(backend: str, tmp_path: Path) -> None:
-    """Give series-free AgentApps fresh contexts and discard their outputs."""
+    """Give Space tasks fresh contexts and discard their output contexts."""
     database = (
         FLWR_IN_MEMORY_DB_NAME if backend == "memory" else str(tmp_path / "state.db")
     )
@@ -646,17 +623,6 @@ def _create_shared_runtime(
         TaskType.SERVER_APP,
     )
     run = state_0.get_run(run_ids=[run_id])[0]
-    state_0.set_run_series_context(
-        run.series_id,
-        Context(
-            run_id,
-            SUPERLINK_NODE_ID,
-            {},
-            RecordDict(),
-            {},
-            series_id=run.series_id,
-        ),
-    )
     assert run.primary_task_id is not None
     task_id = run.primary_task_id
     return run_id, task_id, state_0, state_factory_1.state()
@@ -1588,13 +1554,13 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
         # Claim task to transition the run to STARTING.
         assert self.state.claim_task(task_id) is not None
 
-        # Set run series context as if it was persisted by an earlier run.
+        # The previous run in this series left state that must stay out of this run.
         run = self.state.get_run(run_ids=[run_id])[0]
         context = Context(
             123,
             SUPERLINK_NODE_ID,
             {},
-            RecordDict(),
+            RecordDict({"previous": ConfigRecord({"value": 1})}),
             {},
             series_id=run.series_id,
         )
@@ -1610,8 +1576,9 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
 
         # Assert: Response is successful and run status is now RUNNING
         assert isinstance(response, PullTaskInputResponse)
-        assert response.context.run_id == 123
-        assert response.context.series_id == run.series_id
+        assert response.context.run_id == run_id
+        assert response.context.series_id == 0
+        assert not context_from_proto(response.context).state
         run_status = self.state.get_run_status({run_id})[run_id]
         assert run_status.status == Status.RUNNING
 
