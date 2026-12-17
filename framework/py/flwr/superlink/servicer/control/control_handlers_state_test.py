@@ -348,27 +348,40 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
             )
 
     def test_connector_oauth_discovery_failure(self) -> None:
-        """Hide discovery errors and avoid creating a connection on failure."""
+        """Complete OAuth without grants when discovery fails."""
         oauth_session_id, oauth_state = self._begin_connector_oauth()
+        recovered_tools = [
+            ActionDefinition("search", "Search messages", ActionAccess.READ, {})
+        ]
         with (
             patch.object(
                 connector_registry,
                 "discover_connector_actions",
-                side_effect=RuntimeError("access-secret"),
+                side_effect=[RuntimeError("access-secret"), recovered_tools],
             ),
-            self.assertRaises(FlowerError) as error,
+            self.assertLogs("flwr", level="WARNING") as logs,
         ):
-            control_handlers.complete_connector_oauth(
+            response = control_handlers.complete_connector_oauth(
                 CompleteConnectorOAuthRequest(
                     oauth_session_id=oauth_session_id, code="code", state=oauth_state
                 ),
                 self.account_info,
                 self.state,
             )
-        self.assertEqual(error.exception.code, ApiErrorCode.CONNECTOR_FAILURE)
-        self.assertNotIn("access-secret", error.exception.message)
+            connector_id = response.connector_id
+            listed = control_handlers.list_connector_tools(
+                ListConnectorToolsRequest(connector_id=connector_id),
+                self.account_info,
+                self.state,
+            )
+        self.assertNotIn("access-secret", "\n".join(logs.output))
         self.assertEqual(
-            self.state.get_connectors_by_ref(CONNECTOR_FEDERATION_ID, "slack"), []
+            self.state.get_connector_tool_permissions([connector_id]),
+            {connector_id: {}},
+        )
+        self.assertEqual(
+            [(tool.name, tool.permission) for tool in listed.tools],
+            [("search", "disabled")],
         )
 
     @parameterized.expand(  # type: ignore[untyped-decorator]

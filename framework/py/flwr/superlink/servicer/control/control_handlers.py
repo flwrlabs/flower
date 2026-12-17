@@ -781,9 +781,10 @@ def complete_connector_oauth(  # pylint: disable=too-many-locals,too-many-branch
         actions = connector_registry.discover_connector_actions(
             connector_ref, credentials, config
         )
-    # Provider errors may contain credentials or response bodies.
     except Exception:  # pylint: disable=broad-exception-caught
-        raise ConnectorFailureError("tool discovery failed") from None
+        # Keep the authorized connection and omit sensitive provider error details.
+        log(WARNING, "Tool discovery failed for %s during OAuth setup", connector_ref)
+        actions = []
 
     connector_id = state.create_connector(
         federation_id=session.federation_id,
