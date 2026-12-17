@@ -341,14 +341,9 @@ class AgentRuntime:
         self._discovery_lock = Lock()
 
     def get_connector_tools(
-        self,
-        connector_ref: str,
-        refresh: bool = False,
-        connector_id: int | None = None,
-        *,
-        preserve_tool_names: bool = False,
+        self, connector_ref: str, refresh: bool = False, connector_id: int | None = None
     ) -> list[JSONObject]:
-        """Return static tools plus a copied, run-scoped dynamic catalog."""
+        """Return copied connector schemas with their original names."""
         tools = get_connector_tools(connector_ref)
         if get_connector_discovery_tool(connector_ref) is None:
             return tools
@@ -372,10 +367,6 @@ class AgentRuntime:
                 )
                 return []
             raise
-        # Space sessions retain the provider spelling before generating aliases.
-        if not preserve_tool_names:
-            for tool in discovered:
-                tool["name"] = cast(str, tool["name"]).lower()
         return tools + discovered
 
     def _discover_connector_tools(
@@ -468,7 +459,8 @@ class AgentRuntime:
         event_name: str | None = None,
     ) -> JSONObject:
         """Call a connector and emit/persist its activity events."""
-        name = name.strip().lower()
+        # Log the advertised spelling. Connector lookup normalizes the routing name.
+        name = name.strip()
         function_call: JSONObject = {
             "type": "function_call",
             "call_id": call_id,

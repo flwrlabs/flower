@@ -145,10 +145,7 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
                 connector_id = cast(int, connection["connector_id"])
                 try:
                     connection_tools = self._agent_runtime.get_connector_tools(
-                        name,
-                        refresh=refresh,
-                        connector_id=connector_id,
-                        preserve_tool_names=True,
+                        name, refresh=refresh, connector_id=connector_id
                     )
                 except Exception:  # pylint: disable=broad-exception-caught
                     log(

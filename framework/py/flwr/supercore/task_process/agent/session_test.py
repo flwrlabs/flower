@@ -860,7 +860,7 @@ def test_automation_only_recovers_confirmed_validation_errors(
 
 
 def test_connector_call_emits_standard_items() -> None:
-    """Emit standard function call and output items."""
+    """Emit standard function call and output items with the advertised name."""
     agent_runtime = AgentRuntime(
         stub=Mock(),
         run_id=123,
@@ -877,7 +877,7 @@ def test_connector_call_emits_standard_items() -> None:
         patch.object(agent_runtime, "push_run_events") as push_run_events,
     ):
         output = agent_runtime.call_connector_with_events(
-            name="notion_search", call_id="call-1", arguments=arguments
+            name="notion_Search", call_id="call-1", arguments=arguments
         )
 
     assert output == {
@@ -891,7 +891,7 @@ def test_connector_call_emits_standard_items() -> None:
                 {
                     "type": "function_call",
                     "call_id": "call-1",
-                    "name": "notion_search",
+                    "name": "notion_Search",
                     "arguments": '{"query":"Flower"}',
                 }
             ]
@@ -977,7 +977,7 @@ def test_space_builtin_connectors_forward_tool_calls(
 
 
 def test_runtime_discovers_and_caches_tools() -> None:
-    """Discover once, return independent copies, and refresh explicitly."""
+    """Cache discovered names intact and return independent copies."""
     runtime = AgentRuntime(
         stub=Mock(),
         run_id=123,
@@ -997,9 +997,9 @@ def test_runtime_discovers_and_caches_tools() -> None:
     ):
         connectors = RuntimeAgentConnectors(runtime)
         first = connectors.tools(["example"])
-        assert first == [{"name": "example_read"}]
+        assert first == [{"name": "example_Read"}]
         first[0]["name"] = "Changed"
-        assert connectors.tools(["example"]) == [{"name": "example_read"}]
+        assert connectors.tools(["example"]) == [{"name": "example_Read"}]
         discover.assert_called_once()
         connectors.tools(["example"], refresh=True)
         assert discover.call_count == 2
