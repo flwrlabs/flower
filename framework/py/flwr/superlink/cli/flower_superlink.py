@@ -347,6 +347,19 @@ def _run_superlink_http_api(lifespan_config: SuperLinkLifespanConfig) -> None:
         create_app,
     )
 
+    # Keep Uvicorn's five-second default and validate overrides before app setup.
+    raw_timeout = os.getenv("FLWR_SUPERLINK_HTTP_KEEP_ALIVE_TIMEOUT", "5")
+    try:
+        timeout_keep_alive = int(raw_timeout)
+        if timeout_keep_alive < 0:
+            raise ValueError
+    except ValueError:
+        flwr_exit(
+            ExitCode.SUPERLINK_INVALID_ARGS,
+            "FLWR_SUPERLINK_HTTP_KEEP_ALIVE_TIMEOUT must be a non-negative integer "
+            "number of seconds.",
+        )
+
     fastapi_app = create_app(lifespan_config, SuperLinkLifespan)
 
     log(
@@ -378,6 +391,7 @@ def _run_superlink_http_api(lifespan_config: SuperLinkLifespanConfig) -> None:
         ssl_keyfile=lifespan_config.ssl_keyfile,
         ssl_certfile=lifespan_config.ssl_certfile,
         workers=1,
+        timeout_keep_alive=timeout_keep_alive,
     )
 
 

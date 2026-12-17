@@ -34,12 +34,9 @@ from flwr.common.serde import fab_to_proto, user_config_to_proto
 from flwr.proto.control_pb2 import StartRunRequest  # pylint: disable=E0611
 from flwr.proto.federation_config_pb2 import SimulationConfig  # pylint: disable=E0611
 from flwr.supercore.constant import NOOP_FEDERATION_ID
+from flwr.supercore.corestate.utils import canonical_space_id, validate_space_id
 from flwr.supercore.fab import Fab
-from flwr.supercore.utils import (
-    check_federation_format,
-    parse_app_spec,
-    simulation_config_from_json,
-)
+from flwr.supercore.utils import parse_app_spec, simulation_config_from_json
 
 from ..log import start_stream
 from ..utils import (
@@ -169,7 +166,8 @@ def _run_with_control_api(
 
     # Determine federation to use
     if federation_id:  # Override federation from CLI
-        check_federation_format(federation_id)
+        # Validate the legacy spelling without rewriting the ID sent to Control.
+        validate_space_id(canonical_space_id(federation_id))
     else:  # Use federation from SuperLink connection if set
         federation_id = superlink_connection.federation or ""
 

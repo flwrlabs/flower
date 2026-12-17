@@ -24,14 +24,16 @@ Alpine 3.22 images are not built for new releases. The Alpine 3.22 tags below
 refer to earlier releases.
 
 - `latest`
-  - points to `1.46.0-py3.13-ubuntu24.04`
+  - points to `1.47.0-py3.13-ubuntu24.04`
   - uses Python 3.13 and Ubuntu 24.04
 - `unstable`
   - points to the last successful build of the `main` branch
-- `nightly`, `<version>.dev<YYYYMMDD>` e.g. `1.47.0.dev20261209`
+- `nightly`, `<version>.dev<YYYYMMDD>` e.g. `1.48.0.dev20261217`
   - uses Python 3.13 and Ubuntu 24.04
+- `1.47.0`, `1.47.0-py3.13-alpine3.23`
+- `1.47.0-py3.13-ubuntu24.04`, `latest`
 - `1.46.0`, `1.46.0-py3.13-alpine3.23`
-- `1.46.0-py3.13-ubuntu24.04`, `latest`
+- `1.46.0-py3.13-ubuntu24.04`
 - `1.45.0`, `1.45.0-py3.13-alpine3.23`
 - `1.45.0-py3.13-ubuntu24.04`
 - `1.44.0`, `1.44.0-py3.13-alpine3.23`
