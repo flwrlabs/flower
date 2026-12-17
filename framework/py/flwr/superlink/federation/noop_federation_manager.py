@@ -83,7 +83,7 @@ class NoOpFederationManager(FederationManager):
 
     def ensure_default_space(self) -> None:
         """Create the default Space on startup if the no-op account has none."""
-        # The default Space is the only Space in open-source SuperLink.
+        # The default Space is the only Space with no-op federation manager.
         if not self.linkstate.get_spaces(NOOP_FLWR_AID):
             self.linkstate.create_space(
                 space_id=NOOP_FEDERATION_ID,
