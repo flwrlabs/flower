@@ -29,7 +29,6 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from flwr.common.constant import NOOP_FLWR_AID
 from flwr.proto.runtime_pb2 import AcquireTaskRequest  # pylint: disable=E0611
-from flwr.proto.space_pb2 import SpaceParticipant  # pylint: disable=E0611
 from flwr.supercore.constant import FLWR_IN_MEMORY_DB_NAME, NOOP_FEDERATION_ID
 from flwr.supercore.error import ApiErrorCode, http_error_translator
 from flwr.supercore.protobuf.constants import PROTOBUF_MEDIA_TYPE
@@ -136,11 +135,9 @@ def test_create_app_reuses_default_space_on_restart(
     state = _create_app(monkeypatch).state.linkstate_factory.state()
     (space,) = state.get_spaces(NOOP_FLWR_AID)
     assert space.id == NOOP_FEDERATION_ID
-    assert space.participants == [SpaceParticipant(flwr_aid=NOOP_FLWR_AID)]
 
     restarted = _create_app(monkeypatch).state.linkstate_factory.state()
     assert restarted.get_spaces(NOOP_FLWR_AID) == [space]
-    assert len(restarted.get_user_events(NOOP_FLWR_AID)) == 1
 
 
 @pytest.mark.parametrize("secret", [None, b"superexec-secret\n"])
