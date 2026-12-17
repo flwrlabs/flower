@@ -27,6 +27,7 @@ from typer.testing import CliRunner
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     CreateFederationRequest,
     CreateFederationResponse,
+    StartRunResponse,
 )
 from flwr.proto.federation_pb2 import Federation  # pylint: disable=E0611
 from flwr.supercore.version import package_version
@@ -75,37 +76,43 @@ def test_new_command() -> None:
 
 
 @pytest.mark.parametrize(
-    ("name", "error"),
+    "name",
     [
-        ("café", "ASCII"),
-        ("@team/café", "ASCII"),
-        ("@téam/demo", "ASCII"),
-        ("@team", "Must start with a letter"),
-        ("team/demo", "Can only contain letters"),
-        ("@/demo", "Must start with a letter"),
-        ("@team/demo/name", "Must start with a letter"),
-        ("@team/2demo", "Must start with a letter"),
-        ("@team/demo_name", "Can only contain letters"),
-        ("@team /demo", "Must start with a letter"),
+        "Demo-2",
+        "fed２",
+        "lab\n",
+        "@Team/myProject",
+        "café",
+        "@team/café",
+        "@téam/demo",
+        "@team",
+        "team/demo",
+        "@/demo",
+        "@team/demo/name",
+        "@team /demo",
+        "@team+/demo",
+        "a" * 41,
     ],
 )
-def test_federation_create_rejects_invalid_name_before_connecting(
-    name: str, error: str
-) -> None:
+def test_federation_create_rejects_invalid_name_before_connecting(name: str) -> None:
     """Report invalid names and selectors before looking up a SuperLink."""
     with patch("flwr.cli.federation.create.read_superlink_connection") as connection:
         result = _invoke_flwr(["federation", "create", name])
 
     assert result.exit_code != 0
-    assert error in result.output
+    assert "lowercase" in result.output
+    assert "underscores" in result.output
+    assert ("namespace" in result.output) == name.startswith("@")
     connection.assert_not_called()
 
 
 @pytest.mark.parametrize(
     ("name", "handle", "returned_id"),
     [
-        ("Demo-2", None, "@personal/Demo-2"),
-        ("@team_dev/Demo-2", "team_dev", "@team_dev/Demo-2"),
+        ("demo-2", None, "@personal/demo-2"),
+        ("@Team_dev/2_demo-2", "Team_dev", "@Team_dev/2_demo-2"),
+        ("c++", None, "@personal/c++"),
+        ("a" * 40, None, "@personal/" + "a" * 40),
     ],
 )
 def test_federation_create_sends_selected_namespace(
@@ -123,7 +130,7 @@ def test_federation_create_sends_selected_namespace(
         result = _invoke_flwr(["federation", "create", name])
 
     create.assert_called_once_with(
-        CreateFederationRequest(federation_name="Demo-2", handle=handle)
+        CreateFederationRequest(federation_name=name.split("/")[-1], handle=handle)
     )
     assert result.exit_code == 0, result.output
     assert f"Federation '{returned_id}' created successfully." in result.output
@@ -157,6 +164,26 @@ def test_run_command_accepts_remote_app_spec() -> None:
     assert result.exit_code == 0
     assert mock_run_with_control_api.call_args is not None
     assert mock_run_with_control_api.call_args.args[-1] == "@flwrlabs/quickstart-numpy"
+
+
+@pytest.mark.parametrize(
+    ("federation", "stored_id"),
+    [("@Team/MyProject", "@Team/myproject"), ("@Team/c++", "@Team/c++")],
+)
+def test_run_accepts_federation_id(federation: str, stored_id: str) -> None:
+    """Forward the original ID and show the federation returned by Control."""
+    with (
+        patch.object(run_module, "read_superlink_connection") as connection,
+        patch.object(run_module, "init_http_client_from_connection") as init,
+    ):
+        connection.return_value.options = None
+        start = init.return_value.StartRun
+        start.return_value = StartRunResponse(run_id=1, federation=stored_id)
+        result = _invoke_flwr(["run", "@flwr/demo", f"--federation={federation}"])
+
+    assert result.exit_code == 0, result.output
+    assert start.call_args.args[0].federation == federation
+    assert stored_id in result.output
 
 
 def test_build_command() -> None:
