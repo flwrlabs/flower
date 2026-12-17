@@ -62,10 +62,12 @@ def held_out_loader(batch_size):
 def train_func(model, train_loader, epoch_num, device):
     """Return sample-weighted cross entropy."""
     model.to(device).train()
+    # Each client training call starts fresh, so Adam moments reset between rounds.
     optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
     total = 0.0
     for _ in range(epoch_num):
         for x, y in train_loader:
+            # Update the supplied model in place so the client can return its weights.
             optimizer.zero_grad()
             loss = torch.nn.functional.cross_entropy(model(x.to(device)), y.to(device))
             loss.backward()
