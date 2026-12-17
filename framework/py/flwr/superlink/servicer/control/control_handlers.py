@@ -1050,9 +1050,9 @@ def start_run(  # pylint: disable=too-many-branches,too-many-locals,too-many-sta
                 color=metadata.color,
             )
 
-        series_id = request.series_id if request.HasField("series_id") else None
+        # Accept legacy series IDs on the wire, but always start a separate series.
         series_description: str | None = None
-        if primary_task_type == TaskType.AGENT_APP and series_id is None:
+        if primary_task_type == TaskType.AGENT_APP:
             series_description = _derive_run_series_description(user_prompt) or None
 
         run_id = state.create_run(
@@ -1065,7 +1065,6 @@ def start_run(  # pylint: disable=too-many-branches,too-many-locals,too-many-sta
             flwr_aid,
             primary_task_type,
             user_prompt=user_prompt or None,
-            series_id=series_id,
             series_description=series_description,
             connector_ids=connector_ids,
         )
