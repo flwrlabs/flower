@@ -54,6 +54,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     DisconnectConnectorRequest,
     GetRunSeriesRequest,
     ListConnectorsRequest,
+    ListConnectorToolsRequest,
     ListFederationsRequest,
     ListFederationsResponse,
     ListNodesRequest,
@@ -94,6 +95,10 @@ from flwr.supercore.error import ApiErrorCode, EntitlementError, FlowerError
 from flwr.supercore.primitives.asymmetric import generate_key_pairs, public_key_to_bytes
 from flwr.supercore.run import Run, RunStatus
 from flwr.supercore.task_process.connector import registry as connector_registry
+from flwr.supercore.task_process.connector.definition import (
+    ActionAccess,
+    ActionDefinition,
+)
 from flwr.supercore.typing import (
     AcceptInvitationContext,
     CreateFederationContext,
@@ -276,9 +281,12 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
             state=oauth_state,
         )
 
-        response = control_handlers.complete_connector_oauth(
-            request, get_current_account_info(), self.state
-        )
+        with patch.object(
+            connector_registry, "discover_connector_actions", return_value=[]
+        ):
+            response = control_handlers.complete_connector_oauth(
+                request, get_current_account_info(), self.state
+            )
 
         connector = self.state.get_connectors_by_ref(CONNECTOR_FEDERATION_ID, "slack")[
             0
@@ -297,6 +305,70 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
             )
         self.assertEqual(
             exc_info.exception.code, ApiErrorCode.INVALID_CONNECTOR_REQUEST
+        )
+
+    def test_connector_oauth_seeds_discovered_tool_permissions(self) -> None:
+        """Store a grant for each initial tool and leave later READ tools disabled."""
+        oauth_session_id, oauth_state = self._begin_connector_oauth()
+        actions = [
+            ActionDefinition("search", "Search messages", ActionAccess.READ, {}),
+            ActionDefinition("send", "Send a message", ActionAccess.WRITE, {}),
+        ]
+        with patch.object(
+            connector_registry, "discover_connector_actions", return_value=actions
+        ) as discover:
+            response = control_handlers.complete_connector_oauth(
+                CompleteConnectorOAuthRequest(
+                    oauth_session_id=oauth_session_id, code="code", state=oauth_state
+                ),
+                self.account_info,
+                self.state,
+            )
+            discover.assert_called_once_with(
+                "slack", {"access_token": "access-secret"}, {"workspace": "flower"}
+            )
+            connector_id = response.connector_id
+            self.assertEqual(
+                self.state.get_connector_tool_permissions([connector_id]),
+                {connector_id: {"search": "allow_always", "send": "disabled"}},
+            )
+
+            discover.return_value = [
+                *actions,
+                ActionDefinition("list", "List channels", ActionAccess.READ, {}),
+            ]
+            listed = control_handlers.list_connector_tools(
+                ListConnectorToolsRequest(connector_id=connector_id),
+                self.account_info,
+                self.state,
+            )
+            self.assertEqual(
+                {tool.name: tool.permission for tool in listed.tools},
+                {"search": "allow_always", "send": "disabled", "list": "disabled"},
+            )
+
+    def test_connector_oauth_discovery_failure(self) -> None:
+        """Hide discovery errors and avoid creating a connection on failure."""
+        oauth_session_id, oauth_state = self._begin_connector_oauth()
+        with (
+            patch.object(
+                connector_registry,
+                "discover_connector_actions",
+                side_effect=RuntimeError("access-secret"),
+            ),
+            self.assertRaises(FlowerError) as error,
+        ):
+            control_handlers.complete_connector_oauth(
+                CompleteConnectorOAuthRequest(
+                    oauth_session_id=oauth_session_id, code="code", state=oauth_state
+                ),
+                self.account_info,
+                self.state,
+            )
+        self.assertEqual(error.exception.code, ApiErrorCode.CONNECTOR_FAILURE)
+        self.assertNotIn("access-secret", error.exception.message)
+        self.assertEqual(
+            self.state.get_connectors_by_ref(CONNECTOR_FEDERATION_ID, "slack"), []
         )
 
     @parameterized.expand(  # type: ignore[untyped-decorator]
