@@ -24,6 +24,7 @@ from flwr.proto.federation_pb2 import (  # pylint: disable=E0611
     Invitation,
     Member,
 )
+from flwr.proto.space_pb2 import SpaceParticipant  # pylint: disable=E0611
 from flwr.supercore.constant import (
     DEFAULT_SIMULATION_CONFIG,
     NOOP_FEDERATION_DESCRIPTION,
@@ -80,8 +81,17 @@ class NoOpFederationManager(FederationManager):
             raise ValueError(f"Federation '{federation_id}' does not exist.")
         return True
 
+    def ensure_default_space(self) -> None:
+        """Create the default Space on startup if the no-op account has none."""
+        # The default Space is the only Space with no-op federation manager.
+        if not self.linkstate.get_spaces(NOOP_FLWR_AID):
+            self.linkstate.create_space(
+                space_id=NOOP_FEDERATION_ID,
+                participants=[SpaceParticipant(flwr_aid=NOOP_FLWR_AID)],
+            )
+
     def ensure_default_federations_exist(self, flwr_aid: str) -> None:
-        """Ensure default federations exist for the given account."""
+        """Skip per-request provisioning because startup creates the OSS Space."""
         _ = flwr_aid
 
     def get_federations(self, flwr_aid: str) -> list[Federation]:
