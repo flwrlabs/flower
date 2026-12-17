@@ -27,8 +27,10 @@ from starlette.middleware import Middleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from flwr.common.constant import NOOP_FLWR_AID
 from flwr.proto.runtime_pb2 import AcquireTaskRequest  # pylint: disable=E0611
-from flwr.supercore.constant import FLWR_IN_MEMORY_DB_NAME
+from flwr.proto.space_pb2 import SpaceParticipant  # pylint: disable=E0611
+from flwr.supercore.constant import FLWR_IN_MEMORY_DB_NAME, NOOP_FEDERATION_ID
 from flwr.supercore.error import ApiErrorCode, http_error_translator
 from flwr.supercore.protobuf.constants import PROTOBUF_MEDIA_TYPE
 from flwr.supercore.protobuf.translation import ProtobufTranslationMiddleware
@@ -121,6 +123,24 @@ def test_get_ee_linkstate_db_uses_explicit_database(monkeypatch: MonkeyPatch) ->
     monkeypatch.setenv("FLWR_DATABASE", "sqlite:///state.db")
 
     assert main.get_ee_linkstate_db() == "sqlite:///state.db"
+
+
+def test_create_app_reuses_default_space_on_restart(
+    monkeypatch: MonkeyPatch, tmp_path: Path
+) -> None:
+    """Expose the same default Space before the first request on each startup."""
+    monkeypatch.setenv("FLWR_DATABASE", str(tmp_path / "state.db"))
+    monkeypatch.setattr(
+        main, "get_federation_manager", lambda is_simulation: NoOpFederationManager()
+    )
+    state = _create_app(monkeypatch).state.linkstate_factory.state()
+    (space,) = state.get_spaces(NOOP_FLWR_AID)
+    assert space.id == NOOP_FEDERATION_ID
+    assert space.participants == [SpaceParticipant(flwr_aid=NOOP_FLWR_AID)]
+
+    restarted = _create_app(monkeypatch).state.linkstate_factory.state()
+    assert restarted.get_spaces(NOOP_FLWR_AID) == [space]
+    assert len(restarted.get_user_events(NOOP_FLWR_AID)) == 1
 
 
 @pytest.mark.parametrize("secret", [None, b"superexec-secret\n"])

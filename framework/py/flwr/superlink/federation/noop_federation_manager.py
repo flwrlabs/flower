@@ -24,6 +24,7 @@ from flwr.proto.federation_pb2 import (  # pylint: disable=E0611
     Invitation,
     Member,
 )
+from flwr.proto.space_pb2 import SpaceParticipant  # pylint: disable=E0611
 from flwr.supercore.constant import (
     DEFAULT_SIMULATION_CONFIG,
     NOOP_FEDERATION_DESCRIPTION,
@@ -80,8 +81,25 @@ class NoOpFederationManager(FederationManager):
             raise ValueError(f"Federation '{federation_id}' does not exist.")
         return True
 
+    def ensure_default_space(self) -> None:
+        """Back the single OSS federation with a Space at SuperLink startup."""
+        # Reuse the atomic creation path so only the first startup emits an event.
+        participants = [SpaceParticipant(flwr_aid=NOOP_FLWR_AID)]
+        try:
+            self.linkstate.create_space(
+                space_id=NOOP_FEDERATION_ID, participants=participants
+            )
+        except ValueError:
+            # A persistent database can already contain our Space. Never adopt
+            # a conflicting Space with different participants.
+            if not any(
+                space.id == NOOP_FEDERATION_ID and space.participants == participants
+                for space in self.linkstate.get_spaces(NOOP_FLWR_AID)
+            ):
+                raise
+
     def ensure_default_federations_exist(self, flwr_aid: str) -> None:
-        """Ensure default federations exist for the given account."""
+        """Skip per-request provisioning because startup creates the OSS Space."""
         _ = flwr_aid
 
     def get_federations(self, flwr_aid: str) -> list[Federation]:

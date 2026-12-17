@@ -24,13 +24,18 @@ from flwr.common.constant import NOOP_ACCOUNT_NAME, NOOP_FLWR_AID
 from flwr.proto.federation_config_pb2 import SimulationConfig  # pylint: disable=E0611
 from flwr.proto.federation_pb2 import Account, Member  # pylint: disable=E0611
 from flwr.proto.node_pb2 import NodeInfo  # pylint: disable=E0611
+from flwr.proto.space_pb2 import SpaceParticipant  # pylint: disable=E0611
+from flwr.server.superlink.linkstate import LinkStateFactory
 from flwr.supercore.constant import (
     DEFAULT_SIMULATION_CONFIG,
+    FLWR_IN_MEMORY_DB_NAME,
     NOOP_FEDERATION_DESCRIPTION,
     NOOP_FEDERATION_ID,
     ActionType,
+    TaskType,
 )
 from flwr.supercore.error import ApiErrorCode, FlowerError
+from flwr.supercore.object_store import ObjectStoreFactory
 from flwr.supercore.run import Run, RunStatus
 from flwr.supercore.typing import ActionContext
 from flwr.superlink.federation.typing import Federation
@@ -187,6 +192,45 @@ def test_get_details_with_no_runs() -> None:
     assert result.simulation is False
     assert result.can_invite_members is False
     assert result.can_add_supernodes is False
+
+
+@pytest.mark.parametrize("database", [FLWR_IN_MEMORY_DB_NAME, ":memory:"])
+def test_default_space_supports_runs(database: str) -> None:
+    """Provision one Space that can be referenced by a Run."""
+    manager = NoOpFederationManager(simulation=True)
+    state = LinkStateFactory(database, manager, ObjectStoreFactory(database)).state()
+
+    manager.ensure_default_space()
+    manager.ensure_default_space()
+    (space,) = state.get_spaces(NOOP_FLWR_AID)
+    assert space.id == NOOP_FEDERATION_ID
+    assert space.participants == [SpaceParticipant(flwr_aid=NOOP_FLWR_AID)]
+    assert manager.get_simulation_config(space.id) == DEFAULT_SIMULATION_CONFIG
+    assert state.create_run(
+        fab_id=None,
+        fab_version=None,
+        fab_hash=None,
+        override_config={},
+        federation_id=None,
+        federation_config=None,
+        flwr_aid=NOOP_FLWR_AID,
+        primary_task_type=TaskType.AGENT_APP,
+        space_id=space.id,
+    )
+
+
+def test_default_space_rejects_conflicting_membership() -> None:
+    """Never reuse another account's Space for the default federation."""
+    manager = NoOpFederationManager()
+    state = LinkStateFactory(
+        FLWR_IN_MEMORY_DB_NAME, manager, ObjectStoreFactory()
+    ).state()
+    state.create_space(
+        space_id=NOOP_FEDERATION_ID, participants=[SpaceParticipant(flwr_aid="other")]
+    )
+
+    with pytest.raises(ValueError, match="Space ID already exists"):
+        manager.ensure_default_space()
 
 
 def test_exists() -> None:
