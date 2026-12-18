@@ -24,6 +24,13 @@ All current account actions are read-only. They must be connected and selected
 for the browser run and are restricted to the user's personal workspace. See
 [Connect accounts](../how-to-guides/connect-accounts.md).
 
+For a self-hosted runtime, `CONTEXT_DEV_API_KEY` enables Context.dev as another
+`web_search` backend, after the existing proxy, Brave, Tavily and Exa choices.
+It returns query-relevant Highlights when available and labels description-only
+snippets. Set the key on the connector runtime, not in AgentApp code or
+TaskExecutor environment configuration. Requests use your Context.dev account
+credits; existing provider selection is unchanged.
+
 ## Request the narrowest tool set
 
 Ask the runtime for only the references needed by the task:
