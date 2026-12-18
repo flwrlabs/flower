@@ -392,7 +392,7 @@ def _check_connector_tool(
             return
     detail = f"Tool {name!r} is not allowed on this connection."
     raise FlowerError(
-        ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE, detail, public_details=detail
+        ApiErrorCode.RUNTIME_CONNECTOR_TOOL_NOT_ALLOWED, detail, public_details=detail
     )
 
 

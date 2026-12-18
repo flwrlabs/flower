@@ -323,7 +323,7 @@ def test_push_checks_connector_tool_before_storing(
     else:
         with pytest.raises(FlowerError) as error:
             runtime_handlers.push_task_message(request, state, task)
-        assert error.value.code == ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE
+        assert error.value.code == ApiErrorCode.RUNTIME_CONNECTOR_TOOL_NOT_ALLOWED
         assert (
             error.value.public_details
             == f"Tool {name!r} is not allowed on this connection."
