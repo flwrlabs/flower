@@ -357,7 +357,6 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
         federation_config: SimulationConfig | None,
         flwr_aid: str | None,
         primary_task_type: str,
-        series_id: int | None = None,
         series_description: str | None = None,
         connector_ids: Sequence[int] = (),
         initial_task_event: TaskEvent | None = None,
@@ -367,10 +366,9 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
         trigger_item_id: int | None = None,
     ) -> int:
         """Create a new run."""
-        validate_run_scope(
+        scope_id = validate_run_scope(
             federation_id=federation_id,
             space_id=space_id,
-            series_id=series_id,
             federation_config=federation_config,
             series_description=series_description,
             connector_ids=connector_ids,
@@ -420,20 +418,13 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                 exclude=set(self.task_store),
             )
             current = now().isoformat()
-            resolved_series_id: int | None = None
-            if space_id is None:
-                assert federation_id is not None
-                resolved_series_id = self.store_run_in_series(
-                    run_id=run_id,
-                    federation_id=federation_id,
-                    is_agent=primary_task_type == TaskType.AGENT_APP,
-                    series_id=series_id,
-                    description=series_description,
-                )
-                if resolved_series_id is None:
-                    log(ERROR, "Unexpected run series membership failure.")
-                    return 0
-                self._refresh_run_series_context(run_id, resolved_series_id)
+            # Create the series and Context before exposing the primary task.
+            series_id = self._create_run_series(
+                run_id, scope_id, primary_task_type, series_description
+            )
+            if series_id is None:
+                log(ERROR, "Failed to create a run series.")
+                return 0
             run_record = RunRecord(
                 run=Run(
                     run_id=run_id,
@@ -457,7 +448,7 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                     bytes_recv=0,
                     clientapp_runtime=0.0,
                     primary_task_type=primary_task_type,
-                    series_id=resolved_series_id or 0,
+                    series_id=series_id,
                     agent_id=agent_id,
                     trigger_item_id=trigger_item_id,
                 ),

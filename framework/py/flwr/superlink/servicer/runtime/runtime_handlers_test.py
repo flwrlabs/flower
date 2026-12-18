@@ -93,6 +93,7 @@ from flwr.supercore.inflatable.inflatable_object import (
     iterate_object_tree,
 )
 from flwr.supercore.object_store import ObjectStoreFactory
+from flwr.supercore.run import Run
 from flwr.supercore.servicer.runtime import runtime_handlers as core_runtime_handlers
 from flwr.supercore.task_process.connector import registry as connector_registry
 from flwr.supercore.task_process.connector.oauth import OAuthFlow
@@ -158,9 +159,27 @@ def test_get_nodes_returns_metadata() -> None:
     )
 
 
+def test_queued_space_run_without_series() -> None:
+    """A Space Run queued before the upgrade can still start."""
+    state = Mock(spec=LinkState)
+    run = Run.create_empty(42)
+    run.space_id = "@alice/shared"
+    run.primary_task_type = TaskType.AGENT_APP
+    run.fab_hash = "hash"
+    state.get_run.return_value = [run]
+    state.get_fab.return_value = Fab(run.fab_hash, b"fab", {})
+    task = Task(task_id=1, run_id=run.run_id, type=TaskType.AGENT_APP)
+
+    response = runtime_handlers.pull_task_input(PullTaskInputRequest(), state, task)
+
+    state.get_run_series_context.assert_not_called()
+    assert response.context.run_id == run.run_id
+    assert response.context.series_id == 0
+
+
 @pytest.mark.parametrize("backend", ["memory", "sqlite"])
 def test_space_run_input_and_output(backend: str, tmp_path: Path) -> None:
-    """Give Space tasks fresh contexts and discard their output contexts."""
+    """Persist each Space Run's output without sharing it with the next Run."""
     database = (
         FLWR_IN_MEMORY_DB_NAME if backend == "memory" else str(tmp_path / "state.db")
     )
@@ -193,8 +212,6 @@ def test_space_run_input_and_output(backend: str, tmp_path: Path) -> None:
     assert acquired.task.run_id in run_ids
     run_id = acquired.task.run_id
     with (
-        patch.object(state, "get_run_series_context", side_effect=AssertionError),
-        patch.object(state, "set_run_series_context", side_effect=AssertionError),
         patch.object(state, "get_federation_config", side_effect=AssertionError),
         patch.object(
             state.federation_manager, "report_run_usage", side_effect=AssertionError
@@ -206,7 +223,9 @@ def test_space_run_input_and_output(backend: str, tmp_path: Path) -> None:
             acquired.task,
         )
         assert response.run.run_id == run_id
-        assert response.context.run_id == run_id and response.context.series_id == 0
+        series_id = response.run.series_id
+        assert response.context.run_id == run_id
+        assert response.context.series_id == series_id != 0
         assert not context_from_proto(response.context).state
         assert response.fab.hash_str == fab_hash
         assert not response.HasField("federation_config")
@@ -217,7 +236,7 @@ def test_space_run_input_and_output(backend: str, tmp_path: Path) -> None:
             node_id=SUPERLINK_NODE_ID,
             node_config={},
             run_config={},
-            series_id=123,
+            series_id=series_id,
             state=RecordDict({"result": ConfigRecord({"answer": "Done"})}),
         )
         runtime_handlers.push_task_output(
@@ -231,6 +250,7 @@ def test_space_run_input_and_output(backend: str, tmp_path: Path) -> None:
     assert state.get_run_status({run_id})[run_id].sub_status == SubStatus.COMPLETED
     if backend == "sqlite":
         state = LinkStateFactory(database, NoOpFederationManager(), stores).state()
+    assert state.get_run_series_context(series_id) == output
     # A subsequent run gets fresh context even after output supplied state.
     acquired = core_runtime_handlers.acquire_task(
         AcquireTaskRequest(agentapp_fab_hashes=[fab_hash]),
@@ -241,9 +261,9 @@ def test_space_run_input_and_output(backend: str, tmp_path: Path) -> None:
         PullTaskInputRequest(), state, acquired.task
     )
     assert response.context.run_id == acquired.task.run_id
-    assert response.context.series_id == 0
+    assert response.context.series_id == response.run.series_id
+    assert response.context.series_id not in (0, series_id)
     assert not context_from_proto(response.context).state
-    assert state.get_run_series() == []
 
 
 @pytest.mark.parametrize("backend", ["memory", "sqlite"])
@@ -593,17 +613,6 @@ def _create_shared_runtime(
         TaskType.SERVER_APP,
     )
     run = state_0.get_run(run_ids=[run_id])[0]
-    state_0.set_run_series_context(
-        run.series_id,
-        Context(
-            run_id,
-            SUPERLINK_NODE_ID,
-            {},
-            RecordDict(),
-            {},
-            series_id=run.series_id,
-        ),
-    )
     assert run.primary_task_id is not None
     task_id = run.primary_task_id
     return run_id, task_id, state_0, state_factory_1.state()
@@ -1535,13 +1544,13 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
         # Claim task to transition the run to STARTING.
         assert self.state.claim_task(task_id) is not None
 
-        # Set run series context as if it was persisted by an earlier run.
+        # The task must read the stored Context rather than create a new one.
         run = self.state.get_run(run_ids=[run_id])[0]
         context = Context(
-            123,
+            run_id,
             SUPERLINK_NODE_ID,
             {},
-            RecordDict(),
+            RecordDict({"saved": ConfigRecord({"value": 1})}),
             {},
             series_id=run.series_id,
         )
@@ -1557,8 +1566,7 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
 
         # Assert: Response is successful and run status is now RUNNING
         assert isinstance(response, PullTaskInputResponse)
-        assert response.context.run_id == 123
-        assert response.context.series_id == run.series_id
+        assert context_from_proto(response.context) == context
         run_status = self.state.get_run_status({run_id})[run_id]
         assert run_status.status == Status.RUNNING
 

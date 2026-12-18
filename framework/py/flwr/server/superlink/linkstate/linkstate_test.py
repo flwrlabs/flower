@@ -609,7 +609,7 @@ class StateTest(CoreStateTest):
         assert state.get_bootstrap("alice").active_runs == []
 
     def test_create_space_run(self) -> None:
-        """Create a Space AgentApp run without federation or series resources."""
+        """Create a Space AgentApp run with its own series and no federation."""
         state = self.state_factory()
         space_id = state.create_space(space_id="@alice/shared", participants=[]).id
         with patch.object(state.federation_manager, "filter_nodes") as filter_nodes:
@@ -628,8 +628,14 @@ class StateTest(CoreStateTest):
             run = state.get_run(run_ids=[run_id])[0]
             assert run.space_id == space_id
             assert run.agent_id is None
-            assert run.federation_id == "" and run.series_id == 0
-            assert state.get_run_series() == []
+            assert run.federation_id == ""
+            (series,) = state.get_run_series()
+            assert series.series_id == run.series_id != 0
+            assert series.federation == space_id
+            assert series.run_ids == [run_id]
+            context = state.get_run_series_context(run.series_id)
+            assert context is not None and context.run_id == run_id
+            assert context.series_id == run.series_id and not context.state
             assert state.get_nodes(run_id) == set()
             assert (
                 len(state.get_messages(dst_node_id=SUPERLINK_NODE_ID, run_id=run_id))
@@ -652,11 +658,10 @@ class StateTest(CoreStateTest):
         """Reject missing/mixed scopes and non-AgentApp Space runs before writes."""
         state = self.state_factory()
         space_id = state.create_space(space_id="@alice/shared", participants=[]).id
-        for federation_id, series_id, scope, task_type in (
-            (None, None, None, TaskType.AGENT_APP),
-            (NOOP_FEDERATION_ID, None, space_id, TaskType.AGENT_APP),
-            (None, 123, space_id, TaskType.AGENT_APP),
-            (None, None, space_id, TaskType.SERVER_APP),
+        for federation_id, scope, task_type in (
+            (None, None, TaskType.AGENT_APP),
+            (NOOP_FEDERATION_ID, space_id, TaskType.AGENT_APP),
+            (None, space_id, TaskType.SERVER_APP),
         ):
             with self.assertRaises(ValueError):
                 state.create_run(
@@ -668,7 +673,6 @@ class StateTest(CoreStateTest):
                     None,
                     "account",
                     task_type,
-                    series_id=series_id,
                     space_id=scope,
                 )
         assert state.get_run() == []
@@ -697,6 +701,7 @@ class StateTest(CoreStateTest):
                 == 0
             )
         assert state.get_run() == [] and state.get_tasks() == []
+        assert state.get_run_series() == []
 
     @parameterized.expand(  # type: ignore[untyped-decorator]
         [
@@ -755,44 +760,20 @@ class StateTest(CoreStateTest):
                 == message.content.deflate()
             )
 
-    def test_create_run_uses_existing_series_id(self) -> None:
-        """Test create_run links the run to an existing run series."""
-        # Prepare
+    def test_create_run_isolates_series_in_same_federation(self) -> None:
+        """Each Run gets its own series and Context before activation."""
         state = self.state_factory()
-        initial_run_id = create_dummy_run(state, federation_id="@me/health")
-        series_id = state.get_run(run_ids=[initial_run_id])[0].series_id
+        run_ids = [create_dummy_run(state) for _ in range(2)]
+        runs = state.get_run(run_ids=run_ids)
 
-        # Execute
-        run_id = create_dummy_run(
-            state,
-            federation_id="@me/health",
-            series_id=series_id,
-        )
-
-        # Assert
-        run = state.get_run(run_ids=[run_id])[0]
-        self.assertEqual(run.series_id, series_id)
-
-    def test_create_run_reuses_series_id_in_same_federation(self) -> None:
-        """Test multiple runs can link to the same federation run series."""
-        # Prepare
-        state = self.state_factory()
-
-        # Execute
-        run_id_1 = create_dummy_run(
-            state,
-            federation_id="@me/health",
-        )
-        first_run = state.get_run(run_ids=[run_id_1])[0]
-        run_id_2 = create_dummy_run(
-            state,
-            federation_id="@me/health",
-            series_id=first_run.series_id,
-        )
-
-        # Assert
-        runs = state.get_run(run_ids=[run_id_1, run_id_2])
-        self.assertEqual({run.series_id for run in runs}, {first_run.series_id})
+        assert len({run.series_id for run in runs}) == 2
+        for run in runs:
+            (series,) = state.get_run_series(series_ids=[run.series_id])
+            assert series.run_ids == [run.run_id]
+            context = state.get_run_series_context(run.series_id)
+            assert context is not None
+            assert (context.run_id, context.series_id) == (run.run_id, run.series_id)
+            assert not context.state
 
     @parameterized.expand(  # type: ignore[untyped-decorator]
         [
@@ -2050,7 +2031,6 @@ def create_dummy_run(  # pylint: disable=too-many-positional-arguments
     federation_config: SimulationConfig | None = None,
     flwr_aid: str | None = "mock_flwr_aid",
     primary_task_type: str = TaskType.SERVER_APP,
-    series_id: int | None = None,
     connector_ids: Sequence[int] = (),
 ) -> int:
     """Create a dummy run."""
@@ -2063,7 +2043,6 @@ def create_dummy_run(  # pylint: disable=too-many-positional-arguments
         federation_config=federation_config,
         flwr_aid=flwr_aid,
         primary_task_type=primary_task_type,
-        series_id=series_id,
         connector_ids=connector_ids,
     )
 
