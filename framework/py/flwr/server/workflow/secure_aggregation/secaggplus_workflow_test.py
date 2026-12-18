@@ -44,7 +44,9 @@ def task_identity(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _run_setup_stage(
-    num_nodes: int, num_shares: int | float
+    num_nodes: int,
+    num_shares: int | float,
+    reconstruction_threshold: int | float = 2,
 ) -> tuple[WorkflowState, list[Message]]:
     """Run the setup stage and return the workflow state and the sent messages."""
     proxies = [Mock(node_id=node_id) for node_id in range(1, num_nodes + 1)]
@@ -71,7 +73,9 @@ def _run_setup_stage(
     grid = Mock()
     grid.send_and_receive.side_effect = send_and_receive
 
-    workflow = SecAggPlusWorkflow(num_shares=num_shares, reconstruction_threshold=2)
+    workflow = SecAggPlusWorkflow(
+        num_shares=num_shares, reconstruction_threshold=reconstruction_threshold
+    )
     state = WorkflowState()
     workflow.setup_stage(grid, context, state)
     return state, sent_msgs
@@ -101,6 +105,31 @@ def test_setup_stage_share_number_covers_all_neighbours(
         assert configs[Key.SHARE_NUMBER] == state.num_shares
         neighbours = state.nid_to_neighbours[msg.metadata.dst_node_id]
         assert len(neighbours) <= state.num_shares
+
+
+@pytest.mark.parametrize(
+    "num_nodes, num_shares, reconstruction_threshold, expected_threshold",
+    [
+        (10, 4, 0.6, 3),  # Threshold is derived from the incremented `num_shares`
+        (9, 10, 0.9, 9),  # `num_shares` above the number of nodes is not incremented
+    ],
+)
+def test_setup_stage_threshold_uses_adjusted_share_number(
+    num_nodes: int,
+    num_shares: int,
+    reconstruction_threshold: float,
+    expected_threshold: int,
+) -> None:
+    """Test that a float threshold is computed from the adjusted share number."""
+    state, sent_msgs = _run_setup_stage(num_nodes, num_shares, reconstruction_threshold)
+
+    # Assert
+    assert state.threshold == expected_threshold
+    for msg in sent_msgs:
+        configs = msg.content.config_records[RECORD_KEY_CONFIGS]
+        assert configs[Key.THRESHOLD] == expected_threshold
+        neighbours = state.nid_to_neighbours[msg.metadata.dst_node_id]
+        assert len(neighbours) >= expected_threshold
 
 
 def test_even_num_shares_allows_clients_to_share_keys() -> None:
