@@ -34,6 +34,15 @@ def test_connector_tool_names_are_unique() -> None:
     assert len(tool_names) == len(set(tool_names))
 
 
+def test_connector_action_name_uses_the_resolved_prefix() -> None:
+    """Keep the provider's spelling and require a qualified, nonempty action."""
+    assert (
+        registry.get_connector_action_name("my_ref_Read_item", "my_ref") == "Read_item"
+    )
+    assert registry.get_connector_action_name("Read_item", "my_ref") is None
+    assert registry.get_connector_action_name("my_ref_", "my_ref") is None
+
+
 def test_dynamic_tools_resolve_to_their_connector() -> None:
     """Resolve and directly execute tools on their credential-backed connector."""
     connector = Mock(ref="example", tool_source=Mock(), requires_credentials=True)

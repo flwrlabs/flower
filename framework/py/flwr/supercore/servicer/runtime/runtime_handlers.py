@@ -384,12 +384,12 @@ def _check_connector_tool(
         if connector_registry.has_builtin_connector(ref) or name == discovery:
             return
 
-        # Each connection stores grants by action, e.g. "search" for "notion_search".
-        grants = state.get_connector_tool_permissions([destination.connector_id])
-        action = name.removeprefix(f"{ref}_")
-        mode = grants.get(destination.connector_id, {}).get(action)
-        if action != name and mode == ConnectorToolGrantMode.ALLOW_ALWAYS:
-            return
+        # Look up the grant for the exact provider action the worker would execute.
+        if action := connector_registry.get_connector_action_name(name, ref):
+            grants = state.get_connector_tool_permissions([destination.connector_id])
+            mode = grants.get(destination.connector_id, {}).get(action)
+            if mode == ConnectorToolGrantMode.ALLOW_ALWAYS:
+                return
     detail = f"Tool {name!r} is not allowed on this connection."
     raise FlowerError(
         ApiErrorCode.RUNTIME_CONNECTOR_TOOL_NOT_ALLOWED, detail, public_details=detail
