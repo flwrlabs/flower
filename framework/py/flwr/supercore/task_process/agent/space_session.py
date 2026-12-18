@@ -151,7 +151,7 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
                     continue
                 for tool in connection_tools:
                     tool_name = cast(str, tool["name"])
-                    alias = _connection_tool_name(tool_name, connector_id)
+                    alias = _connection_tool_name(name, tool_name, connector_id)
                     previous = self._tool_calls.get(alias)
                     if previous is not None and previous != (tool_name, connector_id):
                         raise ValueError("Conflicting connection tool names.")
@@ -186,8 +186,11 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
         )
 
 
-def _connection_tool_name(name: str, connector_id: int) -> str:
+def _connection_tool_name(connector_ref: str, tool_name: str, connector_id: int) -> str:
     """Keep connection-specific function names stable and at most 64 characters."""
+    # Use the known connector prefix so underscores within either name are preserved.
+    action = tool_name.removeprefix(f"{connector_ref}_")
+    name = f"{connector_ref}__{action}"
     suffix = f"__{connector_id}"
     if len(name) + len(suffix) > 64:
         suffix = f"_{hashlib.sha256(name.encode()).hexdigest()[:12]}{suffix}"

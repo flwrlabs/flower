@@ -629,10 +629,40 @@ def test_space_discovery_failure_does_not_hide_healthy_connections(
         side_effect=[RuntimeError("credential-secret"), [{"name": "github_search"}]],
     ) as discover:
         tools = agent.connectors.tools(["github"])
-    assert [tool["name"] for tool in tools] == ["github_search__2"]
+    assert [tool["name"] for tool in tools] == ["github__search__2"]
     assert [item.kwargs["connector_id"] for item in discover.call_args_list] == [1, 2]
     assert "github connection 1" in caplog.text
     assert "credential-secret" not in caplog.text
+
+
+def test_space_connector_tool_alias_routes_to_provider_action() -> None:
+    """Preserve underscores in both names and route the alias to its connection."""
+    stub = Mock()
+    stub.ListAgentConnectors.return_value.connectors = [
+        Mock(connector_id=42, connector_ref="google_drive", display_name="Work")
+    ]
+    agent = create_space_session(
+        Mock(_runtime_client=stub), Mock(), PullTaskInputResponse()
+    )
+    with (
+        patch.object(
+            AgentRuntime,
+            "get_connector_tools",
+            return_value=[{"name": "google_drive_search_files"}],
+        ),
+        patch.object(AgentRuntime, "call_connector_with_events") as execute,
+    ):
+        (tool,) = agent.connectors.tools(["google_drive"])
+        assert tool["name"] == "google_drive__search_files__42"
+        agent.connectors.call({"name": tool["name"], "call_id": "c1", "arguments": {}})
+
+    execute.assert_called_once_with(
+        name="google_drive_search_files",
+        call_id="c1",
+        arguments={},
+        connector_id=42,
+        event_name="google_drive__search_files__42",
+    )
 
 
 def test_space_session_reads_current_tool_permissions() -> None:
