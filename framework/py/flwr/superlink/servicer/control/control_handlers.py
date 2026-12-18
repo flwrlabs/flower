@@ -182,6 +182,7 @@ from flwr.supercore.constant import (
     FLOWER_AGENT_APP_ID,
     FLWR_SUPERGRID_API_URL,
     HUB_APP_REFRESH_INTERVAL,
+    MAX_AGENT_NAME_LENGTH,
     MAX_SPACE_PAGE_SIZE,
     NOOP_FEDERATION_ID,
     OAUTH_SESSION_TTL,
@@ -328,6 +329,14 @@ class InvalidAgentRequestError(FlowerError):
         )
 
 
+def _validate_agent_name_length(name: str) -> None:
+    # Count Unicode code points as we do for app names.
+    if len(name) > MAX_AGENT_NAME_LENGTH:
+        raise InvalidAgentRequestError(
+            f"Agent name must be at most {MAX_AGENT_NAME_LENGTH} characters."
+        )
+
+
 def create_agent(
     request: CreateAgentRequest, account: AuthenticatedUser, state: LinkState
 ) -> CreateAgentResponse:
@@ -337,6 +346,7 @@ def create_agent(
     config = request.config
     if not config.name.strip():
         raise InvalidAgentRequestError("Agent name must be nonempty.")
+    _validate_agent_name_length(config.name)
     if config.HasField("title") and not config.title:
         raise InvalidAgentRequestError("Agent title must be nonempty when provided.")
     if config.HasField("description") and not config.description:
@@ -364,6 +374,7 @@ def update_agent(
     request: UpdateAgentRequest, account: AuthenticatedUser, state: LinkState
 ) -> UpdateAgentResponse:
     """Publish an owned agent's replacement configuration with a version check."""
+    _validate_agent_name_length(request.config.name)
     try:
         agent = state.update_agent(
             flwr_aid=account.user_id,

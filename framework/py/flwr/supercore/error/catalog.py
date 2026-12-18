@@ -418,4 +418,8 @@ API_ERROR_MAP: Final[dict[int, ApiErrorSpec]] = {
         http_status_code=status.HTTP_400_BAD_REQUEST,
         public_message="File key must not be empty or whitespace-only.",
     ),
+    ApiErrorCode.RUNTIME_CONNECTOR_TOOL_NOT_ALLOWED: ApiErrorSpec(
+        http_status_code=status.HTTP_403_FORBIDDEN,
+        public_message="Tool is not allowed on this connection.",
+    ),
 }

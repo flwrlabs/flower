@@ -139,6 +139,7 @@ MIME_MAP = {
     ".toml": "application/toml; charset=utf-8",
 }
 MAX_NAME_LENGTH = 32  # Maximum length for app names.
+MAX_AGENT_NAME_LENGTH = 20  # Maximum length for agent names.
 
 # Constants for federations
 NOOP_FEDERATION_ID = f"@{NOOP_ACCOUNT_NAME}/default"

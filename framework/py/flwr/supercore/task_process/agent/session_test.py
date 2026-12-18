@@ -851,6 +851,41 @@ def test_connector_call_emits_standard_items() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    "code",
+    [
+        ApiErrorCode.RUNTIME_CONNECTOR_TOOL_NOT_ALLOWED,
+        ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE,
+    ],
+)
+def test_connector_call_only_recovers_tool_denials(code: ApiErrorCode) -> None:
+    """Only a tool permission denial becomes a model-visible result."""
+    events = Mock()
+    runtime = AgentRuntime(stub=Mock(), run_id=123, task_id=789, events=events)
+    connectors = RuntimeAgentConnectors(runtime)
+    tool_call: JSONObject = {"name": "notion_search", "call_id": "c1", "arguments": {}}
+    detail = "Tool 'notion_search' is not allowed on this connection."
+    error = FlowerError(code, "Internal diagnostic.", public_details=detail)
+    with patch.object(runtime, "create_connector_response", side_effect=error):
+        if code == ApiErrorCode.RUNTIME_CONNECTOR_TOOL_NOT_ALLOWED:
+            output = connectors.call(tool_call)
+            assert output == events.emit.call_args.args[0]
+            expected = {"code": "connector_tool_not_allowed", "message": detail}
+        else:
+            with pytest.raises(FlowerError) as caught:
+                connectors.call(tool_call)
+            assert caught.value is error
+            expected = {
+                "code": "connector_error",
+                "message": "Connector execution failed.",
+            }
+    assert events.emit.call_count == 2
+    event = events.emit.call_args.args[0]
+    assert event["type"] == "function_call_output"
+    assert event["call_id"] == "c1"
+    assert strict_json_loads(event["output"]) == {"error": expected}
+
+
 def test_create_connector_response_resolves_canonical_name() -> None:
     """Resolve normalized names and forward original dynamic names and arguments."""
     stub = Mock()
