@@ -51,7 +51,7 @@ msgstr "更新日志"
 #: ../../source/changelog/v1.47.0.md:2
 #, fuzzy
 msgid "v1.47.0 (2026-12-17)"
-msgstr "v1.3.0 (2023-02-06)"
+msgstr ""
 
 #: ../../source/changelog/v1.0.0.md:11 ../../source/changelog/v1.1.0.md:4
 #: ../../source/changelog/v1.10.0.md:4 ../../source/changelog/v1.11.0.md:4
@@ -121,11 +121,6 @@ msgid ""
 "Pan`, `Ivan Reyes`, `Javier`, `Mohammad Naseri`, `Stephane Moroso`, "
 "`Ziqi`"
 msgstr ""
-"`Adam Narozniak`, `Anass Anhari`, `Charles Beauville`, `Dana-Farber`, "
-"`Daniel J. Beutel`, `Daniel Nata Nugraha`, `Edoardo Gabrielli`, `Gustavo "
-"Bertoli`, `Heng Pan`, `Javier`, `Mahdi`, `Steven Hé (Sīchàng)`, `Taner "
-"Topal`, `achiverram28`, `danielnugraha`, `eunchung`, `ruthgal` <!---"
-"TOKEN_v1.5.0-->"
 
 #: ../../source/changelog/v0.13.0.md:4 ../../source/changelog/v0.14.0.md:4
 #: ../../source/changelog/v0.15.0.md:4 ../../source/changelog/v0.16.0.md:4
@@ -168,9 +163,6 @@ msgid ""
 "[#8716](https://github.com/flwrlabs/flower/pull/8716), "
 "[#8720](https://github.com/flwrlabs/flower/pull/8720))"
 msgstr ""
-"改进了文档和文档说明 ([#691](https://github.com/adap/flower/pull/691) "
-"[#692](https://github.com/adap/flower/pull/692) "
-"[#713](https://github.com/adap/flower/pull/713))"
 
 #: ../../source/changelog/v1.47.0.md:14
 msgid ""
@@ -187,8 +179,6 @@ msgid ""
 "([#8639](https://github.com/flwrlabs/flower/pull/8639), "
 "[#8676](https://github.com/flwrlabs/flower/pull/8676))"
 msgstr ""
-"** 更新代码示例** ([#1344](https://github.com/adap/flower/pull/1344), "
-"[#1347](https://github.com/adap/flower/pull/1347))"
 
 #: ../../source/changelog/v1.47.0.md:18
 msgid ""
@@ -213,15 +203,6 @@ msgid ""
 "[#8702](https://github.com/flwrlabs/flower/pull/8702), "
 "[#8708](https://github.com/flwrlabs/flower/pull/8708))"
 msgstr ""
-"**改进（试验性）驱动程序应用程序接口** ([#1663](https://github.com/adap/flower/pull/1663),"
-" [#1666](https://github.com/adap/flower/pull/1666), "
-"[#1667](https://github.com/adap/flower/pull/1667), "
-"[#1664](https://github.com/adap/flower/pull/1664), "
-"[#1675](https://github.com/adap/flower/pull/1675), "
-"[#1676](https://github.com/adap/flower/pull/1676), "
-"[#1693](https://github.com/adap/flower/pull/1693), "
-"[#1662](https://github.com/adap/flower/pull/1662), "
-"[#1794](https://github.com/adap/flower/pull/1794))"
 
 #: ../../source/changelog/v1.47.0.md:22
 msgid ""
@@ -247,19 +228,6 @@ msgid ""
 "[#8717](https://github.com/flwrlabs/flower/pull/8717), "
 "[#8719](https://github.com/flwrlabs/flower/pull/8719))"
 msgstr ""
-"**普通改进** ([#1491](https://github.com/adap/flower/pull/1491), "
-"[#1504](https://github.com/adap/flower/pull/1504), "
-"[#1506](https://github.com/adap/flower/pull/1506), "
-"[#1514](https://github.com/adap/flower/pull/1514), "
-"[#1522](https://github.com/adap/flower/pull/1522), "
-"[#1523](https://github.com/adap/flower/pull/1523), "
-"[#1526](https://github. com/adap/flower/pull/1526), "
-"[#1528](https://github.com/adap/flower/pull/1528), "
-"[#1547](https://github.com/adap/flower/pull/1547), "
-"[#1549](https://github.com/adap/flower/pull/1549), "
-"[#1560](https://github.com/adap/flower/pull/1560), "
-"[#1564](https://github.com/adap/flower/pull/1564), "
-"[#1566](https://github.com/adap/flower/pull/1566))"
 
 #: ../../source/changelog/v1.10.0.md:68 ../../source/changelog/v1.11.0.md:65
 #: ../../source/changelog/v1.12.0.md:64 ../../source/changelog/v1.13.0.md:69
@@ -36885,7 +36853,7 @@ msgid ""
 ":py:obj:`get_tool_permissions "
 "<flwr.agentapp.AgentConnectors.get_tool_permissions>`\\ "
 "\\(connector\\_ids\\)"
-msgstr ":py:obj:`MessageType <flwr.common.MessageType>`\\ \\(\\)"
+msgstr ""
 
 #: flwr.agentapp.base.AgentConnectors.call:1:<autosummary>:1
 #: flwr.agentapp.base.AgentConnectors.get_tool_permissions:1 of

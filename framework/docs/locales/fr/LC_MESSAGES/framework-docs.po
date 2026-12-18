@@ -123,9 +123,6 @@ msgid ""
 "Pan`, `Ivan Reyes`, `Javier`, `Mohammad Naseri`, `Stephane Moroso`, "
 "`Ziqi`"
 msgstr ""
-"`Charles Beauville`, `Chong Shen Ng`, `Daniel J. Beutel`, `Daniel Nata "
-"Nugraha`, `Heng Pan`, `Javier`, `Micah Sheller`, `Mohammad Naseri`, "
-"`Patrick Foley`, `Taner Topal`, `Yan Gao` <!---TOKEN_v1.30.0-->"
 
 #: ../../source/changelog/v0.13.0.md:4 ../../source/changelog/v0.14.0.md:4
 #: ../../source/changelog/v0.15.0.md:4 ../../source/changelog/v0.16.0.md:4
@@ -168,10 +165,6 @@ msgid ""
 "[#8716](https://github.com/flwrlabs/flower/pull/8716), "
 "[#8720](https://github.com/flwrlabs/flower/pull/8720))"
 msgstr ""
-"Improved docs and docstrings "
-"([#691](https://github.com/flwrlabs/flower/pull/691) "
-"[#692](https://github.com/flwrlabs/flower/pull/692) "
-"[#713](https://github.com/flwrlabs/flower/pull/713))"
 
 #: ../../source/changelog/v1.47.0.md:14
 msgid ""
@@ -188,9 +181,6 @@ msgid ""
 "([#8639](https://github.com/flwrlabs/flower/pull/8639), "
 "[#8676](https://github.com/flwrlabs/flower/pull/8676))"
 msgstr ""
-"**Update Swift and C++ SDKs** "
-"([#3321](https://github.com/flwrlabs/flower/pull/3321), "
-"[#2763](https://github.com/flwrlabs/flower/pull/2763))"
 
 #: ../../source/changelog/v1.47.0.md:18
 msgid ""
@@ -215,16 +205,6 @@ msgid ""
 "[#8702](https://github.com/flwrlabs/flower/pull/8702), "
 "[#8708](https://github.com/flwrlabs/flower/pull/8708))"
 msgstr ""
-"**Improve the (experimental) Driver API** "
-"([#1663](https://github.com/flwrlabs/flower/pull/1663), "
-"[#1666](https://github.com/flwrlabs/flower/pull/1666), "
-"[#1667](https://github.com/flwrlabs/flower/pull/1667), "
-"[#1664](https://github.com/flwrlabs/flower/pull/1664), "
-"[#1675](https://github.com/flwrlabs/flower/pull/1675), "
-"[#1676](https://github.com/flwrlabs/flower/pull/1676), "
-"[#1693](https://github.com/flwrlabs/flower/pull/1693), "
-"[#1662](https://github.com/flwrlabs/flower/pull/1662), "
-"[#1794](https://github.com/flwrlabs/flower/pull/1794))"
 
 #: ../../source/changelog/v1.47.0.md:22
 msgid ""
@@ -250,21 +230,6 @@ msgid ""
 "[#8717](https://github.com/flwrlabs/flower/pull/8717), "
 "[#8719](https://github.com/flwrlabs/flower/pull/8719))"
 msgstr ""
-"**Update dependencies and CI** "
-"([#5932](https://github.com/flwrlabs/flower/pull/5932), "
-"[#5941](https://github.com/flwrlabs/flower/pull/5941), "
-"[#5944](https://github.com/flwrlabs/flower/pull/5944), "
-"[#5964](https://github.com/flwrlabs/flower/pull/5964), "
-"[#6014](https://github.com/flwrlabs/flower/pull/6014), "
-"[#6020](https://github.com/flwrlabs/flower/pull/6020), "
-"[#6021](https://github.com/flwrlabs/flower/pull/6021), "
-"[#6022](https://github.com/flwrlabs/flower/pull/6022), "
-"[#6024](https://github.com/flwrlabs/flower/pull/6024), "
-"[#6026](https://github.com/flwrlabs/flower/pull/6026), "
-"[#6032](https://github.com/flwrlabs/flower/pull/6032), "
-"[#6035](https://github.com/flwrlabs/flower/pull/6035), "
-"[#6055](https://github.com/flwrlabs/flower/pull/6055), "
-"[#6065](https://github.com/flwrlabs/flower/pull/6065))"
 
 #: ../../source/changelog/v1.10.0.md:68 ../../source/changelog/v1.11.0.md:65
 #: ../../source/changelog/v1.12.0.md:64 ../../source/changelog/v1.13.0.md:69
@@ -43239,7 +43204,7 @@ msgid ""
 ":py:obj:`get_tool_permissions "
 "<flwr.agentapp.AgentConnectors.get_tool_permissions>`\\ "
 "\\(connector\\_ids\\)"
-msgstr ":py:obj:`AgentResponses <flwr.agentapp.AgentResponses>`\\ \\(\\)"
+msgstr ""
 
 #: flwr.agentapp.base.AgentConnectors.call:1:<autosummary>:1
 #: flwr.agentapp.base.AgentConnectors.get_tool_permissions:1 of
@@ -43400,7 +43365,7 @@ msgstr ""
 #: flwr.agentapp.base.AgentConnectors.get_tool_permissions:6 of
 #, fuzzy
 msgid "IDs of the connections whose permissions should be read."
-msgstr "Nom du compte Flower dont l'invitation doit être révoquée."
+msgstr ""
 
 #: flwr.agentapp.base.AgentConnectors.get_tool_permissions:9 of
 msgid "Current explicit grants keyed by connection ID and tool name."
