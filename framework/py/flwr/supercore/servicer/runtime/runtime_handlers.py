@@ -113,11 +113,12 @@ def get_space_events(
     task: Task,
 ) -> GetSpaceEventsResponse:
     """Get locally stored events for a Space."""
+    # Never accept a caller-selected Space or issue an unscoped event query.
     space_id = get_task_run(state, task).space_id
-    if space_id is None:
+    if not space_id:
         raise FlowerError(
             ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE,
-            "This endpoint is only available to Space tasks.",
+            "The task has no owning Space.",
         )
     log(DEBUG, "Runtime.GetSpaceEvents")
     events = state.get_task_events(
@@ -139,7 +140,7 @@ def authenticate_space_agent(
 ) -> tuple[str, SpaceParticipant]:
     """Require the primary AgentApp task of a Run bound to a Space and agent."""
     run = get_task_run(state, task)
-    if run.space_id is None or run.agent_id is None:
+    if not run.space_id or run.agent_id is None:
         raise FlowerError(
             ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE,
             "This endpoint requires a Run bound to a Space and an agent.",
@@ -565,7 +566,7 @@ def _resolve_connector(
     if connector_id is None and connector_registry.has_builtin_connector(connector_ref):
         return connector_ref, None
 
-    # Read live agent connections or the legacy run's explicit grants.
+    # Read live agent connections or the Run's explicit connector grants.
     if run.agent_id is not None:
         connectors = state.get_agent_connectors(run.agent_id)
     else:

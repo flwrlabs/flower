@@ -65,11 +65,13 @@ from flwr.superlink.servicer.runtime import runtime_handlers
 @pytest.fixture(name="state")
 def fixture_state() -> LinkState:
     """Create an in-memory LinkState."""
-    return LinkStateFactory(
+    state = LinkStateFactory(
         FLWR_IN_MEMORY_DB_NAME,
         NoOpFederationManager(),
         ObjectStoreFactory(),
     ).state()
+    state.create_space(space_id=NOOP_FEDERATION_ID, participants=[])
+    return state
 
 
 @pytest.fixture(name="client")
@@ -131,11 +133,10 @@ def _create_running_task(
         "1.0",
         state.store_fab(Fab("", b"fab", {})),
         {},
-        NOOP_FEDERATION_ID if space_id is None else None,
+        space_id or NOOP_FEDERATION_ID,
         None,
         "",
         primary_task_type,
-        space_id=space_id,
         agent_id=agent_id,
     )
     assert run_id
@@ -233,11 +234,10 @@ def test_get_space_events_reads_only_authenticated_space(
             "",
             "",
             {},
-            None,
+            current_space_id,
             None,
             "account",
-            TaskType.AGENT_APP,
-            space_id=current_space_id,
+            TaskType.SERVER_APP,
             initial_task_event=TaskEvent(event="message", data='{"type":"message"}'),
         )
         for current_space_id in (space_id, other_space_id)

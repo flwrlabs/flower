@@ -67,7 +67,6 @@ class RunRecord:  # pylint: disable=R0902
 
     run: Run
     federation_config: SimulationConfig | None = None
-    space_id: str | None = None
     logs: list[tuple[float, str]] = field(default_factory=list)
     usage_reported_at: str = ""
     log_lock: threading.Lock = field(default_factory=threading.Lock)
@@ -111,7 +110,6 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
         task = self.task_store[cast(int, run.primary_task_id)]
         return replace(
             run,
-            space_id=record.space_id,
             pending_at=task.pending_at,
             starting_at=task.starting_at,
             running_at=task.running_at,
@@ -136,7 +134,7 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
             return [
                 run_id
                 for run_id, record in self.run_ids.items()
-                if record.space_id == space_id
+                if record.run.space_id == space_id
             ]
 
     def store_message_and_object_tree(
@@ -285,14 +283,13 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
         with self.lock:
             if run_id not in self.run_ids:
                 return set()
-            if self.run_ids[run_id].space_id is not None:
-                return set()
-            federation_id = self.run_ids[run_id].run.federation_id
+            # Resolve node membership from the owning Space.
+            space_id = self.run_ids[run_id].run.space_id
             node_ids = {
                 node.node_id
                 for node in self.get_node_info(statuses=[NodeStatus.ONLINE])
             }
-            return self.federation_manager.filter_nodes(node_ids, federation_id)
+            return self.federation_manager.filter_nodes(node_ids, space_id)
 
     def get_node_info(
         self,
@@ -353,7 +350,7 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
         fab_version: str | None,
         fab_hash: str | None,
         override_config: UserConfig,
-        federation_id: str | None,
+        space_id: str,
         federation_config: SimulationConfig | None,
         flwr_aid: str | None,
         primary_task_type: str,
@@ -362,21 +359,11 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
         connector_ids: Sequence[int] = (),
         initial_task_event: TaskEvent | None = None,
         user_prompt: str | None = None,
-        space_id: str | None = None,
         agent_id: UUID | None = None,
         trigger_item_id: int | None = None,
     ) -> int:
         """Create a new run."""
-        validate_run_scope(
-            federation_id=federation_id,
-            space_id=space_id,
-            series_id=series_id,
-            federation_config=federation_config,
-            series_description=series_description,
-            connector_ids=connector_ids,
-            primary_task_type=primary_task_type,
-            agent_id=agent_id,
-        )
+        validate_run_scope(space_id, primary_task_type, agent_id)
         if initial_task_event is not None:
             try:
                 validate_task_event_data(initial_task_event.data)
@@ -389,9 +376,9 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
             self.lock_space_store,
             self.lock_agent_store,
         ):
-            if space_id is not None and space_id not in self.space_store:
+            if space_id not in self.space_store:
                 return 0
-            if space_id is not None and agent_id is not None:
+            if agent_id is not None:
                 self._cleanup_expired_task_tokens_locked()
                 space = self.space_store[space_id]
                 if (
@@ -420,20 +407,18 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                 exclude=set(self.task_store),
             )
             current = now().isoformat()
-            resolved_series_id: int | None = None
-            if space_id is None:
-                assert federation_id is not None
-                resolved_series_id = self.store_run_in_series(
-                    run_id=run_id,
-                    federation_id=federation_id,
-                    is_agent=primary_task_type == TaskType.AGENT_APP,
-                    series_id=series_id,
-                    description=series_description,
-                )
-                if resolved_series_id is None:
-                    log(ERROR, "Unexpected run series membership failure.")
-                    return 0
-                self._refresh_run_series_context(run_id, resolved_series_id)
+            # Keep chat continuity within the owning Space.
+            resolved_series_id = self.store_run_in_series(
+                run_id=run_id,
+                federation_id=space_id,
+                is_agent=primary_task_type == TaskType.AGENT_APP,
+                series_id=series_id,
+                description=series_description,
+            )
+            if resolved_series_id is None:
+                log(ERROR, "Unexpected run series membership failure.")
+                return 0
+            self._refresh_run_series_context(run_id, resolved_series_id)
             run_record = RunRecord(
                 run=Run(
                     run_id=run_id,
@@ -451,18 +436,17 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                         details="",
                     ),
                     flwr_aid=flwr_aid if flwr_aid else "",
-                    federation_id=federation_id or "",
+                    space_id=space_id,
                     primary_task_id=task_id,
                     bytes_sent=0,
                     bytes_recv=0,
                     clientapp_runtime=0.0,
                     primary_task_type=primary_task_type,
-                    series_id=resolved_series_id or 0,
+                    series_id=resolved_series_id,
                     agent_id=agent_id,
                     trigger_item_id=trigger_item_id,
                 ),
                 federation_config=federation_config,
-                space_id=space_id,
             )
             self.run_ids[run_id] = run_record
             # Add run_id to the flwr_aid_to_run_ids mapping if flwr_aid is provided
@@ -473,7 +457,7 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                 task_id=task_id,
                 type=primary_task_type,
                 run_id=run_id,
-                space_id=space_id or "",
+                space_id=space_id,
                 status=TaskStatus(
                     status=Status.PENDING,
                     sub_status="",
@@ -500,23 +484,23 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                 connector_ids=connector_ids,
             )
 
-            if space_id is not None:
-                self.store_event(
-                    EventType.RUN_CREATED,
-                    run_to_proto(self._get_run(run_id)),
-                    space_id=space_id,
-                )
-                self.store_event(
-                    EventType.TASK_CREATED,
-                    self.task_store[task_id],
-                    space_id=space_id,
-                )
+            # Publish both creations in the same Space as subsequent task events.
+            self.store_event(
+                EventType.RUN_CREATED,
+                run_to_proto(self._get_run(run_id)),
+                space_id=space_id,
+            )
+            self.store_event(
+                EventType.TASK_CREATED,
+                self.task_store[task_id],
+                space_id=space_id,
+            )
             return run_id
 
     def _agent_has_open_run(self, space_id: str, agent_id: UUID) -> bool:
         """Check for an unfinished primary Task while state locks are held."""
         return any(
-            record.space_id == space_id
+            record.run.space_id == space_id
             and record.run.agent_id == agent_id
             and self.task_store[cast(int, record.run.primary_task_id)].status.status
             != Status.FINISHED
@@ -525,7 +509,7 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
 
     def get_agent_run_candidates(
         self, *, limit: int | None = None
-    ) -> Sequence[tuple[str, Agent, int]]:
+    ) -> Sequence[tuple[str, Agent, str, int]]:
         """Find participating agents with unread items and no open Run."""
         if limit is not None and limit <= 0:
             return []
@@ -536,9 +520,10 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
             self.lock_agent_store,
         ):
             self._cleanup_expired_task_tokens_locked()
+            # Admission checks need the same account that will own the Run.
             agents = {
-                agent_id: agent
-                for owned in self.agent_store.values()
+                agent_id: (agent, owner)
+                for owner, owned in self.agent_store.items()
                 for agent_id, agent in owned.items()
                 if agent_id not in self.deleted_agent_store
             }
@@ -565,7 +550,8 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                         None,
                     )
                     if trigger_item_id is not None:
-                        candidates.append((space_id, agents[agent_id], trigger_item_id))
+                        agent, owner = agents[agent_id]
+                        candidates.append((space_id, agent, owner, trigger_item_id))
                         if limit is not None and len(candidates) == limit:
                             return candidates
             return candidates
@@ -578,7 +564,6 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
         agent_ids: Sequence[UUID] | None = None,
         statuses: Sequence[str] | None = None,
         flwr_aids: Sequence[str] | None = None,
-        federation_ids: Sequence[str | None] | None = None,
         order_by: Literal["pending_at"] | None = None,
         ascending: bool = True,
         limit: int | None = None,
@@ -603,7 +588,7 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                 matched_run_ids &= {
                     run_id
                     for run_id in matched_run_ids
-                    if self.run_ids[run_id].space_id in space_id_set
+                    if self.run_ids[run_id].run.space_id in space_id_set
                 }
 
             if agent_ids is not None:
@@ -633,23 +618,6 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                 for flwr_aid in flwr_aids:
                     aid_matched |= self.flwr_aid_to_run_ids.get(flwr_aid, set())
                 matched_run_ids &= aid_matched
-
-            # Filter by federation IDs
-            if federation_ids is not None:
-                if not federation_ids:
-                    return []
-                federation_id_set = set(federation_ids)
-                # Returned Run objects use an empty string for absent federation IDs.
-                # Inspect the stored scope to identify Space runs.
-                matched_run_ids &= {
-                    run_id
-                    for run_id in matched_run_ids
-                    if self.run_ids[run_id].run.federation_id in federation_id_set
-                    or (
-                        None in federation_id_set
-                        and self.run_ids[run_id].space_id is not None
-                    )
-                }
 
             runs = [self._get_run(run_id) for run_id in matched_run_ids]
 
@@ -728,8 +696,8 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                         sub_status=finish_sub_status,
                         details=finish_details,
                     )
-            if self.run_ids[self.task_store[task_id].run_id].space_id is None:
-                self.federation_manager.report_run_usage()
+            # Report every primary task, including agent activity.
+            self.federation_manager.report_run_usage()
         return result
 
     def _on_task_tokens_expired(self, tasks: list[Task]) -> None:
@@ -752,8 +720,8 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
             sub_status=SubStatus.FAILED,
             details="Task failed because the run expired",
         )
-        if any(self.run_ids[run_id].space_id is None for run_id, _ in pairs):
-            self.federation_manager.report_run_usage()
+        # Expired primary tasks also incur usage.
+        self.federation_manager.report_run_usage()
 
     def acknowledge_node_heartbeat(
         self, node_id: int, heartbeat_interval: float

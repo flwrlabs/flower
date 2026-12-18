@@ -1186,7 +1186,7 @@ def test_list_runs_returns_runs_from_linkstate(
     assert linkstate.get_run.call_args_list == [
         call(
             flwr_aids=[_ACCOUNT.user_id],
-            federation_ids=[NOOP_FEDERATION_ID, None],
+            space_ids=[NOOP_FEDERATION_ID],
             order_by="pending_at",
             ascending=False,
             limit=expected_limit,
@@ -1392,12 +1392,14 @@ def test_stream_logs_returns_missing_run_error_before_streaming() -> None:
     }
 
 
-def test_pull_artifacts_returns_provider_url() -> None:
-    """Return the configured provider's URL for a finished owned run."""
+@pytest.mark.parametrize("member", [True, False])
+def test_pull_artifacts_requires_current_membership(member: bool) -> None:
+    """Only return a finished Run's URL while its owner is still a member."""
     linkstate = Mock(spec=LinkState)
-    linkstate.federation_manager = NoOpFederationManager()
+    linkstate.federation_manager = Mock(spec=NoOpFederationManager)
+    linkstate.federation_manager.has_member.return_value = member
     run = Run.create_empty(7)
-    run.federation_id = NOOP_FEDERATION_ID
+    run.space_id = NOOP_FEDERATION_ID
     run.flwr_aid = _ACCOUNT.user_id
     run.status = RunStatus(Status.FINISHED, SubStatus.COMPLETED, "")
     linkstate.get_run.return_value = [run]
@@ -1416,6 +1418,13 @@ def test_pull_artifacts_returns_provider_url() -> None:
         },
     )
 
+    linkstate.federation_manager.has_member.assert_called_once_with(
+        _ACCOUNT.user_id, NOOP_FEDERATION_ID
+    )
+    if not member:
+        assert response.json()["code"] == ApiErrorCode.FEDERATION_NOT_FOUND.value
+        artifact_provider.get_url.assert_not_called()
+        return
     assert response.status_code == 200
     assert response.headers["content-type"] == PROTOBUF_MEDIA_TYPE
     assert PullArtifactsResponse.FromString(response.content) == PullArtifactsResponse(
