@@ -75,6 +75,17 @@ def log_strategy_start_info(
     )
 
 
+def _normalized_weights(weights: list[float], metric_name: str) -> list[float]:
+    """Return weights divided by their total, which must be positive."""
+    total_weight = sum(weights)
+    if total_weight <= 0:
+        raise InconsistentMessageReplies(
+            reason=f"The total `{metric_name}` across all replies is {total_weight}, "
+            "but a weighted aggregation needs a positive total."
+        )
+    return [w / total_weight for w in weights]
+
+
 def aggregate_arrayrecords(
     records: list[RecordDict], weighting_metric_name: str
 ) -> ArrayRecord:
@@ -90,8 +101,7 @@ def aggregate_arrayrecords(
         weights.append(w)
 
     # Average
-    total_weight = sum(weights)
-    weight_factors = [w / total_weight for w in weights]
+    weight_factors = _normalized_weights(weights, weighting_metric_name)
 
     # Perform weighted aggregation
     aggregated_np_arrays: dict[str, NDArray] = {}
@@ -125,8 +135,7 @@ def aggregate_metricrecords(
         weights.append(w)
 
     # Average
-    total_weight = sum(weights)
-    weight_factors = [w / total_weight for w in weights]
+    weight_factors = _normalized_weights(weights, weighting_metric_name)
 
     aggregated_metrics = MetricRecord()
     for record, weight in zip(records, weight_factors, strict=True):
