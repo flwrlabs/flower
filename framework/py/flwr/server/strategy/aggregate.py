@@ -56,11 +56,13 @@ def aggregate_inplace(results: list[tuple[ClientProxy, FitRes]]) -> NDArrays:
     def _try_inplace(
         x: NDArray, y: NDArray | np.float64, np_binary_op: np.ufunc
     ) -> NDArray:
-        return (  # type: ignore[no-any-return]
-            np_binary_op(x, y, out=x)
-            if np.can_cast(y, x.dtype, casting="same_kind")
-            else np_binary_op(x, np.array(y, x.dtype), out=x)
-        )
+        if np.can_cast(y, x.dtype, casting="same_kind"):
+            return np_binary_op(x, y, out=x)  # type: ignore[no-any-return]
+        if np.issubdtype(x.dtype, np.floating) or np.issubdtype(
+            x.dtype, np.complexfloating
+        ):
+            return np_binary_op(x, np.array(y, x.dtype), out=x)  # type: ignore[no-any-return]
+        return np.asarray(np_binary_op(x, y))
 
     # Let's do in-place aggregation
     # Get first result, then add up each other
