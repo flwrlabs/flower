@@ -398,7 +398,7 @@ def test_agent_routes_create_update_list_and_delete_owned_agents(database: str) 
     assert SpaceParticipant(flwr_aid=_ACCOUNT.user_id) in spaces[0].participants
     assert SpaceParticipant(agent_id=agent.id) in spaces[0].participants
 
-    updated_config = AgentConfig(name="🌻" * 10, app_spec=config.app_spec)
+    updated_config = AgentConfig(name="🌻" * 20, app_spec=config.app_spec)
     response = client.post(
         "/v1/control/update-agent",
         content=UpdateAgentRequest(
@@ -474,9 +474,9 @@ def test_agent_update_translates_state_errors(
 def test_agent_routes_reject_long_names(
     space_client: tuple[TestClient, LinkState],
 ) -> None:
-    """Reject names over the website limit on creation and update."""
+    """Reject names longer than 20 characters on creation and update."""
     client, _ = space_client
-    config = AgentConfig(name="🌻" * 10 + "A", app_spec="@flower/research")
+    config = AgentConfig(name="🌻" * 21, app_spec="@flower/research")
     for path, request in (
         ("create-agent", CreateAgentRequest(config=config)),
         ("update-agent", UpdateAgentRequest(agent_id=str(uuid4()), config=config)),

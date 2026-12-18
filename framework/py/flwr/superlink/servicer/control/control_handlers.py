@@ -182,6 +182,7 @@ from flwr.supercore.constant import (
     FLOWER_AGENT_APP_ID,
     FLWR_SUPERGRID_API_URL,
     HUB_APP_REFRESH_INTERVAL,
+    MAX_AGENT_NAME_LENGTH,
     MAX_SPACE_PAGE_SIZE,
     NOOP_FEDERATION_ID,
     OAUTH_SESSION_TTL,
@@ -329,11 +330,10 @@ class InvalidAgentRequestError(FlowerError):
 
 
 def _validate_agent_name_length(name: str) -> None:
-    # Match the website's length check, which counts UTF-16 code units.
-    max_length = 20
-    if len(name.encode("utf-16-le")) // 2 > max_length:
+    # Count Unicode code points as we do for app names.
+    if len(name) > MAX_AGENT_NAME_LENGTH:
         raise InvalidAgentRequestError(
-            f"Agent name must be at most {max_length} characters."
+            f"Agent name must be at most {MAX_AGENT_NAME_LENGTH} characters."
         )
 
 
