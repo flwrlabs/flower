@@ -25,6 +25,7 @@ from typing import Any, Literal, cast
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    ColumnElement,
     MetaData,
     and_,
     case,
@@ -100,6 +101,7 @@ from flwr.supercore.constant import (
     ConnectorToolGrantMode,
     EventType,
     SpaceItemType,
+    TaskType,
 )
 from flwr.supercore.date import now
 from flwr.supercore.error import ApiErrorCode, FlowerError
@@ -2478,6 +2480,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         task_ids: Sequence[int] | None = None,
         run_ids: Sequence[int] | None = None,
         statuses: Sequence[str] | None = None,
+        exclude_empty_connectors: bool = False,
         order_by: Literal["pending_at"] | None = None,
         ascending: bool = True,
         limit: int | None = None,
@@ -2493,6 +2496,8 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             raise ValueError("`statuses` must be a sequence of strings")
 
         query = select(TaskModel)
+        if exclude_empty_connectors:
+            query = query.where(_connector_has_request(now().timestamp()))
 
         if task_ids is not None:
             if not task_ids:
@@ -2601,6 +2606,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                         TaskModel.task_id == task_id,
                         TaskModel.token.is_(None),
                         _task_status_filter(Status.PENDING),
+                        _connector_has_request(claimed_at.timestamp()),
                     )
                     .values(
                         token=token,
@@ -3138,6 +3144,17 @@ def _determine_task_model_status(model: TaskModel) -> TaskStatus:
             return TaskStatus(status=Status.STARTING, sub_status="", details="")
         return TaskStatus(status=Status.PENDING, sub_status="", details="")
     raise ValueError(f"The task {model.task_id} does not have a valid status.")
+
+
+def _connector_has_request(current: float) -> ColumnElement[bool]:
+    """Require a live queued message only for connector candidates and claims."""
+    return or_(
+        TaskModel.type != TaskType.CONNECTOR,
+        exists().where(
+            TaskMessageModel.dst_task_id == TaskModel.task_id,
+            TaskMessageModel.created_at + TaskMessageModel.ttl > current,
+        ),
+    )
 
 
 def _task_status_filter(status: str) -> Any:

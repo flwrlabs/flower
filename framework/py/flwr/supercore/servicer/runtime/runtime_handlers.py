@@ -284,7 +284,11 @@ def acquire_task(request: AcquireTaskRequest, state: CoreState) -> AcquireTaskRe
         return AcquireTaskResponse()
 
     tasks = state.get_tasks(
-        statuses=[Status.PENDING], order_by="pending_at", ascending=True
+        statuses=[Status.PENDING],
+        # Skip empty connectors in one query before attempting individual claims.
+        exclude_empty_connectors=TaskType.CONNECTOR in supported_types,
+        order_by="pending_at",
+        ascending=True,
     )
     for task in tasks:
         eligible = task.type in supported_types or task.fab_hash in agentapp_fab_hashes

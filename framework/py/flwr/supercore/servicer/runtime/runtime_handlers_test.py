@@ -448,6 +448,9 @@ class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
 
         self.assertFalse(response.HasField("task"))
         self.assertFalse(response.token)
+        self.assertTrue(
+            self.state.get_tasks.call_args.kwargs["exclude_empty_connectors"]
+        )
         self.state.claim_task.assert_not_called()
 
     def test_acquire_task_retries_after_lost_claim_race(self) -> None:
