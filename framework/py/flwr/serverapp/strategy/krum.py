@@ -52,7 +52,8 @@ class Krum(MultiKrum):
     min_available_nodes : int (default: 2)
         Minimum number of total nodes in the system.
     num_malicious_nodes : int (default: 0)
-        Number of malicious nodes in the system. Defaults to 0.
+        Assumed upper bound on the number of malicious nodes contributing to
+        this aggregation step. Defaults to 0.
     weighted_by_key : str (default: "num-examples")
         The key within each MetricRecord whose value is used as the weight when
         computing weighted averages for MetricRecords.
@@ -70,6 +71,12 @@ class Krum(MultiKrum):
         used to aggregate MetricRecords from training round replies.
         If `None`, defaults to `aggregate_metricrecords`, which performs a weighted
         average using the provided weight factor key.
+
+    Notes
+    -----
+    In a hierarchy, applying Krum at every tier does not guarantee robustness
+    across the whole system. Assess the bound on malicious updates separately
+    at each aggregation step. See :class:`flwr.serverapp.strategy.MultiKrum`.
     """
 
     # pylint: disable=too-many-arguments,too-many-positional-arguments
