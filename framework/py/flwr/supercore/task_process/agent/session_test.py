@@ -606,6 +606,76 @@ def test_runtime_connectors_expand_one_connector_into_multiple_tools() -> None:
     runtime.get_connector_tools.assert_called_once_with("example", refresh=False)
 
 
+def test_space_shares_tool_schemas_and_routes_calls_by_connection() -> None:
+    """Send the selected account to Runtime and only native arguments to MCP."""
+    stub = Mock()
+    stub.ListAgentConnectors.return_value.connectors = [
+        Mock(connector_id=42, connector_ref="github", display_name="GitHub · work"),
+        Mock(connector_id=73, connector_ref="github", display_name="GitHub · personal"),
+    ]
+    events = Mock()
+    agent = create_space_session(
+        Mock(_runtime_client=stub), events, PullTaskInputResponse()
+    )
+    parameters: JSONObject = {
+        "type": "object",
+        "properties": {"owner": {"type": "string"}, "repo": {"type": "string"}},
+        "required": ["repo", "owner"],
+    }
+    list_issues: JSONObject = {
+        "name": "github_list_issues",
+        "parameters": parameters,
+    }
+    reordered_list_issues: JSONObject = {
+        **list_issues,
+        "parameters": {**parameters, "required": ["owner", "repo"]},
+    }
+    with patch.object(
+        agent_session,
+        "call_connector",
+        side_effect=[[list_issues], [reordered_list_issues], {"issues": []}],
+    ) as invoke:
+        web_search, tool = agent.connectors.tools(["web_search", "github"])
+        assert web_search == connector_registry.get_connector_tools("web_search")[0]
+        assert tool["name"] == "github__list_issues"
+        tool_parameters = tool["parameters"]
+        assert isinstance(tool_parameters, dict)
+        assert tool_parameters["required"] == ["connector_id", "repo", "owner"]
+        with pytest.raises(ValueError, match="requires an advertised connector_id"):
+            agent.connectors.call(
+                {
+                    "name": tool["name"],
+                    "call_id": "rejected",
+                    "arguments": {"connector_id": "99"},
+                }
+            )
+        assert invoke.call_count == 2  # Discovery only.
+
+        agent.connectors.call(
+            {
+                "name": tool["name"],
+                "call_id": "call-1",
+                "arguments": '{"connector_id":"73","owner":"flwrlabs","repo":"flower"}',
+            }
+        )
+
+    invoke.assert_called_with(
+        stub,
+        connector_ref="github",
+        name="github_list_issues",
+        call_id="call-1",
+        arguments={"owner": "flwrlabs", "repo": "flower"},
+        connector_id=73,
+    )
+    recorded_call = events.emit.call_args_list[0].args[0]
+    assert recorded_call["name"] == "github__list_issues"
+    assert strict_json_loads(recorded_call["arguments"]) == {
+        "connector_id": "73",
+        "owner": "flwrlabs",
+        "repo": "flower",
+    }
+
+
 def test_space_discovery_failure_does_not_hide_healthy_connections(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -626,10 +696,13 @@ def test_space_discovery_failure_does_not_hide_healthy_connections(
     with patch.object(
         AgentRuntime,
         "get_connector_tools",
-        side_effect=[RuntimeError("credential-secret"), [{"name": "github_search"}]],
+        side_effect=[
+            RuntimeError("credential-secret"),
+            [{"name": "github_search", "parameters": {"type": "object"}}],
+        ],
     ) as discover:
         tools = agent.connectors.tools(["github"])
-    assert [tool["name"] for tool in tools] == ["github_search__2"]
+    assert [tool["name"] for tool in tools] == ["github__search"]
     assert [item.kwargs["connector_id"] for item in discover.call_args_list] == [1, 2]
     assert "github connection 1" in caplog.text
     assert "credential-secret" not in caplog.text
