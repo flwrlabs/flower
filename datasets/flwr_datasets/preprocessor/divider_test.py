@@ -220,6 +220,22 @@ class TestDividerIncorrectUseCases(unittest.TestCase):
         with self.assertRaises(ValueError):
             _ = divider(self.dataset_dict)
 
+    def test_infers_divide_split_from_single_split_dataset(self) -> None:
+        """Test if the only split is used when divide_split is not given."""
+        dataset = DatasetDict({"train": Dataset.from_dict({"id": [0, 1, 2, 3]})})
+        divider = Divider({"left": 0.5, "right": 0.5})
+        result = divider(dataset)
+        self.assertEqual(list(result["left"]["id"]), [0, 1])
+        self.assertEqual(list(result["right"]["id"]), [2, 3])
+
+    def test_missing_divide_split_for_multi_split_dataset_raises_value_error(
+        self,
+    ) -> None:
+        """Test if a missing divide_split with many splits raises ValueError."""
+        divider = Divider({"left": 0.5, "right": 0.5})
+        with self.assertRaises(ValueError):
+            _ = divider(self.dataset_dict)
+
 
 if __name__ == "__main__":
     unittest.main()
