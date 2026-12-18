@@ -328,6 +328,15 @@ class InvalidAgentRequestError(FlowerError):
         )
 
 
+def _validate_agent_name_length(name: str) -> None:
+    # Match the website's length check, which counts UTF-16 code units.
+    max_length = 20
+    if len(name.encode("utf-16-le")) // 2 > max_length:
+        raise InvalidAgentRequestError(
+            f"Agent name must be at most {max_length} characters."
+        )
+
+
 def create_agent(
     request: CreateAgentRequest, account: AuthenticatedUser, state: LinkState
 ) -> CreateAgentResponse:
@@ -337,6 +346,7 @@ def create_agent(
     config = request.config
     if not config.name.strip():
         raise InvalidAgentRequestError("Agent name must be nonempty.")
+    _validate_agent_name_length(config.name)
     if config.HasField("title") and not config.title:
         raise InvalidAgentRequestError("Agent title must be nonempty when provided.")
     if config.HasField("description") and not config.description:
@@ -364,6 +374,7 @@ def update_agent(
     request: UpdateAgentRequest, account: AuthenticatedUser, state: LinkState
 ) -> UpdateAgentResponse:
     """Publish an owned agent's replacement configuration with a version check."""
+    _validate_agent_name_length(request.config.name)
     try:
         agent = state.update_agent(
             flwr_aid=account.user_id,

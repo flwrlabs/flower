@@ -363,7 +363,7 @@ def test_agent_routes_create_update_list_and_delete_owned_agents(database: str) 
         database, NoOpFederationManager(), ObjectStoreFactory()
     ).state()
     config = AgentConfig(
-        name="Research Agent",
+        name="Research Agent Alpha",
         app_spec="@flower/research==1.2.3",
         avatar="robot",
         color="sky",
@@ -398,7 +398,7 @@ def test_agent_routes_create_update_list_and_delete_owned_agents(database: str) 
     assert SpaceParticipant(flwr_aid=_ACCOUNT.user_id) in spaces[0].participants
     assert SpaceParticipant(agent_id=agent.id) in spaces[0].participants
 
-    updated_config = AgentConfig(name="Updated Agent", app_spec=config.app_spec)
+    updated_config = AgentConfig(name="🌻" * 10, app_spec=config.app_spec)
     response = client.post(
         "/v1/control/update-agent",
         content=UpdateAgentRequest(
@@ -469,6 +469,24 @@ def test_agent_update_translates_state_errors(
             "/v1/control/update-agent", content=request.SerializeToString()
         )
     assert response.status_code == status_code
+
+
+def test_agent_routes_reject_long_names(
+    space_client: tuple[TestClient, LinkState],
+) -> None:
+    """Reject names over the website limit on creation and update."""
+    client, _ = space_client
+    config = AgentConfig(name="🌻" * 10 + "A", app_spec="@flower/research")
+    for path, request in (
+        ("create-agent", CreateAgentRequest(config=config)),
+        ("update-agent", UpdateAgentRequest(agent_id=str(uuid4()), config=config)),
+    ):
+        response = client.post(
+            f"/v1/control/{path}", content=request.SerializeToString()
+        )
+        assert response.status_code == 400
+        assert response.json()["code"] == ApiErrorCode.INVALID_AGENT_REQUEST.value
+        assert response.json()["extra"] == "Agent name must be at most 20 characters."
 
 
 @pytest.mark.parametrize(
