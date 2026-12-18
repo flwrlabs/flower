@@ -1,0 +1,179 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[project]
+name = "decent-vla"
+version = "1.0.0"
+description = "decent-vla: Federated Fine-Tuning of Vision-Language-Action Models"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+authors = [
+    { name = "Zhekai Duan" },
+    { name = "Kevin Ziyang Xie" },
+    { name = "Chris Xiaoxuan Lu" },
+]
+dependencies = [
+    # GR00T N1.7 needs Python 3.10, where flwr 1.30.0 is the newest release.
+    "flwr[simulation]>=1.30.0",
+    # Capped below 2.11, whose default wheels need a CUDA 13 driver.
+    "torch>=2.4,<2.11",
+    "numpy>=1.24",
+    "pyyaml>=6.0",
+    "peft>=0.11",
+    "accelerate>=1.0",
+    # SmolVLA and pi0.5. LeRobot is pinned to the revision this example was
+    # developed against (version 0.5.2), which requires Python >= 3.12. The
+    # GR00T environment (Python 3.10) is built by scripts/setup_groot.sh.
+    "lerobot[pi,dataset] @ git+https://github.com/huggingface/lerobot@8515d456be1dbef8c133f07188c785e683eca899 ; python_version >= '3.12'",
+    "draccus ; python_version >= '3.12'",
+    "num2words ; python_version >= '3.12'",
+]
+
+[project.optional-dependencies]
+# LIBERO simulation, for evaluating SmolVLA and pi0.5 checkpoints.
+libero = [
+    "lerobot[libero] @ git+https://github.com/huggingface/lerobot@8515d456be1dbef8c133f07188c785e683eca899 ; python_version >= '3.12'",
+]
+dev = [
+    "isort==5.13.2",
+    "black==24.2.0",
+    "mypy==1.8.0",
+    "pylint==3.3.1",
+    "pytest==7.4.4",
+    "pytest-watch==4.2.0",
+    "ruff==0.4.5",
+    "types-requests==2.31.0.20240125",
+    "types-PyYAML",
+]
+
+[tool.isort]
+profile = "black"
+
+[tool.black]
+line-length = 88
+target-version = ["py310", "py311", "py312"]
+
+[tool.pytest.ini_options]
+minversion = "6.2"
+addopts = "-qq"
+
+[tool.mypy]
+ignore_missing_imports = true
+strict = false
+plugins = "numpy.typing.mypy_plugin"
+
+[tool.pylint."MESSAGES CONTROL"]
+disable = "duplicate-code,too-few-public-methods,useless-import-alias"
+good-names = "i,j,k,_,x,y,X,Y,K,N"
+max-args = 10
+max-attributes = 15
+max-locals = 36
+max-branches = 20
+max-statements = 55
+
+[tool.pylint.typecheck]
+generated-members = "numpy.*, torch.*, tensorflow.*"
+# Optional policy and simulation libraries, imported lazily by the adapters and
+# not installed in the lint environment (GR00T needs Python 3.10, LeRobot 3.12).
+ignored-modules = "draccus, gr00t, lerobot, libero"
+
+[[tool.mypy.overrides]]
+module = [
+    "importlib.metadata.*",
+    "importlib_metadata.*",
+]
+follow_imports = "skip"
+follow_imports_for_stubs = true
+disallow_untyped_calls = false
+
+[[tool.mypy.overrides]]
+module = "torch.*"
+follow_imports = "skip"
+follow_imports_for_stubs = true
+
+# The policy libraries are large and partly untyped; check only our calls.
+[[tool.mypy.overrides]]
+module = [
+    "accelerate.*",
+    "datasets.*",
+    "gr00t.*",
+    "huggingface_hub.*",
+    "lerobot.*",
+    "libero.*",
+    "peft.*",
+    "transformers.*",
+]
+follow_imports = "skip"
+follow_imports_for_stubs = true
+
+# Reached through flwr; its Cython stubs use an error code mypy 1.8 rejects.
+[[tool.mypy.overrides]]
+module = "sqlalchemy.*"
+follow_imports = "skip"
+follow_imports_for_stubs = true
+
+[tool.ruff]
+target-version = "py310"
+line-length = 88
+exclude = [
+    ".bzr",
+    ".direnv",
+    ".eggs",
+    ".git",
+    ".hg",
+    ".mypy_cache",
+    ".nox",
+    ".pants.d",
+    ".pytype",
+    ".ruff_cache",
+    ".svn",
+    ".tox",
+    ".venv",
+    "__pypackages__",
+    "_build",
+    "buck-out",
+    "build",
+    "dist",
+    "node_modules",
+    "venv",
+    "proto",
+]
+
+[tool.ruff.lint]
+select = ["D", "E", "F", "W", "B", "ISC", "C4", "UP"]
+fixable = ["D", "E", "F", "W", "B", "ISC", "C4", "UP"]
+ignore = ["B024", "B027", "D205", "D209"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.hatch.build.targets.wheel]
+packages = ["."]
+
+[tool.flwr.app]
+publisher = "flwrlabs"
+
+[tool.flwr.app.components]
+serverapp = "decent_vla.server_app:app"
+clientapp = "decent_vla.client_app:app"
+
+# For the counts below, 0 (-1 for num-workers) selects the recipe's value.
+[tool.flwr.app.config]
+policy = "mock" # mock, smolvla, pi05 or groot
+tuning = "fullft" # fullft or lora
+algorithm = "fedavg" # fedavg, fedprox or fedadam
+smoke = false # 2 clients, 2 rounds, 20 local steps
+num-clients = 0 # must equal the number of SuperNodes
+num-server-rounds = 0
+local-steps = 0
+batch-size = 0
+num-workers = -1
+seed = 42
+output-dir = "" # default: outputs/<run name>
+config-path = "" # run YAML to use instead of a recipe
+persist-client-state = true # keep each client's optimizer state between rounds
+resume = true # continue from the newest server checkpoint
