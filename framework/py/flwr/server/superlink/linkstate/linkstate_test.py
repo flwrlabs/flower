@@ -146,14 +146,18 @@ class StateTest(CoreStateTest):
         first = state.store_space_item(space_id, SpaceItemType.MESSAGE, "First", alice)
         state.store_space_item(space_id, SpaceItemType.AUTOMATION, "Scheduled")
         assert first is not None
-        assert state.get_agent_run_candidates() == [(space_id, agent, first.id)]
+        assert state.get_agent_run_candidates() == [
+            (space_id, agent, "alice", first.id)
+        ]
         state.get_space_items(space_id, agent_author, unread_only=True)
         assert not state.get_agent_run_candidates()
         next_item = state.store_space_item(
             space_id, SpaceItemType.AUTOMATION, "Next scheduled"
         )
         assert next_item is not None
-        assert state.get_agent_run_candidates() == [(space_id, agent, next_item.id)]
+        assert state.get_agent_run_candidates() == [
+            (space_id, agent, "alice", next_item.id)
+        ]
 
     def test_store_messages_policy_results_keep_input_order(self) -> None:
         """Reject individual endpoints without rejecting the rest of a batch."""
@@ -292,8 +296,8 @@ class StateTest(CoreStateTest):
         state = self.state_factory()
         run_a = create_dummy_run(state)
         run_b = create_dummy_run(state)
-        run_c = create_dummy_run(state, federation_id="other")
-        finished = create_dummy_run(state, federation_id="finished")
+        run_c = create_dummy_run(state, space_id="@me/other")
+        finished = create_dummy_run(state, space_id="@me/finished")
         transition_run_status(state, finished, 3)
         messages = [
             create_ins_message_obj(10, 20, run_a),
@@ -307,7 +311,7 @@ class StateTest(CoreStateTest):
         ]
         members = {
             NOOP_FEDERATION_ID: {SUPERLINK_NODE_ID, 10, 20},
-            "other": {40},
+            "@me/other": {40},
         }
         with (
             patch.object(state, "get_run", wraps=state.get_run) as get_runs,
@@ -337,13 +341,13 @@ class StateTest(CoreStateTest):
         filter_nodes.assert_any_call(
             {SUPERLINK_NODE_ID, 10, 20, 30}, NOOP_FEDERATION_ID
         )
-        filter_nodes.assert_any_call({40}, "other")
+        filter_nodes.assert_any_call({40}, "@me/other")
 
     def test_check_message_policy_missing_federation(self) -> None:
         """Propagate the manager's error when a federation does not exist."""
         # Prepare: Mix messages from missing and existing federations.
         state = self.state_factory()
-        missing = create_dummy_run(state, federation_id="missing")
+        missing = create_dummy_run(state, space_id="@me/missing")
         valid = create_dummy_run(state)
         messages = [
             create_ins_message_obj(SUPERLINK_NODE_ID, SUPERLINK_NODE_ID, missing),
@@ -438,6 +442,7 @@ class StateTest(CoreStateTest):
         """Test if create_run and get_run work correctly."""
         # Prepare
         state: LinkState = self.state_factory()
+        state.create_space(space_id="@me/health", participants=[])
         initial_event = TaskEvent(event="message", data='{"type":"message"}')
         run_id = state.create_run(
             None,
@@ -457,11 +462,10 @@ class StateTest(CoreStateTest):
         # Assert
         assert run.run_id == run_id
         assert run.fab_hash == "9f86d08"
-        assert run.federation_id == "@me/health"
+        assert run.space_id == "@me/health"
         assert run.override_config["test_key"] == "test_value"
         assert run.flwr_aid == "i1r9f"
         assert run.series_id > 0
-        assert run.space_id is None
         assert run.agent_id is None
         stored_event = state.get_task_events(run_ids=[run_id])[0]
         assert stored_event.event == initial_event.event
@@ -471,26 +475,9 @@ class StateTest(CoreStateTest):
     def test_get_task_events_filters_by_space(self) -> None:
         """Return events only from runs assigned to the requested space."""
         state = self.state_factory()
-        space_id = state.create_space(space_id="@alice/first", participants=[]).id
-        other_space_id = state.create_space(
-            space_id="@alice/second", participants=[]
-        ).id
-        run_id = create_dummy_run(state)
-        other_run_id = create_dummy_run(state)
-        for assigned_run_id, assigned_space_id in (
-            (run_id, space_id),
-            (other_run_id, other_space_id),
-        ):
-            if isinstance(state, InMemoryLinkState):
-                state.run_ids[assigned_run_id].space_id = assigned_space_id
-            else:
-                assert isinstance(state, SqlLinkState)
-                with state.session() as session:
-                    session.execute(
-                        update(RunModel)
-                        .where(RunModel.run_id == assigned_run_id)
-                        .values(space_id=assigned_space_id)
-                    )
+        space_id, other_space_id = "@alice/first", "@alice/second"
+        run_id = create_dummy_run(state, space_id=space_id)
+        other_run_id = create_dummy_run(state, space_id=other_space_id)
         task_id = state.create_task(
             task_type=TaskType.AGENT_APP, run_id=run_id, space_id=space_id
         )
@@ -531,12 +518,13 @@ class StateTest(CoreStateTest):
             None,
             None,
             {},
+            space.id,
             None,
-            None,
-            None,
-            TaskType.AGENT_APP,
-            space_id=space.id,
+            "alice",
+            TaskType.SERVER_APP,
         )
+        assert [r.run_id for r in state.get_bootstrap("alice").active_runs] == [run_id]
+        assert not state.get_bootstrap("bob").active_runs
         task_id = get_primary_task_id(state, run_id)
         child_id = state.create_task(
             task_type=TaskType.SERVER_APP, run_id=run_id, space_id=space.id
@@ -586,11 +574,10 @@ class StateTest(CoreStateTest):
             "1.0",
             state.store_fab(Fab("", b"fab", {})),
             {"test_key": "test_value"},
-            None,
+            space_id,
             None,
             None,
             TaskType.AGENT_APP,
-            space_id=space_id,
             agent_id=UUID(agent.id),
         )
         snapshot = state.get_bootstrap("alice")
@@ -605,72 +592,30 @@ class StateTest(CoreStateTest):
             space_id="@bob/private", participants=[SpaceParticipant(flwr_aid="bob")]
         )
         assert state.get_bootstrap("bob").active_runs == []
-        assert state.stop_run(run_id)
+        with patch.object(state.federation_manager, "report_run_usage") as report:
+            assert state.stop_run(run_id)
+            report.assert_called_once_with()
         assert state.get_bootstrap("alice").active_runs == []
 
-    def test_create_space_run(self) -> None:
-        """Create a Space AgentApp run without federation or series resources."""
+    def test_create_run_rejects_invalid_scope(self) -> None:
+        """Reject missing Spaces and agents attached to non-AgentApp tasks."""
         state = self.state_factory()
-        space_id = state.create_space(space_id="@alice/shared", participants=[]).id
-        with patch.object(state.federation_manager, "filter_nodes") as filter_nodes:
-            run_id = state.create_run(
-                "flwr/test",
-                "1.0",
+        with self.assertRaises(ValueError):
+            state.create_run(
+                "", "", "hash", {}, "", None, "account", TaskType.AGENT_APP
+            )
+        with self.assertRaises(ValueError):
+            state.create_run(
+                "",
+                "",
                 "hash",
                 {},
-                None,
+                NOOP_FEDERATION_ID,
                 None,
                 "account",
-                TaskType.AGENT_APP,
-                space_id=space_id,
-                user_prompt="Hello",
+                TaskType.SERVER_APP,
+                agent_id=uuid4(),
             )
-            run = state.get_run(run_ids=[run_id])[0]
-            assert run.space_id == space_id
-            assert run.agent_id is None
-            assert run.federation_id == "" and run.series_id == 0
-            assert state.get_run_series() == []
-            assert state.get_nodes(run_id) == set()
-            assert (
-                len(state.get_messages(dst_node_id=SUPERLINK_NODE_ID, run_id=run_id))
-                == 1
-            )
-            assert not state.store_messages(
-                [
-                    message_from_proto(
-                        create_ins_message(
-                            src_node_id=SUPERLINK_NODE_ID,
-                            dst_node_id=2,
-                            run_id=run_id,
-                        )
-                    )
-                ]
-            )[0]
-        filter_nodes.assert_not_called()
-
-    def test_create_run_rejects_invalid_scope(self) -> None:
-        """Reject missing/mixed scopes and non-AgentApp Space runs before writes."""
-        state = self.state_factory()
-        space_id = state.create_space(space_id="@alice/shared", participants=[]).id
-        for federation_id, series_id, scope, task_type in (
-            (None, None, None, TaskType.AGENT_APP),
-            (NOOP_FEDERATION_ID, None, space_id, TaskType.AGENT_APP),
-            (None, 123, space_id, TaskType.AGENT_APP),
-            (None, None, space_id, TaskType.SERVER_APP),
-        ):
-            with self.assertRaises(ValueError):
-                state.create_run(
-                    "",
-                    "",
-                    "hash",
-                    {},
-                    federation_id,
-                    None,
-                    "account",
-                    task_type,
-                    series_id=series_id,
-                    space_id=scope,
-                )
         assert state.get_run() == []
         assert state.get_tasks() == [] and state.get_run_series() == []
 
@@ -688,11 +633,10 @@ class StateTest(CoreStateTest):
                     "",
                     "hash",
                     {},
-                    None,
+                    "@alice/space",
                     None,
                     "account",
                     TaskType.AGENT_APP,
-                    space_id="@alice/space",
                 )
                 == 0
             )
@@ -713,12 +657,13 @@ class StateTest(CoreStateTest):
     ) -> None:
         """Store a user prompt as a SuperLink instruction only for AgentApp runs."""
         state: LinkState = self.state_factory()
+        state.create_space(space_id=NOOP_FEDERATION_ID, participants=[])
         run_id = state.create_run(
             fab_id="flwr/test",
             fab_version="1.0.0",
             fab_hash="hash",
             override_config={},
-            federation_id=NOOP_FEDERATION_ID,
+            space_id=NOOP_FEDERATION_ID,
             federation_config=None,
             flwr_aid="account",
             primary_task_type=primary_task_type,
@@ -759,34 +704,35 @@ class StateTest(CoreStateTest):
         """Test create_run links the run to an existing run series."""
         # Prepare
         state = self.state_factory()
-        initial_run_id = create_dummy_run(state, federation_id="@me/health")
+        initial_run_id = create_dummy_run(state, space_id="@me/health")
         series_id = state.get_run(run_ids=[initial_run_id])[0].series_id
 
         # Execute
         run_id = create_dummy_run(
             state,
-            federation_id="@me/health",
+            space_id="@me/health",
             series_id=series_id,
         )
 
         # Assert
         run = state.get_run(run_ids=[run_id])[0]
         self.assertEqual(run.series_id, series_id)
+        assert not create_dummy_run(state, space_id="@me/other", series_id=series_id)
 
-    def test_create_run_reuses_series_id_in_same_federation(self) -> None:
-        """Test multiple runs can link to the same federation run series."""
+    def test_create_run_reuses_series_id_in_same_space(self) -> None:
+        """Test multiple runs can link to the same Space and series."""
         # Prepare
         state = self.state_factory()
 
         # Execute
         run_id_1 = create_dummy_run(
             state,
-            federation_id="@me/health",
+            space_id="@me/health",
         )
         first_run = state.get_run(run_ids=[run_id_1])[0]
         run_id_2 = create_dummy_run(
             state,
-            federation_id="@me/health",
+            space_id="@me/health",
             series_id=first_run.series_id,
         )
 
@@ -831,7 +777,7 @@ class StateTest(CoreStateTest):
         self.assertEqual(len(tasks), 1)
         self.assertEqual(tasks[0].type, TaskType.SERVER_APP)
         self.assertEqual(run.primary_task_id, tasks[0].task_id)
-        self.assertEqual(tasks[0].space_id, "")
+        self.assertEqual(tasks[0].space_id, NOOP_FEDERATION_ID)
 
     def test_create_run_binds_connectors(self) -> None:
         """Creating a run should atomically persist its connector allowlist."""
@@ -887,8 +833,8 @@ class StateTest(CoreStateTest):
         """Test get_run returns all runs when no filter is provided."""
         # Prepare
         state = self.state_factory()
-        run_id1 = create_dummy_run(state, flwr_aid="aid-1", federation_id="@me/other")
-        run_id2 = create_dummy_run(state, flwr_aid="aid-2", federation_id="@me/fed")
+        run_id1 = create_dummy_run(state, flwr_aid="aid-1", space_id="@me/other")
+        run_id2 = create_dummy_run(state, flwr_aid="aid-2", space_id="@me/fed")
 
         # Execute
         runs = state.get_run()
@@ -931,7 +877,6 @@ class StateTest(CoreStateTest):
             fab_version="1.0",
             fab_hash="hash",
             override_config={},
-            federation_id=None,
             federation_config=None,
             flwr_aid="account",
             primary_task_type=TaskType.AGENT_APP,
@@ -952,49 +897,41 @@ class StateTest(CoreStateTest):
                 )
 
     def test_get_run_filter_by_scope(self) -> None:
-        """Filter by Space, agent, and federation, combining filters with AND."""
+        """Filter by Space and agent, combining filters with AND."""
         state = self.state_factory()
-        federation_run_id = create_dummy_run(state)
+        manual_run_id = create_dummy_run(state)
         agent = state.create_agent(
             "account", "account", AgentConfig(name="Agent", app_spec="@flwr/test")
         )
         assert agent is not None
         space_id = agent.default_space_id
-        space_run_id = state.create_run(
+        agent_run_id = state.create_run(
             "flwr/test",
             "1.0",
             state.store_fab(Fab("", b"app", {})),
             {},
-            None,
+            space_id,
             None,
             "account",
             TaskType.AGENT_APP,
-            space_id=space_id,
             agent_id=UUID(agent.id),
-            user_prompt="Hello",
         )
 
         cases: list[tuple[dict[str, Any], set[int]]] = [
-            ({}, {federation_run_id, space_run_id}),
-            ({"federation_ids": []}, set()),
-            ({"federation_ids": [None]}, {space_run_id}),
-            ({"federation_ids": [NOOP_FEDERATION_ID]}, {federation_run_id}),
+            ({}, {manual_run_id, agent_run_id}),
+            ({"space_ids": [NOOP_FEDERATION_ID]}, {manual_run_id}),
             (
-                {"federation_ids": [NOOP_FEDERATION_ID, None]},
-                {federation_run_id, space_run_id},
+                {"space_ids": [NOOP_FEDERATION_ID, space_id]},
+                {manual_run_id, agent_run_id},
             ),
-            ({"space_ids": [space_id]}, {space_run_id}),
+            ({"space_ids": [space_id]}, {agent_run_id}),
             ({"space_ids": []}, set()),
             ({"agent_ids": []}, set()),
-            ({"agent_ids": [UUID(agent.id)]}, {space_run_id}),
+            ({"agent_ids": [UUID(agent.id)]}, {agent_run_id}),
             ({"agent_ids": [uuid4()]}, set()),
-            ({"agent_ids": [uuid4(), UUID(agent.id)]}, {space_run_id}),
+            ({"agent_ids": [uuid4(), UUID(agent.id)]}, {agent_run_id}),
             ({"agent_ids": [UUID(agent.id)], "statuses": [Status.FINISHED]}, set()),
-            ({"agent_ids": [UUID(agent.id)], "run_ids": [federation_run_id]}, set()),
-            (
-                {"space_ids": [space_id], "federation_ids": [NOOP_FEDERATION_ID]},
-                set(),
-            ),
+            ({"agent_ids": [UUID(agent.id)], "run_ids": [manual_run_id]}, set()),
         ]
         for filters, expected in cases:
             with self.subTest(filters=str(filters)):
@@ -1008,10 +945,10 @@ class StateTest(CoreStateTest):
         # Prepare
         state = self.state_factory()
 
-        _ = create_dummy_run(state, flwr_aid="aid-1", federation_id="@me/fed-a")
-        run_id2 = create_dummy_run(state, flwr_aid="aid-1", federation_id="@me/fed-b")
-        run_id3 = create_dummy_run(state, flwr_aid="aid-2", federation_id="@me/fed-a")
-        run_id4 = create_dummy_run(state, flwr_aid="aid-2", federation_id="@me/fed-b")
+        _ = create_dummy_run(state, flwr_aid="aid-1", space_id="@me/fed-a")
+        run_id2 = create_dummy_run(state, flwr_aid="aid-1", space_id="@me/fed-b")
+        run_id3 = create_dummy_run(state, flwr_aid="aid-2", space_id="@me/fed-a")
+        run_id4 = create_dummy_run(state, flwr_aid="aid-2", space_id="@me/fed-b")
 
         transition_run_status(state, run_id2, 1)  # STARTING
         transition_run_status(state, run_id3, 1)  # STARTING
@@ -1021,7 +958,7 @@ class StateTest(CoreStateTest):
         runs = state.get_run(
             statuses=[Status.STARTING, Status.RUNNING],
             flwr_aids=["aid-2"],
-            federation_ids=["@me/fed-a", "@me/fed-b"],
+            space_ids=["@me/fed-a", "@me/fed-b"],
         )
 
         # Assert
@@ -1056,16 +993,16 @@ class StateTest(CoreStateTest):
                     expected_run_ids,
                 )
 
-    def test_get_run_filter_by_federation_ids(self) -> None:
+    def test_get_run_filter_by_space_ids(self) -> None:
         """Test get_run filters correctly by federation IDs only."""
         # Prepare
         state = self.state_factory()
-        run_id1 = create_dummy_run(state, federation_id="@me/fed-a")
-        _ = create_dummy_run(state, federation_id="@me/fed-b")
-        run_id3 = create_dummy_run(state, federation_id="@me/fed-a")
+        run_id1 = create_dummy_run(state, space_id="@me/fed-a")
+        _ = create_dummy_run(state, space_id="@me/fed-b")
+        run_id3 = create_dummy_run(state, space_id="@me/fed-a")
 
         # Execute
-        runs = state.get_run(federation_ids=["@me/fed-a"])
+        runs = state.get_run(space_ids=["@me/fed-a"])
 
         # Assert
         self.assertSetEqual({run.run_id for run in runs}, {run_id1, run_id3})
@@ -1170,8 +1107,8 @@ class StateTest(CoreStateTest):
         """Test get_run returns empty when any filter list is empty."""
         # Prepare
         state = self.state_factory()
-        _ = create_dummy_run(state, flwr_aid="aid-1", federation_id="@me/fed-a")
-        _ = create_dummy_run(state, flwr_aid="aid-2", federation_id="@me/fed-b")
+        _ = create_dummy_run(state, flwr_aid="aid-1", space_id="@me/fed-a")
+        _ = create_dummy_run(state, flwr_aid="aid-2", space_id="@me/fed-b")
 
         # Execute & Assert
         runs_statuses_empty = state.get_run(statuses=[])
@@ -1180,8 +1117,8 @@ class StateTest(CoreStateTest):
         runs_flwr_aids_empty = state.get_run(flwr_aids=[])
         self.assertEqual(list(runs_flwr_aids_empty), [])
 
-        runs_federation_ids_empty = state.get_run(federation_ids=[])
-        self.assertEqual(list(runs_federation_ids_empty), [])
+        runs_space_ids_empty = state.get_run(space_ids=[])
+        self.assertEqual(list(runs_space_ids_empty), [])
 
         runs_run_ids_empty = state.get_run(run_ids=[])
         self.assertEqual(list(runs_run_ids_empty), [])
@@ -1488,7 +1425,7 @@ class StateTest(CoreStateTest):
         """Test that get_nodes respects federation manager filtering."""
         # Prepare
         state: LinkState = self.state_factory()
-        run_id = create_dummy_run(state, federation_id="@me/fed")
+        run_id = create_dummy_run(state, space_id="@me/fed")
 
         # Create 5 nodes
         node_ids = [create_dummy_node(state) for _ in range(5)]
@@ -2046,7 +1983,7 @@ def create_dummy_run(  # pylint: disable=too-many-positional-arguments
     fab_version: str | None = "mock_fab_version",
     fab_hash: str | None = "mock_fab_hash",
     override_config: UserConfig | None = None,
-    federation_id: str = NOOP_FEDERATION_ID,
+    space_id: str = NOOP_FEDERATION_ID,
     federation_config: SimulationConfig | None = None,
     flwr_aid: str | None = "mock_flwr_aid",
     primary_task_type: str = TaskType.SERVER_APP,
@@ -2054,12 +1991,16 @@ def create_dummy_run(  # pylint: disable=too-many-positional-arguments
     connector_ids: Sequence[int] = (),
 ) -> int:
     """Create a dummy run."""
+    if not any(space.id == space_id for space in state.get_spaces("fixture")):
+        state.create_space(
+            space_id=space_id, participants=[SpaceParticipant(flwr_aid="fixture")]
+        )
     return state.create_run(
         fab_id=fab_id,
         fab_version=fab_version,
         fab_hash=fab_hash,
         override_config=override_config or {},
-        federation_id=federation_id,
+        space_id=space_id,
         federation_config=federation_config,
         flwr_aid=flwr_aid,
         primary_task_type=primary_task_type,
@@ -2661,7 +2602,9 @@ class SqlFileBasedTest(SqlInMemoryStateTest):
                 SpaceParticipant(flwr_aid="alice"),
             )
             assert item is not None
-            assert state.get_agent_run_candidates() == [(space_id, agent, item.id)]
+            assert state.get_agent_run_candidates() == [
+                (space_id, agent, "alice", item.id)
+            ]
             state.get_space_items(space_id, SpaceParticipant(agent_id=agent.id))
             assert not state.get_agent_run_candidates()
             barrier = Barrier(2)
@@ -2673,7 +2616,6 @@ class SqlFileBasedTest(SqlInMemoryStateTest):
                     fab_version="1.0",
                     fab_hash=fab_hash,
                     override_config={},
-                    federation_id=None,
                     federation_config=None,
                     flwr_aid=None,
                     primary_task_type=TaskType.AGENT_APP,

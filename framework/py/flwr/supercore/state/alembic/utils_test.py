@@ -810,6 +810,92 @@ class TestAlembicRun(unittest.TestCase):
         finally:
             engine.dispose()
 
+    def provision_run_spaces(self, engine: Engine) -> None:
+        """Model extension provisioning before the shared Run backfill."""
+        self.upgrade_to_revision(engine, "054f684b52d1")
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO space (id, title, created_at) "
+                    "SELECT DISTINCT federation_id, '', CURRENT_TIMESTAMP FROM run"
+                )
+            )
+
+    def test_backfill_run_spaces(self) -> None:
+        """Preserve existing ownership and map OSS primary and child tasks."""
+        engine = self.create_engine()
+        self.addCleanup(engine.dispose)
+        self.upgrade_to_revision(engine, "054f684b52d1")
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO space (id, title, created_at) "
+                    "VALUES ('@alice/agent', '', CURRENT_TIMESTAMP)"
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                        INSERT INTO run
+                            (run_id, primary_task_id, federation_id, space_id, flwr_aid)
+                        VALUES (1, 10, '@none/default', NULL, '<id:none>'),
+                               (2, 20, NULL, '@alice/agent', 'alice')
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                        INSERT INTO task (task_id, type, run_id, space_id, pending_at)
+                        VALUES (10, 'serverapp', 1, NULL, CURRENT_TIMESTAMP),
+                               (11, 'connector', 1, NULL, CURRENT_TIMESTAMP),
+                               (20, 'agentapp', 2, '@alice/agent', CURRENT_TIMESTAMP)
+                    """
+                )
+            )
+        self.upgrade_to_revision(engine, "7a11a542b84c")
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text("SELECT space_id, usage_reported_at FROM run ORDER BY run_id")
+            )
+            assert [tuple(row) for row in rows] == [
+                ("@none/default", ""),
+                ("@alice/agent", ""),
+            ]
+            assert conn.scalars(
+                text("SELECT space_id FROM task ORDER BY task_id")
+            ).all() == ["@none/default", "@none/default", "@alice/agent"]
+            member = conn.execute(
+                text("SELECT space_id, flwr_aid FROM space_participant")
+            ).one()
+            assert tuple(member) == ("@none/default", "<id:none>")
+
+    def test_backfill_rejects_invalid_ownership(self) -> None:
+        """Require an existing Space and agreement between a Run and its tasks."""
+        engine = self.create_engine()
+        self.addCleanup(engine.dispose)
+        self.upgrade_to_revision(engine, "054f684b52d1")
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO run (run_id, primary_task_id, federation_id) "
+                    "VALUES (1, 10, '@alice/missing')"
+                )
+            )
+        with self.assertRaisesRegex(RuntimeError, "Missing or conflicting"):
+            self.upgrade_to_revision(engine, "7a11a542b84c")
+
+        self.provision_run_spaces(engine)
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO task (task_id, type, run_id, space_id, pending_at) "
+                    "VALUES (10, 'serverapp', 1, '@bob/other', CURRENT_TIMESTAMP)"
+                )
+            )
+        with self.assertRaisesRegex(RuntimeError, "Task Space conflicts"):
+            self.upgrade_to_revision(engine, "7a11a542b84c")
+
     def test_primary_task_backfill_populates_historical_runs(self) -> None:
         """Ensure historical runs get backfilled primary tasks during migration."""
         engine = self.create_engine("primary_task_backfill.db")
@@ -865,6 +951,7 @@ class TestAlembicRun(unittest.TestCase):
                     ],
                 )
 
+            self.provision_run_spaces(engine)
             self.upgrade_to_revision(engine, "heads")
 
             with engine.connect() as connection:
@@ -953,6 +1040,7 @@ class TestAlembicRun(unittest.TestCase):
                     ],
                 )
 
+            self.provision_run_spaces(engine)
             self.upgrade_to_revision(engine, "heads")
 
             with engine.connect() as connection:
