@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Flower Docs\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 00:07+0000\n"
+"POT-Creation-Date: 2026-12-18 00:05+0000\n"
 "PO-Revision-Date: 2026-05-23 06:55+0000\n"
 "Last-Translator: lco <Leandro.COLLIER@student.umons.ac.be>\n"
 "Language: fr\n"
@@ -48,8 +48,8 @@ msgstr ""
 msgid "Changelog"
 msgstr ""
 
-#: ../../source/changelog/v1.46.0.md:2
-msgid "v1.46.0 (2026-12-09)"
+#: ../../source/changelog/v1.47.0.md:2
+msgid "v1.47.0 (2026-12-17)"
 msgstr ""
 
 #: ../../source/changelog/v1.0.0.md:11 ../../source/changelog/v1.1.0.md:4
@@ -76,9 +76,9 @@ msgstr ""
 #: ../../source/changelog/v1.41.0.md:4 ../../source/changelog/v1.42.0.md:4
 #: ../../source/changelog/v1.43.0.md:4 ../../source/changelog/v1.44.0.md:4
 #: ../../source/changelog/v1.45.0.md:4 ../../source/changelog/v1.46.0.md:4
-#: ../../source/changelog/v1.5.0.md:4 ../../source/changelog/v1.6.0.md:4
-#: ../../source/changelog/v1.7.0.md:4 ../../source/changelog/v1.8.0.md:4
-#: ../../source/changelog/v1.9.0.md:4
+#: ../../source/changelog/v1.47.0.md:4 ../../source/changelog/v1.5.0.md:4
+#: ../../source/changelog/v1.6.0.md:4 ../../source/changelog/v1.7.0.md:4
+#: ../../source/changelog/v1.8.0.md:4 ../../source/changelog/v1.9.0.md:4
 msgid "Thanks to our contributors"
 msgstr "Merci à nos contributeurs"
 
@@ -105,9 +105,9 @@ msgstr "Merci à nos contributeurs"
 #: ../../source/changelog/v1.41.0.md:6 ../../source/changelog/v1.42.0.md:6
 #: ../../source/changelog/v1.43.0.md:6 ../../source/changelog/v1.44.0.md:6
 #: ../../source/changelog/v1.45.0.md:6 ../../source/changelog/v1.46.0.md:6
-#: ../../source/changelog/v1.5.0.md:6 ../../source/changelog/v1.6.0.md:6
-#: ../../source/changelog/v1.7.0.md:6 ../../source/changelog/v1.8.0.md:6
-#: ../../source/changelog/v1.9.0.md:6
+#: ../../source/changelog/v1.47.0.md:6 ../../source/changelog/v1.5.0.md:6
+#: ../../source/changelog/v1.6.0.md:6 ../../source/changelog/v1.7.0.md:6
+#: ../../source/changelog/v1.8.0.md:6 ../../source/changelog/v1.9.0.md:6
 msgid ""
 "We would like to give our special thanks to all the contributors who made"
 " the new version of Flower possible (in `git shortlog` order):"
@@ -116,12 +116,12 @@ msgstr ""
 "ont rendu possible la nouvelle version de Flower (dans l'ordre `git "
 "shortlog`) :"
 
-#: ../../source/changelog/v1.46.0.md:8
+#: ../../source/changelog/v1.47.0.md:8
 #, fuzzy
 msgid ""
-"`Ahmad Hassan (B-Ted)`, `Charles Beauville`, `Daniel Nata Nugraha`, `Heng"
-" Pan`, `Javier`, `Julian Rußmeyer`, `Mohammad Naseri`, `Naman Lashkari`, "
-"`Taner Topal`"
+"`Charles Beauville`, `Daniel Nata Nugraha`, `Dimitris Stripelis`, `Heng "
+"Pan`, `Ivan Reyes`, `Javier`, `Mohammad Naseri`, `Stephane Moroso`, "
+"`Ziqi`"
 msgstr ""
 
 #: ../../source/changelog/v0.13.0.md:4 ../../source/changelog/v0.14.0.md:4
@@ -151,11 +151,124 @@ msgstr ""
 #: ../../source/changelog/v1.41.0.md:10 ../../source/changelog/v1.42.0.md:10
 #: ../../source/changelog/v1.43.0.md:10 ../../source/changelog/v1.44.0.md:10
 #: ../../source/changelog/v1.45.0.md:10 ../../source/changelog/v1.46.0.md:10
-#: ../../source/changelog/v1.5.0.md:10 ../../source/changelog/v1.6.0.md:10
-#: ../../source/changelog/v1.7.0.md:10 ../../source/changelog/v1.8.0.md:10
-#: ../../source/changelog/v1.9.0.md:10
+#: ../../source/changelog/v1.47.0.md:10 ../../source/changelog/v1.5.0.md:10
+#: ../../source/changelog/v1.6.0.md:10 ../../source/changelog/v1.7.0.md:10
+#: ../../source/changelog/v1.8.0.md:10 ../../source/changelog/v1.9.0.md:10
 msgid "What's new?"
 msgstr "Quoi de neuf ?"
+
+#: ../../source/changelog/v1.47.0.md:12
+#, fuzzy
+msgid ""
+"**Configure and diagnose SuperLink connections and extend logging** "
+"([#8715](https://github.com/flwrlabs/flower/pull/8715), "
+"[#8716](https://github.com/flwrlabs/flower/pull/8716), "
+"[#8720](https://github.com/flwrlabs/flower/pull/8720))"
+msgstr ""
+
+#: ../../source/changelog/v1.47.0.md:14
+msgid ""
+"Operators can configure the SuperLink HTTP keep-alive timeout with "
+"`FLWR_SUPERLINK_HTTP_KEEP_ALIVE_TIMEOUT`. Retry warnings now include HTTP"
+" status and public Flower error details, and SuperLink logs expired "
+"SuperNode heartbeats with their last-seen time."
+msgstr ""
+
+#: ../../source/changelog/v1.47.0.md:16
+#, fuzzy
+msgid ""
+"**Explore CRAFT and FedAgain baselines** "
+"([#8639](https://github.com/flwrlabs/flower/pull/8639), "
+"[#8676](https://github.com/flwrlabs/flower/pull/8676))"
+msgstr ""
+
+#: ../../source/changelog/v1.47.0.md:18
+msgid ""
+"New Flower baselines reproduce CRAFT conflict-resolved aggregation "
+"experiments on CIFAR-10 and FEMNIST and FedAgain trust-based aggregation "
+"experiments under corrupted client data on CIFAR-10 and MNIST."
+msgstr ""
+
+#: ../../source/changelog/v1.47.0.md:20
+#, fuzzy
+msgid ""
+"**Improve the Agent runtime** "
+"([#8683](https://github.com/flwrlabs/flower/pull/8683), "
+"[#8685](https://github.com/flwrlabs/flower/pull/8685), "
+"[#8686](https://github.com/flwrlabs/flower/pull/8686), "
+"[#8688](https://github.com/flwrlabs/flower/pull/8688), "
+"[#8689](https://github.com/flwrlabs/flower/pull/8689), "
+"[#8690](https://github.com/flwrlabs/flower/pull/8690), "
+"[#8692](https://github.com/flwrlabs/flower/pull/8692), "
+"[#8695](https://github.com/flwrlabs/flower/pull/8695), "
+"[#8696](https://github.com/flwrlabs/flower/pull/8696), "
+"[#8702](https://github.com/flwrlabs/flower/pull/8702), "
+"[#8708](https://github.com/flwrlabs/flower/pull/8708))"
+msgstr ""
+
+#: ../../source/changelog/v1.47.0.md:22
+msgid ""
+"This release lays the groundwork for fine-grained connector permissions "
+"and a notification system for the Agent runtime."
+msgstr ""
+
+#: ../../source/changelog/v1.47.0.md:24
+#, fuzzy
+msgid ""
+"**General improvements** "
+"([#8667](https://github.com/flwrlabs/flower/pull/8667), "
+"[#8687](https://github.com/flwrlabs/flower/pull/8687), "
+"[#8691](https://github.com/flwrlabs/flower/pull/8691), "
+"[#8693](https://github.com/flwrlabs/flower/pull/8693), "
+"[#8694](https://github.com/flwrlabs/flower/pull/8694), "
+"[#8698](https://github.com/flwrlabs/flower/pull/8698), "
+"[#8699](https://github.com/flwrlabs/flower/pull/8699), "
+"[#8703](https://github.com/flwrlabs/flower/pull/8703), "
+"[#8705](https://github.com/flwrlabs/flower/pull/8705), "
+"[#8706](https://github.com/flwrlabs/flower/pull/8706), "
+"[#8709](https://github.com/flwrlabs/flower/pull/8709), "
+"[#8717](https://github.com/flwrlabs/flower/pull/8717), "
+"[#8719](https://github.com/flwrlabs/flower/pull/8719))"
+msgstr ""
+
+#: ../../source/changelog/v1.10.0.md:68 ../../source/changelog/v1.11.0.md:65
+#: ../../source/changelog/v1.12.0.md:64 ../../source/changelog/v1.13.0.md:69
+#: ../../source/changelog/v1.13.1.md:32 ../../source/changelog/v1.14.0.md:63
+#: ../../source/changelog/v1.15.0.md:80 ../../source/changelog/v1.16.0.md:54
+#: ../../source/changelog/v1.17.0.md:85 ../../source/changelog/v1.18.0.md:50
+#: ../../source/changelog/v1.19.0.md:68 ../../source/changelog/v1.20.0.md:66
+#: ../../source/changelog/v1.21.0.md:56 ../../source/changelog/v1.22.0.md:40
+#: ../../source/changelog/v1.23.0.md:48 ../../source/changelog/v1.24.0.md:42
+#: ../../source/changelog/v1.25.0.md:36 ../../source/changelog/v1.26.0.md:44
+#: ../../source/changelog/v1.27.0.md:50 ../../source/changelog/v1.28.0.md:50
+#: ../../source/changelog/v1.29.0.md:46 ../../source/changelog/v1.30.0.md:34
+#: ../../source/changelog/v1.31.0.md:50 ../../source/changelog/v1.32.0.md:44
+#: ../../source/changelog/v1.33.0.md:50 ../../source/changelog/v1.34.0.md:54
+#: ../../source/changelog/v1.35.0.md:50 ../../source/changelog/v1.36.0.md:30
+#: ../../source/changelog/v1.37.0.md:40 ../../source/changelog/v1.38.0.md:36
+#: ../../source/changelog/v1.39.0.md:28 ../../source/changelog/v1.40.0.md:38
+#: ../../source/changelog/v1.41.0.md:24 ../../source/changelog/v1.42.0.md:26
+#: ../../source/changelog/v1.43.0.md:30 ../../source/changelog/v1.44.0.md:22
+#: ../../source/changelog/v1.45.0.md:22 ../../source/changelog/v1.46.0.md:28
+#: ../../source/changelog/v1.47.0.md:26
+msgid ""
+"As always, many parts of the Flower framework and quality infrastructure "
+"were improved and updated."
+msgstr ""
+"Comme toujours, de nombreuses parties du cadre Flower et de "
+"l'infrastructure qualité ont été améliorées et mises à jour."
+
+#: ../../source/changelog/v1.46.0.md:2
+msgid "v1.46.0 (2026-12-09)"
+msgstr ""
+
+#: ../../source/changelog/v1.46.0.md:8
+#, fuzzy
+msgid ""
+"`Ahmad Hassan (B-Ted)`, `Charles Beauville`, `Daniel Nata Nugraha`, `Heng"
+" Pan`, `Javier`, `Julian Rußmeyer`, `Mohammad Naseri`, `Naman Lashkari`, "
+"`Taner Topal`"
+msgstr ""
 
 #: ../../source/changelog/v1.46.0.md:12
 #, fuzzy
@@ -251,32 +364,6 @@ msgid ""
 "[#8680](https://github.com/flwrlabs/flower/pull/8680), "
 "[#8681](https://github.com/flwrlabs/flower/pull/8681))"
 msgstr ""
-
-#: ../../source/changelog/v1.10.0.md:68 ../../source/changelog/v1.11.0.md:65
-#: ../../source/changelog/v1.12.0.md:64 ../../source/changelog/v1.13.0.md:69
-#: ../../source/changelog/v1.13.1.md:32 ../../source/changelog/v1.14.0.md:63
-#: ../../source/changelog/v1.15.0.md:80 ../../source/changelog/v1.16.0.md:54
-#: ../../source/changelog/v1.17.0.md:85 ../../source/changelog/v1.18.0.md:50
-#: ../../source/changelog/v1.19.0.md:68 ../../source/changelog/v1.20.0.md:66
-#: ../../source/changelog/v1.21.0.md:56 ../../source/changelog/v1.22.0.md:40
-#: ../../source/changelog/v1.23.0.md:48 ../../source/changelog/v1.24.0.md:42
-#: ../../source/changelog/v1.25.0.md:36 ../../source/changelog/v1.26.0.md:44
-#: ../../source/changelog/v1.27.0.md:50 ../../source/changelog/v1.28.0.md:50
-#: ../../source/changelog/v1.29.0.md:46 ../../source/changelog/v1.30.0.md:34
-#: ../../source/changelog/v1.31.0.md:50 ../../source/changelog/v1.32.0.md:44
-#: ../../source/changelog/v1.33.0.md:50 ../../source/changelog/v1.34.0.md:54
-#: ../../source/changelog/v1.35.0.md:50 ../../source/changelog/v1.36.0.md:30
-#: ../../source/changelog/v1.37.0.md:40 ../../source/changelog/v1.38.0.md:36
-#: ../../source/changelog/v1.39.0.md:28 ../../source/changelog/v1.40.0.md:38
-#: ../../source/changelog/v1.41.0.md:24 ../../source/changelog/v1.42.0.md:26
-#: ../../source/changelog/v1.43.0.md:30 ../../source/changelog/v1.44.0.md:22
-#: ../../source/changelog/v1.45.0.md:22 ../../source/changelog/v1.46.0.md:28
-msgid ""
-"As always, many parts of the Flower framework and quality infrastructure "
-"were improved and updated."
-msgstr ""
-"Comme toujours, de nombreuses parties du cadre Flower et de "
-"l'infrastructure qualité ont été améliorées et mises à jour."
 
 #: ../../source/changelog/v0.16.0.md:21 ../../source/changelog/v0.17.0.md:33
 #: ../../source/changelog/v0.18.0.md:62 ../../source/changelog/v0.19.0.md:58
@@ -27317,6 +27404,7 @@ msgstr ""
 
 #: ../../source/helm/how-to-deploy-superlink-using-helm.md:604
 #: ../../source/helm/how-to-deploy-supernode-using-helm.md:236
+#: ../../source/ref-api/flwr.agentapp.AgentConnectors.rst
 #: ../../source/ref-api/flwr.agentapp.AgentEvents.rst
 #: ../../source/ref-api/flwr.agentapp.AgentFiles.rst
 #: ../../source/ref-api/flwr.app.Array.rst
@@ -42235,7 +42323,7 @@ msgid "``False``"
 msgstr ""
 
 #: ../../flwr create:1 federation
-msgid "Federation name or explicit @namespace/name."
+msgid "Lowercase federation name, optionally prefixed by @namespace/."
 msgstr ""
 
 #: ../../flwr federation invite:1
@@ -43113,6 +43201,19 @@ msgstr ""
 #: flwr.agentapp.base.AgentConnectors.call:1:<autosummary>:1 of
 #, fuzzy
 msgid ""
+":py:obj:`get_tool_permissions "
+"<flwr.agentapp.AgentConnectors.get_tool_permissions>`\\ "
+"\\(connector\\_ids\\)"
+msgstr ""
+
+#: flwr.agentapp.base.AgentConnectors.call:1:<autosummary>:1
+#: flwr.agentapp.base.AgentConnectors.get_tool_permissions:1 of
+msgid "Read current tool permissions for the given connections."
+msgstr ""
+
+#: flwr.agentapp.base.AgentConnectors.call:1:<autosummary>:1 of
+#, fuzzy
+msgid ""
 ":py:obj:`tools <flwr.agentapp.AgentConnectors.tools>`\\ \\(names\\[\\, "
 "refresh\\]\\)"
 msgstr ""
@@ -43250,8 +43351,24 @@ msgstr "Type de retour"
 msgid "Raises"
 msgstr ""
 
-#: flwr.agentapp.base.AgentConnectors.get_connections:7 of
+#: flwr.agentapp.base.AgentConnectors.get_connections:7
+#: flwr.agentapp.base.AgentConnectors.get_tool_permissions:12 of
 msgid "If the session does not support agent-owned connections."
+msgstr ""
+
+#: flwr.agentapp.base.AgentConnectors.get_tool_permissions:3 of
+msgid ""
+"The mapping contains explicit permission values. Tool names without "
+"stored grants are absent, as are unavailable connections."
+msgstr ""
+
+#: flwr.agentapp.base.AgentConnectors.get_tool_permissions:6 of
+#, fuzzy
+msgid "IDs of the connections whose permissions should be read."
+msgstr ""
+
+#: flwr.agentapp.base.AgentConnectors.get_tool_permissions:9 of
+msgid "Current explicit grants keyed by connection ID and tool name."
 msgstr ""
 
 #: flwr.agentapp.base.AgentConnectors.tools:3 of
@@ -60739,6 +60856,15 @@ msgstr ""
 
 #: ../../source/ref-flower-network-communication.rst:171
 msgid ""
+"By default, SuperExec launches each local task as a subprocess and sends "
+"its task token through standard input. When the App starts, standard "
+"input is at end-of-file, so the App cannot read interactive input from "
+"the terminal. Use the same Flower installation for SuperExec and the task"
+" commands it launches."
+msgstr ""
+
+#: ../../source/ref-flower-network-communication.rst:176
+msgid ""
 "When using the ``process`` isolation mode, additional network connections"
 " are necessary to allow the external process running the SuperExec, "
 "``ServerApp``, or ``ClientApp`` to communicate with the SuperLink or "
@@ -60749,7 +60875,7 @@ msgstr ""
 "externe exécutant le SuperExec, ``ServerApp`` ou ``ClientApp`` de "
 "communiquer avec le SuperLink ou SuperNode: "
 
-#: ../../source/ref-flower-network-communication.rst:175
+#: ../../source/ref-flower-network-communication.rst:180
 #, fuzzy
 msgid ""
 "**SuperExec/ServerApp process to SuperLink (Runtime API)**: Both the "
@@ -60762,7 +60888,7 @@ msgid ""
 "SuperLink)."
 msgstr ""
 
-#: ../../source/ref-flower-network-communication.rst:181
+#: ../../source/ref-flower-network-communication.rst:186
 #, fuzzy
 msgid ""
 "**SuperExec/ClientApp process to SuperNode (Runtime API)**: Both the "
@@ -60775,7 +60901,7 @@ msgid ""
 "to the SuperNode."
 msgstr ""
 
-#: ../../source/ref-flower-network-communication.rst:190
+#: ../../source/ref-flower-network-communication.rst:195
 #, fuzzy
 msgid ""
 "The Runtime API links above can run with plaintext communication or with "
@@ -60783,15 +60909,15 @@ msgid ""
 "remain unencrypted and should stay inside a trusted network:"
 msgstr ""
 
-#: ../../source/ref-flower-network-communication.rst:194
+#: ../../source/ref-flower-network-communication.rst:199
 msgid "SuperLink + SuperExec + ``ServerApp`` process"
 msgstr "Processus SuperLink + SuperExec + ``ServerApp``"
 
-#: ../../source/ref-flower-network-communication.rst:195
+#: ../../source/ref-flower-network-communication.rst:200
 msgid "SuperNode + SuperExec + ``ClientApp`` process"
 msgstr "Processus SuperNode + SuperExec + ``ClientApp``"
 
-#: ../../source/ref-flower-network-communication.rst:197
+#: ../../source/ref-flower-network-communication.rst:202
 #, fuzzy
 msgid ""
 "For SuperLink, ``--ssl-certfile``, ``--ssl-keyfile``, and ``--ssl-ca-"
@@ -60803,7 +60929,7 @@ msgid ""
 "commands."
 msgstr ""
 
-#: ../../source/ref-flower-network-communication.rst:206
+#: ../../source/ref-flower-network-communication.rst:211
 msgid ""
 "When running without TLS, each group must remain inside a single trusted "
 "network. They should never communicate with each other over untrusted "
@@ -60813,11 +60939,11 @@ msgstr ""
 " confiance unique. Ils ne devraient jamais communiquer entre eux sur des "
 "réseaux non fiables (par exemple, Internet public)."
 
-#: ../../source/ref-flower-network-communication.rst:211
+#: ../../source/ref-flower-network-communication.rst:216
 msgid "Account Authentication"
 msgstr "Authentification de compte"
 
-#: ../../source/ref-flower-network-communication.rst:213
+#: ../../source/ref-flower-network-communication.rst:218
 msgid ""
 "When account authentication is enabled, Flower uses an OIDC-compatible "
 "server to authenticate requests:"
@@ -60825,7 +60951,7 @@ msgstr ""
 "Lorsque l'authentification de compte est activée, Flower utilise un "
 "serveur compatible OIDC pour authentifier les requêtes :"
 
-#: ../../source/ref-flower-network-communication.rst:216
+#: ../../source/ref-flower-network-communication.rst:221
 msgid ""
 "**SuperLink to OIDC server**: A SuperLink can optionally be configured to"
 " only allow authenticated users to interact with it. In this setting, the"
@@ -60836,11 +60962,11 @@ msgstr ""
 "ce cas, le SuperLink Flower agit comme client REST vers le serveur OIDC "
 "compatible."
 
-#: ../../source/ref-flower-network-communication.rst:221
+#: ../../source/ref-flower-network-communication.rst:226
 msgid "Application-specific Connections"
 msgstr "Connexions spécifiques à l'application"
 
-#: ../../source/ref-flower-network-communication.rst:223
+#: ../../source/ref-flower-network-communication.rst:228
 msgid ""
 "Users who write Flower Apps (``ServerApp`` and ``ClientApp``) can also "
 "make additional network requests. This is, strictly speaking, not part of"
@@ -60857,11 +60983,11 @@ msgstr ""
 "Flower doit se connecter et (b) de l'administrateur système sur les types"
 " de connexions qu'ils souhaitent autoriser."
 
-#: ../../source/ref-flower-network-communication.rst:229
+#: ../../source/ref-flower-network-communication.rst:234
 msgid "Typical examples include:"
 msgstr "Exemples typiques incluent :"
 
-#: ../../source/ref-flower-network-communication.rst:231
+#: ../../source/ref-flower-network-communication.rst:236
 msgid ""
 "**ClientApp to Database**: ``ClientApp`` instances typically need to be "
 "able to access the data to perform the action they have been designed for"
@@ -60881,7 +61007,7 @@ msgstr ""
 "connexion(s) vers la base de données peut(ont) probablement différer de "
 "l'illustration ci-dessus."
 
-#: ../../source/ref-flower-network-communication.rst:237
+#: ../../source/ref-flower-network-communication.rst:242
 msgid ""
 "**ServerApp to Database**: ``ServerApp`` instances might want to access "
 "the data to perform the action they have been designed for (e.g. evaluate"
@@ -60898,7 +61024,7 @@ msgstr ""
 " le diagramme ci-dessus, nous avons omis de montrer une base de données "
 "connectée aux composants ``ServerApp``."
 
-#: ../../source/ref-flower-network-communication.rst:242
+#: ../../source/ref-flower-network-communication.rst:247
 msgid ""
 "**ServerApp to metric logging service**: Metric logging services like "
 "TensorBoard, MLFlow and Weights & Biases are often used to track the "
@@ -60911,11 +61037,11 @@ msgstr ""
 "exécutions d'entraînement. Dans ce cas, le ``ServerApp`` agit "
 "généralement comme client vers le service de journalisation de métrique."
 
-#: ../../source/ref-flower-network-communication.rst:248
+#: ../../source/ref-flower-network-communication.rst:253
 msgid "Communication Model"
 msgstr "Modèle de communication"
 
-#: ../../source/ref-flower-network-communication.rst:250
+#: ../../source/ref-flower-network-communication.rst:255
 msgid ""
 "During real-world deployment, the push/pull communication model adopted "
 "by each component can influence decisions related to resource "
@@ -60929,7 +61055,7 @@ msgstr ""
 " soutenir ces décisions, la liste ci-dessous détaille le modèle de "
 "communication utilisé entre les composants Flower :"
 
-#: ../../source/ref-flower-network-communication.rst:255
+#: ../../source/ref-flower-network-communication.rst:260
 msgid ""
 "**SuperLink ↔ SuperNode (Fleet API)**: The SuperNode pulls/pushes "
 "Messages from/to the SuperLink via the Fleet API. The SuperNode also "
@@ -60939,7 +61065,7 @@ msgstr ""
 "Messages vers/à partir du SuperLink via l'API Fleet. Le SuperNode "
 "récupère également le FAB si une nouvelle exécution est en cours."
 
-#: ../../source/ref-flower-network-communication.rst:258
+#: ../../source/ref-flower-network-communication.rst:263
 #, fuzzy
 msgid ""
 "**SuperLink ↔ ServerApp (Runtime API)**: The ``ServerApp`` process "
@@ -60954,7 +61080,7 @@ msgstr ""
 " de la première interaction avec le SuperLink, et à la fin de l'exécution"
 " ils poussent le Context vers le SuperLink."
 
-#: ../../source/ref-flower-network-communication.rst:262
+#: ../../source/ref-flower-network-communication.rst:267
 #, fuzzy
 msgid ""
 "**SuperNode ↔ ClientApp (Runtime API)**: The ``ClientApp`` process "
@@ -68427,4 +68553,7 @@ msgstr ""
 #~ "le SuperLink, et il transmettra ceux-"
 #~ "ci au fournisseur OIDC pour effectuer"
 #~ " les contrôles d'authentification."
+
+#~ msgid "Federation name or explicit @namespace/name."
+#~ msgstr ""
 
