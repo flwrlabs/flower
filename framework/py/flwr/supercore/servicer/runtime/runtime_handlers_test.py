@@ -62,6 +62,8 @@ from flwr.supercore.corestate import CoreState
 from flwr.supercore.corestate.utils_test import create_task_message
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.error.catalog import API_ERROR_MAP
+from flwr.supercore.json_message.base import make_json_message
+from flwr.supercore.json_message.connector_message import ConnectorRequest
 from flwr.supercore.run import Run
 from flwr.supercore.task_process.connector import registry as connector_registry
 
@@ -277,6 +279,57 @@ def test_get_connector_tool_permissions_requires_primary_agent(
 
     assert error.value.code == ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE
     state.get_connector_tool_permissions.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("ref", "connector_id", "name", "permission", "allowed"),
+    [
+        ("slack", 42, "slack_search_messages", "allow_always", True),
+        ("slack", 42, "slack_search_messages", "disabled", False),
+        ("slack", 42, "slack_search_messages", None, False),
+        ("slack", 42, "slack__discover_tools", None, True),
+        ("slack", 42, "github__discover_tools", None, False),
+        ("web_search", None, "web_search", None, True),
+        ("web_search", None, "slack_search_messages", "allow_always", False),
+    ],
+)
+def test_push_checks_connector_tool_before_storing(
+    ref: str, connector_id: int | None, name: str, permission: str | None, allowed: bool
+) -> None:
+    """Authorize the submitted name against the destination task's connection."""
+    state = Mock(spec=CoreState)
+    state.get_tasks.return_value = [
+        Task(
+            task_id=2,
+            type=TaskType.CONNECTOR,
+            connector_ref=ref,
+            connector_id=connector_id,
+        )
+    ]
+    state.get_connector_tool_permissions.return_value = {
+        42: {"search_messages": permission} if permission else {},
+        73: {"search_messages": "allow_always"},
+    }
+    message = make_json_message(
+        ConnectorRequest,
+        metadata=create_task_message().metadata,
+        payload={"name": name, "call_id": "1", "arguments": {}},
+    )
+    request = PushTaskMessageRequest(message=message_to_proto(message))
+    task = Task(task_id=1, run_id=1, type=TaskType.AGENT_APP)
+    if allowed:
+        runtime_handlers.push_task_message(request, state, task)
+        state.store_task_message.assert_called_once()
+    else:
+        with pytest.raises(FlowerError) as error:
+            runtime_handlers.push_task_message(request, state, task)
+        assert error.value.code == ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE
+        assert (
+            error.value.public_details
+            == f"Tool {name!r} is not allowed on this connection."
+        )
+        state.store_task_message.assert_not_called()
+    state.get_tasks.assert_called_once_with(task_ids=[2], run_ids=[1])
 
 
 class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
@@ -663,6 +716,7 @@ class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
         """PushTaskMessage should store metadata matching the authenticated task."""
         # Prepare
         self.state.store_task_message.return_value = True
+        self.state.get_tasks.return_value = [Task(task_id=456, type=TaskType.AGENT_APP)]
         message = create_task_message(
             run_id=789,
             src_task_id=123,
@@ -705,6 +759,7 @@ class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
         """PushTaskMessage should raise when CoreState cannot store the message."""
         # Prepare
         self.state.store_task_message.return_value = False
+        self.state.get_tasks.return_value = [Task(task_id=456, type=TaskType.AGENT_APP)]
         message = create_task_message(run_id=789, src_task_id=123, dst_task_id=456)
         request = PushTaskMessageRequest(message=message_to_proto(message))
         # Execute
