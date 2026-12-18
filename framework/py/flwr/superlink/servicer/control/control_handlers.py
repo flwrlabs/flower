@@ -202,6 +202,7 @@ from flwr.supercore.primitives.asymmetric import bytes_to_public_key, uses_nist_
 from flwr.supercore.run import Run
 from flwr.supercore.servicer.connector_credentials import load_connector_credentials
 from flwr.supercore.task_process.connector import registry as connector_registry
+from flwr.supercore.task_process.connector.definition import ActionAccess
 from flwr.supercore.task_process.connector.json_utils import connector_display_name
 from flwr.supercore.typing import (
     AcceptInvitationContext,
@@ -775,6 +776,16 @@ def complete_connector_oauth(  # pylint: disable=too-many-locals,too-many-branch
             f"credentials ({type(err).__name__})"
         ) from None
 
+    # Discover the account's tools before persisting the new connection.
+    try:
+        actions = connector_registry.discover_connector_actions(
+            connector_ref, credentials, config
+        )
+    except Exception:  # pylint: disable=broad-exception-caught
+        # Keep the authorized connection and omit sensitive provider error details.
+        log(WARNING, "Tool discovery failed for %s during OAuth setup", connector_ref)
+        actions = []
+
     connector_id = state.create_connector(
         federation_id=session.federation_id,
         connector_ref=connector_ref,
@@ -785,6 +796,20 @@ def complete_connector_oauth(  # pylint: disable=too-many-locals,too-many-branch
     )
     if connector_id is None:
         raise ConnectorFailureError("Connector credentials could not be stored")
+
+    # Record setup-time grants once. Tools discovered later default to disabled.
+    permissions = {
+        action.name: (
+            ConnectorToolGrantMode.ALLOW_ALWAYS
+            if action.access == ActionAccess.READ
+            else ConnectorToolGrantMode.DISABLED
+        )
+        for action in actions
+    }
+    if permissions and not state.set_connector_tool_permissions(
+        connector_id, permissions
+    ):
+        raise ConnectorFailureError("Connector tool permissions could not be stored")
     return CompleteConnectorOAuthResponse(connector_id=connector_id)
 
 
