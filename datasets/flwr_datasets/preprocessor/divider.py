@@ -134,8 +134,20 @@ class Divider:
         """Resplit the dataset according to the configuration."""
         if self._drop_remaining_splits is False:
             dataset_splits = list(dataset.keys())
+            self._infer_divide_split(dataset_splits)
             self._check_duplicate_splits_in_config_and_original_dataset(dataset_splits)
         return self.resplit(dataset)
+
+    def _infer_divide_split(self, dataset_splits: list[str]) -> None:
+        """Set `divide_split` to the only split of the dataset if it is not given."""
+        if self._config_type == "single-split" and self._divide_split is None:
+            if len(dataset_splits) != 1:
+                raise ValueError(
+                    "When giving the config that is single level and working with "
+                    "dataset with more than one split you need to specify the "
+                    "`divide_split` but current value is None."
+                )
+            self._divide_split = dataset_splits[0]
 
     # pylint: disable=too-many-branches
     def resplit(self, dataset: DatasetDict) -> DatasetDict:
@@ -145,14 +157,7 @@ class Divider:
         # Change the "single-split" config to look like "multiple-split" config
         if self._config_type == "single-split":
             # First, if the `divide_split` is None determine the split
-            if self._divide_split is None:
-                if len(dataset_splits) != 1:
-                    raise ValueError(
-                        "When giving the config that is single level and working with "
-                        "dataset with more than one split you need to specify the "
-                        "`divide_split` but current value is None."
-                    )
-                self._divide_split = dataset_splits[0]
+            self._infer_divide_split(dataset_splits)
             self._multiple_splits_config = cast(
                 dict[str, dict[str, float]] | dict[str, dict[str, int]],
                 {self._divide_split: self._single_split_config},
