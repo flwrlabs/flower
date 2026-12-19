@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Flower Docs\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-18 00:05+0000\n"
+"POT-Creation-Date: 2026-12-19 00:04+0000\n"
 "PO-Revision-Date: 2026-05-23 06:55+0000\n"
 "Last-Translator: lco <Leandro.COLLIER@student.umons.ac.be>\n"
 "Language: fr\n"
@@ -27407,6 +27407,7 @@ msgstr ""
 #: ../../source/ref-api/flwr.agentapp.AgentConnectors.rst
 #: ../../source/ref-api/flwr.agentapp.AgentEvents.rst
 #: ../../source/ref-api/flwr.agentapp.AgentFiles.rst
+#: ../../source/ref-api/flwr.agentapp.format_connection_tool_name.rst
 #: ../../source/ref-api/flwr.app.Array.rst
 #: ../../source/ref-api/flwr.app.ArrayRecord.rst
 #: ../../source/ref-api/flwr.app.ConfigRecord.rst
@@ -42854,7 +42855,29 @@ msgstr "FAQ pour les simulations"
 msgid "agentapp"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:17
+#: ../../source/ref-api/flwr.agentapp.rst:13
+#: ../../source/ref-api/flwr.client.mod.rst:13
+#: ../../source/ref-api/flwr.client.rst:13
+#: ../../source/ref-api/flwr.clientapp.mod.rst:13
+#: ../../source/ref-api/flwr.common.rst:13
+#: ../../source/ref-api/flwr.server.rst:13
+#: ../../source/ref-api/flwr.simulation.rst:13
+msgid "Functions"
+msgstr ""
+
+#: ../../source/ref-api/flwr.agentapp.rst:22:<autosummary>:1
+msgid ""
+":py:obj:`format_connection_tool_name "
+"<flwr.agentapp.format_connection_tool_name>`\\ \\(connector\\_ref\\, "
+"...\\)"
+msgstr ""
+
+#: ../../source/ref-api/flwr.agentapp.rst:22:<autosummary>:1
+#: flwr.agentapp.base.format_connection_tool_name:1 of
+msgid "Format the name a Space session advertises for a connection's action."
+msgstr ""
+
+#: ../../source/ref-api/flwr.agentapp.rst:24
 #: ../../source/ref-api/flwr.app.rst:17
 #: ../../source/ref-api/flwr.client.mod.rst:30
 #: ../../source/ref-api/flwr.client.rst:25
@@ -42870,88 +42893,88 @@ msgstr ""
 msgid "Classes"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:40:<autosummary>:1
 msgid ":py:obj:`AgentApp <flwr.agentapp.AgentApp>`\\ \\(\\)"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:40:<autosummary>:1
 #: flwr.agentapp.agent_app.AgentApp:1 of
 msgid "Flower AgentApp."
 msgstr "Agent Flower App."
 
-#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:40:<autosummary>:1
 #, fuzzy
 msgid ":py:obj:`AgentConnectors <flwr.agentapp.AgentConnectors>`\\ \\(\\)"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:40:<autosummary>:1
 #: flwr.agentapp.base.AgentConnectors:1 of
 #, fuzzy
 msgid "Abstract base class for AgentApp connector execution."
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:40:<autosummary>:1
 #, fuzzy
 msgid ":py:obj:`AgentEvents <flwr.agentapp.AgentEvents>`\\ \\(\\)"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:40:<autosummary>:1
 #: flwr.agentapp.base.AgentEvents:1 of
 #, fuzzy
 msgid "Abstract base class for AgentApp run events."
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:40:<autosummary>:1
 #, fuzzy
 msgid ":py:obj:`AgentFiles <flwr.agentapp.AgentFiles>`\\ \\(\\)"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:40:<autosummary>:1
 #: flwr.agentapp.base.AgentFiles:1 of
 msgid "Persistent files owned by the authenticated agent."
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:40:<autosummary>:1
 #, fuzzy
 msgid ":py:obj:`AgentGrid <flwr.agentapp.AgentGrid>`\\ \\(\\)"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:40:<autosummary>:1
 #: flwr.agentapp.base.AgentGrid:1 of
 #, fuzzy
 msgid "Model-facing access to the federation Grid."
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:40:<autosummary>:1
 msgid ":py:obj:`AgentSession <flwr.agentapp.AgentSession>`\\ \\(\\)"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:40:<autosummary>:1
 #: flwr.agentapp.base.AgentSession:1 of
 msgid "Abstract base class for AgentApp runtime capabilities."
 msgstr ""
 "Classe abstraite de base pour les capacités d'exécution en temps réel de "
 "l'agent."
 
-#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:40:<autosummary>:1
 #, fuzzy
 msgid ":py:obj:`AgentSpace <flwr.agentapp.AgentSpace>`\\ \\(\\)"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:33:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:40:<autosummary>:1
 #: flwr.agentapp.base.AgentSpace:1 of
 msgid "Read and publish messages and items in the authenticated agent's Space."
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:35
+#: ../../source/ref-api/flwr.agentapp.rst:42
 msgid "Exceptions"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:39:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:46:<autosummary>:1
 msgid ":py:obj:`LoadAgentAppError <flwr.agentapp.LoadAgentAppError>`\\"
 msgstr ""
 
-#: ../../source/ref-api/flwr.agentapp.rst:39:<autosummary>:1
+#: ../../source/ref-api/flwr.agentapp.rst:46:<autosummary>:1
 #: flwr.agentapp.agent_app.LoadAgentAppError:1 of
 msgid "Error when trying to load `AgentApp`."
 msgstr ""
@@ -43226,6 +43249,7 @@ msgstr ""
 #: ../../source/ref-api/flwr.agentapp.AgentConnectors.rst
 #: ../../source/ref-api/flwr.agentapp.AgentEvents.rst
 #: ../../source/ref-api/flwr.agentapp.AgentFiles.rst
+#: ../../source/ref-api/flwr.agentapp.format_connection_tool_name.rst
 #: ../../source/ref-api/flwr.app.Array.rst
 #: ../../source/ref-api/flwr.app.ArrayRecord.rst
 #: ../../source/ref-api/flwr.app.ConfigRecord.rst
@@ -43291,6 +43315,7 @@ msgstr ""
 #: ../../source/ref-api/flwr.agentapp.AgentConnectors.rst
 #: ../../source/ref-api/flwr.agentapp.AgentEvents.rst
 #: ../../source/ref-api/flwr.agentapp.AgentFiles.rst
+#: ../../source/ref-api/flwr.agentapp.format_connection_tool_name.rst
 #: ../../source/ref-api/flwr.app.Array.rst
 #: ../../source/ref-api/flwr.app.ArrayRecord.rst
 #: ../../source/ref-api/flwr.app.ConfigRecord.rst
@@ -43402,8 +43427,9 @@ msgstr ""
 #: flwr.agentapp.base.AgentConnectors.tools:14 of
 msgid ""
 "Space sessions include only agent-owned connections and built-ins. Their "
-"credential-backed tool names identify a connection; pass those names "
-"unchanged to ``call``."
+"credential-backed tool names follow "
+":func:`flwr.agentapp.format_connection_tool_name`. Pass the advertised "
+"name to ``call``."
 msgstr ""
 
 #: ../../source/ref-api/flwr.agentapp.AgentEvents.rst:2
@@ -43830,6 +43856,30 @@ msgstr ""
 
 #: ../../source/ref-api/flwr.agentapp.LoadAgentAppError.rst:2
 msgid "LoadAgentAppError"
+msgstr ""
+
+#: ../../source/ref-api/flwr.agentapp.format_connection_tool_name.rst:2
+msgid "format\\_connection\\_tool\\_name"
+msgstr ""
+
+#: flwr.agentapp.base.format_connection_tool_name:3 of
+msgid "Connector reference, such as ``google_drive``."
+msgstr ""
+
+#: flwr.agentapp.base.format_connection_tool_name:5 of
+msgid "Provider action, such as ``search_files``, without the connector prefix."
+msgstr ""
+
+#: flwr.agentapp.base.format_connection_tool_name:7 of
+#, fuzzy
+msgid "ID of the agent-owned connection."
+msgstr ""
+
+#: flwr.agentapp.base.format_connection_tool_name:10 of
+msgid ""
+"Model-facing name with a lowercase action, such as "
+"``google_drive__search_files__42``. Names longer than 64 characters are "
+"shortened with a hash and retain the full connection ID."
 msgstr ""
 
 #: ../../source/ref-api/flwr.app.rst:2
@@ -45887,15 +45937,6 @@ msgstr "Utilisez ``array_records`` à la place."
 #, fuzzy
 msgid "client"
 msgstr "Client"
-
-#: ../../source/ref-api/flwr.client.mod.rst:13
-#: ../../source/ref-api/flwr.client.rst:13
-#: ../../source/ref-api/flwr.clientapp.mod.rst:13
-#: ../../source/ref-api/flwr.common.rst:13
-#: ../../source/ref-api/flwr.server.rst:13
-#: ../../source/ref-api/flwr.simulation.rst:13
-msgid "Functions"
-msgstr ""
 
 #: ../../source/ref-api/flwr.client.rst:23:<autosummary>:1
 #, fuzzy
@@ -68555,5 +68596,13 @@ msgstr ""
 #~ " les contrôles d'authentification."
 
 #~ msgid "Federation name or explicit @namespace/name."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Space sessions include only agent-owned"
+#~ " connections and built-ins. Their "
+#~ "credential-backed tool names identify a "
+#~ "connection; pass those names unchanged "
+#~ "to ``call``."
 #~ msgstr ""
 
