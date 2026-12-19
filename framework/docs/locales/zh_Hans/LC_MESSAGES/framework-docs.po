@@ -37530,7 +37530,7 @@ msgstr ""
 #: flwr.agentapp.base.format_connection_tool_name:7 of
 #, fuzzy
 msgid "ID of the agent-owned connection."
-msgstr "然后，我们启动服务器："
+msgstr ""
 
 #: flwr.agentapp.base.format_connection_tool_name:10 of
 msgid ""

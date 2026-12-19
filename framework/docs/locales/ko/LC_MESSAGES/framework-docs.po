@@ -33874,7 +33874,7 @@ msgstr ""
 #: flwr.agentapp.base.format_connection_tool_name:7 of
 #, fuzzy
 msgid "ID of the agent-owned connection."
-msgstr "서버(SuperLink)"
+msgstr ""
 
 #: flwr.agentapp.base.format_connection_tool_name:10 of
 msgid ""

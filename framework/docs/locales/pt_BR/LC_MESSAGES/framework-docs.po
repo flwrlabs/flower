@@ -32887,7 +32887,7 @@ msgstr ""
 #: flwr.agentapp.base.format_connection_tool_name:7 of
 #, fuzzy
 msgid "ID of the agent-owned connection."
-msgstr "Construindo a imagem do servidor"
+msgstr ""
 
 #: flwr.agentapp.base.format_connection_tool_name:10 of
 msgid ""
