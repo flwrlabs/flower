@@ -15,6 +15,7 @@
 """Subprocess executor for SuperExec TaskExecutor processes."""
 
 
+import errno
 import os
 import subprocess
 from typing import Any
@@ -29,7 +30,7 @@ from .types import ExecutionSpec, LaunchResult
 
 
 class SubprocessExecutor:
-    """Run TaskExecutor processes as local subprocesses."""
+    """Run non-interactive local tasks with stdin reserved for the task token."""
 
     def get_eligible_capacity(
         self,
@@ -59,8 +60,7 @@ class SubprocessExecutor:
             TASK_TYPE_TO_COMMAND[spec.task_type],
             TASK_TYPE_TO_APPIO_API_ADDRESS_ARG[spec.task_type],
             spec.runtime_api_address,
-            "--token",
-            spec.token,
+            "--token-stdin=local",
         ]
 
         if spec.insecure:
@@ -81,16 +81,23 @@ class SubprocessExecutor:
             child_env.pop("CONTEXT_DEV_API_KEY")
             popen_kwargs["env"] = child_env
 
-        if spec.suppress_output:
-            subprocess.Popen(  # pylint: disable=consider-using-with
-                args,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                **popen_kwargs,
-            )
-            return LaunchResult.accepted()
-
-        subprocess.Popen(args, **popen_kwargs)  # pylint: disable=consider-using-with
+        # Keep credentials out of the command line and close the pipe after
+        # one token, without waiting for the task to finish.
+        output = subprocess.DEVNULL if spec.suppress_output else None
+        process = subprocess.Popen(  # pylint: disable=consider-using-with
+            args, stdin=subprocess.PIPE, stdout=output, stderr=output, **popen_kwargs
+        )
+        assert process.stdin is not None
+        try:
+            with process.stdin:
+                process.stdin.write(f"{spec.token}\n".encode("ascii"))
+        except OSError as err:
+            # Windows can report a closed pipe as EINVAL on write or flush.
+            if isinstance(err, BrokenPipeError) or (
+                os.name == "nt" and err.errno == errno.EINVAL
+            ):
+                return LaunchResult.failed("Task closed its token pipe early.")
+            raise
 
         return LaunchResult.accepted()
 

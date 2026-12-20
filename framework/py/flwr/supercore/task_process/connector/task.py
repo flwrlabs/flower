@@ -121,8 +121,7 @@ def handle_task(
 
 def _pull_connector_request(client: RuntimeHttpClient) -> ConnectorRequest:
     """Wait for the first request while the connector holds a worker slot."""
-    # A retried CreateTask can leave an earlier connector task without
-    # a request. Bound the wait so it eventually releases its worker.
+    # The queued request can expire between the task claim and the worker's first pull.
     deadline = time.monotonic() + _INITIAL_REQUEST_TIMEOUT
     while time.monotonic() < deadline:
         response = client.PullTaskMessage(PullTaskMessageRequest(limit=1))

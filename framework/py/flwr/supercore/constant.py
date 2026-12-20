@@ -100,8 +100,12 @@ class ConnectorToolGrantMode(StrEnum):
 
 
 # Space API constants
-# Preserve namespace spelling and store a single lowercase spelling for each slug.
-SPACE_ID_PATTERN = r"\A@[A-Za-z0-9_-]+/[a-z0-9_+-]{1,40}\Z"
+# Bare slugs and full IDs share the same rule, including the database CHECK.
+SPACE_SLUG_PATTERN = r"[a-z0-9_+-]{1,40}"
+SPACE_ID_PATTERN = rf"\A@[A-Za-z0-9_-]+/{SPACE_SLUG_PATTERN}\Z"
+SPACE_SLUG_REQUIREMENTS = (
+    "1–40 lowercase ASCII letters, digits, hyphens, underscores, or plus signs"
+)
 MAX_SPACE_PAGE_SIZE = 100
 
 # Specification for app publishing
@@ -134,7 +138,8 @@ MIME_MAP = {
     ".md": "text/markdown; charset=utf-8",
     ".toml": "application/toml; charset=utf-8",
 }
-MAX_NAME_LENGTH = 32  # max length for app names; also used for federation names
+MAX_NAME_LENGTH = 32  # Maximum length for app names.
+MAX_AGENT_NAME_LENGTH = 20  # Maximum length for agent names.
 
 # Constants for federations
 NOOP_FEDERATION_ID = f"@{NOOP_ACCOUNT_NAME}/default"

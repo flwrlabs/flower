@@ -72,7 +72,7 @@ def test_parse_flwr_agentapp_accepts_only_one_token_source() -> None:
     """The private stdin mode should be opt-in and mutually exclusive."""
     parser = _parse_args_run_flwr_agentapp()
 
-    assert parser.parse_args(["--token-stdin"]).token_stdin is True
+    assert parser.parse_args(["--token-stdin"]).token_stdin == "warm"
 
     with pytest.raises(SystemExit):
         parser.parse_args(["--token", "test-token", "--token-stdin"])
@@ -108,6 +108,7 @@ def test_flwr_agentapp_forwards_cli_args() -> None:
         insecure=True,
         runtime_api_address="127.0.0.1:9091",
         token="test-token",
+        token_stdin=None,
         root_certificates=None,
         parent_pid=321,
         runtime_dependency_install=True,
@@ -147,31 +148,38 @@ def test_flwr_agentapp_forwards_cli_args() -> None:
     assert kwargs["runtime_dependency_install"] is True
 
 
-def test_flwr_agentapp_reads_stdin_token_and_acknowledges_start(
+@pytest.mark.parametrize(
+    ("flag", "expected_stdout"),
+    [
+        ("--token-stdin", f"{FLWR_AGENTAPP_TOKEN_STDIN_ACKNOWLEDGEMENT}\n"),
+        ("--token-stdin=local", ""),
+    ],
+)
+def test_flwr_agentapp_reads_stdin_token(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    flag: str,
+    expected_stdout: str,
 ) -> None:
-    """An open sender should receive acknowledgement after one token write."""
+    """Warm dispatch waits for an acknowledgement with its pipe still open."""
     read_fd, write_fd = os.pipe()
-    token_stdin = os.fdopen(read_fd, encoding="ascii")
-    token_writer = os.fdopen(write_fd, "w", encoding="ascii")
-    token_writer.write(f"{_VALID_TASK_TOKEN}\n")
-    token_writer.flush()
-    monkeypatch.setattr(sys, "stdin", token_stdin)
-    monkeypatch.setattr(sys, "argv", ["flwr-agentapp", "--token-stdin"])
+    with (
+        os.fdopen(read_fd, encoding="ascii") as token_stdin,
+        os.fdopen(write_fd, "wb") as writer,
+        patch.object(flwr_agentapp_module, "mirror_output_to_queue"),
+        patch.object(flwr_agentapp_module, "restore_output"),
+        patch.object(flwr_agentapp_module, "run_agentapp") as run_agentapp,
+    ):
+        writer.write(f"{_VALID_TASK_TOKEN}\n".encode("ascii"))
+        writer.flush()
+        if flag == "--token-stdin=local":
+            writer.close()
+        monkeypatch.setattr(sys, "stdin", token_stdin)
+        monkeypatch.setattr(sys, "argv", ["flwr-agentapp", flag])
+        flwr_agentapp_module.flwr_agentapp()
+        assert token_stdin.closed == (flag == "--token-stdin")
 
-    try:
-        with (
-            patch.object(flwr_agentapp_module, "mirror_output_to_queue"),
-            patch.object(flwr_agentapp_module, "restore_output"),
-            patch.object(flwr_agentapp_module, "run_agentapp") as run_agentapp,
-        ):
-            flwr_agentapp_module.flwr_agentapp()
-    finally:
-        token_writer.close()
-
-    assert token_stdin.closed
-    assert capsys.readouterr().out == f"{FLWR_AGENTAPP_TOKEN_STDIN_ACKNOWLEDGEMENT}\n"
+    assert capsys.readouterr().out == expected_stdout
     run_agentapp.assert_called_once()
     assert run_agentapp.call_args.kwargs["token"] == _VALID_TASK_TOKEN
 
@@ -188,6 +196,7 @@ def test_flwr_agentapp_forwards_explicit_root_certificates_path(
         insecure=False,
         runtime_api_address="runtime.example:9092",
         token="test-token",
+        token_stdin=None,
         root_certificates=certificate_path.name,
         parent_pid=None,
         runtime_dependency_install=False,

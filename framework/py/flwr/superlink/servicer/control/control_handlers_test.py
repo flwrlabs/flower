@@ -956,6 +956,18 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         self.assertEqual(remove_response, RemoveAppResponse())
         self.assertEqual(self.state.list_apps(NOOP_FEDERATION_ID), [])
 
+    def test_list_federation_automations(self) -> None:
+        """Use the same federation for membership and the automation filter."""
+        with patch.object(self.state, "list_automations", return_value=[]) as lookup:
+            list_automations(
+                ListAutomationsRequest(federation=f"@{NOOP_ACCOUNT_NAME}/Default"),
+                self.account,
+                self.state,
+            )
+        lookup.assert_called_once_with(
+            federations=[NOOP_FEDERATION_ID], order_by="updated_at"
+        )
+
     def test_list_agent_automations(self) -> None:
         """List only automations owned by the requested agent."""
         agent = self.state.create_agent(

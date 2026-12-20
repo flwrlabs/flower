@@ -59,6 +59,8 @@ def test_context_credential_child_environment(  # pylint: disable=too-many-local
     (tmp_path / "sitecustomize.py").write_text(
         "import json, os, sys\n"
         "from pathlib import Path\n"
+        "if '--token-stdin=local' in sys.argv:\n"
+        "    sys.stdin.buffer.readline()\n"
         f"report = Path({str(report)!r})\n"
         "payload = {\n"
         f" 'context_present': {key_name!r} in os.environ,\n"

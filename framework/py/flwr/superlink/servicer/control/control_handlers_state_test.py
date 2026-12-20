@@ -54,6 +54,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     DisconnectConnectorRequest,
     GetRunSeriesRequest,
     ListConnectorsRequest,
+    ListConnectorToolsRequest,
     ListFederationsRequest,
     ListFederationsResponse,
     ListNodesRequest,
@@ -94,6 +95,10 @@ from flwr.supercore.error import ApiErrorCode, EntitlementError, FlowerError
 from flwr.supercore.primitives.asymmetric import generate_key_pairs, public_key_to_bytes
 from flwr.supercore.run import Run, RunStatus
 from flwr.supercore.task_process.connector import registry as connector_registry
+from flwr.supercore.task_process.connector.definition import (
+    ActionAccess,
+    ActionDefinition,
+)
 from flwr.supercore.typing import (
     AcceptInvitationContext,
     CreateFederationContext,
@@ -276,9 +281,12 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
             state=oauth_state,
         )
 
-        response = control_handlers.complete_connector_oauth(
-            request, get_current_account_info(), self.state
-        )
+        with patch.object(
+            connector_registry, "discover_connector_actions", return_value=[]
+        ):
+            response = control_handlers.complete_connector_oauth(
+                request, get_current_account_info(), self.state
+            )
 
         connector = self.state.get_connectors_by_ref(CONNECTOR_FEDERATION_ID, "slack")[
             0
@@ -299,7 +307,89 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
             exc_info.exception.code, ApiErrorCode.INVALID_CONNECTOR_REQUEST
         )
 
-    def test_list_and_disconnect_connectors_are_federation_scoped(self) -> None:
+    def test_connector_oauth_seeds_discovered_tool_permissions(self) -> None:
+        """Store a grant for each initial tool and leave later READ tools disabled."""
+        oauth_session_id, oauth_state = self._begin_connector_oauth()
+        actions = [
+            ActionDefinition("search", "Search messages", ActionAccess.READ, {}),
+            ActionDefinition("send", "Send a message", ActionAccess.WRITE, {}),
+        ]
+        with patch.object(
+            connector_registry, "discover_connector_actions", return_value=actions
+        ) as discover:
+            response = control_handlers.complete_connector_oauth(
+                CompleteConnectorOAuthRequest(
+                    oauth_session_id=oauth_session_id, code="code", state=oauth_state
+                ),
+                self.account_info,
+                self.state,
+            )
+            discover.assert_called_once_with(
+                "slack", {"access_token": "access-secret"}, {"workspace": "flower"}
+            )
+            connector_id = response.connector_id
+            self.assertEqual(
+                self.state.get_connector_tool_permissions([connector_id]),
+                {connector_id: {"search": "allow_always", "send": "disabled"}},
+            )
+
+            discover.return_value = [
+                *actions,
+                ActionDefinition("list", "List channels", ActionAccess.READ, {}),
+            ]
+            listed = control_handlers.list_connector_tools(
+                ListConnectorToolsRequest(connector_id=connector_id),
+                self.account_info,
+                self.state,
+            )
+            self.assertEqual(
+                {tool.name: tool.permission for tool in listed.tools},
+                {"search": "allow_always", "send": "disabled", "list": "disabled"},
+            )
+
+    def test_connector_oauth_discovery_failure(self) -> None:
+        """Complete OAuth without grants when discovery fails."""
+        oauth_session_id, oauth_state = self._begin_connector_oauth()
+        recovered_tools = [
+            ActionDefinition("search", "Search messages", ActionAccess.READ, {})
+        ]
+        with (
+            patch.object(
+                connector_registry,
+                "discover_connector_actions",
+                side_effect=[RuntimeError("access-secret"), recovered_tools],
+            ),
+            self.assertLogs("flwr", level="WARNING") as logs,
+        ):
+            response = control_handlers.complete_connector_oauth(
+                CompleteConnectorOAuthRequest(
+                    oauth_session_id=oauth_session_id, code="code", state=oauth_state
+                ),
+                self.account_info,
+                self.state,
+            )
+            connector_id = response.connector_id
+            listed = control_handlers.list_connector_tools(
+                ListConnectorToolsRequest(connector_id=connector_id),
+                self.account_info,
+                self.state,
+            )
+        self.assertNotIn("access-secret", "\n".join(logs.output))
+        self.assertEqual(
+            self.state.get_connector_tool_permissions([connector_id]),
+            {connector_id: {}},
+        )
+        self.assertEqual(
+            [(tool.name, tool.permission) for tool in listed.tools],
+            [("search", "disabled")],
+        )
+
+    @parameterized.expand(  # type: ignore[untyped-decorator]
+        [CONNECTOR_FEDERATION_ID, "@bob/Fed-A"]
+    )
+    def test_list_and_disconnect_connectors_are_federation_scoped(
+        self, requested_id: str
+    ) -> None:
         """List and disconnect only the requested federation's connector."""
         first_id = self.state.create_connector(
             federation_id=CONNECTOR_FEDERATION_ID,
@@ -327,7 +417,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         assert other_id is not None
 
         response = control_handlers.list_connectors(
-            ListConnectorsRequest(federation=CONNECTOR_FEDERATION_ID),
+            ListConnectorsRequest(federation=requested_id),
             get_current_account_info(),
             self.state,
         )
@@ -871,19 +961,24 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
 
     @parameterized.expand(
         [
-            (RunTime.DEPLOYMENT, False),
-            (RunTime.SIMULATION, True),
+            (RunTime.DEPLOYMENT, False, NOOP_FEDERATION_ID, NOOP_FEDERATION_ID),
+            (RunTime.SIMULATION, True, NOOP_FEDERATION_ID, NOOP_FEDERATION_ID),
+            (RunTime.DEPLOYMENT, False, "@Team/MyProject", "@Team/myproject"),
         ]
     )  # type: ignore
     def test_start_run_calls_can_execute_with_expected_args(
-        self, expected_runtime: RunTime, simulation: bool
+        self,
+        expected_runtime: RunTime,
+        simulation: bool,
+        requested_id: str,
+        stored_id: str,
     ) -> None:
         """Test StartRun calls can_execute with correct runtime in StartRunContext."""
         fab_content = b"test FAB content 777"
         request = StartRunRequest()
         request.fab.hash_str = hashlib.sha256(fab_content).hexdigest()
         request.fab.content = fab_content
-        request.federation = NOOP_FEDERATION_ID
+        request.federation = requested_id
 
         sim_cfg = SimulationConfig() if simulation else None
 
@@ -909,18 +1004,34 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
                 "tool": {"flwr": {"app": {"config": {"train": {"lr": 0.1}}}}}
             }
             mock_get_metadata_from_config.return_value = ("flwr/demo", "v1.0.0")
-            _ = control_handlers.start_run(
+            response = control_handlers.start_run(
                 request,
                 get_current_account_info(),
                 self.state,
                 source="unknown",
             )
 
+        manager = cast(Mock, self.state.federation_manager)
+        manager.exists.assert_called_once_with(stored_id)
+        manager.has_member.assert_called_once_with(self.aid, stored_id)
+        self.assertEqual(response.federation, stored_id)
+        self.assertEqual(self.state.list_apps(stored_id)[0].app_id, "@flwr/demo")
         mock_can_execute.assert_called_once_with(
             self.aid,
             ActionType.START_RUN,
-            StartRunContext(federation_id=NOOP_FEDERATION_ID, runtime=expected_runtime),
+            StartRunContext(federation_id=stored_id, runtime=expected_runtime),
         )
+
+    def test_list_run_series_preserves_namespace_case(self) -> None:
+        """A mixed-case slug must not select another namespace's series."""
+        self._create_dummy_run_series(1, federation_id="@Team/myproject")
+        self._create_dummy_run_series(2, federation_id="@team/myproject")
+        response = control_handlers.list_run_series(
+            ListRunSeriesRequest(federation_id="@Team/MyProject"),
+            self.account_info,
+            self.state,
+        )
+        self.assertEqual([entry.series_id for entry in response.entries], [1])
 
     def test_list_run_series_filters_by_federation(self) -> None:
         """Test ListRunSeries filters by an explicit federation."""
@@ -1251,7 +1362,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         [
             (handle, name)
             for handle in [None, NOOP_ACCOUNT_NAME]
-            for name in ["test-federation", "Cafe-2"]
+            for name in ["test-federation", "2_demo+c++", "a" * 40]
         ]
     )  # type: ignore[untyped-decorator]
     def test_create_federation_success(self, handle: str | None, name: str) -> None:
@@ -1462,7 +1573,9 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         manager.ensure_default_federations_exist.assert_not_called()
         manager.create_federation.assert_not_called()
 
-    @parameterized.expand(["Invalid Federation Name!", "café"])  # type: ignore[untyped-decorator]
+    @parameterized.expand(  # type: ignore[untyped-decorator]
+        ["Invalid Federation Name!", "café", "a" * 41, "a/b", "myProject"]
+    )
     def test_create_federation_raises_on_invalid_name(self, name: str) -> None:
         """Test CreateFederation raises when federation name is invalid."""
         request = CreateFederationRequest(
@@ -1476,6 +1589,20 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
             )
 
         self.assertEqual(cm.exception.code, ApiErrorCode.INVALID_FEDERATION_NAME)
+
+    @parameterized.expand(  # type: ignore[untyped-decorator]
+        ["@Team/\u212a", "@Team/a/b", "@Team/" + "a" * 41]
+    )
+    def test_archive_rejects_invalid_space_id(self, space_id: str) -> None:
+        """An invalid slug must never select an existing Space."""
+        with self.assertRaises(FlowerError) as error:
+            control_handlers.archive_federation(
+                ArchiveFederationRequest(federation_name=space_id),
+                self.account_info,
+                self.state,
+            )
+        self.assertEqual(error.exception.code, ApiErrorCode.INVALID_FEDERATION_NAME)
+        cast(Mock, self.state.federation_manager).archive_federation.assert_not_called()
 
     def test_archive_federation_fails_on_manager_error(self) -> None:
         """Test ArchiveFederation raises when federation_manager.archive_federation
@@ -1491,9 +1618,10 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
                 request, get_current_account_info(), self.state
             )
 
-    def test_archive_federation_stops_active_runs(self) -> None:
-        """Test ArchiveFederation stops unfinished runs in the federation."""
-        request = ArchiveFederationRequest(federation_name="@me/fed")
+    @parameterized.expand(["@me/fed", "@me/Fed"])  # type: ignore[untyped-decorator]
+    def test_archive_federation_stops_active_runs(self, requested_id: str) -> None:
+        """Test ArchiveFederation stops unfinished runs in the stored federation."""
+        request = ArchiveFederationRequest(federation_name=requested_id)
         # Create an unfinished run in the federation and give it a live token,
         # matching the state that StopRun would normally have to clean up.
         run_id = self.state.create_run(
@@ -1511,11 +1639,12 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
             self.state.federation_manager,
             "archive_federation",
             return_value=None,
-        ):
+        ) as archive:
             response = control_handlers.archive_federation(
                 request, get_current_account_info(), self.state
             )
 
+        archive.assert_called_once_with(flwr_aid=self.aid, federation_id="@me/fed")
         # Archiving should reuse the same stop-run cleanup path as StopRun.
         run = self.state.get_run(run_ids=[run_id])[0]
         self.assertEqual(run.status, RunStatus(Status.FINISHED, SubStatus.STOPPED, ""))
@@ -1631,10 +1760,10 @@ class TestControlHandlersInvitations(unittest.TestCase):
         self.assertEqual(cm.exception.entitlement_code, 104)
         self.state.federation_manager.create_invitation.assert_not_called()
 
-    def test_accept_invitation_success(self) -> None:
-        """Test AcceptInvitation success path."""
-        request = AcceptInvitationRequest(federation_name="@me/fed")
-        Mock()
+    @parameterized.expand(["@me/fed", "@me/Fed"])  # type: ignore[untyped-decorator]
+    def test_accept_invitation_success(self, requested_id: str) -> None:
+        """Test AcceptInvitation uses the stored ID throughout."""
+        request = AcceptInvitationRequest(federation_name=requested_id)
         self.state.federation_manager.can_execute.return_value = None
         self.state.federation_manager.get_simulation_config.return_value = None
 

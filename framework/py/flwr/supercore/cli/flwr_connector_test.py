@@ -61,29 +61,37 @@ def test_parse_flwr_connector_accepts_only_one_token_source() -> None:
     """The private stdin mode should be mutually exclusive with other sources."""
     parser = _parse_args_run_flwr_connector()
 
-    assert parser.parse_args(["--token-stdin"]).token_stdin is True
+    assert parser.parse_args(["--token-stdin"]).token_stdin == "warm"
 
     with pytest.raises(SystemExit):
         parser.parse_args(["--token", "test-token", "--token-stdin"])
 
 
-def test_flwr_connector_reads_stdin_token_and_acknowledges_start(
+@pytest.mark.parametrize(
+    ("flag", "expected_stdout"),
+    [
+        ("--token-stdin", f"{FLWR_TASK_TOKEN_STDIN_ACKNOWLEDGEMENT}\n"),
+        ("--token-stdin=local", ""),
+    ],
+)
+def test_flwr_connector_reads_stdin_token(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    flag: str,
+    expected_stdout: str,
 ) -> None:
-    """The private handoff should consume one token before acknowledging it."""
-    token_stdin = io.TextIOWrapper(io.BytesIO(f"{_VALID_TASK_TOKEN}\n".encode()))
-    monkeypatch.setattr(sys, "stdin", token_stdin)
-    monkeypatch.setattr(sys, "argv", ["flwr-connector", "--token-stdin", "--insecure"])
-
+    """Read one token and acknowledge only warm dispatch."""
+    monkeypatch.setattr(sys, "argv", ["flwr-connector", flag, "--insecure"])
     with (
+        io.TextIOWrapper(io.BytesIO(f"{_VALID_TASK_TOKEN}\n".encode())) as token_stdin,
         patch.object(flwr_connector_module, "restore_output"),
         patch.object(flwr_connector_module, "run_connector") as run_connector,
     ):
+        monkeypatch.setattr(sys, "stdin", token_stdin)
         flwr_connector_module.flwr_connector()
+        assert token_stdin.closed == (flag == "--token-stdin")
 
-    assert token_stdin.closed
-    assert FLWR_TASK_TOKEN_STDIN_ACKNOWLEDGEMENT in capsys.readouterr().out
+    assert capsys.readouterr().out == expected_stdout
     assert run_connector.call_args.kwargs["token"] == _VALID_TASK_TOKEN
 
 
@@ -113,6 +121,7 @@ def test_flwr_connector_forwards_cli_args() -> None:
         insecure=True,
         runtime_api_address="127.0.0.1:9091",
         token="test-token",
+        token_stdin=None,
         root_certificates=None,
         parent_pid=321,
     )
