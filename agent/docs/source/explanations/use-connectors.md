@@ -31,7 +31,7 @@ snippets. Set the key in the SuperExec environment; connector subprocesses inher
 it, while application subprocesses do not. This controls direct environment
 inheritance, not operating-system isolation. The standard Kubernetes executor
 does not support delivering this key to connector Pods, and shared TaskExecutor
-environment configuration rejects provider API keys. Requests use your Context.dev
+environment configuration rejects this key. Requests use your Context.dev
 account credits; existing provider selection is unchanged.
 
 ## Request the narrowest tool set
