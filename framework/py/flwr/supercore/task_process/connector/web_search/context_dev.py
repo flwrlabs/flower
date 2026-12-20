@@ -81,6 +81,7 @@ class ContextWebSearchProvider:
 
 
 def _parse_results(payload: JSONObject) -> list[JSONObject]:
+    """Validate up to ten results; reject malformed entries to avoid partial success."""
     raw_results = payload.get("results")
     if not isinstance(raw_results, list):
         raise RuntimeError("context web search returned invalid results.")
