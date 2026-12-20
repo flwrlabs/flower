@@ -412,7 +412,6 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
         federation_config: SimulationConfig | None,
         flwr_aid: str | None,
         primary_task_type: str,
-        series_id: int | None = None,
         series_description: str | None = None,
         connector_ids: Sequence[int] = (),
         initial_task_event: TaskEvent | None = None,
@@ -422,10 +421,9 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
         trigger_item_id: int | None = None,
     ) -> int:
         """Create a new run."""
-        validate_run_scope(
+        scope_id = validate_run_scope(
             federation_id=federation_id,
             space_id=space_id,
-            series_id=series_id,
             federation_config=federation_config,
             series_description=series_description,
             connector_ids=connector_ids,
@@ -494,20 +492,13 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
             )
             if existing_run_id is None:
                 current = now()
-                resolved_series_id = None
-                if space_id is None:
-                    assert federation_id is not None
-                    resolved_series_id = self.store_run_in_series(
-                        run_id=run_id,
-                        federation_id=federation_id,
-                        is_agent=primary_task_type == TaskType.AGENT_APP,
-                        series_id=series_id,
-                        description=series_description,
-                    )
-                    if resolved_series_id is None:
-                        log(ERROR, "Unexpected run series membership failure.")
-                        return 0
-                    self._refresh_run_series_context(run_id, resolved_series_id)
+                # Create the series and Context before exposing the primary task.
+                series_id = self._create_run_series(
+                    run_id, scope_id, primary_task_type, series_description
+                )
+                if series_id is None:
+                    log(ERROR, "Failed to create a run series.")
+                    return 0
                 session.execute(
                     insert(RunModel).values(
                         run_id=run_id,
@@ -519,7 +510,7 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
                         primary_task_id=task_id,
                         federation_config=fed_config_json,
                         usage_reported_at="",
-                        series_id=resolved_series_id,
+                        series_id=series_id,
                         space_id=space_id,
                         agent_id=agent_id,
                         trigger_item_id=trigger_item_id,

@@ -318,10 +318,11 @@ def pull_task_input(
 
     fab = state.get_fab(run.fab_hash) if run.fab_hash else None
     context = None
-    if not run.federation_id:
-        context = create_run_context(run_id)
-    elif run.series_id:
+    if run.series_id:
         context = state.get_run_series_context(run.series_id)
+    elif run.space_id is not None:
+        # Older Space runs may still be queued without a series or stored Context.
+        context = create_run_context(run_id)
     if fab and context and state.activate_task(task.task_id):
         log(INFO, "Started task %d of run %d", task.task_id, run_id)
         return PullTaskInputResponse(

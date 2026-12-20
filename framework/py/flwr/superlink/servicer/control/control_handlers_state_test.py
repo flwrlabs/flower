@@ -674,8 +674,8 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
 
         federation_manager.exists.assert_called_once_with(expected_federation_id)
 
-    def test_start_run_uses_existing_series_id(self) -> None:
-        """Test StartRun links the run to an existing run series."""
+    def test_start_run_ignores_existing_series_id(self) -> None:
+        """Accept a legacy series ID without reusing its Context or membership."""
         fab_content = b"test FAB content with series ID"
         initial_run_id = self._create_dummy_run(self.aid)
         series_id = self.state.get_run(run_ids=[initial_run_id])[0].series_id
@@ -711,18 +711,21 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
             )
 
         run = self.state.get_run(run_ids=[response.run_id])[0]
-        run_context = self.state.get_run_series_context(series_id)
+        run_context = self.state.get_run_series_context(run.series_id)
 
-        self.assertEqual(response.series_id, series_id)
-        self.assertEqual(run.series_id, series_id)
+        self.assertNotEqual(run.series_id, series_id)
+        self.assertEqual(response.series_id, run.series_id)
+        self.assertEqual(self.state.get_run_series_context(series_id), initial_context)
+        (original,) = self.state.get_run_series(series_ids=[series_id])
+        self.assertEqual(original.run_ids, [initial_run_id])
         assert run_context is not None
         self.assertIsNot(run_context, initial_context)
         self.assertEqual(run_context.run_id, response.run_id)
         self.assertEqual(run_context.node_id, SUPERLINK_NODE_ID)
         self.assertEqual(run_context.node_config, {})
-        self.assertIs(run_context.state, shared_state)
+        self.assertFalse(run_context.state)
         self.assertEqual(run_context.run_config, {})
-        self.assertEqual(run_context.series_id, series_id)
+        self.assertEqual(run_context.series_id, run.series_id)
         self.assertEqual(initial_context.run_id, initial_run_id)
 
     def test_start_run_creates_simulation_task(self) -> None:

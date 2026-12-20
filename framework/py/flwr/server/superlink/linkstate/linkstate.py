@@ -26,6 +26,7 @@ from flwr.proto.control_pb2 import Agent  # pylint: disable=E0611
 from flwr.proto.federation_config_pb2 import SimulationConfig  # pylint: disable=E0611
 from flwr.proto.node_pb2 import NodeInfo  # pylint: disable=E0611
 from flwr.proto.task_pb2 import TaskEvent  # pylint: disable=E0611
+from flwr.supercore.constant import TaskType
 from flwr.supercore.corestate import CoreState
 from flwr.supercore.run import RunStatus
 from flwr.superlink.federation import FederationManager
@@ -268,7 +269,6 @@ class LinkState(CoreState):  # pylint: disable=R0904
         federation_config: SimulationConfig | None,
         flwr_aid: str | None,
         primary_task_type: str,
-        series_id: int | None = None,
         series_description: str | None = None,
         connector_ids: Sequence[int] = (),
         initial_task_event: TaskEvent | None = None,
@@ -277,7 +277,7 @@ class LinkState(CoreState):  # pylint: disable=R0904
         agent_id: UUID | None = None,
         trigger_item_id: int | None = None,
     ) -> int:
-        """Create a new run.
+        """Create a run with its own series and initial Context.
 
         Parameters
         ----------
@@ -298,14 +298,8 @@ class LinkState(CoreState):  # pylint: disable=R0904
             executing agent's owner.
         primary_task_type : str
             The type of the primary task to create for the run.
-        series_id : int | None (default: None)
-            Optional run series ID. If `None`, a new run series is created for
-            the federation. If set, the series must already exist and belong to
-            the federation.
         series_description : str | None (default: None)
-            Optional description for a newly created run series. Ignored when
-            `series_id` refers to an existing run series. `None` means no
-            description was provided; an empty string is an explicit description.
+            Optional description for the run's new series.
         connector_ids : Sequence[int] (default: ())
             Connector IDs the run is allowed to invoke.
         initial_task_event : TaskEvent | None (default: None)
@@ -315,7 +309,7 @@ class LinkState(CoreState):  # pylint: disable=R0904
             Ignored for other primary task types and when `None`.
         space_id : str | None (default: None)
             Space for an AgentApp run with a fresh context. Cannot be combined
-            with federation configuration, a series, or federation connectors.
+            with federation configuration or federation connectors.
         agent_id : UUID | None (default: None)
             Executing agent assigned by the server for a Space run. Creation
             returns 0 unless the agent participates, has no open Run, and its
@@ -435,13 +429,24 @@ class LinkState(CoreState):  # pylint: disable=R0904
             The runtime in seconds to add to the `run_id`'s cumulative total.
         """
 
-    def _refresh_run_series_context(
+    def _create_run_series(
         self,
         run_id: int,
-        series_id: int,
-    ) -> None:
-        """Initialize or refresh the Context for a run series."""
-        context = create_run_context(run_id, series_id)
-        if existing_context := self.get_run_series_context(series_id):
-            context.state = existing_context.state
-        self.set_run_series_context(series_id=series_id, context=context)
+        scope_id: str,
+        primary_task_type: str,
+        description: str | None,
+    ) -> int | None:
+        """Give each Run its own series so existing Context storage stays isolated."""
+        # The series still uses the federation_id column for both kinds of owner.
+        series_id = self.store_run_in_series(
+            run_id=run_id,
+            federation_id=scope_id,
+            is_agent=primary_task_type == TaskType.AGENT_APP,
+            series_id=None,
+            description=description,
+        )
+        if series_id is not None:
+            self.set_run_series_context(
+                series_id, create_run_context(run_id, series_id)
+            )
+        return series_id
