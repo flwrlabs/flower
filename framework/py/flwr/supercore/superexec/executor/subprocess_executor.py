@@ -15,7 +15,9 @@
 """Subprocess executor for SuperExec TaskExecutor processes."""
 
 
+import os
 import subprocess
+from typing import Any
 
 from flwr.supercore.constant import (
     TASK_TYPE_TO_APPIO_API_ADDRESS_ARG,
@@ -72,15 +74,23 @@ class SubprocessExecutor:
         if spec.runtime_dependency_install:
             args.append("--allow-runtime-dependency-installation")
 
+        # Keep the connector credential out of user application child environments.
+        popen_kwargs: dict[str, Any] = {}
+        if spec.task_type != TaskType.CONNECTOR and "CONTEXT_DEV_API_KEY" in os.environ:
+            child_env = os.environ.copy()
+            child_env.pop("CONTEXT_DEV_API_KEY")
+            popen_kwargs["env"] = child_env
+
         if spec.suppress_output:
             subprocess.Popen(  # pylint: disable=consider-using-with
                 args,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
+                **popen_kwargs,
             )
             return LaunchResult.accepted()
 
-        subprocess.Popen(args)  # pylint: disable=consider-using-with
+        subprocess.Popen(args, **popen_kwargs)  # pylint: disable=consider-using-with
 
         return LaunchResult.accepted()
 

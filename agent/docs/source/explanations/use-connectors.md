@@ -24,12 +24,15 @@ All current account actions are read-only. They must be connected and selected
 for the browser run and are restricted to the user's personal workspace. See
 [Connect accounts](../how-to-guides/connect-accounts.md).
 
-For a self-hosted runtime, `CONTEXT_DEV_API_KEY` enables Context.dev as another
+For a self-hosted runtime using the subprocess executor, `CONTEXT_DEV_API_KEY` enables Context.dev as another
 `web_search` backend, after the existing proxy, Brave, Tavily and Exa choices.
 It returns query-relevant Highlights when available and labels description-only
-snippets. Set the key on the connector runtime, not in AgentApp code or
-TaskExecutor environment configuration. Requests use your Context.dev account
-credits; existing provider selection is unchanged.
+snippets. Set the key in the SuperExec environment; connector subprocesses inherit
+it, while application subprocesses do not. This controls direct environment
+inheritance, not operating-system isolation. The standard Kubernetes executor
+does not support delivering this key to connector Pods, and shared TaskExecutor
+environment configuration rejects provider API keys. Requests use your Context.dev
+account credits; existing provider selection is unchanged.
 
 ## Request the narrowest tool set
 
