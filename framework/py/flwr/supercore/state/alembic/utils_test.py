@@ -822,7 +822,7 @@ class TestAlembicRun(unittest.TestCase):
             )
 
     def test_backfill_run_spaces(self) -> None:
-        """Preserve existing ownership and map OSS primary and child tasks."""
+        """Map both OSS default IDs and their tasks while preserving existing Spaces."""
         engine = self.create_engine()
         self.addCleanup(engine.dispose)
         self.upgrade_to_revision(engine, "054f684b52d1")
@@ -839,7 +839,8 @@ class TestAlembicRun(unittest.TestCase):
                         INSERT INTO run
                             (run_id, primary_task_id, federation_id, space_id, flwr_aid)
                         VALUES (1, 10, '@none/default', NULL, '<id:none>'),
-                               (2, 20, NULL, '@alice/agent', 'alice')
+                               (2, 20, NULL, '@alice/agent', 'alice'),
+                               (3, 30, 'default', NULL, '<id:none>')
                     """
                 )
             )
@@ -849,22 +850,32 @@ class TestAlembicRun(unittest.TestCase):
                         INSERT INTO task (task_id, type, run_id, space_id, pending_at)
                         VALUES (10, 'serverapp', 1, NULL, CURRENT_TIMESTAMP),
                                (11, 'connector', 1, NULL, CURRENT_TIMESTAMP),
-                               (20, 'agentapp', 2, '@alice/agent', CURRENT_TIMESTAMP)
+                               (20, 'agentapp', 2, '@alice/agent', CURRENT_TIMESTAMP),
+                               (30, 'serverapp', 3, NULL, CURRENT_TIMESTAMP)
                     """
                 )
             )
         self.upgrade_to_revision(engine, "7a11a542b84c")
         with engine.connect() as conn:
             rows = conn.execute(
-                text("SELECT space_id, usage_reported_at FROM run ORDER BY run_id")
+                text(
+                    "SELECT federation_id, space_id, usage_reported_at "
+                    "FROM run ORDER BY run_id"
+                )
             )
             assert [tuple(row) for row in rows] == [
-                ("@none/default", ""),
-                ("@alice/agent", ""),
+                ("@none/default", "@none/default", ""),
+                (None, "@alice/agent", ""),
+                ("@none/default", "@none/default", ""),
             ]
             assert conn.scalars(
                 text("SELECT space_id FROM task ORDER BY task_id")
-            ).all() == ["@none/default", "@none/default", "@alice/agent"]
+            ).all() == [
+                "@none/default",
+                "@none/default",
+                "@alice/agent",
+                "@none/default",
+            ]
             member = conn.execute(
                 text("SELECT space_id, flwr_aid FROM space_participant")
             ).one()

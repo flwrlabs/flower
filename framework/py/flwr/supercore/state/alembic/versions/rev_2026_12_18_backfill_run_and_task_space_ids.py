@@ -35,6 +35,14 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     """Assign existing runs and their tasks to their owning Space."""
     conn = op.get_bind()
+    # Flower 1.25 stored the OSS default without a namespace. Normalize it
+    # before checking whether the default Space needs to be created.
+    op.execute(
+        "UPDATE run SET federation_id = '@none/default' "
+        "WHERE federation_id = 'default' AND flwr_aid = '<id:none>' "
+        "AND space_id IS NULL"
+    )
+
     # Older OSS databases predate startup provisioning. Only seed a parent
     # when a no-op account actually submitted a Run in the default Space.
     if conn.scalar(
