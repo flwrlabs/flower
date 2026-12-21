@@ -79,7 +79,6 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
 from flwr.proto.federation_config_pb2 import SimulationConfig  # pylint: disable=E0611
 from flwr.proto.federation_pb2 import Account, Member  # pylint: disable=E0611
 from flwr.proto.runseries_pb2 import RunSeries  # pylint: disable=E0611
-from flwr.proto.space_pb2 import SpaceParticipant  # pylint: disable=E0611
 from flwr.proto.task_pb2 import TaskEvent  # pylint: disable=E0611
 from flwr.server.superlink.linkstate import LinkStateFactory
 from flwr.supercore.auth.typing import AuthenticatedUser
@@ -214,9 +213,7 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         noop_federation_manager.linkstate = self.state
         noop_federation_manager.ensure_default_space()
         for space_id in (CONNECTOR_FEDERATION_ID, "@me/fed", "@Team/myproject"):
-            self.state.create_space(
-                space_id=space_id, participants=[SpaceParticipant(flwr_aid=self.aid)]
-            )
+            self.state.create_space(space_id=space_id, participants=[])
 
         self.oauth_flow = _OAuthFlow()
         oauth_flows_patcher = patch.object(
@@ -1855,9 +1852,7 @@ class TestControlHandlersAuth(unittest.TestCase):
                 return_value=AuthenticatedUser(user_id="user-123"),
             ),
             patch.object(
-                self.state.federation_manager,
-                "can_access_run_space",
-                return_value=False,
+                self.state.federation_manager, "has_member", return_value=False
             ),
         ):
             with self.assertRaises(FlowerError) as cm:
@@ -1886,7 +1881,7 @@ class TestControlHandlersAuth(unittest.TestCase):
             patch.object(self.state, "get_task_log", new=mock_get_task_log),
             patch.object(self.state, "get_run", new=mock_get_run),
             patch.object(
-                self.state.federation_manager, "can_access_run_space", return_value=True
+                self.state.federation_manager, "has_member", return_value=True
             ),
             patch(
                 f"{__name__}.get_current_account_info",
@@ -1925,7 +1920,7 @@ class TestControlHandlersAuth(unittest.TestCase):
         with (
             patch.object(self.state, "get_run", return_value=[mock_run]),
             patch.object(
-                self.state.federation_manager, "can_access_run_space", return_value=True
+                self.state.federation_manager, "has_member", return_value=True
             ),
             patch(
                 f"{__name__}.get_current_account_info",
@@ -1968,7 +1963,7 @@ class TestControlHandlersAuth(unittest.TestCase):
             patch.object(self.state, "get_run", return_value=[mock_run]),
             patch.object(self.state, "get_task_events", new=mock_get_task_events),
             patch.object(
-                self.state.federation_manager, "can_access_run_space", return_value=True
+                self.state.federation_manager, "has_member", return_value=True
             ),
             patch(
                 f"{__name__}.get_current_account_info",
@@ -2013,7 +2008,7 @@ class TestControlHandlersAuth(unittest.TestCase):
         with (
             patch.object(self.state, "get_run", return_value=[mock_run]),
             patch.object(
-                self.state.federation_manager, "can_access_run_space", return_value=True
+                self.state.federation_manager, "has_member", return_value=True
             ),
             patch(
                 f"{__name__}.get_current_account_info",
@@ -2040,9 +2035,7 @@ class TestControlHandlersAuth(unittest.TestCase):
                 return_value=AuthenticatedUser(user_id="user-123"),
             ),
             patch.object(
-                self.state.federation_manager,
-                "can_access_run_space",
-                return_value=False,
+                self.state.federation_manager, "has_member", return_value=False
             ),
         ):
             with self.assertRaises(FlowerError) as cm:
@@ -2062,7 +2055,7 @@ class TestControlHandlersAuth(unittest.TestCase):
                 return_value=AuthenticatedUser(user_id="user-123"),
             ),
             patch.object(
-                self.state.federation_manager, "can_access_run_space", return_value=True
+                self.state.federation_manager, "has_member", return_value=True
             ),
         ):
             response = control_handlers.stop_run(
@@ -2087,9 +2080,7 @@ class TestControlHandlersAuth(unittest.TestCase):
                 ),
             ),
             patch.object(
-                self.state.federation_manager,
-                "can_access_run_space",
-                return_value=False,
+                self.state.federation_manager, "has_member", return_value=False
             ),
         ):
             with self.assertRaises(FlowerError) as cm:
@@ -2111,7 +2102,7 @@ class TestControlHandlersAuth(unittest.TestCase):
                 ),
             ),
             patch.object(
-                self.state.federation_manager, "can_access_run_space", return_value=True
+                self.state.federation_manager, "has_member", return_value=True
             ),
             patch(
                 "flwr.superlink.servicer.control.control_handlers.resolve_account_ids",

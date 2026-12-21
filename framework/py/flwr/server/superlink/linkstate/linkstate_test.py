@@ -99,7 +99,6 @@ from flwr.supercore.state.schema.corestate_models import (
 )
 from flwr.supercore.state.schema.corestate_models import Connector as ConnectorModel
 from flwr.supercore.state.schema.corestate_models import Fab as FabModel
-from flwr.supercore.state.schema.corestate_models import Space as SpaceModel
 from flwr.supercore.state.schema.corestate_models import SpaceItem as SpaceItemModel
 from flwr.supercore.state.schema.linkstate_models import Run as RunModel
 from flwr.supercore.utils import uint64_to_int64
@@ -2119,23 +2118,6 @@ class SqlInMemoryStateTest(StateTest, unittest.TestCase):
         )
         state.initialize()
         return state
-
-    def test_archived_space_denies_run_access(self) -> None:
-        """An existing participant loses Run access when the Space is archived."""
-        state = self.state_factory()
-        space = state.create_space(
-            space_id="@alice/shared", participants=[SpaceParticipant(flwr_aid="alice")]
-        )
-        manager = state.federation_manager
-        assert manager.can_access_run_space("alice", space.id)
-        with state.session() as session:
-            session.execute(
-                update(SpaceModel)
-                .where(SpaceModel.id == space.id)
-                .values(archived_at=now())
-            )
-        assert not manager.can_access_run_space("alice", space.id)
-        assert not manager.get_run_space_ids("alice")
 
     def test_event_writer_uses_callers_transaction(self) -> None:
         """An event and its feed sequence must roll back with the caller."""

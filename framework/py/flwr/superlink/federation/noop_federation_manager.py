@@ -69,14 +69,6 @@ class NoOpFederationManager(FederationManager):
             raise ValueError(f"Federation '{federation_id}' does not exist.")
         return flwr_aid == NOOP_FLWR_AID
 
-    def get_run_space_ids(self, flwr_aid: str) -> list[str]:
-        """Include participating Spaces without adding them to the deployment list."""
-        return [space.id for space in self.linkstate.get_spaces(flwr_aid)]
-
-    def can_access_run_space(self, flwr_aid: str, space_id: str) -> bool:
-        """Apply the same participation rules to direct and paginated reads."""
-        return space_id in self.get_run_space_ids(flwr_aid)
-
     def filter_nodes(self, node_ids: set[int], federation_id: str) -> set[int]:
         """Given a list of node IDs, return sublist with nodes in federation."""
         if not self.exists(federation_id):
@@ -90,9 +82,9 @@ class NoOpFederationManager(FederationManager):
         return True
 
     def ensure_default_space(self) -> None:
-        """Create the OSS default Space on startup if missing."""
-        # Agent Spaces can already exist when an older OSS database is upgraded.
-        if NOOP_FEDERATION_ID not in self.get_run_space_ids(NOOP_FLWR_AID):
+        """Create the default Space on startup if the no-op account has none."""
+        # The default Space is the only Space with no-op federation manager.
+        if not self.linkstate.get_spaces(NOOP_FLWR_AID):
             self.linkstate.create_space(
                 space_id=NOOP_FEDERATION_ID,
                 participants=[SpaceParticipant(flwr_aid=NOOP_FLWR_AID)],
@@ -132,8 +124,7 @@ class NoOpFederationManager(FederationManager):
         if federation_id != NOOP_FEDERATION_ID:
             raise ValueError(f"Federation '{federation_id}' does not exist.")
 
-        # Only include Runs belonging to this deployment.
-        runs = list(self.linkstate.get_run(space_ids=[federation_id]))
+        runs = list(self.linkstate.get_run(flwr_aids=[NOOP_FLWR_AID]))
         nodes = list(self.linkstate.get_node_info(owner_aids=[NOOP_FLWR_AID]))
         only_account = Account(id=NOOP_FLWR_AID, name=NOOP_ACCOUNT_NAME)
         return Federation(

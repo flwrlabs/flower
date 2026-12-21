@@ -1163,7 +1163,7 @@ def stream_logs(
     task_id = cast(int, run.primary_task_id)
 
     # Check current membership before opening the stream.
-    _validate_run_membership(state, account.user_id, run.space_id)
+    _validate_federation_membership_in_request(state, account.user_id, run.space_id)
     extensions.notify_result_delivered(
         run, account.user_id, extensions.RESULT_DELIVERY_CHANNEL_LOGS
     )
@@ -1219,7 +1219,7 @@ def stream_run_events(
     run = runs[0]
 
     # Check current membership before opening the stream.
-    _validate_run_membership(state, account.user_id, run.space_id)
+    _validate_federation_membership_in_request(state, account.user_id, run.space_id)
     # Record every accepted result request, regardless of the primary task type.
     extensions.notify_result_delivered(
         run, account.user_id, extensions.RESULT_DELIVERY_CHANNEL_CHAT
@@ -1449,7 +1449,10 @@ def list_runs(
     # Build a set of run IDs for `flwr ls --runs`
     if not request.HasField("run_id"):
         # Apply current Space membership before pagination.
-        space_ids = state.federation_manager.get_run_space_ids(flwr_aid)
+        space_ids = [
+            federation.id
+            for federation in state.federation_manager.get_federations(flwr_aid)
+        ]
         limit = request.limit if request.HasField("limit") else 20
         skip = request.skip if request.HasField("skip") else 0
         runs = state.get_run(
@@ -1474,7 +1477,7 @@ def list_runs(
             )
 
         # An explicit Run ID still requires current Space membership.
-        _validate_run_membership(state, flwr_aid, runs[0].space_id)
+        _validate_federation_membership_in_request(state, flwr_aid, runs[0].space_id)
 
     # Only caller-owned results need the authenticated user's local handle.
     run_owner_ids = {run.flwr_aid for run in runs}
@@ -1569,13 +1572,13 @@ def list_run_series(
     limit = request.limit if request.HasField("limit") else None
     is_agent = request.is_agent if request.HasField("is_agent") else None
 
-    # A series uses the same Space membership as its Runs.
     if request.HasField("federation_id"):
         federation_id = _request_space_id(request.federation_id)
-        _validate_run_membership(state, flwr_aid, federation_id)
+        _validate_federation_membership_in_request(state, flwr_aid, federation_id)
         federation_ids = [federation_id]
     else:
-        federation_ids = state.federation_manager.get_run_space_ids(flwr_aid)
+        federations = state.federation_manager.get_federations(flwr_aid)
+        federation_ids = [federation.id for federation in federations]
     entries = state.get_run_series(
         federation_ids=federation_ids,
         is_agent=is_agent,
@@ -1594,8 +1597,8 @@ def get_run_series(
     series_id = request.series_id
     series_matches = state.get_run_series(series_ids=[series_id])
 
-    # The caller must be a member of the Space
-    if not series_matches or not state.federation_manager.can_access_run_space(
+    # The caller must be a member of the federation
+    if not series_matches or not state.federation_manager.has_member(
         flwr_aid, series_matches[0].federation
     ):
         raise FlowerError(
@@ -1626,9 +1629,9 @@ def update_run_series_description(
     series_id = request.series_id
     series_matches = state.get_run_series(series_ids=[series_id])
 
-    # The caller must be a member of the Space. Return the same error for
+    # The caller must be a member of the federation. Return the same error for
     # missing and inaccessible series to avoid revealing their existence.
-    if not series_matches or not state.federation_manager.can_access_run_space(
+    if not series_matches or not state.federation_manager.has_member(
         account.user_id, series_matches[0].federation
     ):
         raise FlowerError(
@@ -1658,8 +1661,7 @@ def list_run_series_events(
     """List task events for all runs in a run series."""
     series_id = request.series_id
     series_matches = state.get_run_series(series_ids=[series_id])
-    # Event history follows the same visibility rules as the series.
-    if not series_matches or not state.federation_manager.can_access_run_space(
+    if not series_matches or not state.federation_manager.has_member(
         account.user_id, series_matches[0].federation
     ):
         raise FlowerError(
@@ -1696,7 +1698,7 @@ def stop_run(
 
     # Stopping a Run requires current membership in its Space.
     flwr_aid = account.user_id
-    _validate_run_membership(state, flwr_aid, run.space_id)
+    _validate_federation_membership_in_request(state, flwr_aid, run.space_id)
 
     if run.status.status == Status.FINISHED:
         raise FlowerError(
@@ -1834,7 +1836,7 @@ def pull_artifacts(
     # Downloading artifacts requires both ownership and current Space membership.
     flwr_aid = account.user_id
     _check_flwr_aid_in_run(flwr_aid=flwr_aid, run=run)
-    _validate_run_membership(state, flwr_aid, run.space_id)
+    _validate_federation_membership_in_request(state, flwr_aid, run.space_id)
 
     # Call artifact provider
     download_url = artifact_provider.get_url(run_id)
@@ -2459,15 +2461,6 @@ def _validate_federation_and_node_in_request(
         raise FlowerError(
             ApiErrorCode.NODE_NOT_FOUND_OR_NOT_OWNER,
             f"Node {node_id} not found or {flwr_aid} is not its owner.",
-        )
-
-
-def _validate_run_membership(state: LinkState, flwr_aid: str, space_id: str) -> None:
-    """Keep inaccessible Runs hidden even when the caller knows their IDs."""
-    if not state.federation_manager.can_access_run_space(flwr_aid, space_id):
-        raise FlowerError(
-            ApiErrorCode.FEDERATION_NOT_FOUND,
-            f"Space '{space_id}' not found or unavailable to this account.",
         )
 
 
