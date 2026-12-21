@@ -78,10 +78,10 @@ def invoke_connector(
                 action.tool(connector.ref)
                 for action in connector.tool_source.discover(context)
             ]
-        return connector.tool_source.execute(
-            arguments,
-            replace(context, action_name=tool_name[len(connector.ref) + 1 :]),
-        )
+        if action := get_connector_action_name(tool_name, connector.ref):
+            return connector.tool_source.execute(
+                arguments, replace(context, action_name=action)
+            )
     raise ValueError(f"Unsupported connector '{tool_name}'.")
 
 
@@ -95,6 +95,14 @@ def get_connector_ref(tool_name: str) -> str:
     """Resolve a connector tool name to its connector reference."""
     connector = _resolve_connector(tool_name)
     return connector.ref if connector is not None else tool_name
+
+
+def get_connector_action_name(tool_name: str, connector_ref: str) -> str | None:
+    """Return the exact provider action used for both grant lookup and execution."""
+    prefix = f"{connector_ref}_"
+    if tool_name.startswith(prefix):
+        return tool_name[len(prefix) :] or None
+    return None
 
 
 def get_connector_tools(connector_ref: str) -> list[JSONObject]:

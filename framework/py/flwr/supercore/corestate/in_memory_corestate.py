@@ -18,7 +18,7 @@
 import hashlib
 import secrets
 from bisect import bisect_right
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from copy import copy, deepcopy
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -81,6 +81,7 @@ from flwr.supercore.constant import (
     ConnectorToolGrantMode,
     EventType,
     SpaceItemType,
+    TaskType,
 )
 from flwr.supercore.date import now
 from flwr.supercore.error import ApiErrorCode, FlowerError
@@ -1945,6 +1946,7 @@ class InMemoryCoreState(
         task_ids: Sequence[int] | None = None,
         run_ids: Sequence[int] | None = None,
         statuses: Sequence[str] | None = None,
+        exclude_empty_connectors: bool = False,
         order_by: Literal["pending_at"] | None = None,
         ascending: bool = True,
         limit: int | None = None,
@@ -1991,6 +1993,17 @@ class InMemoryCoreState(
                 }
 
             tasks = [self.task_store[task_id] for task_id in matched_task_ids]
+            if exclude_empty_connectors and tasks:
+                # Scan the queue once before ordering and limiting the candidates.
+                with self.lock_task_message_store:
+                    destinations = set(
+                        self._live_message_destinations(now().timestamp())
+                    )
+                tasks = [
+                    task
+                    for task in tasks
+                    if task.type != TaskType.CONNECTOR or task.task_id in destinations
+                ]
 
             if order_by is not None:
                 tasks = sorted(
@@ -2002,12 +2015,7 @@ class InMemoryCoreState(
             if limit is not None:
                 tasks = tasks[:limit]
 
-            result: list[Task] = []
-            for task in tasks:
-                task_copy = Task()
-                task_copy.CopyFrom(task)
-                result.append(task_copy)
-            return result
+            return [_copy_task(task) for task in tasks]
 
     def add_task_usage(self, task_id: int, usage: TaskUsage) -> None:
         """Record usage for the specified task."""
@@ -2054,15 +2062,21 @@ class InMemoryCoreState(
     def claim_task(self, task_id: int) -> str | None:
         """Atomically claim a pending task."""
         token = secrets.token_hex(FLWR_TASK_TOKEN_LENGTH)
-        with self.lock_task_store:
+        with self.lock_task_store, self.lock_task_message_store:
             task = self.task_store.get(task_id)
             if task is None or task_id in self.task_token_store:
                 return None
             if task.status.status != Status.PENDING:
                 return None
 
-            # Claiming moves the task into STARTING and records the heartbeat state.
             claimed_at = now()
+            # A connector uses one worker slot to handle its queued request.
+            if task.type == TaskType.CONNECTOR:
+                destinations = self._live_message_destinations(claimed_at.timestamp())
+                if task_id not in destinations:
+                    return None
+
+            # Claiming moves the task into STARTING and records the heartbeat state.
             task.starting_at = claimed_at.isoformat()
             task.status.CopyFrom(
                 TaskStatus(status=Status.STARTING, sub_status="", details="")
@@ -2157,9 +2171,7 @@ class InMemoryCoreState(
             task_id = self.task_token_to_task_id.get(token)
             if task_id is None:
                 return None
-            task = Task()
-            task.CopyFrom(self.task_store[task_id])
-            return task
+            return _copy_task(self.task_store[task_id])
 
     def store_task_message(  # pylint: disable=too-many-return-statements
         self, message: Message
@@ -2366,9 +2378,7 @@ class InMemoryCoreState(
                             details="No heartbeat received from the task",
                         )
                     )
-                    expired_task = Task()
-                    expired_task.CopyFrom(task)
-                    expired_tasks.append(expired_task)
+                    expired_tasks.append(_copy_task(task))
                 del self.task_token_store[task_id]
                 self.task_token_to_task_id.pop(record.token, None)
 
@@ -2379,6 +2389,12 @@ class InMemoryCoreState(
             self._notifier.on_task_finished(task)
         if expired_tasks:
             self._on_task_tokens_expired(expired_tasks)
+
+    def _live_message_destinations(self, current: float) -> Iterator[int | None]:
+        """Yield destinations of unexpired messages while the queue lock is held."""
+        for message in self.task_message_store.values():
+            if message.metadata.created_at + message.metadata.ttl > current:
+                yield message.metadata.dst_task_id
 
     def _cleanup_invalid_task_messages_locked(self, current: float) -> None:
         """Remove expired Messages and Messages for invalid destination tasks."""
@@ -2425,3 +2441,10 @@ class InMemoryCoreState(
         for key, expires_at in list(self.nonce_store.items()):
             if expires_at < current:
                 del self.nonce_store[key]
+
+
+def _copy_task(task: Task) -> Task:
+    """Return a protobuf snapshot that can be mutated independently of stored state."""
+    snapshot = Task()
+    snapshot.CopyFrom(task)
+    return snapshot

@@ -14,12 +14,11 @@
 # ==============================================================================
 """Space AgentApp session capabilities."""
 
-import hashlib
 from collections.abc import Sequence
 from logging import ERROR
 from typing import cast
 
-from flwr.agentapp import AgentGrid
+from flwr.agentapp import AgentGrid, format_connection_tool_name
 from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     GetConnectorToolPermissionsRequest,
     GetSpaceEventsRequest,
@@ -151,7 +150,9 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
                     continue
                 for tool in connection_tools:
                     tool_name = cast(str, tool["name"])
-                    alias = _connection_tool_name(tool_name, connector_id)
+                    # Strip only the known prefix to preserve underscores in the action.
+                    action = tool_name.removeprefix(f"{name}_")
+                    alias = format_connection_tool_name(name, action, connector_id)
                     previous = self._tool_calls.get(alias)
                     if previous is not None and previous != (tool_name, connector_id):
                         raise ValueError("Conflicting connection tool names.")
@@ -184,14 +185,6 @@ class _SpaceAgentConnectors(RuntimeAgentConnectors):
             connector_id=connector_id,
             event_name=name,
         )
-
-
-def _connection_tool_name(name: str, connector_id: int) -> str:
-    """Keep connection-specific function names stable and at most 64 characters."""
-    suffix = f"__{connector_id}"
-    if len(name) + len(suffix) > 64:
-        suffix = f"_{hashlib.sha256(name.encode()).hexdigest()[:12]}{suffix}"
-    return f"{name[:64 - len(suffix)]}{suffix}"
 
 
 class _SpaceAgentGrid(AgentGrid):

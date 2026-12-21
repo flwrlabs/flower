@@ -1418,6 +1418,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         task_ids: Sequence[int] | None = None,
         run_ids: Sequence[int] | None = None,
         statuses: Sequence[str] | None = None,
+        exclude_empty_connectors: bool = False,
         order_by: Literal["pending_at"] | None = None,
         ascending: bool = True,
         limit: int | None = None,
@@ -1436,6 +1437,8 @@ class CoreState(ABC):  # pylint: disable=R0904
             Sequence of run IDs to filter by.
         statuses : Optional[Sequence[str]] (default: None)
             Sequence of task status values to filter by.
+        exclude_empty_connectors : bool (default: False)
+            Omit connector tasks with no unexpired queued message.
         order_by : Optional[Literal["pending_at"]] (default: None)
             Field used to order the result.
         ascending : bool (default: True)
@@ -1497,7 +1500,8 @@ class CoreState(ABC):  # pylint: disable=R0904
         """Atomically claim a pending task.
 
         Claiming a task creates a task token, initializes heartbeat state, and
-        moves the task from pending to starting.
+        moves the task from pending to starting. A connector task requires an
+        unexpired message queued for that task before it can be claimed.
 
         Parameters
         ----------
