@@ -567,8 +567,7 @@ def test_run_serialization_deserialization() -> None:
     assert original == deserialized
     assert not run_to_proto(Run.create_empty(2)).HasField("space_id")
     assert proto.federation == original.space_id
-    assert run_from_proto(ProtoRun(federation="@me/legacy")).space_id == "@me/legacy"
-    assert run_from_proto(ProtoRun()).space_id == ""
+    assert run_from_proto(ProtoRun(federation="@me/legacy")).space_id == ""
     assert not run_to_proto(Run.create_empty(2)).HasField("agent_id")
     assert run_from_proto(ProtoRun()).agent_id is None
     assert not run_to_proto(Run.create_empty(2)).HasField("trigger_item_id")

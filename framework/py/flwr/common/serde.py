@@ -681,8 +681,7 @@ def run_from_proto(run_proto: ProtoRun) -> Run:
         finished_at=run_proto.finished_at,
         status=run_status_from_proto(run_proto.status),
         flwr_aid=run_proto.flwr_aid,
-        # Older SuperLinks sent only the federation for manual runs.
-        space_id=run_proto.space_id or run_proto.federation,
+        space_id=run_proto.space_id,
         primary_task_id=(
             run_proto.primary_task_id if run_proto.HasField("primary_task_id") else None
         ),
