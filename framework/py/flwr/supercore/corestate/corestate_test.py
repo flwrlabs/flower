@@ -707,7 +707,9 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         second_id = state.create_connector("@bob/fed-a", "calendar", "{}", "{}", "bob")
         assert first_id is not None and second_id is not None
 
-        self.assertEqual(state.get_connector_tool_permissions(first_id), {})
+        self.assertEqual(
+            state.get_connector_tool_permissions([first_id]), {first_id: {}}
+        )
         self.assertFalse(state.set_connector_tool_permissions(first_id, {}))
         self.assertFalse(
             state.set_connector_tool_permissions(
@@ -729,17 +731,54 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             )
         )
         self.assertEqual(
-            state.get_connector_tool_permissions(first_id),
-            {"read": "disabled", "write": "allow_always"},
+            state.get_connector_tool_permissions(
+                [first_id, second_id, second_id + 1, 0, (1 << 64) - 1]
+            ),
+            {
+                first_id: {"read": "disabled", "write": "allow_always"},
+                second_id: {},
+            },
         )
-        permissions = state.get_connector_tool_permissions(first_id)
+        permissions = state.get_connector_tool_permissions([first_id])[first_id]
         permissions["read"] = "allow_always"
         self.assertEqual(
-            state.get_connector_tool_permissions(first_id)["read"], "disabled"
+            state.get_connector_tool_permissions([first_id])[first_id]["read"],
+            "disabled",
         )
-        self.assertEqual(state.get_connector_tool_permissions(second_id), {})
+        self.assertEqual(state.get_connector_tool_permissions([]), {})
         self.assertTrue(state.delete_connector("@bob/fed-a", first_id))
-        self.assertEqual(state.get_connector_tool_permissions(first_id), {})
+        self.assertEqual(state.get_connector_tool_permissions([first_id]), {})
+
+    def test_connector_tool_permissions_filter_agent_ownership(self) -> None:
+        """Read only the requested agent's connector grants."""
+        state = self.state_factory()
+        first_agent = state.create_agent(
+            "bob", "bob", AgentConfig(name="First", app_spec="@publisher/app")
+        )
+        second_agent = state.create_agent(
+            "bob", "bob", AgentConfig(name="Second", app_spec="@publisher/app")
+        )
+        assert first_agent is not None and second_agent is not None
+        first_agent_id, second_agent_id = UUID(first_agent.id), UUID(second_agent.id)
+        first_id = state.create_connector(
+            None, "calendar", "{}", "{}", "bob", agent_id=first_agent_id
+        )
+        other_id = state.create_connector(
+            None, "calendar", "{}", "{}", "bob", agent_id=second_agent_id
+        )
+        assert first_id is not None and other_id is not None
+        self.assertTrue(
+            state.set_connector_tool_permissions(
+                first_id, {"read": ConnectorToolGrantMode.ALLOW_ALWAYS}
+            )
+        )
+
+        self.assertEqual(
+            state.get_connector_tool_permissions(
+                [first_id, other_id], agent_id=first_agent_id
+            ),
+            {first_id: {"read": "allow_always"}},
+        )
 
     def test_update_connector_credentials(self) -> None:
         """Persist credential updates and roll back failures without changing config."""
@@ -2006,13 +2045,25 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         assert next_logs == ""
         assert next_latest == 0
 
-    def test_claim_task_transitions_pending_to_starting(self) -> None:
-        """Claiming a task should create a token and move it to starting."""
+    def test_claim_connector_task_requires_queued_request(self) -> None:
+        """A connector becomes claimable when its own request is queued."""
         state = self.state_factory()
+        run_id = self.task_run_id(state)
+        caller = state.create_task(TaskType.AGENT_APP, run_id, space_id=None)
         task_id = state.create_task(
-            task_type=TaskType.CONNECTOR, run_id=self.task_run_id(state), space_id=None
+            task_type=TaskType.CONNECTOR, run_id=run_id, space_id=None
         )
-        assert task_id is not None
+        assert caller is not None and task_id is not None
+        self.assertIsNone(state.claim_task(task_id))
+        candidates = state.get_tasks(
+            task_ids=[caller, task_id], exclude_empty_connectors=True
+        )
+        self.assertEqual([t.task_id for t in candidates], [caller])
+        message = create_task_message(caller, task_id, run_id)
+        self.assertTrue(state.store_task_message(message))
+        self.assertTrue(
+            state.get_tasks(task_ids=[task_id], exclude_empty_connectors=True)
+        )
 
         # Claim should persist token ownership and move the task to STARTING.
         token = state.claim_task(task_id)
@@ -2027,6 +2078,10 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertTrue(tasks[0].starting_at)
         self.assertEqual(tasks[0].running_at, "")
         self.assertEqual(tasks[0].finished_at, "")
+        self.assertEqual(
+            state.get_task_message(dst_task_ids=[task_id])[0].metadata.message_id,
+            message.metadata.message_id,
+        )
 
     def test_claim_task_rejects_missing_claimed_and_non_pending(self) -> None:
         """Only existing pending unclaimed tasks should be claimable."""
@@ -2037,10 +2092,10 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         self.assertIsNone(state.claim_task(61016))
 
         claimed_task_id = state.create_task(
-            task_type=TaskType.CONNECTOR, run_id=run_id, space_id=None
+            task_type=TaskType.AGENT_APP, run_id=run_id, space_id=None
         )
         finished_task_id = state.create_task(
-            task_type=TaskType.CONNECTOR, run_id=run_id, space_id=None
+            task_type=TaskType.AGENT_APP, run_id=run_id, space_id=None
         )
         assert claimed_task_id is not None and finished_task_id is not None
 
@@ -2056,7 +2111,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         """Only starting tasks should transition to running."""
         state = self.state_factory()
         task_id = state.create_task(
-            task_type=TaskType.CONNECTOR, run_id=self.task_run_id(state), space_id=None
+            task_type=TaskType.AGENT_APP, run_id=self.task_run_id(state), space_id=None
         )
         assert task_id is not None
 
@@ -2091,7 +2146,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         state = self.state_factory()
         notifier = self.enterContext(patch.object(state, "_notifier"))
         task_id = state.create_task(
-            task_type=TaskType.CONNECTOR, run_id=self.task_run_id(state), space_id=None
+            task_type=TaskType.AGENT_APP, run_id=self.task_run_id(state), space_id=None
         )
         assert task_id is not None
 
@@ -2135,7 +2190,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         with patch("datetime.datetime") as mock_dt:
             mock_dt.now.return_value = fixed_now
             task_id = state.create_task(
-                task_type=TaskType.CONNECTOR, run_id=run_id, space_id=None
+                task_type=TaskType.AGENT_APP, run_id=run_id, space_id=None
             )
             assert task_id is not None
             token = state.claim_task(task_id)
@@ -2170,7 +2225,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         with patch("datetime.datetime") as mock_dt:
             mock_dt.now.return_value = fixed_now
             task_id = state.create_task(
-                task_type=TaskType.CONNECTOR, run_id=run_id, space_id=None
+                task_type=TaskType.AGENT_APP, run_id=run_id, space_id=None
             )
             assert task_id is not None
             pending_at = state.get_tasks(task_ids=[task_id])[0].pending_at
@@ -2220,7 +2275,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         with patch("datetime.datetime") as mock_dt:
             mock_dt.now.return_value = fixed_now
             task_id = state.create_task(
-                task_type=TaskType.CONNECTOR, run_id=run_id, space_id=None
+                task_type=TaskType.AGENT_APP, run_id=run_id, space_id=None
             )
             assert task_id is not None
 
@@ -2255,7 +2310,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         with patch("datetime.datetime") as mock_dt:
             mock_dt.now.return_value = fixed_now
             task_id = state.create_task(
-                task_type=TaskType.CONNECTOR, run_id=run_id, space_id=None
+                task_type=TaskType.AGENT_APP, run_id=run_id, space_id=None
             )
             assert task_id is not None
             token = state.claim_task(task_id)
@@ -2279,7 +2334,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         with patch("datetime.datetime") as mock_dt:
             mock_dt.now.return_value = fixed_now
             task_id = state.create_task(
-                task_type=TaskType.CONNECTOR, run_id=run_id, space_id=None
+                task_type=TaskType.AGENT_APP, run_id=run_id, space_id=None
             )
             assert task_id is not None
             assert (token := state.claim_task(task_id))
@@ -2305,7 +2360,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             self.skipTest("SQL session test")
         run_id = self.task_run_id(state)
         task_id = state.create_task(
-            task_type=TaskType.CONNECTOR, run_id=run_id, space_id=None
+            task_type=TaskType.AGENT_APP, run_id=run_id, space_id=None
         )
         assert task_id is not None
 
@@ -2332,7 +2387,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
             with patch("datetime.datetime") as mock_dt:
                 mock_dt.now.return_value = fixed_now
                 task_id = state.create_task(
-                    task_type=TaskType.CONNECTOR, run_id=run_id, space_id=None
+                    task_type=TaskType.AGENT_APP, run_id=run_id, space_id=None
                 )
                 assert task_id is not None
                 assert state.claim_task(task_id) is not None
@@ -2386,6 +2441,7 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
 
         self.assertTrue(state.store_task_message(message))
         self.assertFalse(state.store_task_message(expired))
+        self.assertIsNone(state.claim_task(other_dst_task_id))
         self.assertTrue(state.store_task_message(other_destination))
         pulled = state.get_task_message(dst_task_ids=[dst_task_id])
         pulled_again = state.get_task_message(dst_task_ids=[dst_task_id])
@@ -2509,6 +2565,10 @@ class StateTest(unittest.TestCase):  # pylint: disable=R0904
         future = current + timedelta(seconds=msg_ttl + 1)
         with patch("datetime.datetime") as mock_dt:
             mock_dt.now.return_value = future
+            self.assertIsNone(state.claim_task(dst_task_id))
+            self.assertFalse(
+                state.get_tasks(task_ids=[dst_task_id], exclude_empty_connectors=True)
+            )
             self.assertEqual(state.get_task_message(dst_task_ids=[dst_task_id]), [])
 
     def test_get_task_message_limit(self) -> None:

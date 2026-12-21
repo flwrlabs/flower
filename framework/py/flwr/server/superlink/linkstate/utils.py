@@ -16,12 +16,15 @@
 
 
 from collections.abc import Sequence
+from datetime import UTC, datetime
+from logging import WARNING
 from uuid import UUID
 
 from flwr.app import DEFAULT_TTL, ConfigRecord, Context, Message, Metadata, RecordDict
 from flwr.app.message import make_message
-from flwr.common.constant import SUPERLINK_NODE_ID
+from flwr.common.constant import HEARTBEAT_PATIENCE, SUPERLINK_NODE_ID
 from flwr.proto.federation_config_pb2 import SimulationConfig  # pylint: disable=E0611
+from flwr.supercore import log
 from flwr.supercore.constant import (
     AGENT_MESSAGE_CONTENT_RECORD_KEY,
     AGENT_MESSAGE_TEXT_KEY,
@@ -32,6 +35,19 @@ from flwr.supercore.corestate.utils import (
     generate_rand_int_from_bytes as corestate_generate_rand_int_from_bytes,
 )
 from flwr.supercore.date import now
+
+
+def log_node_heartbeat_timeout(
+    node_id: int | None, online_until: float, heartbeat_interval: float | None
+) -> None:
+    """Log a heartbeat timeout with the last known activity time."""
+    last_seen = "unknown"
+    if heartbeat_interval is not None:
+        # Both activation and heartbeats renew the deadline by this grace period.
+        last_seen = datetime.fromtimestamp(
+            online_until - HEARTBEAT_PATIENCE * heartbeat_interval, tz=UTC
+        ).isoformat()
+    log(WARNING, "SuperNode %s heartbeat timed out (last seen %s)", node_id, last_seen)
 
 
 def validate_run_scope(  # pylint: disable=too-many-arguments

@@ -56,6 +56,7 @@ from flwr.superlink.federation import FederationManager
 from .utils import (
     create_user_prompt_message,
     generate_rand_int_from_bytes,
+    log_node_heartbeat_timeout,
     validate_run_scope,
 )
 
@@ -316,7 +317,7 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
 
     def _check_and_tag_offline_nodes(self, node_ids: list[int] | None = None) -> None:
         with self.lock:
-            # Set all nodes of "online" status to "offline" if they've offline
+            # Warn when a deadline moves a node offline so later lookups stay quiet.
             current_ts = now().timestamp()
             for node_id in node_ids or self.nodes.keys():
                 if (node := self.nodes.get(node_id)) is None:
@@ -327,6 +328,9 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                         node.last_deactivated_at = datetime.fromtimestamp(
                             node.online_until, tz=UTC
                         ).isoformat()
+                        log_node_heartbeat_timeout(
+                            node_id, node.online_until, node.heartbeat_interval
+                        )
 
     def get_node_id_by_public_key(self, public_key: bytes) -> int | None:
         """Get `node_id` for the specified `public_key` if it exists and is not

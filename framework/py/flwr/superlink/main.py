@@ -48,6 +48,7 @@ from flwr.superlink.config_loader import (
     load_fleet_event_log_plugin,
 )
 from flwr.superlink.dependencies.account import AccountAccessDependency
+from flwr.superlink.federation import NoOpFederationManager
 from flwr.superlink.routers.control import router as control_router
 from flwr.superlink.routers.control.middlewares import (
     ControlAuthenticationMiddleware,
@@ -150,6 +151,10 @@ def create_app(  # pylint: disable=too-many-statements
     )
     # Force initialization before exposing LinkState through FastAPI dependencies
     linkstate_factory.state()
+
+    # Make the OSS Space visible on the first request, after database migrations.
+    if isinstance(federation_manager, NoOpFederationManager):
+        federation_manager.ensure_default_space()
 
     # Instantiate the lifespan for process-wide resources.
     superlink_lifespan = None

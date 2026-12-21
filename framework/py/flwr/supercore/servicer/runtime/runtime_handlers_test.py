@@ -34,10 +34,13 @@ from flwr.proto.log_pb2 import (  # pylint: disable=E0611
 from flwr.proto.runseries_pb2 import CompactedContext  # pylint: disable=E0611
 from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     AcquireTaskRequest,
+    ConnectorToolPermissions,
     CreateTaskRequest,
     CreateTaskResponse,
     DeleteFileRequest,
     GetCompactedContextsRequest,
+    GetConnectorToolPermissionsRequest,
+    GetConnectorToolPermissionsResponse,
     GetFileRequest,
     ListFilesRequest,
     PullTaskMessageRequest,
@@ -59,6 +62,8 @@ from flwr.supercore.corestate import CoreState
 from flwr.supercore.corestate.utils_test import create_task_message
 from flwr.supercore.error import ApiErrorCode, FlowerError
 from flwr.supercore.error.catalog import API_ERROR_MAP
+from flwr.supercore.json_message.base import make_json_message
+from flwr.supercore.json_message.connector_message import ConnectorRequest
 from flwr.supercore.run import Run
 from flwr.supercore.task_process.connector import registry as connector_registry
 
@@ -222,6 +227,111 @@ def test_space_access_requires_bound_primary_agent(
     state.store_space_item.assert_not_called()
 
 
+@pytest.fixture(name="grant_state")
+def grant_state_fixture() -> tuple[Mock, Task]:
+    """Set up a primary Space AgentApp task for grant reads."""
+    state = Mock(spec=CoreState)
+    state.get_run.return_value = [
+        Mock(space_id="@alice/space", agent_id=uuid4(), primary_task_id=1)
+    ]
+    return state, Task(task_id=1, run_id=123, type=TaskType.AGENT_APP)
+
+
+def test_get_connector_tool_permissions_returns_owned_grants(
+    grant_state: tuple[Mock, Task],
+) -> None:
+    """Keep explicit modes and omit unavailable or repeated connection IDs."""
+    state, task = grant_state
+    state.get_connector_tool_permissions.return_value = {
+        42: {"read": "allow_always", "write": "disabled"},
+        73: {},
+    }
+
+    response = runtime_handlers.get_connector_tool_permissions(
+        GetConnectorToolPermissionsRequest(connector_ids=[42, 99, 73, 42]), state, task
+    )
+
+    assert response == GetConnectorToolPermissionsResponse(
+        connector_permissions=[
+            ConnectorToolPermissions(
+                connector_id=42,
+                permissions={"read": "allow_always", "write": "disabled"},
+            ),
+            ConnectorToolPermissions(connector_id=73),
+        ],
+    )
+    state.get_connector_tool_permissions.assert_called_once_with(
+        [42, 99, 73], agent_id=state.get_run.return_value[0].agent_id
+    )
+
+
+def test_get_connector_tool_permissions_requires_primary_agent(
+    grant_state: tuple[Mock, Task],
+) -> None:
+    """Reject a child task before reading any grants."""
+    state, task = grant_state
+    task.task_id = 2
+
+    with pytest.raises(FlowerError) as error:
+        runtime_handlers.get_connector_tool_permissions(
+            GetConnectorToolPermissionsRequest(connector_ids=[42]), state, task
+        )
+
+    assert error.value.code == ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE
+    state.get_connector_tool_permissions.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("ref", "connector_id", "name", "permission", "allowed"),
+    [
+        ("slack", 42, "slack_search_messages", "allow_always", True),
+        ("slack", 42, "slack_search_messages", "disabled", False),
+        ("slack", 42, "slack_search_messages", None, False),
+        ("slack", 42, "slack__discover_tools", None, True),
+        ("slack", 42, "github__discover_tools", None, False),
+        ("web_search", None, "web_search", None, True),
+        ("web_search", None, "slack_search_messages", "allow_always", False),
+    ],
+)
+def test_push_checks_connector_tool_before_storing(
+    ref: str, connector_id: int | None, name: str, permission: str | None, allowed: bool
+) -> None:
+    """Authorize the submitted name against the destination task's connection."""
+    state = Mock(spec=CoreState)
+    state.get_tasks.return_value = [
+        Task(
+            task_id=2,
+            type=TaskType.CONNECTOR,
+            connector_ref=ref,
+            connector_id=connector_id,
+        )
+    ]
+    state.get_connector_tool_permissions.return_value = {
+        42: {"search_messages": permission} if permission else {},
+        73: {"search_messages": "allow_always"},
+    }
+    message = make_json_message(
+        ConnectorRequest,
+        metadata=create_task_message().metadata,
+        payload={"name": name, "call_id": "1", "arguments": {}},
+    )
+    request = PushTaskMessageRequest(message=message_to_proto(message))
+    task = Task(task_id=1, run_id=1, type=TaskType.AGENT_APP)
+    if allowed:
+        runtime_handlers.push_task_message(request, state, task)
+        state.store_task_message.assert_called_once()
+    else:
+        with pytest.raises(FlowerError) as error:
+            runtime_handlers.push_task_message(request, state, task)
+        assert error.value.code == ApiErrorCode.RUNTIME_CONNECTOR_TOOL_NOT_ALLOWED
+        assert (
+            error.value.public_details
+            == f"Tool {name!r} is not allowed on this connection."
+        )
+        state.store_task_message.assert_not_called()
+    state.get_tasks.assert_called_once_with(task_ids=[2], run_ids=[1])
+
+
 class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
     """Tests for shared Runtime API handlers."""
 
@@ -338,6 +448,9 @@ class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
 
         self.assertFalse(response.HasField("task"))
         self.assertFalse(response.token)
+        self.assertTrue(
+            self.state.get_tasks.call_args.kwargs["exclude_empty_connectors"]
+        )
         self.state.claim_task.assert_not_called()
 
     def test_acquire_task_retries_after_lost_claim_race(self) -> None:
@@ -606,6 +719,7 @@ class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
         """PushTaskMessage should store metadata matching the authenticated task."""
         # Prepare
         self.state.store_task_message.return_value = True
+        self.state.get_tasks.return_value = [Task(task_id=456, type=TaskType.AGENT_APP)]
         message = create_task_message(
             run_id=789,
             src_task_id=123,
@@ -648,6 +762,7 @@ class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
         """PushTaskMessage should raise when CoreState cannot store the message."""
         # Prepare
         self.state.store_task_message.return_value = False
+        self.state.get_tasks.return_value = [Task(task_id=456, type=TaskType.AGENT_APP)]
         message = create_task_message(run_id=789, src_task_id=123, dst_task_id=456)
         request = PushTaskMessageRequest(message=message_to_proto(message))
         # Execute

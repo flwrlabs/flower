@@ -29,6 +29,7 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     AppInfo,
     Automation,
     BootstrapResponse,
+    GetNotificationPreferencesResponse,
     Notification,
     NotificationPreferences,
     StartRunRequest,
@@ -464,8 +465,8 @@ class CoreState(ABC):  # pylint: disable=R0904
     @abstractmethod
     def get_notification_preferences(
         self, flwr_aid: str
-    ) -> list[NotificationPreferences]:
-        """Return the account's supported activity and channel settings."""
+    ) -> GetNotificationPreferencesResponse:
+        """Return grouped activities with the account's resolved channel settings."""
 
     @abstractmethod
     def set_notification_preferences(
@@ -660,8 +661,14 @@ class CoreState(ABC):  # pylint: disable=R0904
         """Return a connector by ID, if present."""
 
     @abstractmethod
-    def get_connector_tool_permissions(self, connector_id: int) -> dict[str, str]:
-        """Return explicit permissions; absent tools are disabled."""
+    def get_connector_tool_permissions(
+        self, connector_ids: Sequence[int], agent_id: UUID | None = None
+    ) -> dict[int, dict[str, str]]:
+        """Return explicit grants for existing connectors, optionally owned by an agent.
+
+        Include an empty mapping for each matching connector without stored grants.
+        Absent tool names are disabled.
+        """
 
     @abstractmethod
     def set_connector_tool_permissions(
@@ -1415,6 +1422,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         task_ids: Sequence[int] | None = None,
         run_ids: Sequence[int] | None = None,
         statuses: Sequence[str] | None = None,
+        exclude_empty_connectors: bool = False,
         order_by: Literal["pending_at"] | None = None,
         ascending: bool = True,
         limit: int | None = None,
@@ -1433,6 +1441,8 @@ class CoreState(ABC):  # pylint: disable=R0904
             Sequence of run IDs to filter by.
         statuses : Optional[Sequence[str]] (default: None)
             Sequence of task status values to filter by.
+        exclude_empty_connectors : bool (default: False)
+            Omit connector tasks with no unexpired queued message.
         order_by : Optional[Literal["pending_at"]] (default: None)
             Field used to order the result.
         ascending : bool (default: True)
@@ -1494,7 +1504,8 @@ class CoreState(ABC):  # pylint: disable=R0904
         """Atomically claim a pending task.
 
         Claiming a task creates a task token, initializes heartbeat state, and
-        moves the task from pending to starting.
+        moves the task from pending to starting. A connector task requires an
+        unexpired message queued for that task before it can be claimed.
 
         Parameters
         ----------
