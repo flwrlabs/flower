@@ -272,8 +272,7 @@ def get_connector(
         authorized = connector.agent_id == run.agent_id
     else:
         authorized = (
-            bool(run.space_id)
-            and connector.federation_id == run.space_id
+            connector.federation_id == run.space_id
             and connector.agent_id is None
             and task.connector_id in state.get_run_connector_ids(task.run_id)
         )
@@ -318,7 +317,7 @@ def pull_task_input(
         return core_runtime_handlers.pull_connector_task_input(state, task)
 
     fab = state.get_fab(run.fab_hash) if run.fab_hash else None
-    # Queued runs from before the Space migration can lack a series.
+    # Remove the fallback once pre-migration Runs without a series have finished.
     context = (
         state.get_run_series_context(run.series_id)
         if run.series_id

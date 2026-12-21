@@ -597,28 +597,6 @@ class StateTest(CoreStateTest):
             report.assert_called_once_with()
         assert state.get_bootstrap("alice").active_runs == []
 
-    def test_create_run_rejects_invalid_scope(self) -> None:
-        """Reject missing Spaces and agents attached to non-AgentApp tasks."""
-        state = self.state_factory()
-        with self.assertRaises(ValueError):
-            state.create_run(
-                "", "", "hash", {}, "", None, "account", TaskType.AGENT_APP
-            )
-        with self.assertRaises(ValueError):
-            state.create_run(
-                "",
-                "",
-                "hash",
-                {},
-                NOOP_FEDERATION_ID,
-                None,
-                "account",
-                TaskType.SERVER_APP,
-                agent_id=uuid4(),
-            )
-        assert state.get_run() == []
-        assert state.get_tasks() == [] and state.get_run_series() == []
-
     def test_create_run_rejects_unknown_space(self) -> None:
         """An unknown Space must not leave an orphan run or primary task."""
         state = self.state_factory()

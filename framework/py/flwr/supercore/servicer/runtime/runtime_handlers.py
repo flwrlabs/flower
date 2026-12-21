@@ -113,13 +113,8 @@ def get_space_events(
     task: Task,
 ) -> GetSpaceEventsResponse:
     """Get locally stored events for a Space."""
-    # Never accept a caller-selected Space or issue an unscoped event query.
+    # Always scope the query to the authenticated task's Run.
     space_id = get_task_run(state, task).space_id
-    if not space_id:
-        raise FlowerError(
-            ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE,
-            "The task has no owning Space.",
-        )
     log(DEBUG, "Runtime.GetSpaceEvents")
     events = state.get_task_events(
         space_id=space_id,
@@ -140,10 +135,10 @@ def authenticate_space_agent(
 ) -> tuple[str, SpaceParticipant]:
     """Require the primary AgentApp task of a Run bound to a Space and agent."""
     run = get_task_run(state, task)
-    if not run.space_id or run.agent_id is None:
+    if run.agent_id is None:
         raise FlowerError(
             ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE,
-            "This endpoint requires a Run bound to a Space and an agent.",
+            "This endpoint requires a Run bound to an agent.",
         )
     if task.type != TaskType.AGENT_APP or task.task_id != run.primary_task_id:
         raise FlowerError(

@@ -57,7 +57,6 @@ from .utils import (
     create_user_prompt_message,
     generate_rand_int_from_bytes,
     log_node_heartbeat_timeout,
-    validate_run_scope,
 )
 
 
@@ -363,7 +362,6 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
         trigger_item_id: int | None = None,
     ) -> int:
         """Create a new run."""
-        validate_run_scope(space_id, primary_task_type, agent_id)
         if initial_task_event is not None:
             try:
                 validate_task_event_data(initial_task_event.data)

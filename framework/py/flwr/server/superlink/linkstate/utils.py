@@ -17,7 +17,6 @@
 
 from datetime import UTC, datetime
 from logging import WARNING
-from uuid import UUID
 
 from flwr.app import DEFAULT_TTL, ConfigRecord, Context, Message, Metadata, RecordDict
 from flwr.app.message import make_message
@@ -27,7 +26,6 @@ from flwr.supercore.constant import (
     AGENT_MESSAGE_CONTENT_RECORD_KEY,
     AGENT_MESSAGE_TEXT_KEY,
     SYSTEM_MESSAGE_TYPE,
-    TaskType,
 )
 from flwr.supercore.corestate.utils import (
     generate_rand_int_from_bytes as corestate_generate_rand_int_from_bytes,
@@ -46,16 +44,6 @@ def log_node_heartbeat_timeout(
             online_until - HEARTBEAT_PATIENCE * heartbeat_interval, tz=UTC
         ).isoformat()
     log(WARNING, "SuperNode %s heartbeat timed out (last seen %s)", node_id, last_seen)
-
-
-def validate_run_scope(
-    space_id: str, primary_task_type: str, agent_id: UUID | None
-) -> None:
-    """Every Run needs a Space. Only an AgentApp can act as an agent."""
-    if not space_id:
-        raise ValueError("A run requires a space_id.")
-    if agent_id is not None and primary_task_type != TaskType.AGENT_APP:
-        raise ValueError("An agent requires an AgentApp primary task.")
 
 
 def create_run_context(run_id: int, series_id: int = 0) -> Context:

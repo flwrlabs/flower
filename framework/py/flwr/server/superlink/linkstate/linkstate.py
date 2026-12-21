@@ -322,8 +322,7 @@ class LinkState(CoreState):  # pylint: disable=R0904
         Notes
         -----
         This method will not verify if the account has permission to create
-        a run in the Space. Invalid agent task types or missing
-        FABs for agent-bound runs raise ValueError.
+        a run in the Space. Missing FABs for agent-bound runs raise ValueError.
         """
 
     @abc.abstractmethod

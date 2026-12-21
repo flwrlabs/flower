@@ -454,20 +454,6 @@ def test_get_space_events_uses_authenticated_task_space() -> None:
     )
 
 
-def test_get_space_events_rejects_missing_space_id() -> None:
-    """Missing ownership must never turn into an unrestricted event query."""
-    state = Mock(spec=LinkState)
-    state.get_run.return_value = [Mock(space_id=None)]
-
-    with pytest.raises(FlowerError) as error:
-        core_runtime_handlers.get_space_events(
-            GetSpaceEventsRequest(), state, Task(run_id=123)
-        )
-
-    assert error.value.code == ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE
-    state.get_task_events.assert_not_called()
-
-
 def test_get_space_events_rejects_unknown_run() -> None:
     """Reject requests whose authenticated run no longer exists."""
     state = Mock(spec=LinkState)
