@@ -1721,6 +1721,8 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                 SpaceParticipantTable.c.space_id == SpaceModel.id,
             )
             .where(
+                # Archived Spaces no longer grant access through participation.
+                SpaceModel.archived_at.is_(None),
                 viewer.c.flwr_aid == flwr_aid,
                 ~exists().where(
                     AgentModel.default_space_id == SpaceModel.id,

@@ -45,7 +45,9 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ListConnectorToolsRequest,
     ListConnectorToolsResponse,
     ListRunSeriesEventsRequest,
+    ListRunSeriesRequest,
     ListRunsRequest,
+    PullArtifactsRequest,
     RefreshAuthTokensRequest,
     RemoveAppRequest,
     RemoveAppResponse,
@@ -138,7 +140,10 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
             NoOpFederationManager(),
             Mock(),
         ).state()
-        self.state.create_space(space_id=NOOP_FEDERATION_ID, participants=[])
+        self.state.create_space(
+            space_id=NOOP_FEDERATION_ID,
+            participants=[SpaceParticipant(flwr_aid=NOOP_FLWR_AID)],
+        )
         self.account = AuthenticatedUser(
             user_id=NOOP_FLWR_AID,
             handle=NOOP_ACCOUNT_NAME,
@@ -209,10 +214,28 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         assert runs[0].trigger_item_id == item.id
         assert runs[0].space_id == space_id and runs[0].series_id
 
+        run_id = runs[0].run_id
+        assert run_id in list_runs(ListRunsRequest(), self.account, self.state).run_dict
+        series = control_handlers.list_run_series(
+            ListRunSeriesRequest(), self.account, self.state
+        )
+        assert [entry.series_id for entry in series.entries] == [runs[0].series_id]
+        assert self.state.stop_run(run_id)
+        provider = Mock()
+        provider.get_url.return_value = "https://example.com/artifacts"
+        request = PullArtifactsRequest(run_id=run_id)
+        control_handlers.pull_artifacts(request, self.account, self.state, provider)
+        assert self.state.delete_agent(self.account.user_id, UUID(agent.id))
+        assert not list_runs(ListRunsRequest(), self.account, self.state).run_dict
+        with self.assertRaises(FlowerError) as error:
+            control_handlers.pull_artifacts(request, self.account, self.state, provider)
+        assert error.exception.code == ApiErrorCode.FEDERATION_NOT_FOUND
+        provider.get_url.assert_called_once_with(run_id)
+
     def test_list_runs_defaults_to_twenty(self) -> None:
         """Apply default pagination to an empty page without a caller handle."""
         state = Mock(spec=LinkState)
-        state.federation_manager = NoOpFederationManager()
+        state.federation_manager = self.state.federation_manager
         state.get_run.return_value = []
 
         account = AuthenticatedUser(user_id=self.account.user_id)
@@ -253,8 +276,8 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
         manager = self.state.federation_manager
         with patch.object(
             manager,
-            "get_federations",
-            return_value=[Mock(id=NOOP_FEDERATION_ID), Mock(id=space_id)],
+            "get_run_space_ids",
+            return_value=[NOOP_FEDERATION_ID, space_id],
         ):
             response = list_runs(ListRunsRequest(), self.account, self.state)
             assert set(response.run_dict) == {default_run_id, owned_space_run_id}
@@ -267,7 +290,7 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
 
         response = list_runs(ListRunsRequest(), self.account, self.state)
         assert set(response.run_dict) == {default_run_id}
-        with patch.object(manager, "get_federations", return_value=[]):
+        with patch.object(manager, "get_run_space_ids", return_value=[]):
             assert not list_runs(ListRunsRequest(), self.account, self.state).run_dict
 
     def _create_dummy_run_series(
@@ -345,7 +368,9 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
 
         with (
             patch.object(
-                self.state.federation_manager, "has_member", return_value=False
+                self.state.federation_manager,
+                "can_access_run_space",
+                return_value=False,
             ),
             self.assertRaises(FlowerError) as error,
         ):
@@ -408,7 +433,7 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
                 self.subTest(series_id=series_id, is_member=is_member),
                 patch.object(
                     self.state.federation_manager,
-                    "has_member",
+                    "can_access_run_space",
                     return_value=is_member,
                 ),
                 self.assertRaises(FlowerError) as error,

@@ -1160,7 +1160,8 @@ def test_list_runs_returns_runs_from_linkstate(
 ) -> None:
     """ListRuns applies the default and requested pagination."""
     linkstate = Mock(spec=LinkState)
-    linkstate.federation_manager = NoOpFederationManager()
+    linkstate.federation_manager = Mock(spec=NoOpFederationManager)
+    linkstate.federation_manager.get_run_space_ids.return_value = [NOOP_FEDERATION_ID]
     run = Run.create_empty(7)
     run.flwr_aid = _ACCOUNT.user_id
     linkstate.get_run.return_value = [run]
@@ -1198,7 +1199,8 @@ def test_list_runs_returns_runs_from_linkstate(
 def test_list_runs_cleans_finished_runs_on_page() -> None:
     """ListRuns cleans up finished runs returned on the page."""
     linkstate = Mock(spec=LinkState)
-    linkstate.federation_manager = NoOpFederationManager()
+    linkstate.federation_manager = Mock(spec=NoOpFederationManager)
+    linkstate.federation_manager.get_run_space_ids.return_value = [NOOP_FEDERATION_ID]
     page_run = Run.create_empty(7)
     page_run.flwr_aid = _ACCOUNT.user_id
     page_run.status.status = Status.FINISHED
@@ -1397,7 +1399,7 @@ def test_pull_artifacts_requires_current_membership(member: bool) -> None:
     """Only return a finished Run's URL while its owner is still a member."""
     linkstate = Mock(spec=LinkState)
     linkstate.federation_manager = Mock(spec=NoOpFederationManager)
-    linkstate.federation_manager.has_member.return_value = member
+    linkstate.federation_manager.can_access_run_space.return_value = member
     run = Run.create_empty(7)
     run.space_id = NOOP_FEDERATION_ID
     run.flwr_aid = _ACCOUNT.user_id
@@ -1418,7 +1420,7 @@ def test_pull_artifacts_requires_current_membership(member: bool) -> None:
         },
     )
 
-    linkstate.federation_manager.has_member.assert_called_once_with(
+    linkstate.federation_manager.can_access_run_space.assert_called_once_with(
         _ACCOUNT.user_id, NOOP_FEDERATION_ID
     )
     if not member:

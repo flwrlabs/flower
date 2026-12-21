@@ -52,6 +52,14 @@ class FederationManager(ABC):
     def has_member(self, flwr_aid: str, federation_id: str) -> bool:
         """Check if the given account is a member of the federation."""
 
+    def get_run_space_ids(self, flwr_aid: str) -> list[str]:
+        """List Spaces visible to the caller before paginating Runs."""
+        return [space.id for space in self.get_federations(flwr_aid)]
+
+    def can_access_run_space(self, flwr_aid: str, space_id: str) -> bool:
+        """Require current membership and exclude archived Spaces."""
+        return self.exists(space_id) and self.has_member(flwr_aid, space_id)
+
     @abstractmethod
     def filter_nodes(self, node_ids: set[int], federation_id: str) -> set[int]:
         """Return the subset of node IDs in the federation, including SuperLink."""
