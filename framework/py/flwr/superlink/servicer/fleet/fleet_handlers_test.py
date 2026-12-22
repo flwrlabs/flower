@@ -83,9 +83,11 @@ from .fleet_handlers import (
 @pytest.fixture(name="state")
 def fixture_state() -> LinkState:
     """Create isolated in-memory Fleet state."""
-    return LinkStateFactory(
+    state = LinkStateFactory(
         FLWR_IN_MEMORY_DB_NAME, NoOpFederationManager(), ObjectStoreFactory()
     ).state()
+    state.create_space(space_id=NOOP_FEDERATION_ID, participants=[])
+    return state
 
 
 def _create_run(state: LinkState, transitions: int = 2, fab_hash: str = "") -> int:
@@ -95,7 +97,7 @@ def _create_run(state: LinkState, transitions: int = 2, fab_hash: str = "") -> i
         fab_version="",
         fab_hash=fab_hash,
         override_config={},
-        federation_id=NOOP_FEDERATION_ID,
+        space_id=NOOP_FEDERATION_ID,
         federation_config=None,
         flwr_aid="",
         primary_task_type=TaskType.SERVER_APP,

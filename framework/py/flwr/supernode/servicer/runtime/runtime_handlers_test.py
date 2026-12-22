@@ -474,19 +474,6 @@ class TestSuperNodeRuntimeHandlers(unittest.TestCase):
             last_n=1,
         )
 
-    def test_get_space_events_rejects_non_space_run(self) -> None:
-        """A federation task cannot read Space events."""
-        self.state.get_run.return_value = [Run.create_empty(run_id=10)]
-        with self.assertRaises(FlowerError) as error:
-            core_runtime_handlers.get_space_events(
-                GetSpaceEventsRequest(), self.state, Task(run_id=10)
-            )
-
-        self.assertEqual(
-            error.exception.code, ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE
-        )
-        self.state.get_task_events.assert_not_called()
-
     def test_get_space_events_rejects_unknown_run(self) -> None:
         """An unknown authenticated run cannot read Space events."""
         self.state.get_run.return_value = []

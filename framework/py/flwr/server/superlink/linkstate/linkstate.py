@@ -46,9 +46,9 @@ class LinkState(CoreState):  # pylint: disable=R0904
         """Return the FederationManager instance."""
 
     def _check_message_policy(self, messages: Sequence[Message]) -> list[bool]:
-        """Check run and federation policy in input order without changing state.
+        """Check run and Space policy in input order without changing state.
 
-        Run and federation lookup errors propagate to the caller.
+        Run and Space lookup errors propagate to the caller.
         All run and membership lookups are scoped to this batch.
         """
         # Avoid lookups when there are no messages to check.
@@ -63,23 +63,21 @@ class LinkState(CoreState):  # pylint: disable=R0904
             if run.status.status in (Status.PENDING, Status.STARTING, Status.RUNNING)
         }
 
-        # Merge node IDs by federation to share membership checks across runs.
-        federation_nodes: dict[str, set[int]] = {}
+        # Merge node IDs by Space to share membership checks across runs.
+        space_nodes: dict[str, set[int]] = {}
         for message in messages:
             if (run := runs.get(message.metadata.run_id)) is not None:
-                if not run.federation_id:
-                    continue
-                federation_nodes.setdefault(run.federation_id, set()).update(
+                space_nodes.setdefault(run.space_id, set()).update(
                     (message.metadata.src_node_id, message.metadata.dst_node_id)
                 )
 
-        # Filter node IDs once per federation, delegating SuperLink address rules.
-        for federation_id, node_ids in federation_nodes.items():
-            federation_nodes[federation_id] = self.federation_manager.filter_nodes(
-                node_ids, federation_id
+        # Filter node IDs once per Space, delegating SuperLink address rules.
+        for space_id, node_ids in space_nodes.items():
+            space_nodes[space_id] = self.federation_manager.filter_nodes(
+                node_ids, space_id
             )
 
-        # Preserve input order and require both nodes to belong to the federation.
+        # Preserve input order and require both nodes to belong to the Space.
         results: list[bool] = []
         for message in messages:
             run = runs.get(message.metadata.run_id)
@@ -87,14 +85,11 @@ class LinkState(CoreState):  # pylint: disable=R0904
                 results.append(False)
                 continue
             node_ids = {message.metadata.src_node_id, message.metadata.dst_node_id}
-            if not run.federation_id:
-                results.append(node_ids == {SUPERLINK_NODE_ID})
-            else:
-                results.append(node_ids <= federation_nodes[run.federation_id])
+            results.append(node_ids <= space_nodes[run.space_id])
         return results
 
     def store_messages(self, messages: Sequence[Message]) -> list[bool]:
-        """Store messages allowed by run and federation policy in input order."""
+        """Store messages allowed by run and Space policy in input order."""
         # Concrete LinkStates put their CoreState implementation next in the MRO.
         allowed = self._check_message_policy(messages)
         results = iter(
@@ -264,7 +259,7 @@ class LinkState(CoreState):  # pylint: disable=R0904
         fab_version: str | None,
         fab_hash: str | None,
         override_config: UserConfig,
-        federation_id: str | None,
+        space_id: str,
         federation_config: SimulationConfig | None,
         flwr_aid: str | None,
         primary_task_type: str,
@@ -273,7 +268,6 @@ class LinkState(CoreState):  # pylint: disable=R0904
         connector_ids: Sequence[int] = (),
         initial_task_event: TaskEvent | None = None,
         user_prompt: str | None = None,
-        space_id: str | None = None,
         agent_id: UUID | None = None,
         trigger_item_id: int | None = None,
     ) -> int:
@@ -289,8 +283,8 @@ class LinkState(CoreState):  # pylint: disable=R0904
             The SHA256 hex hash of the FAB.
         override_config : UserConfig
             Configuration overrides for the run config.
-        federation_id : str | None
-            The federation ID for a legacy run. Must be None for a Space run.
+        space_id : str
+            Space that owns the Run and its tasks.
         federation_config : SimulationConfig | None
             Optional resolved federation configuration for the run.
         flwr_aid : str | None
@@ -300,8 +294,8 @@ class LinkState(CoreState):  # pylint: disable=R0904
             The type of the primary task to create for the run.
         series_id : int | None (default: None)
             Optional run series ID. If `None`, a new run series is created for
-            the federation. If set, the series must already exist and belong to
-            the federation.
+            the Space. If set, the series must already exist and belong to
+            the Space.
         series_description : str | None (default: None)
             Optional description for a newly created run series. Ignored when
             `series_id` refers to an existing run series. `None` means no
@@ -313,9 +307,6 @@ class LinkState(CoreState):  # pylint: disable=R0904
         user_prompt : str | None (default: None)
             User prompt to store as a Message for an AgentApp run.
             Ignored for other primary task types and when `None`.
-        space_id : str | None (default: None)
-            Space for an AgentApp run with a fresh context. Cannot be combined
-            with federation configuration, a series, or federation connectors.
         agent_id : UUID | None (default: None)
             Executing agent assigned by the server for a Space run. Creation
             returns 0 unless the agent participates, has no open Run, and its
@@ -331,14 +322,13 @@ class LinkState(CoreState):  # pylint: disable=R0904
         Notes
         -----
         This method will not verify if the account has permission to create
-        a run in the federation or space. Invalid scope combinations or missing
-        FABs for agent-bound runs raise ValueError.
+        a run in the Space. Missing FABs for agent-bound runs raise ValueError.
         """
 
     @abc.abstractmethod
     def get_agent_run_candidates(
         self, *, limit: int | None = None
-    ) -> Sequence[tuple[str, Agent, int]]:
+    ) -> Sequence[tuple[str, Agent, str, int]]:
         """Find agents with unread items and no open Run.
 
         Parameters
@@ -348,8 +338,8 @@ class LinkState(CoreState):  # pylint: disable=R0904
 
         Returns
         -------
-        Sequence[tuple[str, Agent, int]]
-            Eligible Space IDs, agents, and triggering item IDs. This does not
+        Sequence[tuple[str, Agent, str, int]]
+            Space IDs, agents, owner account IDs and triggering item IDs. This does not
             advance read cursors.
         """
 
