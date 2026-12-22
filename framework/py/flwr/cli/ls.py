@@ -23,8 +23,8 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
-from flwr.cli.config_migration import migrate, warn_if_federation_config_overrides
-from flwr.cli.constant import FEDERATION_CONFIG_HELP_MESSAGE
+from flwr.cli.config_migration import migrate, warn_if_space_config_overrides
+from flwr.cli.constant import SPACE_CONFIG_HELP_MESSAGE
 from flwr.cli.flower_config import read_superlink_connection
 from flwr.common.constant import CliOutputFormat, Status, SubStatus
 from flwr.common.serde import run_from_proto
@@ -50,11 +50,12 @@ def ls(  # pylint: disable=too-many-locals, too-many-branches, R0913, R0917
         str | None,
         typer.Argument(help="Name of the SuperLink connection."),
     ] = None,
-    federation_config_overrides: Annotated[
+    space_config_overrides: Annotated[
         list[str] | None,
         typer.Option(
+            "--space-config",
             "--federation-config",
-            help=FEDERATION_CONFIG_HELP_MESSAGE,
+            help=SPACE_CONFIG_HELP_MESSAGE,
             hidden=True,
         ),
     ] = None,
@@ -87,7 +88,7 @@ def ls(  # pylint: disable=too-many-locals, too-many-branches, R0913, R0917
     The following details are displayed:
 
     - **Run ID:** Unique identifier for the run.
-    - **Federation:** The federation to which the run belongs.
+    - **Space:** The space to which the run belongs.
     - **App:** The App associated with the run (``<APP_ID>==<APP_VERSION>``).
     - **Status:** Current status of the run (pending, starting, running, finished).
     - **Elapsed:** Time elapsed since the run started (``HH:MM:SS``).
@@ -96,8 +97,8 @@ def ls(  # pylint: disable=too-many-locals, too-many-branches, R0913, R0917
     All timestamps follow ISO 8601, UTC and are formatted as ``YYYY-MM-DD HH:MM:SSZ``.
     """
     with cli_output_handler(output_format=output_format) as is_json:
-        # Warn `--federation-config` is ignored
-        warn_if_federation_config_overrides(federation_config_overrides)
+        # Warn that space config overrides are ignored for this command.
+        warn_if_space_config_overrides(space_config_overrides)
 
         # Migrate legacy usage if any
         migrate(superlink, args=ctx.args)
@@ -180,7 +181,7 @@ def _to_table(run_list: list[RunRow]) -> Table:
 
     # Add columns
     table.add_column(Text("Run ID", justify="center"), no_wrap=True)
-    table.add_column(Text("Federation", justify="center"))
+    table.add_column(Text("Space", justify="center"))
     table.add_column(Text("App", justify="center"))
     table.add_column(Text("Status", justify="center"))
     table.add_column(Text("Elapsed", justify="center"), style="blue")
@@ -234,7 +235,7 @@ def _to_detail_table(run: RunRow) -> Table:
 
     # Add rows with all details
     table.add_row("Run ID", f"[bold]{run.run_id}[/bold]")
-    table.add_row("Federation", run.federation_id)
+    table.add_row("Space", run.federation_id)
     table.add_row("App", f"@{run.fab_id}=={run.fab_version}")
     table.add_row("FAB Hash", f"{run.fab_hash[:8]}...{run.fab_hash[-8:]}")
     table.add_row("Status", f"[{status_style}]{run.status_text}[/{status_style}]")

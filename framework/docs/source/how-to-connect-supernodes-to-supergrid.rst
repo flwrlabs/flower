@@ -233,20 +233,20 @@ List registered SuperNodes and note the SuperNode ID:
     # List registered SuperNodes under your account
     $ flwr supernode list supergrid --verbose
 
-Add the SuperNode to a deployment federation you are a member of:
+Add the SuperNode to a deployment space you are a member of:
 
 .. code-block:: shell
 
-    $ flwr federation add-supernode <supernode-id> \
-        @<username>/<federation-name> supergrid
+    $ flwr space add-supernode <supernode-id> \
+        @<username>/<space-name> supergrid
 
-Optionally, remove the SuperNode from a federation or unregister it:
+Optionally, remove the SuperNode from a space or unregister it:
 
 .. code-block:: shell
 
-    # Remove the SuperNode from the federation
-    $ flwr federation remove-supernode <supernode-id> \
-        @<username>/<federation-name> supergrid
+    # Remove the SuperNode from the space
+    $ flwr space remove-supernode <supernode-id> \
+        @<username>/<space-name> supergrid
 
     # Unregister the SuperNode from SuperGrid. This cannot be undone, and the SuperNode
     # cannot be used again unless it is registered again with a different key.

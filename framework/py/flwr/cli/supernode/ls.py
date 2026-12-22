@@ -69,7 +69,7 @@ def ls(  # pylint: disable=R0914, R0913, R0917
         ),
     ] = False,
 ) -> None:
-    """List SuperNodes in the federation (alias: ls)."""
+    """List SuperNodes in the space (alias: ls)."""
     with cli_output_handler(output_format=output_format) as is_json:
         # Migrate legacy usage if any
         migrate(superlink, args=ctx.args)

@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Flower command line interface `federation invite accept` command."""
+"""Flower command line interface `space invite accept` command."""
 
 
 from typing import Annotated, Literal
@@ -33,9 +33,9 @@ from flwr.supercore.control import ControlHttpClient
 
 
 def accept(
-    federation: Annotated[
+    space: Annotated[
         str,
-        typer.Argument(help="Federation ID."),
+        typer.Argument(help="Space ID."),
     ],
     superlink: Annotated[
         str | None,
@@ -50,9 +50,9 @@ def accept(
         ),
     ] = CliOutputFormat.DEFAULT,
 ) -> None:
-    """Accept an invitation to join a federation."""
+    """Accept an invitation to join a space."""
     with cli_output_control_client(superlink, output_format) as (stub, is_json):
-        request = AcceptInvitationRequest(federation_name=federation)
+        request = AcceptInvitationRequest(federation_name=space)
         _accept_invitation(stub=stub, request=request, is_json=is_json)
 
 

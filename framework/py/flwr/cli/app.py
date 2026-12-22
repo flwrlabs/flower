@@ -102,33 +102,35 @@ app_app.command()(app_review)
 app_app.command()(app_publish)
 app.add_typer(app_app, name="app")
 
-# Create federation command group
-federation_app = typer.Typer(help="Manage Federations")
+# Create the Space command group.
+space_app = typer.Typer(help="Manage Spaces")
 # Make it appear as "list"
-federation_app.command("list", **ALLOW_EXTRAS)(federation_list)
+space_app.command("list", **ALLOW_EXTRAS)(federation_list)
 # Hide "ls" command (left as alias)
-federation_app.command(hidden=True, **ALLOW_EXTRAS)(federation_list)
-federation_app.command()(federation_archive)
-federation_app.command()(federation_create)
-federation_app.command(
+space_app.command(hidden=True, **ALLOW_EXTRAS)(federation_list)
+space_app.command()(federation_archive)
+space_app.command()(federation_create)
+space_app.command(
     "add-supernode",
 )(federation_add_supernode)
-federation_app.command("remove-supernode")(federation_remove_supernode)
-federation_app.command("remove-account")(federation_remove_account)
-federation_app.command("simulation-config")(federation_simulation_config)
-# Create federation invite command group
-federation_invite_app = typer.Typer(help="Manage Federation Invitations")
+space_app.command("remove-supernode")(federation_remove_supernode)
+space_app.command("remove-account")(federation_remove_account)
+space_app.command("simulation-config")(federation_simulation_config)
+# Register invitations under both names through the shared Space group.
+space_invite_app = typer.Typer(help="Manage Space Invitations")
 # Make it appear as "list"
-federation_invite_app.command("list")(federation_invite_list)
+space_invite_app.command("list")(federation_invite_list)
 # Hide "ls" command (left as alias)
-federation_invite_app.command(hidden=True)(federation_invite_list)
-federation_invite_app.command()(federation_invite_create)
-federation_invite_app.command()(federation_invite_accept)
-federation_invite_app.command()(federation_invite_reject)
-federation_invite_app.command()(federation_invite_revoke)
-federation_app.add_typer(federation_invite_app, name="invite")
+space_invite_app.command(hidden=True)(federation_invite_list)
+space_invite_app.command()(federation_invite_create)
+space_invite_app.command()(federation_invite_accept)
+space_invite_app.command()(federation_invite_reject)
+space_invite_app.command()(federation_invite_revoke)
+space_app.add_typer(space_invite_app, name="invite")
 
-app.add_typer(federation_app, name="federation")
+app.add_typer(space_app, name="space")
+# Keep existing scripts working without advertising the old name in help.
+app.add_typer(space_app, name="federation", hidden=True)
 
 # Create config command group
 config_app = typer.Typer(help="Manage Configuration")

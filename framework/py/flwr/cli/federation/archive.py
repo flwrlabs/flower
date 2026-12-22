@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Flower command line interface `federation archive` command."""
+"""Flower command line interface `space archive` command."""
 
 from typing import Annotated, Literal
 
@@ -37,9 +37,9 @@ from ..utils import (
 
 def archive(
     ctx: typer.Context,
-    federation: Annotated[
+    space: Annotated[
         str,
-        typer.Argument(help="Federation ID to archive."),
+        typer.Argument(help="Space ID to archive."),
     ],
     superlink: Annotated[
         str | None,
@@ -54,7 +54,7 @@ def archive(
         ),
     ] = CliOutputFormat.DEFAULT,
 ) -> None:
-    """Archive an existing federation."""
+    """Archive an existing space."""
     with cli_output_handler(output_format=output_format) as is_json:
         # Migrate legacy usage if any
         migrate(superlink, args=ctx.args)
@@ -67,7 +67,7 @@ def archive(
             control_client = init_http_client_from_connection(superlink_connection)
 
             request = ArchiveFederationRequest(
-                federation_name=federation,
+                federation_name=space,
             )
             _archive_federation(
                 stub=control_client,
@@ -85,7 +85,7 @@ def _archive_federation(  # pylint: disable=W0613
     request: ArchiveFederationRequest,
     is_json: bool,
 ) -> None:
-    """Archive a federation."""
+    """Archive a space."""
     with flwr_cli_exc_handler():
         _: ArchiveFederationResponse = stub.ArchiveFederation(request)
 
@@ -94,4 +94,4 @@ def _archive_federation(  # pylint: disable=W0613
             {"success": True, "federation-id": request.federation_name}
         )
     else:
-        typer.secho(f"✅ Federation '{request.federation_name}' archived successfully.")
+        typer.secho(f"✅ Space '{request.federation_name}' archived successfully.")

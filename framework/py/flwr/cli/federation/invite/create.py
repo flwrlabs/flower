@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Flower command line interface `federation invite create` command."""
+"""Flower command line interface `space invite create` command."""
 
 
 from typing import Annotated, Literal
@@ -37,9 +37,9 @@ def create(
         str,
         typer.Argument(help="Name of the Flower account to invite."),
     ],
-    federation: Annotated[
+    space: Annotated[
         str,
-        typer.Argument(help="Federation ID."),
+        typer.Argument(help="Space ID."),
     ],
     superlink: Annotated[
         str | None,
@@ -54,11 +54,11 @@ def create(
         ),
     ] = CliOutputFormat.DEFAULT,
 ) -> None:
-    """Create an invitation to join a federation."""
+    """Create an invitation to join a space."""
     with cli_output_control_client(superlink, output_format) as (stub, is_json):
         request = CreateInvitationRequest(
             invitee_account_name=account,
-            federation_name=federation,
+            federation_name=space,
         )
         _create_invitation(stub=stub, request=request, is_json=is_json)
 

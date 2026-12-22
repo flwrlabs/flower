@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Flower command line interface `federation remove-supernode` command."""
+"""Flower command line interface `space remove-supernode` command."""
 
 from typing import Annotated, Literal
 
@@ -41,9 +41,9 @@ def remove_supernode(
         int,
         typer.Argument(help="ID of the SuperNode to remove."),
     ],
-    federation: Annotated[
+    space: Annotated[
         str,
-        typer.Argument(help="Federation ID."),
+        typer.Argument(help="Space ID."),
     ],
     superlink: Annotated[
         str | None,
@@ -58,7 +58,7 @@ def remove_supernode(
         ),
     ] = CliOutputFormat.DEFAULT,
 ) -> None:
-    """Remove a SuperNode from a federation."""
+    """Remove a SuperNode from a space."""
     with cli_output_handler(output_format=output_format) as is_json:
         # Migrate legacy usage if any
         migrate(superlink, args=ctx.args)
@@ -71,7 +71,7 @@ def remove_supernode(
             control_client = init_http_client_from_connection(superlink_connection)
 
             request = RemoveNodeFromFederationRequest(
-                federation_name=federation,
+                federation_name=space,
                 node_id=node_id,
             )
             _remove_supernode(stub=control_client, request=request, is_json=is_json)
@@ -86,11 +86,11 @@ def _remove_supernode(  # pylint: disable=W0613
     request: RemoveNodeFromFederationRequest,
     is_json: bool,
 ) -> None:
-    """Remove a SuperNode from a federation."""
+    """Remove a SuperNode from a space."""
     with flwr_cli_exc_handler():
         _: RemoveNodeFromFederationResponse = stub.RemoveNodeFromFederation(request)
 
     if is_json:
         print_json_to_stdout({"success": True})
     else:
-        typer.secho("✅ SuperNode removed from federation.")
+        typer.secho("✅ SuperNode removed from space.")

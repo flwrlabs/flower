@@ -27,8 +27,11 @@ from typer.testing import CliRunner
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     CreateFederationRequest,
     CreateFederationResponse,
+    ShowFederationRequest,
+    ShowFederationResponse,
     StartRunResponse,
 )
+from flwr.proto.federation_config_pb2 import SimulationConfig  # pylint: disable=E0611
 from flwr.proto.federation_pb2 import Federation  # pylint: disable=E0611
 from flwr.supercore.version import package_version
 
@@ -65,6 +68,35 @@ def test_help_command() -> None:
     assert "Usage:" in result.output
     assert "Options " in result.output
     assert "Commands " in result.output
+    assert "Manage Spaces" in result.output
+    assert "federation" not in result.output
+
+
+@pytest.mark.parametrize("group", ["space", "federation"])
+def test_space_invite_help(group: str) -> None:
+    """Expose the nested invitation commands through both group names."""
+    result = _invoke_flwr([group, "invite", "create", "--help"])
+
+    assert result.exit_code == 0, result.output
+    assert "Space ID" in result.output
+
+
+@pytest.mark.parametrize("group", ["space", "federation"])
+@pytest.mark.parametrize("option", ["--space", "--federation"])
+def test_space_list_accepts_space_id(group: str, option: str) -> None:
+    """Resolve both selectors to the same Control API request."""
+    space_id = "@local/demo"
+    with (
+        patch("flwr.cli.federation.ls.migrate"),
+        patch("flwr.cli.federation.ls.read_superlink_connection"),
+        patch("flwr.cli.federation.ls.init_http_client_from_connection") as init,
+    ):
+        show = init.return_value.ShowFederation
+        show.return_value = ShowFederationResponse(federation=Federation(name=space_id))
+        result = _invoke_flwr([group, "list", option, space_id])
+
+    assert result.exit_code == 0, result.output
+    show.assert_called_once_with(ShowFederationRequest(federation_name=space_id))
 
 
 def test_new_command() -> None:
@@ -94,10 +126,10 @@ def test_new_command() -> None:
         "a" * 41,
     ],
 )
-def test_federation_create_rejects_invalid_name_before_connecting(name: str) -> None:
+def test_space_create_rejects_invalid_name_before_connecting(name: str) -> None:
     """Report invalid names and selectors before looking up a SuperLink."""
     with patch("flwr.cli.federation.create.read_superlink_connection") as connection:
-        result = _invoke_flwr(["federation", "create", name])
+        result = _invoke_flwr(["space", "create", name])
 
     assert result.exit_code != 0
     assert "lowercase" in result.output
@@ -115,8 +147,9 @@ def test_federation_create_rejects_invalid_name_before_connecting(name: str) -> 
         ("a" * 40, None, "@personal/" + "a" * 40),
     ],
 )
-def test_federation_create_sends_selected_namespace(
-    name: str, handle: str | None, returned_id: str
+@pytest.mark.parametrize("group", ["space", "federation"])
+def test_space_create_sends_selected_namespace(
+    name: str, handle: str | None, returned_id: str, group: str
 ) -> None:
     """Send the handle only when the caller selects a namespace."""
     with (
@@ -127,13 +160,13 @@ def test_federation_create_sends_selected_namespace(
         create.return_value = CreateFederationResponse(
             federation=Federation(name=returned_id)
         )
-        result = _invoke_flwr(["federation", "create", name])
+        result = _invoke_flwr([group, "create", name])
 
     create.assert_called_once_with(
         CreateFederationRequest(federation_name=name.split("/")[-1], handle=handle)
     )
     assert result.exit_code == 0, result.output
-    assert f"Federation '{returned_id}' created successfully." in result.output
+    assert f"Space '{returned_id}' created successfully." in result.output
 
 
 def test_run_command() -> None:
@@ -167,11 +200,12 @@ def test_run_command_accepts_remote_app_spec() -> None:
 
 
 @pytest.mark.parametrize(
-    ("federation", "stored_id"),
+    ("space_id", "stored_id"),
     [("@Team/MyProject", "@Team/myproject"), ("@Team/c++", "@Team/c++")],
 )
-def test_run_accepts_federation_id(federation: str, stored_id: str) -> None:
-    """Forward the original ID and show the federation returned by Control."""
+@pytest.mark.parametrize("option", ["--space", "--federation"])
+def test_run_accepts_space_id(space_id: str, stored_id: str, option: str) -> None:
+    """Forward the original ID and show the space returned by Control."""
     with (
         patch.object(run_module, "read_superlink_connection") as connection,
         patch.object(run_module, "init_http_client_from_connection") as init,
@@ -179,11 +213,51 @@ def test_run_accepts_federation_id(federation: str, stored_id: str) -> None:
         connection.return_value.options = None
         start = init.return_value.StartRun
         start.return_value = StartRunResponse(run_id=1, federation=stored_id)
-        result = _invoke_flwr(["run", "@flwr/demo", f"--federation={federation}"])
+        result = _invoke_flwr(["run", "@flwr/demo", f"{option}={space_id}"])
 
     assert result.exit_code == 0, result.output
-    assert start.call_args.args[0].federation == federation
-    assert stored_id in result.output
+    assert start.call_args.args[0].federation == space_id
+    assert f"in space {stored_id}" in result.output
+
+
+def test_run_combines_space_config_aliases() -> None:
+    """Collect repeated space config overrides across both spellings."""
+    with (
+        patch.object(run_module, "read_superlink_connection") as connection,
+        patch.object(run_module, "init_http_client_from_connection") as init,
+    ):
+        connection.return_value.options = None
+        connection.return_value.federation = None
+        start = init.return_value.StartRun
+        start.return_value = StartRunResponse(run_id=1)
+        result = _invoke_flwr(
+            [
+                "run",
+                "@flwr/demo",
+                "--space-config",
+                "num-supernodes=4",
+                "--federation-config=client-resources-num-cpus=2",
+            ]
+        )
+
+    assert result.exit_code == 0, result.output
+    assert start.call_args.args[0].override_federation_config == SimulationConfig(
+        num_supernodes=4,
+        client_resources_num_cpus=2,
+    )
+
+
+@pytest.mark.parametrize(
+    "command", [["list"], ["ls"], ["log", "1"], ["login"], ["pull", "1"], ["stop", "1"]]
+)
+@pytest.mark.parametrize("option", ["--space-config", "--federation-config"])
+def test_legacy_space_config_is_ignored(command: list[str], option: str) -> None:
+    """Parse and warn about either spelling before setting up a connection."""
+    with patch("flwr.cli.config_migration.init_flwr_config", side_effect=SystemExit(0)):
+        result = _invoke_flwr([*command, option, "num-supernodes=4"])
+
+    assert result.exit_code == 0, result.output
+    assert "`--space-config` option is deprecated and will be ignored" in result.output
 
 
 def test_build_command() -> None:

@@ -9,7 +9,7 @@
 To run a Flower App on SuperGrid, you need a federation. The federation can be a
 Simulation federation or a Deployment federation. For Deployment federations, connected
 SuperNodes must also be added to the federation. If you still need to create a
-federation, see :doc:`how-to-create-and-manage-federations`. If you need to register and
+federation, see :doc:`how-to-create-and-manage-spaces`. If you need to register and
 connect SuperNodes first, see :doc:`how-to-connect-supernodes-to-supergrid`.
 
 This guide shows two ways to run a Flower App on SuperGrid: directly from `Flower Hub
@@ -87,20 +87,20 @@ Pull the app locally with ``flwr new``:
 
 Then, log in to SuperGrid with ``flwr login``. This opens a browser window where you can
 authenticate with your SuperGrid account. Finally, run the app with ``flwr run`` and use
-``--federation`` to choose the target federation:
+``--space`` to choose the target space:
 
 .. note::
 
-    Replace ``@<username>/<federation-name>`` with your federation ID, for example
-    ``@peter123/my-federation``.
+    Replace ``@<username>/<space-name>`` with your space ID, for example
+    ``@peter123/my-space``.
 
 .. code-block:: shell
 
     # This opens a browser window where you can log in to SuperGrid.
     $ flwr login supergrid
 
-    $ flwr run . --federation @<username>/<federation-name>
-    🎊 Successfully started run 1859953118041441032 in federation @<username>/<federation-name>
+    $ flwr run . --space @<username>/<space-name>
+    🎊 Successfully started run 1859953118041441032 in space @<username>/<space-name>
 
 The run appears on the `All runs <https://flower.ai/runs>`__ page.
 
@@ -129,7 +129,7 @@ following command runs ``demo`` on SuperGrid with ``num-server-rounds`` set to `
 
 .. code-block:: shell
 
-    $ flwr run . supergrid --federation @<username>/<federation-name> \
+    $ flwr run . supergrid --space @<username>/<space-name> \
         --run-config "num-server-rounds=5"
 
 .. note::
@@ -155,18 +155,18 @@ Run an app directly from Flower Hub:
 .. code-block:: shell
 
     $ flwr run @flwrlabs/demo supergrid \
-        --federation @<username>/<federation-name> \
+        --space @<username>/<space-name> \
         --stream
 
 Inspect runs and logs from the terminal:
 
 .. code-block:: shell
 
-    # List all your runs (across federations)
+    # List all your runs (across spaces)
     $ flwr list supergrid
     # Show additional details of a run
     $ flwr list --run-id <run-id> supergrid
-    # Show federation details (including runs) for a specific federation
-    $ flwr federation list supergrid --federation @<username>/<federation-name>
+    # Show space details (including runs) for a specific space
+    $ flwr space list supergrid --space @<username>/<space-name>
     # Show logs of a run
     $ flwr log <run-id> supergrid
