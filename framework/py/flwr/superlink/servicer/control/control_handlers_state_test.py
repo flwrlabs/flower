@@ -211,6 +211,9 @@ class TestControlHandlersState(unittest.TestCase):  # pylint: disable=R0904
         shared_account_info.set(account_info)
         self.state = self.state_factory.state()
         noop_federation_manager.linkstate = self.state
+        noop_federation_manager.ensure_default_space()
+        for space_id in (CONNECTOR_FEDERATION_ID, "@me/fed", "@Team/myproject"):
+            self.state.create_space(space_id=space_id, participants=[])
 
         self.oauth_flow = _OAuthFlow()
         oauth_flows_patcher = patch.object(
@@ -1817,6 +1820,7 @@ class TestControlHandlersAuth(unittest.TestCase):
             FLWR_IN_MEMORY_DB_NAME, NoOpFederationManager(), Mock()
         )
         self.state = self.state_factory.state()
+        self.state.create_space(space_id=NOOP_FEDERATION_ID, participants=[])
 
     def _create_dummy_run(self, flwr_aid: str | None) -> int:
         return self.state.create_run(
@@ -1865,7 +1869,7 @@ class TestControlHandlersAuth(unittest.TestCase):
         ctx.is_active.return_value = True
         mock_get_run = Mock()
         mock_run = Mock(
-            federation_id=NOOP_FEDERATION_ID,
+            space_id=NOOP_FEDERATION_ID,
             primary_task_id=456,
             status=RunStatus(Status.FINISHED, SubStatus.COMPLETED, ""),
         )
@@ -1908,7 +1912,7 @@ class TestControlHandlersAuth(unittest.TestCase):
         request = StreamLogsRequest(run_id=run_id, after_timestamp=0)
         ctx = self.make_context()
         mock_run = Mock(
-            federation_id=NOOP_FEDERATION_ID,
+            space_id=NOOP_FEDERATION_ID,
             primary_task_id=456,
             status=RunStatus(Status.RUNNING, "", ""),
         )
@@ -1940,7 +1944,7 @@ class TestControlHandlersAuth(unittest.TestCase):
         ctx = self.make_context()
         ctx.is_active.return_value = True
         mock_run = Mock(
-            federation_id=NOOP_FEDERATION_ID,
+            space_id=NOOP_FEDERATION_ID,
             primary_task_id=123,
             status=RunStatus(Status.FINISHED, SubStatus.COMPLETED, ""),
             primary_task_type=TaskType.SERVER_APP,
@@ -1996,7 +2000,7 @@ class TestControlHandlersAuth(unittest.TestCase):
         request = StreamRunEventsRequest(run_id=run_id)
         ctx = self.make_context()
         mock_run = Mock(
-            federation_id=NOOP_FEDERATION_ID,
+            space_id=NOOP_FEDERATION_ID,
             primary_task_id=123,
             status=RunStatus(Status.RUNNING, "", ""),
         )

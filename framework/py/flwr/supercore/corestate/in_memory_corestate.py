@@ -795,13 +795,13 @@ class InMemoryCoreState(
             automations=self.list_automations(
                 agent_ids=[UUID(agent.id) for agent in agents], order_by="created_at"
             ),
+            # Match the Run creation events delivered to Space participants.
             active_runs=[
                 run_to_proto(run)
                 for run in self.get_run(
                     space_ids=[space.id for space in spaces],
                     statuses=[Status.PENDING, Status.STARTING, Status.RUNNING],
                 )
-                if run.agent_id is not None
             ],
             # Capture recipient notifications after the cursor so changes can replay.
             notifications=self._notifier.list_notifications(flwr_aid),

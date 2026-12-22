@@ -130,9 +130,10 @@ def format_runs(runs: list[Run], now_isoformat: str) -> list[RunRow]:
                 end_time = datetime.fromisoformat(now_isoformat)
             elapsed_time = end_time - running_at
 
+        # Keep the CLI column name stable for existing consumers.
         row = RunRow(
             run_id=run.run_id,
-            federation_id=run.federation_id,
+            federation_id=run.space_id,
             fab_id=run.fab_id,
             fab_version=run.fab_version,
             fab_hash=run.fab_hash,
