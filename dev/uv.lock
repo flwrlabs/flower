@@ -503,7 +503,7 @@ dev = [
     { name = "clang-format", marker = "python_full_version >= '3.11.5'", specifier = "==17.0.6" },
     { name = "docstrfmt", marker = "python_full_version >= '3.11.5'", git = "https://github.com/charlesbvll/docstrfmt.git?branch=patch-2" },
     { name = "furo", marker = "python_full_version >= '3.11.5'", specifier = "==2024.8.6" },
-    { name = "gitpython", marker = "python_full_version >= '3.11.5'", specifier = "==3.1.50" },
+    { name = "gitpython", marker = "python_full_version >= '3.11.5'", specifier = "==3.2.1" },
     { name = "isort", marker = "python_full_version >= '3.11.5'", specifier = "==5.13.2" },
     { name = "mdformat", marker = "python_full_version >= '3.11.5'", specifier = "==1.0.0" },
     { name = "mdformat-beautysh", marker = "python_full_version >= '3.11.5'", specifier = "==1.0.0" },
@@ -627,14 +627,14 @@ wheels = [
 
 [[package]]
 name = "gitpython"
-version = "3.1.50"
+version = "3.2.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "gitdb" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/33/f6/354ae6491228b5eb40e10d89c4d13c651fe1cf7556e35ebdded50cff57ce/gitpython-3.1.50.tar.gz", hash = "sha256:80da2d12504d52e1f998772dc5baf6e553f8d2fcfe1fcc226c9d9a2ee3372dcc", size = 219798, upload-time = "2026-05-06T04:01:26.571Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c0/ff/fee293f1ec3e1b64db6eb270e00964f29c086d769201474cedb8d1608930/gitpython-3.2.1.tar.gz", hash = "sha256:0f1229ec5c057bdabdeeda8bda4f17bda679ab33dbccc00f24e6a480553c8613", size = 241688, upload-time = "2026-10-14T12:20:20.589Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/20/7a/1c6e3562dfd8950adbb11ffbc65d21e7c89d01a6e4f137fa981056de25c5/gitpython-3.1.50-py3-none-any.whl", hash = "sha256:d352abe2908d07355014abdd21ddf798c2a961469239afec4962e9da884858f9", size = 212507, upload-time = "2026-05-06T04:01:23.799Z" },
+    { url = "https://files.pythonhosted.org/packages/6b/50/2a923c4dc02522ff9567f07c67ed1deca6d5fa9474f4708168b8088dfa37/gitpython-3.2.1-py3-none-any.whl", hash = "sha256:d66b0832aa8755c1a84892937282df0befb16c97e5a64aeebd68be9c5e323f53", size = 231548, upload-time = "2026-10-14T12:20:18.844Z" },
 ]
 
 [[package]]
