@@ -163,7 +163,7 @@ def register_messages_into_state(
                 details="",
             ),
             flwr_aid="user123",
-            federation_id=NOOP_FEDERATION_ID,
+            space_id=NOOP_FEDERATION_ID,
             primary_task_id=primary_task_id,
             bytes_sent=0,
             bytes_recv=0,

@@ -69,8 +69,10 @@ from flwr.supercore.constant import (
     FLOWER_AGENT_APP_ID,
     FLWR_IN_MEMORY_DB_NAME,
     NOOP_FEDERATION_ID,
+    ActionType,
     AutomationStatus,
     ConnectorToolGrantMode,
+    RunTime,
     SpaceItemType,
     TaskType,
 )
@@ -81,7 +83,7 @@ from flwr.supercore.task_process.connector.definition import (
     ActionAccess,
     ActionDefinition,
 )
-from flwr.supercore.typing import ConnectorRecord
+from flwr.supercore.typing import ConnectorRecord, StartRunContext
 from flwr.superlink.auth_plugin import ControlAuthnPlugin
 from flwr.superlink.extensions import RESULT_DELIVERY_CHANNEL_CHAT
 from flwr.superlink.federation import NoOpFederationManager
@@ -136,6 +138,7 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
             NoOpFederationManager(),
             Mock(),
         ).state()
+        self.state.create_space(space_id=NOOP_FEDERATION_ID, participants=[])
         self.account = AuthenticatedUser(
             user_id=NOOP_FLWR_AID,
             handle=NOOP_ACCOUNT_NAME,
@@ -186,13 +189,25 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
                 control_handlers, "_get_remote_fab", return_value=(b"fab", {}, None)
             ) as resolve,
             patch.object(control_handlers, "get_fab_config", return_value=config),
+            patch.object(self.state.federation_manager, "can_execute") as admit,
         ):
+            admit.side_effect = PermissionError("denied")
+            process_pending_agent_runs(self.state)
+            admit.assert_called_once_with(
+                self.account.user_id,
+                ActionType.START_RUN,
+                StartRunContext(federation_id=space_id, runtime=RunTime.DEPLOYMENT),
+            )
+            resolve.assert_not_called()
+            assert not self.state.get_run()
+            admit.side_effect = None
             process_pending_agent_runs(self.state)
             process_pending_agent_runs(self.state)
         resolve.assert_called_once_with(agent.config.app_spec)
         runs = self.state.get_run()
         assert len(runs) == 1 and runs[0].agent_id == UUID(agent.id)
         assert runs[0].trigger_item_id == item.id
+        assert runs[0].space_id == space_id and runs[0].series_id
 
     def test_list_runs_defaults_to_twenty(self) -> None:
         """Apply default pagination to an empty page without a caller handle."""
@@ -207,16 +222,16 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
 
         state.get_run.assert_called_once_with(
             flwr_aids=[self.account.user_id],
-            federation_ids=[NOOP_FEDERATION_ID, None],
+            space_ids=[NOOP_FEDERATION_ID],
             order_by="pending_at",
             ascending=False,
             limit=20,
             skip=0,
         )
 
-    def test_list_runs_filters_membership_and_retains_owned_space_runs(self) -> None:
-        """Filter federation access before paging while retaining owned Space runs."""
-        federation_run_id = self._create_dummy_run()
+    def test_list_runs_filters_membership_and_ownership_before_paging(self) -> None:
+        """Losing membership hides owned Runs in that Space."""
+        default_run_id = self._create_dummy_run()
         space_id = self.state.create_space(space_id="@alice/shared", participants=[]).id
         space_run_ids = [
             self.state.create_run(
@@ -224,30 +239,36 @@ class TestControlHandlers(unittest.TestCase):  # pylint: disable=R0904
                 "v0.0.1",
                 "hash123",
                 {},
-                None,
+                space_id,
                 None,
                 flwr_aid,
                 TaskType.AGENT_APP,
-                space_id=space_id,
-                user_prompt="Hello",
             )
             for flwr_aid in [self.account.user_id, "other-account"]
         ]
         owned_space_run_id = space_run_ids[0]
+        self.state.create_space(space_id="@owner/inaccessible", participants=[])
         self._create_dummy_run("@owner/inaccessible")
 
-        # Scope selection and caller ownership apply before ordering and pagination.
-        response = list_runs(ListRunsRequest(), self.account, self.state)
-        assert set(response.run_dict) == {federation_run_id, owned_space_run_id}
-        response = list_runs(ListRunsRequest(limit=1), self.account, self.state)
-        assert set(response.run_dict) == {owned_space_run_id}
-        response = list_runs(ListRunsRequest(limit=1, skip=1), self.account, self.state)
-        assert set(response.run_dict) == {federation_run_id}
+        manager = self.state.federation_manager
         with patch.object(
-            self.state.federation_manager, "get_federations", return_value=[]
+            manager,
+            "get_federations",
+            return_value=[Mock(id=NOOP_FEDERATION_ID), Mock(id=space_id)],
         ):
             response = list_runs(ListRunsRequest(), self.account, self.state)
-        assert set(response.run_dict) == {owned_space_run_id}
+            assert set(response.run_dict) == {default_run_id, owned_space_run_id}
+            response = list_runs(ListRunsRequest(limit=1), self.account, self.state)
+            assert set(response.run_dict) == {owned_space_run_id}
+            response = list_runs(
+                ListRunsRequest(limit=1, skip=1), self.account, self.state
+            )
+            assert set(response.run_dict) == {default_run_id}
+
+        response = list_runs(ListRunsRequest(), self.account, self.state)
+        assert set(response.run_dict) == {default_run_id}
+        with patch.object(manager, "get_federations", return_value=[]):
+            assert not list_runs(ListRunsRequest(), self.account, self.state).run_dict
 
     def _create_dummy_run_series(
         self, series_id: int, run_ids: list[int] | None = None

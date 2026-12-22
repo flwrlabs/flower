@@ -1128,8 +1128,9 @@ def start_run(  # pylint: disable=too-many-branches,too-many-locals,too-many-sta
             f"flwr_aid={flwr_aid}, federation_id={federation_id}: {e}",
         ) from e
 
+    # Keep the legacy response field for CLI clients.
     response = StartRunResponse(
-        run_id=run_id, note=note, series_id=series_id, federation=run.federation_id
+        run_id=run_id, note=note, series_id=series_id, federation=run.space_id
     )
     extensions.notify_run_started(run, source)
     if cached_hub_app is not None:
@@ -1161,9 +1162,8 @@ def stream_logs(
     run = runs[0]
     task_id = cast(int, run.primary_task_id)
 
-    _validate_federation_membership_in_request(
-        state, account.user_id, run.federation_id
-    )
+    # Check current membership before opening the stream.
+    _validate_federation_membership_in_request(state, account.user_id, run.space_id)
     extensions.notify_result_delivered(
         run, account.user_id, extensions.RESULT_DELIVERY_CHANNEL_LOGS
     )
@@ -1218,9 +1218,8 @@ def stream_run_events(
         )
     run = runs[0]
 
-    _validate_federation_membership_in_request(
-        state, account.user_id, run.federation_id
-    )
+    # Check current membership before opening the stream.
+    _validate_federation_membership_in_request(state, account.user_id, run.space_id)
     # Record every accepted result request, regardless of the primary task type.
     extensions.notify_result_delivered(
         run, account.user_id, extensions.RESULT_DELIVERY_CHANNEL_CHAT
@@ -1298,10 +1297,16 @@ def process_pending_agent_runs(
     """Resolve eligible AgentApps and attempt to open execution windows."""
     created = 0
     # Scan eligible agents; limit successful admissions rather than candidates.
-    for space_id, agent, trigger_item_id in state.get_agent_run_candidates():
+    for space_id, agent, owner_id, trigger_item_id in state.get_agent_run_candidates():
         if created >= limit:
             break
         try:
+            # Check the executing agent owner's entitlement before fetching the FAB.
+            state.federation_manager.can_execute(
+                owner_id,
+                ActionType.START_RUN,
+                StartRunContext(federation_id=space_id, runtime=RunTime.DEPLOYMENT),
+            )
             # Resolve the configured FAB and validate its size and app type.
             content, verifications, _ = _get_remote_fab(agent.config.app_spec)
             fab = _prepare_fab(content, verifications)
@@ -1311,25 +1316,21 @@ def process_pending_agent_runs(
             if _get_app_type(config) != TaskType.AGENT_APP:
                 raise ValueError("The agent must use an AgentApp bundle.")
 
-            # Store the resolved FAB before creating a Run that references it.
+            # Store the FAB first. Creation enforces one open Run per agent and Space.
             fab_id, version = get_metadata_from_config(config)
             fab_hash = state.store_fab(fab)
-
-            # Enforce one open Run per agent and Space during creation.
-            run_id = state.create_run(
+            if state.create_run(
                 fab_id=fab_id,
                 fab_version=version,
                 fab_hash=fab_hash,
                 override_config={},
-                federation_id=None,
                 federation_config=None,
                 flwr_aid=None,
                 primary_task_type=TaskType.AGENT_APP,
                 space_id=space_id,
                 agent_id=UUID(agent.id),
                 trigger_item_id=trigger_item_id,
-            )
-            if run_id:
+            ):
                 created += 1
         except Exception as exc:  # pylint: disable=broad-exception-caught
             # A failed candidate must not prevent other eligible agents from starting.
@@ -1447,16 +1448,16 @@ def list_runs(
     flwr_aid = account.user_id
     # Build a set of run IDs for `flwr ls --runs`
     if not request.HasField("run_id"):
-        federation_ids: list[str | None] = [
+        # Apply current Space membership before pagination.
+        space_ids = [
             federation.id
             for federation in state.federation_manager.get_federations(flwr_aid)
         ]
-        federation_ids.append(None)  # Space runs have no federation.
         limit = request.limit if request.HasField("limit") else 20
         skip = request.skip if request.HasField("skip") else 0
         runs = state.get_run(
             flwr_aids=[flwr_aid],
-            federation_ids=federation_ids,
+            space_ids=space_ids,
             order_by="pending_at",
             ascending=False,
             limit=limit,
@@ -1475,11 +1476,8 @@ def list_runs(
                 f"Run {run_id} not found while listing runs for {flwr_aid}.",
             )
 
-        # Check if requester is a member of the federation
-        # that the run belongs to
-        _validate_federation_membership_in_request(
-            state, flwr_aid, runs[0].federation_id
-        )
+        # An explicit Run ID still requires current Space membership.
+        _validate_federation_membership_in_request(state, flwr_aid, runs[0].space_id)
 
     # Only caller-owned results need the authenticated user's local handle.
     run_owner_ids = {run.flwr_aid for run in runs}
@@ -1698,8 +1696,9 @@ def stop_run(
         )
     run = runs[0]
 
+    # Stopping a Run requires current membership in its Space.
     flwr_aid = account.user_id
-    _validate_federation_membership_in_request(state, flwr_aid, run.federation_id)
+    _validate_federation_membership_in_request(state, flwr_aid, run.space_id)
 
     if run.status.status == Status.FINISHED:
         raise FlowerError(
@@ -1834,11 +1833,10 @@ def pull_artifacts(
             f"status={run.status.status}, owner_aid={run.flwr_aid}.",
         )
 
-    # Require ownership and current membership for federation-scoped runs.
+    # Downloading artifacts requires both ownership and current Space membership.
     flwr_aid = account.user_id
     _check_flwr_aid_in_run(flwr_aid=flwr_aid, run=run)
-    if run.space_id is None:
-        _validate_federation_membership_in_request(state, flwr_aid, run.federation_id)
+    _validate_federation_membership_in_request(state, flwr_aid, run.space_id)
 
     # Call artifact provider
     download_url = artifact_provider.get_url(run_id)
@@ -2191,7 +2189,8 @@ def archive_federation(
         flwr_aid=account.user_id,
         federation_id=federation_id,
     )
-    for run in state.get_run(federation_ids=[federation_id]):
+    # Archiving the Space stops all of its unfinished Runs.
+    for run in state.get_run(space_ids=[federation_id]):
         if run.status.status != Status.FINISHED:
             state.stop_run(run.run_id)
 
@@ -2259,7 +2258,7 @@ def remove_account_from_federation(
     )
     # Stop only the removed account's active runs in this federation.
     for run in state.get_run(
-        federation_ids=[federation_id],
+        space_ids=[federation_id],
         flwr_aids=[removed_flwr_aid],
         statuses=[Status.PENDING, Status.STARTING, Status.RUNNING],
     ):
