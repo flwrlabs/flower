@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Flower command line interface `federation simulation-config` command."""
+"""Flower command line interface `space simulation-config` command."""
 
 
 from typing import Annotated, Literal
@@ -35,10 +35,10 @@ from flwr.supercore.control import ControlHttpClient
 
 
 def simulation_config(  # pylint: disable=R0913,R0917,W0613,R0914
-    federation: Annotated[
+    space: Annotated[
         str | None,
         typer.Argument(
-            help="Federation ID; must be in the format `@<account>/<federation-name>`."
+            help="Space ID; must be in the format `@<account>/<space-name>`."
         ),
     ] = None,
     superlink: Annotated[
@@ -124,7 +124,7 @@ def simulation_config(  # pylint: disable=R0913,R0917,W0613,R0914
         ),
     ] = None,
 ) -> None:
-    """Configure a Federation using the Simulation Runtime."""
+    """Configure a space using the Simulation Runtime."""
     # Ensure one of the options is provided
     no_sim_options_passed = all(
         option is None
@@ -153,7 +153,7 @@ def simulation_config(  # pylint: disable=R0913,R0917,W0613,R0914
             log_to_driver = init_args_log_to_driver == "true"
 
         request = ConfigureSimulationFederationRequest(
-            federation_name=federation or "",
+            federation_name=space or "",
             config=SimulationConfig(
                 num_supernodes=num_supernodes,
                 client_resources_num_cpus=client_resources_num_cpus,
@@ -179,7 +179,7 @@ def _configure_federation_for_simulation(
     request: ConfigureSimulationFederationRequest,
     is_json: bool,
 ) -> None:
-    """Send a request to configure a federation for simulation."""
+    """Send a request to configure a space for simulation."""
     with flwr_cli_exc_handler():
         response = stub.ConfigureSimulationFederation(request)
         federation_id = response.federation_name
@@ -189,5 +189,5 @@ def _configure_federation_for_simulation(
     else:
         message = "✅ Updated simulation configuration"
         if federation_id and federation_id != NOOP_FEDERATION_ID:
-            message += f" of federation {federation_id}"
+            message += f" of space {federation_id}"
         typer.secho(message)

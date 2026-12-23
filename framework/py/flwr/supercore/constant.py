@@ -143,7 +143,7 @@ MAX_AGENT_NAME_LENGTH = 20  # Maximum length for agent names.
 
 # Constants for federations
 NOOP_FEDERATION_ID = f"@{NOOP_ACCOUNT_NAME}/default"
-NOOP_FEDERATION_DESCRIPTION = "A federation for testing and development purposes."
+NOOP_FEDERATION_DESCRIPTION = "A space for testing and development purposes."
 DEFAULT_SIMULATION_CONFIG = SimulationConfig(
     num_supernodes=2,
     client_resources_num_cpus=2,

@@ -174,10 +174,11 @@ def _download_data():
     class_names = sorted(
         [x for x in os.listdir(data_dir) if os.path.isdir(os.path.join(data_dir, x))]
     )
+    # Clients must assign the same index to each file before partitioning.
     image_files = [
         [
             os.path.join(data_dir, class_name, x)
-            for x in os.listdir(os.path.join(data_dir, class_name))
+            for x in sorted(os.listdir(os.path.join(data_dir, class_name)))
         ]
         for class_name in class_names
     ]

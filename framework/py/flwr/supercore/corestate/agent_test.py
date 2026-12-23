@@ -235,11 +235,10 @@ def test_delete_agent_stops_activity(
         "1.0",
         state.store_fab(Fab("", b"app", {})),
         {},
-        None,
+        agent.default_space_id,
         None,
         None,
         TaskType.AGENT_APP,
-        space_id=agent.default_space_id,
         agent_id=agent_id,
     )
     run_id = create_run()

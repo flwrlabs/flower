@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Flower command line interface `federation create` command."""
+"""Flower command line interface `space create` command."""
 
 
 from typing import Annotated, Literal
@@ -40,10 +40,10 @@ from ..utils import (
 
 def create(  # pylint: disable=R0914, R0913, R0917, R0912
     ctx: typer.Context,
-    federation_name: Annotated[
+    space_name: Annotated[
         str,
         typer.Argument(
-            help="Lowercase federation name, optionally prefixed by @namespace/."
+            help="Lowercase space name, optionally prefixed by @namespace/."
         ),
     ],
     superlink: Annotated[
@@ -63,19 +63,19 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
         typer.Option(
             "--description",
             case_sensitive=False,
-            help="Description of the federation.",
+            help="Description of the space.",
         ),
     ] = None,
     simulation: Annotated[
         bool,
         typer.Option(
             "--simulation",
-            help="Create this federation for simulation use.",
+            help="Create this space for simulation use.",
             is_flag=True,
         ),
     ] = False,
 ) -> None:
-    """Create a new federation."""
+    """Create a new space."""
     with cli_output_handler(output_format=output_format) as is_json:
         # Migrate legacy usage if any
         migrate(superlink, args=ctx.args)
@@ -83,11 +83,11 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
         # The SuperLink supplies the personal namespace for a bare slug.
         handle = None
         try:
-            if federation_name.startswith("@"):
-                validate_space_id(federation_name)
-                handle, federation_name = federation_name[1:].split("/", 1)
+            if space_name.startswith("@"):
+                validate_space_id(space_name)
+                handle, space_name = space_name[1:].split("/", 1)
             else:
-                validate_space_slug(federation_name)
+                validate_space_slug(space_name)
         except ValueError as err:
             raise click.ClickException(str(err)) from err
 
@@ -99,7 +99,7 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
             control_client = init_http_client_from_connection(superlink_connection)
 
             request = CreateFederationRequest(
-                federation_name=federation_name,
+                federation_name=space_name,
                 description=description if description else "",
                 simulation=simulation,
                 handle=handle,
@@ -114,7 +114,7 @@ def create(  # pylint: disable=R0914, R0913, R0917, R0912
 def _create_federation(  # pylint: disable=W0613
     stub: ControlHttpClient, request: CreateFederationRequest, is_json: bool
 ) -> None:
-    """Create a federation."""
+    """Create a space."""
     with flwr_cli_exc_handler():
         response: CreateFederationResponse = stub.CreateFederation(request)
 
@@ -122,6 +122,6 @@ def _create_federation(  # pylint: disable=W0613
         if is_json:
             print_json_to_stdout({"success": True, "federation-id": fed_id})
         else:
-            click.echo(f"✅ Federation '{fed_id}' created successfully.")
+            click.echo(f"✅ Space '{fed_id}' created successfully.")
     else:
-        raise click.ClickException("Federation couldn't be created.")
+        raise click.ClickException("Space couldn't be created.")

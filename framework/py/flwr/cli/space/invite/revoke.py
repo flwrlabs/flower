@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Flower command line interface `federation invite revoke` command."""
+"""Flower command line interface `space invite revoke` command."""
 
 
 from typing import Annotated, Literal
@@ -39,9 +39,9 @@ def revoke(
             help="Name of the Flower account whose invitation should be revoked."
         ),
     ],
-    federation: Annotated[
+    space: Annotated[
         str,
-        typer.Argument(help="Federation ID."),
+        typer.Argument(help="Space ID."),
     ],
     superlink: Annotated[
         str | None,
@@ -60,7 +60,7 @@ def revoke(
     with cli_output_control_client(superlink, output_format) as (stub, is_json):
         request = RevokeInvitationRequest(
             invitee_account_name=account,
-            federation_name=federation,
+            federation_name=space,
         )
         _revoke_invitation(stub=stub, request=request, is_json=is_json)
 
