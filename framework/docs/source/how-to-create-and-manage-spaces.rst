@@ -38,8 +38,8 @@ Open SuperGrid and go to `the Spaces page <https://flower.ai/federations/>`__. C
 whether you want to create a simulation space or a deployment space, then provide the
 space name and the required configuration.
 
-Use 1 to 40 characters for the space name. You can use lowercase ASCII letters,
-digits (``0-9``), hyphens (``-``), underscores (``_``), and plus signs (``+``).
+Use 1 to 40 characters for the space name. You can use lowercase ASCII letters, digits
+(``0-9``), hyphens (``-``), underscores (``_``), and plus signs (``+``).
 
 .. note::
 
@@ -73,8 +73,8 @@ SuperNodes. The next section shows how to invite other users to join.
 ****************
 
 The membership instructions below apply to spaces created under your own account.
-Organization-owned spaces inherit membership from the organization, so you add or
-remove members at the organization level.
+Organization-owned spaces inherit membership from the organization, so you add or remove
+members at the organization level.
 
 After creating a space, the owner can invite other Flower users to collaborate. Invited
 users become space members after accepting the invitation. Members can connect their own

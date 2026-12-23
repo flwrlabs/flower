@@ -199,26 +199,6 @@ each ``ClientApp`` is assigned 4 CPUs and 25% of a GPU, you would run:
 Then, for every subsequent runs, the SuperLink will use the above configuration by
 default. Use ``flwr space simulation-config --help`` to see all the options you can set.
 
-Per-run override of Simulation Runtime configuration
-====================================================
-
-Sometimes, you might want to override the default simulation configuration for a
-specific run. You can do so by passing the same options as above to |flwr_run_link|_ but
-using the ``--space-config`` flag, and expressed as a single string. For example, let's
-say you want to run a single simulation with 256 ``SuperNodes`` instead of the now
-default 100, reduce the number of CPUs per ``ClientApp`` to 1 and leave the GPU
-allocation unchanged. You would run:
-
-.. code-block:: shell
-
-    flwr run . --space-config="num-supernodes=256 client-resources-num-cpus=1"
-
-.. tip::
-
-    The ``--space-config`` flag accepts any of the options that can be set with ``flwr
-    space simulation-config`` using the same syntax but expressed as a single string and
-    without the ``--`` prefix.
-
 Understanding Simulation Runtime resource assignment
 ====================================================
 
