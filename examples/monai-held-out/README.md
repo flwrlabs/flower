@@ -22,7 +22,6 @@ python -m pip install -e .
 mkdir -p "$HOME/.cache/monai-held-out"
 curl -fL 'https://zenodo.org/records/10519652/files/organamnist.npz?download=1' \
     -o "$HOME/.cache/monai-held-out/organamnist.npz"
-python -m unittest test_partition
 flwr federation simulation-config --num-supernodes=3 --client-resources-num-gpus=0
 flwr run . --stream
 ```
@@ -40,9 +39,9 @@ for `Held-out accuracy` on 66 images (six per class from the test split).
 Keep these test results out of model selection.
 
 The sites are simulated. The archive has no hospital identifiers and all
-processes share the same filesystem. The partition tests check routing
-and disjoint indices within the training split. They cannot establish
-patient independence or cross-hospital generalisation. The small balanced
+processes share the same filesystem. The example demonstrates split routing and disjoint indices within the
+training split. It does not establish patient independence or cross-hospital
+generalisation. The small balanced
 subsets are intended to demonstrate the workflow.
 
 See the [MedMNIST dataset record](https://zenodo.org/records/10519652)
