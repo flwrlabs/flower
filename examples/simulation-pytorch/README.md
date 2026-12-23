@@ -31,6 +31,9 @@ You can provide a simulation config file (same spirit as deploy), and keep CLI a
 python -m simulation_pytorch.run --sim-config /path/to/simulation.yaml
 ```
 
+The launcher defaults (20 nodes, 250 s of simulated time, ...) only apply without
+`--sim-config`. With a file, any value it omits uses the `flower-super-dnode` default.
+
 When `network.enable_sampling=true`, a sampling configuration is generated.
 When `network.enable_sampling=false`, a CSR topology configuration is generated.
 

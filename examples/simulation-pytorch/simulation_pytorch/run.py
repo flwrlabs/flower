@@ -8,43 +8,38 @@ from pathlib import Path
 
 from flwr.decentralized.superdnode.cli.flower_super_dnode import run as run_super_dnode
 
+DEFAULT_ARGS = [
+    "--nb-nodes=20",
+    "--max-sim-time=250",
+    "--sim-timeout=120",
+    "--time-step-ms=100",
+    "--base-latency-ms=30",
+    "--jitter-factor=0.05",
+]
+
 
 def main() -> None:
     """Run Flower Super DNode in simulation mode with local defaults."""
-    parser = argparse.ArgumentParser(description="Run the simulation-pytorch example")
-    parser.add_argument("--nb-nodes", type=int, default=20)
-    parser.add_argument("--max-sim-time", type=float, default=250.0)
-    parser.add_argument("--sim-timeout", type=int, default=120)
-    parser.add_argument("--time-step-ms", type=int, default=100)
-    parser.add_argument("--base-latency-ms", type=float, default=30.0)
-    parser.add_argument("--jitter-factor", type=float, default=0.05)
-    parser.add_argument("--verbose-sim", action="store_true")
-    parser.add_argument("--multi-thread", action="store_true")
-    args, passthrough_args = parser.parse_known_args(sys.argv[1:])
+    user_args = sys.argv[1:]
+
+    # Super DNode treats every flag it receives as an override of the config file, so
+    # the example defaults must not be forwarded when the user provides such a file.
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--sim-config")
+    args, _ = parser.parse_known_args(user_args)
+    default_args = [] if args.sim_config else DEFAULT_ARGS
 
     pyproject_path = Path(__file__).resolve().parents[1] / "pyproject.toml"
 
+    # User flags come last so that they take precedence over the defaults.
     run_super_dnode(
         [
             "--execution-mode",
             "simulation",
             "--nodeapps-pyproject",
             str(pyproject_path),
-            "--nb-nodes",
-            str(args.nb_nodes),
-            "--max-sim-time",
-            str(args.max_sim_time),
-            "--sim-timeout",
-            str(args.sim_timeout),
-            "--time-step-ms",
-            str(args.time_step_ms),
-            "--base-latency-ms",
-            str(args.base_latency_ms),
-            "--jitter-factor",
-            str(args.jitter_factor),
-            *( ["--verbose-sim"] if args.verbose_sim else []),
-            *( ["--multi-thread"] if args.multi_thread else []),
-            *passthrough_args,
+            *default_args,
+            *user_args,
         ]
     )
 

@@ -204,7 +204,8 @@ class NodeApp(App):
 
         # Peers that owe us a PUSHPULL reply, mapped to the step of the request
         self.waiting_for_reply_from: dict[str, int] = {}
-        self._handled_requests: set[tuple[str, str, int]] = set()
+        # Local step at which each request was first received
+        self._handled_requests: dict[tuple[str, str, int], int] = {}
         self.count_steps: int = 0
         self.current_round: int = 0
 
@@ -678,7 +679,7 @@ class NodeApp(App):
         return True
 
     def _is_duplicate_request(self, request: AggregateRequest) -> bool:
-        """Return whether request was already handled in this round.
+        """Return whether request was already handled recently.
 
         CANCEL is never a duplicate: it carries no payload to tell two of them
         apart, and dropping one would leave this node waiting for a reply.
@@ -686,11 +687,14 @@ class NodeApp(App):
         if request.action == Action.CANCEL:
             return False
 
-        min_round_to_keep = max(self.current_round - 1, 1)
-        if self._handled_requests:
-            self._handled_requests = {
-                key for key in self._handled_requests if key[2] >= min_round_to_keep
-            }
+        # Forget requests received more than two local rounds ago. Age is measured in
+        # local steps because peers may lag behind or be ahead of `current_round`.
+        max_age = 2 * self.run_config.get_steps_per_round()
+        self._handled_requests = {
+            key: step
+            for key, step in self._handled_requests.items()
+            if self.count_steps - step <= max_age
+        }
 
         msg_key = request.msg.object_id if request.msg is not None else ""
         request_key = (
@@ -705,7 +709,7 @@ class NodeApp(App):
             )
             return True
 
-        self._handled_requests.add(request_key)
+        self._handled_requests[request_key] = self.count_steps
         return False
 
     def handle_message(self, message: str, node_id: Optional[str] = None) -> None:
@@ -789,6 +793,12 @@ class NodeApp(App):
 
         if self.node_name is None:
             self.node_name = self.id
+        # Skip peers that still owe a reply. Filtering before expiry leaves one step
+        # between a timeout and the next attempt, so that an unresponsive peer cannot
+        # keep this node busy and make it cancel every incoming exchange.
+        available_peers = [
+            peer_id for peer_id in view if peer_id not in self.waiting_for_reply_from
+        ]
         self._expire_pending_replies()
         round_num = self.count_steps // self.run_config.get_steps_per_round() + 1
         step_in_round = self.count_steps % self.run_config.get_steps_per_round()
@@ -798,7 +808,9 @@ class NodeApp(App):
             self._training_round(self.current_round)
         else:
             self._try_communication(
-                view=view, round_num=self.current_round, step_in_round=step_in_round
+                view=available_peers,
+                round_num=self.current_round,
+                step_in_round=step_in_round,
             )
 
         self.count_steps += 1
@@ -871,15 +883,17 @@ class NodeApp(App):
     def _try_communication(
         self, view: list[str], round_num: int, step_in_round: int
     ) -> None:
-        """Helper to execute communication logic during training rounds."""
-        # This method can be extended to include logic for sending/receiving
-        # messages to/from peers based on the current view, round number, and
-        # step within the round. For example, it could implement a PUSHPULL
-        # protocol by sending parameters to a subset of peers at certain steps.
+        """Send the local arrays to randomly selected peers of `view`.
+
+        With probability `communication_probability`, up to `n_nodes_to_share` peers
+        are contacted. PUSH is one-way. PUSHPULL expects a reply: `_send_request`
+        records each contacted peer in `waiting_for_reply_from` until it replies,
+        cancels, or times out.
+        """
         if not view:
             log(
                 logging.WARNING,
-                f"[NodeApp:{self.name}] No peers in view for communication at round {round_num}, step {step_in_round}",
+                f"[NodeApp:{self.name}] No available peers for communication at round {round_num}, step {step_in_round}",
             )
             return
         try:
