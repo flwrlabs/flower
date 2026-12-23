@@ -50,7 +50,7 @@ network:
   enable_sampling: true
   sampling_period: 1000
   sampling:
-    config_file: /tmp/config_sampling.json
+    config_file: ./config_sampling.json  # required name and location
     algorithm: gbps   # gbps | brahams | basalt
     view_size: 4
     heal: 0

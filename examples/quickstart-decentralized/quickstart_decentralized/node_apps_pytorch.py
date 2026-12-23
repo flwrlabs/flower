@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from flwr.client.mod.comms_mods import message_size_mod
+from flwr.clientapp.mod import message_size_mod
 from flwr.app.message.metricrecord import MetricRecord
 from flwr.app.message.recorddict import RecordDict
 from flwr.decentralized.common.run_config import DLRunConfig
@@ -227,6 +227,11 @@ def train_app1(message: Message, context: Context) -> Message:
     model: Net = state["model"]
     train_loader: DataLoader = state["train_loader"]
 
+    # Load peer-averaged weights
+    incoming_arrays = message.content.array_records.get(app1.strategy.arrayrecord_key)
+    if incoming_arrays is not None:
+        model.load_state_dict(incoming_arrays.to_torch_state_dict())
+
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     train_loss = train_one_cycle(
         model=model,
@@ -262,6 +267,12 @@ def evaluate_app1(message: Message, context: Context) -> Message:
 
     model: Net = state["model"]
     test_loader: DataLoader = state["test_loader"]
+
+    # Load peer-averaged weights
+    incoming_arrays = message.content.array_records.get(app1.strategy.arrayrecord_key)
+    if incoming_arrays is not None:
+        model.load_state_dict(incoming_arrays.to_torch_state_dict())
+
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     test_loss, accuracy = evaluate_model(
         model=model, test_loader=test_loader, device=device

@@ -6,7 +6,6 @@ from typing import Any
 
 import torch
 import torch.nn as nn
-from flwr.app.message_type import MessageType
 from flwr.common import Context, Message
 from flwr.common.constant import NUM_PARTITIONS_KEY, PARTITION_ID_KEY
 from flwr.app.message.arrayrecord import ArrayRecord
@@ -163,13 +162,7 @@ def train(message: Message, context: Context) -> Message:
         }
     )
 
-    return Message(
-        content=content,
-        message_type=MessageType.TRAIN,
-        dst_node_id=0,
-        ttl=2,
-        group_id="trainer-pytorch-modes",
-    )
+    return Message(content=content, reply_to=message)
 
 
 @app.evaluate()
@@ -196,10 +189,4 @@ def evaluate(message: Message, context: Context) -> Message:
         }
     )
 
-    return Message(
-        content=content,
-        message_type=MessageType.EVALUATE,
-        dst_node_id=0,
-        ttl=2,
-        group_id="trainer-pytorch-modes",
-    )
+    return Message(content=content, reply_to=message)
