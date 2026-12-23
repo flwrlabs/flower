@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Flower command line interface `federation remove-account` command."""
+"""Flower command line interface `space remove-account` command."""
 
 
 from typing import Annotated, Literal
@@ -34,13 +34,13 @@ from ..utils import (
 
 
 def remove_account(
-    federation: Annotated[
+    space: Annotated[
         str,
-        typer.Argument(help="Federation ID to remove an account from."),
+        typer.Argument(help="Space ID to remove an account from."),
     ],
     account_name: Annotated[
         str | None,
-        typer.Argument(help="Name of the account to remove from the federation."),
+        typer.Argument(help="Name of the account to remove from the space."),
     ] = None,
     superlink: Annotated[
         str | None,
@@ -55,10 +55,10 @@ def remove_account(
         ),
     ] = CliOutputFormat.DEFAULT,
 ) -> None:
-    """Remove an account from an existing federation."""
+    """Remove an account from an existing space."""
     with cli_output_control_client(superlink, output_format) as (stub, is_json):
         request = RemoveAccountFromFederationRequest(
-            federation_name=federation, account_name=account_name
+            federation_name=space, account_name=account_name
         )
         _remove_account_from_federation(
             stub=stub,
@@ -72,7 +72,7 @@ def _remove_account_from_federation(  # pylint: disable=W0613
     request: RemoveAccountFromFederationRequest,
     is_json: bool,
 ) -> None:
-    """Remove an account from a federation."""
+    """Remove an account from a space."""
     with flwr_cli_exc_handler():
         _: RemoveAccountFromFederationResponse = stub.RemoveAccountFromFederation(
             request
@@ -82,10 +82,10 @@ def _remove_account_from_federation(  # pylint: disable=W0613
         print_json_to_stdout({"success": True})
     else:
         message = (
-            f"✅ Removed account '{request.account_name}' from federation "
+            f"✅ Removed account '{request.account_name}' from space "
             f"'{request.federation_name}'."
             if request.account_name
-            else f"✅ Your account was removed from federation "
+            else f"✅ Your account was removed from space "
             f"'{request.federation_name}'."
         )
         typer.secho(message)

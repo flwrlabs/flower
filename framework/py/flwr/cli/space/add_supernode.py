@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Flower command line interface `federation add-supernode` command."""
+"""Flower command line interface `space add-supernode` command."""
 
 from typing import Annotated, Literal
 
@@ -41,9 +41,9 @@ def add_supernode(
         int,
         typer.Argument(help="ID of the SuperNode to add."),
     ],
-    federation: Annotated[
+    space: Annotated[
         str,
-        typer.Argument(help="Federation ID."),
+        typer.Argument(help="Space ID."),
     ],
     superlink: Annotated[
         str | None,
@@ -58,7 +58,7 @@ def add_supernode(
         ),
     ] = CliOutputFormat.DEFAULT,
 ) -> None:
-    """Add a SuperNode to a federation."""
+    """Add a SuperNode to a space."""
     with cli_output_handler(output_format=output_format) as is_json:
         # Migrate legacy usage if any
         migrate(superlink, args=ctx.args)
@@ -71,7 +71,7 @@ def add_supernode(
             control_client = init_http_client_from_connection(superlink_connection)
 
             request = AddNodeToFederationRequest(
-                federation_name=federation,
+                federation_name=space,
                 node_id=node_id,
             )
             _add_supernode(stub=control_client, request=request, is_json=is_json)
@@ -86,11 +86,11 @@ def _add_supernode(  # pylint: disable=W0613
     request: AddNodeToFederationRequest,
     is_json: bool,
 ) -> None:
-    """Add a SuperNode to a federation."""
+    """Add a SuperNode to a space."""
     with flwr_cli_exc_handler():
         _: AddNodeToFederationResponse = stub.AddNodeToFederation(request)
 
     if is_json:
         print_json_to_stdout({"success": True})
     else:
-        typer.secho("✅ SuperNode added to federation.")
+        typer.secho("✅ SuperNode added to space.")
