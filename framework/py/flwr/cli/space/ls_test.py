@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Tests for the Flower CLI federation list command."""
+"""Tests for the Flower CLI space list command."""
 
 from unittest.mock import MagicMock, Mock, patch
 
@@ -22,7 +22,7 @@ from .ls import ls
 
 
 def test_ls_uses_control_http_client() -> None:
-    """List federations through the authenticated HTTP client."""
+    """List spaces through the authenticated HTTP client."""
     connection = SuperLinkConnection(
         name="remote",
         address="control.example:443",
@@ -33,18 +33,18 @@ def test_ls_uses_control_http_client() -> None:
     client = Mock()
 
     with (
-        patch("flwr.cli.federation.ls.cli_output_handler", return_value=output_context),
-        patch("flwr.cli.federation.ls.migrate"),
+        patch("flwr.cli.space.ls.cli_output_handler", return_value=output_context),
+        patch("flwr.cli.space.ls.migrate"),
         patch(
-            "flwr.cli.federation.ls.read_superlink_connection",
+            "flwr.cli.space.ls.read_superlink_connection",
             return_value=connection,
         ),
         patch(
-            "flwr.cli.federation.ls.init_http_client_from_connection",
+            "flwr.cli.space.ls.init_http_client_from_connection",
             return_value=client,
         ) as init_client,
-        patch("flwr.cli.federation.ls._list_federations", return_value=[]),
-        patch("flwr.cli.federation.ls.Console"),
+        patch("flwr.cli.space.ls._list_federations", return_value=[]),
+        patch("flwr.cli.space.ls.Console"),
     ):
         ls(Mock(args=[]), superlink="remote")
 

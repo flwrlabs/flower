@@ -64,7 +64,7 @@ def login(
     if superlink_connection.insecure:
         raise click.ClickException(
             "`flwr login` requires TLS to be enabled. `insecure` must NOT be set to "
-            "`true` in the federation configuration."
+            "`true` in the SuperLink connection configuration."
         )
 
     control_client = init_http_client_from_connection(

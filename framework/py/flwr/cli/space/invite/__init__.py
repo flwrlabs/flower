@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Flower command line interface `federation invite` command."""
+"""Flower command line interface `space invite` command."""
 
 
 from .accept import accept as accept
