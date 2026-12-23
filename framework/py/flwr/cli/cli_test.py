@@ -87,9 +87,9 @@ def test_space_list_accepts_space_id(group: str, option: str) -> None:
     """Resolve both selectors to the same Control API request."""
     space_id = "@local/demo"
     with (
-        patch("flwr.cli.federation.ls.migrate"),
-        patch("flwr.cli.federation.ls.read_superlink_connection"),
-        patch("flwr.cli.federation.ls.init_http_client_from_connection") as init,
+        patch("flwr.cli.space.ls.migrate"),
+        patch("flwr.cli.space.ls.read_superlink_connection"),
+        patch("flwr.cli.space.ls.init_http_client_from_connection") as init,
     ):
         show = init.return_value.ShowFederation
         show.return_value = ShowFederationResponse(federation=Federation(name=space_id))
@@ -128,7 +128,7 @@ def test_new_command() -> None:
 )
 def test_space_create_rejects_invalid_name_before_connecting(name: str) -> None:
     """Report invalid names and selectors before looking up a SuperLink."""
-    with patch("flwr.cli.federation.create.read_superlink_connection") as connection:
+    with patch("flwr.cli.space.create.read_superlink_connection") as connection:
         result = _invoke_flwr(["space", "create", name])
 
     assert result.exit_code != 0
@@ -153,8 +153,8 @@ def test_space_create_sends_selected_namespace(
 ) -> None:
     """Send the handle only when the caller selects a namespace."""
     with (
-        patch("flwr.cli.federation.create.read_superlink_connection"),
-        patch("flwr.cli.federation.create.init_http_client_from_connection") as init,
+        patch("flwr.cli.space.create.read_superlink_connection"),
+        patch("flwr.cli.space.create.init_http_client_from_connection") as init,
     ):
         create = init.return_value.CreateFederation
         create.return_value = CreateFederationResponse(
