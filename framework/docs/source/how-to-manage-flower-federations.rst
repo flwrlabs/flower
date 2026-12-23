@@ -55,7 +55,7 @@ belongs to the ``none`` account:
     ┏━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━┓
     ┃     Space     ┃                    Description                     ┃  Runtime   ┃ Status ┃
     ┡━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━┩
-    │ @none/default │ A federation for testing and development purposes. │ deployment │ active │
+    │ @none/default │ A space for testing and development purposes.      │ deployment │ active │
     └───────────────┴────────────────────────────────────────────────────┴────────────┴────────┘
 
 *****************
