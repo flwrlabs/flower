@@ -72,7 +72,7 @@ network:
     alpha: 0.5        # brahams only
     beta: 0.5         # brahams only
     refresh: 1        # basalt only
-  topology:
+  topology:           # ignored unless enable_sampling is false
     kind: random
     seed: 42
     random:

@@ -29,8 +29,10 @@ import pytest
 from flwr.app import Context
 from flwr.app.message.array import Array
 from flwr.app.message.arrayrecord import ArrayRecord
+from flwr.app.message.configrecord import ConfigRecord
 from flwr.app.message.message import Message
 from flwr.app.message_type import MessageType
+from flwr.clientapp.typing import ClientAppCallable
 from flwr.common import RecordDict
 from flwr.decentralized.common.message import AggregateRequest
 from flwr.decentralized.common.typing import Action
@@ -109,6 +111,53 @@ def test_legacy_callbacks_receive_runtime_node_id() -> None:
         app.periodic_run(view=[])
 
     assert calls == [("train", "me"), ("evaluate", "me")]
+
+
+def test_mods_wrap_legacy_callbacks() -> None:
+    """Mods should not change the arguments received by legacy callbacks."""
+    calls: list[tuple[str, Any, Any]] = []
+
+    def mod(msg: Message, context: Context, call_next: ClientAppCallable) -> Message:
+        calls.append(("mod", context.run_config, context.node_config["node-id"]))
+        return call_next(msg, context)
+
+    prototype = NodeApp(
+        subject="trainer",
+        train_config=ConfigRecord({"lr": 0.1}),
+        eval_config=ConfigRecord({"batch-size": 64}),
+        mods=[mod],
+    )
+
+    @prototype.train(mods=[mod])  # type: ignore[arg-type]
+    def train(message: str, run_config: dict[str, Any], node_id: str) -> None:
+        assert message == ""
+        calls.append(("train", run_config, node_id))
+
+    @prototype.evaluate()  # type: ignore[arg-type]
+    def evaluate(run_config: dict[str, Any], app: NodeApp) -> None:
+        calls.append(("evaluate", run_config, app.id))
+
+    # Callbacks must refer to the clone running them, not to the prototype
+    app = prototype.for_node(partition_id=0, num_partitions=1)
+    app.id = "me"
+    for _ in range(app.cycles):
+        app.periodic_run(view=[])
+
+    assert calls == [
+        ("mod", {"lr": 0.1}, "me"),
+        ("mod", {"lr": 0.1}, "me"),
+        ("train", {"lr": 0.1}, "me"),
+        ("mod", {"batch-size": 64}, "me"),
+        ("evaluate", {"batch-size": 64}, "me"),
+    ]
+
+
+def test_context_preserves_empty_run_config() -> None:
+    """Only a missing run config should fall back to the training config."""
+    app = NodeApp(subject="trainer", train_config=ConfigRecord({"batch-size": 32}))
+
+    assert not app.create_context(run_config=app.eval_config).run_config
+    assert app.create_context().run_config == {"batch-size": 32}
 
 
 def test_periodic_run_invokes_train_callback_when_registered() -> None:
@@ -704,6 +753,64 @@ def test_late_replies_do_not_affect_newer_exchange() -> None:
     _receive(app, Action.PUSH, "peer-a", new_id, msg)
     assert not app.waiting_for_reply_from
     assert app.arrays["w"].numpy().tolist() == [1.0]
+
+
+def _connect(*apps: NodeApp) -> list[tuple[NodeApp, str]]:
+    """Queue the requests sent by `apps` as (destination, message) pairs."""
+    queue: list[tuple[NodeApp, str]] = []
+    apps_by_id = {app.id: app for app in apps}
+
+    def send_message(message: str, destination: str, timeout: int = 2) -> str:
+        del timeout
+        queue.append((apps_by_id[destination], message))
+        return "message-id"
+
+    for app in apps:
+        app.send_message = send_message
+        app.periodic_run(view=[])  # Training step
+    return queue
+
+
+def _create_pushpull_pair() -> tuple[NodeApp, NodeApp, list[tuple[NodeApp, str]]]:
+    """Return two connected apps holding 0.0 and 2.0, and their message queue."""
+    app_a, app_b = _create_pushpull_app()[0], _create_pushpull_app()[0]
+    app_a.id, app_b.id = "a", "b"
+    app_b.arrays = ArrayRecord({"w": Array(np.array([2.0]))})
+    return app_a, app_b, _connect(app_a, app_b)
+
+
+def test_simultaneous_exchanges_merge_once_on_each_side() -> None:
+    """Two nodes contacting each other at the same time should merge only once."""
+    app_a, app_b, queue = _create_pushpull_pair()
+    app_a.periodic_run(view=["b"])
+    app_b.periodic_run(view=["a"])
+
+    while queue:
+        destination, message = queue.pop(0)
+        destination.handle_message(message)
+
+    for app in (app_a, app_b):
+        assert not app.waiting_for_reply_from
+        assert app.arrays["w"].numpy().tolist() == [1.0]
+
+
+def test_request_overtaking_cancel_is_answered() -> None:
+    """A peer that cancelled our request, then contacted us, should get a reply."""
+    app_a, app_b, queue = _create_pushpull_pair()
+    app_b.waiting_for_reply_from["peer-c"] = ("other", 0)  # B is busy
+    app_a.periodic_run(view=["b"])
+    app_b.handle_message(queue.pop(0)[1])
+    _, cancel = queue.pop(0)
+
+    app_b.waiting_for_reply_from.clear()
+    app_b.periodic_run(view=["a"])
+    app_a.handle_message(queue.pop(0)[1])
+    app_a.handle_message(cancel)
+    app_b.handle_message(queue.pop(0)[1])
+
+    for app in (app_a, app_b):
+        assert not app.waiting_for_reply_from
+        assert app.arrays["w"].numpy().tolist() == [1.0]
 
 
 def test_replies_echo_exchange_id() -> None:

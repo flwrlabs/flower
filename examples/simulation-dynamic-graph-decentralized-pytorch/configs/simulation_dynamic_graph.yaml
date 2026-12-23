@@ -20,13 +20,6 @@ network:
     propagation_policy: pushpull
     delay: 2
     age: 1
-  topology:
-    kind: random
-    seed: 42
-    random:
-      mode: exact
-      send_to: 2
-      receive_from: 2
 
 latency:
   base_latency_ms: 30

@@ -12,26 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Simulation support for Flower decentralized federated learning."""
+"""Simulation support for Flower decentralized federated learning.
 
-from flwr.decentralized.simulation.config import (
-    DisconnectionConfig,
-    DiscreteEventSimConfig,
-    LatencyConfig,
-    SynchronizationConfig,
-)
-from flwr.decentralized.simulation.simulation import (
-    build_sampling_config,
-    build_sim_config,
-    run_nodeapp_simulation,
-)
-
-__all__ = [
-    "DisconnectionConfig",
-    "DiscreteEventSimConfig",
-    "LatencyConfig",
-    "SynchronizationConfig",
-    "build_sampling_config",
-    "build_sim_config",
-    "run_nodeapp_simulation",
-]
+Import from the submodules: importing them here would make the CLI argument parsers
+require the optional nodemanager dependency.
+"""

@@ -8,8 +8,8 @@ framework: [torch]
 
 This example demonstrates a **decentralized Flower simulation** in PyTorch using:
 
-- a **dynamic random topology**
-- **sampling enabled** (GBPS)
+- a **dynamic graph**: the peers of each node change over time
+- **peer sampling** (GBPS), which builds and refreshes this graph
 - a PyTorch **NodeApp** that trains and evaluates locally on synthetic partitioned data
 
 ## Prerequisites (recommended for first run)
@@ -40,8 +40,8 @@ pip install -e .
 
 This command is the recommended first run path (single command, no extra arguments).
 
-This starts `flower-super-dnode` in simulation mode using a dynamic random graph
-with sampling enabled, from
+This starts `flower-super-dnode` in simulation mode using a dynamic graph
+built by peer sampling, from
 [configs/simulation_dynamic_graph.yaml](configs/simulation_dynamic_graph.yaml).
 
 ## What this example does
@@ -49,7 +49,7 @@ with sampling enabled, from
 When you run [scripts/run.sh](scripts/run.sh), `flower-super-dnode` starts in `simulation` mode with:
 
 - [configs/simulation_dynamic_graph.yaml](configs/simulation_dynamic_graph.yaml) as the simulation config
-- dynamic network behavior configured via `network.topology.kind: random`
+- a dynamic graph configured via `network.enable_sampling` and `network.sampling`
 - NodeApp loading from `--nodeapps-pyproject pyproject.toml`
 
 The NodeApp is `quickstart_decentralized_pytorch.node_apps:app` (see [quickstart_decentralized_pytorch/node_apps.py](quickstart_decentralized_pytorch/node_apps.py)).
@@ -75,12 +75,15 @@ Default run configuration:
 The main network-related settings in [configs/simulation_dynamic_graph.yaml](configs/simulation_dynamic_graph.yaml) are:
 
 - `nb_nodes: 4`
-- `topology.kind: random` with `random.mode: exact`, `send_to: 2`, `receive_from: 2`
 - `enable_sampling: true`
 - `sampling.algorithm: gbps`
 - `sampling_period: 1000` ms
 
 GBPS sampling parameters include `view_size`, `heal`, `swap`, `selection_policy`, `propagation_policy`, `delay`, and `age`.
+
+There is no `network.topology` section: it defines fixed graphs and is ignored when only
+sampling is enabled. See `simulation-static-graph-sampling-decentralized-pytorch` to
+sample peers from a fixed graph.
 
 ## Useful simulation parameters
 
@@ -91,8 +94,8 @@ GBPS sampling parameters include `view_size`, `heal`, `swap`, `selection_policy`
 ## Quick customization
 
 - Increase `nb_nodes` to scale up the simulation
-- Modify `send_to`/`receive_from` to change dynamic graph density
-- Tune GBPS sampling parameters in the `sampling` section
+- Modify `view_size` to change the density of the graph (at most `nb_nodes - 1` peers per node)
+- Tune the other GBPS sampling parameters in the `sampling` section
 - Update `train_config` in [quickstart_decentralized_pytorch/node_apps.py](quickstart_decentralized_pytorch/node_apps.py) to test different local optimization settings
 
 ## How to verify it is running correctly

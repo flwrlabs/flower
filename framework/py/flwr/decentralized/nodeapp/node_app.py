@@ -193,8 +193,9 @@ class NodeApp(App):  # type: ignore[misc]
         self.eval_config: ConfigRecord = (
             ConfigRecord() if eval_config is None else eval_config
         )
-        self._train_fn: NodeFn | None = None
-        self._evaluate_fn: NodeFn | None = None
+        # Functions returning the callback bound to an app (see `_build_callback`)
+        self._train_fn: Callable[[NodeApp], NodeFn] | None = None
+        self._evaluate_fn: Callable[[NodeApp], NodeFn] | None = None
 
         self.timeout = timeout
         self.node_name = node_name
@@ -277,7 +278,7 @@ class NodeApp(App):  # type: ignore[misc]
         """
 
         def decorator(func: NodeFn) -> NodeFn:
-            self._train_fn = make_ffn(func, self._mods + (mods or []))
+            self._train_fn = self._build_callback(func, self._mods + (mods or []))
             return func
 
         return decorator
@@ -297,7 +298,7 @@ class NodeApp(App):  # type: ignore[misc]
         """
 
         def decorator(func: NodeFn) -> NodeFn:
-            self._evaluate_fn = make_ffn(func, self._mods + (mods or []))
+            self._evaluate_fn = self._build_callback(func, self._mods + (mods or []))
             return func
 
         return decorator
@@ -360,7 +361,8 @@ class NodeApp(App):  # type: ignore[misc]
             The state to include in the context. If None, the persistent state
             of this NodeApp is used.
         run_config : Optional[ConfigRecord], optional
-            The run configuration to include in the context, by default None.
+            The run configuration to include in the context. If None, the training
+            configuration is used.
 
         Returns
         -------
@@ -376,7 +378,12 @@ class NodeApp(App):  # type: ignore[misc]
             node_id=0,
             node_config=resolved_node_config,
             state=self.state if state is None else state,
-            run_config=dict(cast(UserConfig, run_config or self.train_config)),
+            run_config=dict(
+                cast(
+                    UserConfig,
+                    self.train_config if run_config is None else run_config,
+                )
+            ),
         )
 
     @staticmethod
@@ -478,14 +485,47 @@ class NodeApp(App):  # type: ignore[misc]
             "ctx",
         }
 
-    def _call_fn(
-        self,
-        callback: NodeFn,
-        message: Message,
-        context: Context,
-    ) -> Message:
-        """Call callback using the ClientApp-style signature."""
-        return callback(message, context)
+    @staticmethod
+    def _build_callback(func: NodeFn, mods: list[Mod]) -> Callable[[NodeApp], NodeFn]:
+        """Return a function that binds `func`, wrapped in `mods`, to a NodeApp.
+
+        Binding is deferred until the callback is invoked, because `for_node` copies the
+        app but not its functions: a callback bound at registration would keep referring
+        to the prototype.
+        """
+        is_legacy = not NodeApp._supports_message_context_signature(func)
+
+        def bind(app: NodeApp) -> NodeFn:
+            # Adapt before wrapping, as mods call the next function with a context
+            # pylint: disable-next=protected-access
+            ffn = app._adapt_legacy_callback(func) if is_legacy else func
+            return make_ffn(ffn, mods)
+
+        return bind
+
+    def _adapt_legacy_callback(self, callback: NodeFn) -> NodeFn:
+        """Return a ClientApp-style function calling a legacy callback."""
+
+        def adapted(message: Message, context: Context) -> Message:
+            callback_kwargs = self._legacy_callback_kwargs(
+                callback,
+                message="",
+                node_id=self.id,
+                run_config=context.run_config,
+                subject=self.subject,
+                app=self,
+            )
+            result = cast(Callable[..., Any], callback)(**callback_kwargs)
+            if isinstance(result, Message):
+                return result
+
+            # Not the incoming message: the callback may have replaced `app.arrays`
+            return self.create_message(
+                message_type=message.metadata.message_type,
+                config=ConfigRecord(cast(dict[str, Any], context.run_config)),
+            )
+
+        return adapted
 
     @staticmethod
     def _legacy_callback_kwargs(  # pylint: disable=too-many-arguments
@@ -493,7 +533,7 @@ class NodeApp(App):  # type: ignore[misc]
         *,
         message: str,
         node_id: str | None,
-        run_config: ConfigRecord,
+        run_config: UserConfig,
         subject: str,
         app: NodeApp,
     ) -> dict[str, Any]:
@@ -532,39 +572,23 @@ class NodeApp(App):  # type: ignore[misc]
 
         return accepted_kwargs
 
-    def _invoke_callback(  # pylint: disable=too-many-arguments
+    def _invoke_callback(
         self,
-        callback: NodeFn,
+        build_callback: Callable[[NodeApp], NodeFn],
         *,
         message_type: str,
         config: ConfigRecord,
-        context: Context | None = None,
-        payload: str | None = None,
-        node_id: str | None = None,
     ) -> Message:
-        """Invoke a callback with new-style or legacy arguments.
-
-        If the callback supports the new signature (message, context), it will be called
-        with a constructed Message and Context. Otherwise, it will be called with the
-        legacy signature (message, node_id, run_config, subject, app).
+        """Invoke a registered callback and keep the state it leaves in the context.
 
         Parameters
         ----------
-        callback : NodeFn
-            The callback function to invoke.
+        build_callback : Callable[[NodeApp], NodeFn]
+            Function returning the callback to invoke (see `_build_callback`).
         message_type : str
-            The type of message to create if using the new signature.
+            The type of the message passed to the callback.
         config : ConfigRecord
-            The configuration to include in the message if using the new signature.
-        context : Optional[Context], optional
-            The context to pass if using the new signature. If None, a
-            context will be created from the config.
-        payload : Optional[str], optional
-            The raw message payload to pass if using the legacy signature, by default
-            None.
-        node_id : Optional[str], optional
-            The node ID to pass if using the legacy signature. If None, the ID of this
-            node is used.
+            The configuration included in both the message and the context.
 
         Returns
         -------
@@ -572,35 +596,11 @@ class NodeApp(App):  # type: ignore[misc]
             The message returned by the callback, or a newly created message if a legacy
             callback does not return one.
         """
-        if self._supports_message_context_signature(callback):
-            msg = self.create_message(
-                message_type=message_type,
-                config=config,
-            )
-            ctxt = context or self.create_context(
-                run_config=config,
-            )
-            reply = self._call_fn(callback, msg, ctxt)
-            self.state = ctxt.state
-            return reply
-
-        legacy_message = payload if payload is not None else ""
-        callback_kwargs = self._legacy_callback_kwargs(
-            callback,
-            message=legacy_message,
-            node_id=node_id if node_id is not None else self.id,
-            run_config=config,
-            subject=self.subject,
-            app=self,
-        )
-        callback_result = cast(Callable[..., Any], callback)(**callback_kwargs)
-        if isinstance(callback_result, Message):
-            return callback_result
-
-        return self.create_message(
-            message_type=message_type,
-            config=config,
-        )
+        message = self.create_message(message_type=message_type, config=config)
+        context = self.create_context(run_config=config)
+        reply = build_callback(self)(message, context)
+        self.state = context.state
+        return reply
 
     @staticmethod
     def aggregate_request_from_str(message: str) -> AggregateRequest:
@@ -874,14 +874,10 @@ class NodeApp(App):  # type: ignore[misc]
                 )
                 # An error must not prevent the next training round from running
                 try:
-                    ctxt = self.create_context(
-                        run_config=self.eval_config,
-                    )
                     msg = self._invoke_callback(
                         self._evaluate_fn,
                         message_type=MessageType.EVALUATE,
                         config=self.eval_config,
-                        context=ctxt,
                     )
 
                     self.eval_metrics = cast(
@@ -916,14 +912,10 @@ class NodeApp(App):  # type: ignore[misc]
 
         try:
             if self._train_fn is not None:
-                ctxt = self.create_context(
-                    run_config=self.train_config,
-                )
                 msg = self._invoke_callback(
                     self._train_fn,
                     message_type=MessageType.TRAIN,
                     config=self.train_config,
-                    context=ctxt,
                 )
                 self._store_arrays_from_message(msg)
                 self.train_metrics = cast(
@@ -1080,8 +1072,21 @@ class NodeApp(App):  # type: ignore[misc]
         return pending is not None and pending[0] == request.exchange_id
 
     def _handle_pushpull_request(self, request: AggregateRequest) -> None:
-        """Handle incoming PUSHPULL request."""
-        if not self.waiting_for_reply_from:
+        """Handle incoming PUSHPULL request.
+
+        The request is accepted, i.e., answered with the local arrays and merged, unless
+        this node is waiting for other peers. In that case, it is cancelled.
+
+        If this node is waiting for the sender itself, both contacted each other and the
+        request also stands for the reply to the outstanding exchange. It must still be
+        answered: the sender may have cancelled that exchange before starting this one,
+        and would then wait for a reply until it times out. If it did not, it ignores
+        the answer, as it no longer expects one after handling our request.
+        """
+        if (
+            not self.waiting_for_reply_from
+            or request.source_node_id in self.waiting_for_reply_from
+        ):
             agg_request = self.create_aggregate_request(
                 action=Action.PUSH,
                 source_node_id=self.id,
@@ -1094,12 +1099,7 @@ class NodeApp(App):  # type: ignore[misc]
             )
             self._send_request(agg_request, destination=request.source_node_id)
             self._update_own_parameters(request)
-            return
-
-        # Both nodes contacted each other: each request serves as the other's reply
-        if request.source_node_id in self.waiting_for_reply_from:
-            self._update_own_parameters(request)
-            del self.waiting_for_reply_from[request.source_node_id]
+            self.waiting_for_reply_from.pop(request.source_node_id, None)
             return
 
         agg_request = self.create_aggregate_request(
@@ -1292,7 +1292,9 @@ def create_nodeapps_from_pyproject(
     Returns
     -------
     Dict[str, NodeApp]
-        Mapping `{subject: NodeApp}`.
+        Mapping of NodeApps. Keys are the component names (e.g., `nodeapp1`) for apps
+        loaded from `[tool.flwr.app.components]`, which takes precedence, and the
+        subjects for apps created from `[tool.flwr.nodeapp.apps.*]`.
     """
     # Preferred mode: load pre-built NodeApp objects from
     # [tool.flwr.app.components] entries named nodeapp*.

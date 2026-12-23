@@ -16,10 +16,14 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from argparse import Namespace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
+
+import pytest
 
 from flwr.decentralized.superdnode.cli.flower_super_dnode import (
     _run_deploy,
@@ -234,3 +238,39 @@ def test_run_reports_missing_decentralized_extra() -> None:
             assert "flwr[decentralized]" in str(exc)
 
     assert raised
+
+
+@pytest.mark.parametrize(
+    "arguments,returncode,expected",
+    [
+        (["--help"], 0, "usage:"),
+        (["--nodeapps-pyproject", "{pyproject}"], 1, "flwr[decentralized]"),
+        (["--execution-mode", "deploy", "--context", "x"], 1, "flwr[decentralized]"),
+    ],
+)
+def test_cli_without_nodemanager(
+    tmp_path: Path, arguments: list[str], returncode: int, expected: str
+) -> None:
+    """The CLI should show its help or how to install the optional dependency."""
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text("")
+    # Use a new interpreter, as this one has already imported nodemanager
+    code = (
+        "import sys; sys.modules['nodemanager'] = None; "
+        "from flwr.decentralized.superdnode.cli.flower_super_dnode import run; run()"
+    )
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            code,
+            *(argument.format(pyproject=pyproject) for argument in arguments),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == returncode, result.stderr
+    assert expected in result.stdout + result.stderr
