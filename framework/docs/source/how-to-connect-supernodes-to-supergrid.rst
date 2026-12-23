@@ -25,6 +25,9 @@ You will need:
   how to create these with ``ssh-keygen`` in the terminal.
 - A machine where the SuperNode process can keep running.
 
+The sections below show the SuperGrid UI workflow. At the end of this page, the same
+steps are shown in compact form with the Flower CLI.
+
 ************************************
  Register SuperNodes with SuperGrid
 ************************************
@@ -117,7 +120,7 @@ Start the SuperNode:
 .. code-block:: shell
 
     $ flower-supernode \
-        --superlink fleet-supergrid.flower.ai:443 \
+        --superlink api.flower.ai:443 \
         --auth-supernode-private-key ~/supernodes_keys/supernode-1
 
 Keep this process running for as long as you want the SuperNode to remain connected.
@@ -144,7 +147,7 @@ key into the container, then pass the key path to ``flower-supernode``:
         -e FLWR_HOME=/tmp/flwr-home \
         -v "$HOME/supernodes_keys:/keys:ro" \
         flwr/supernode:|stable_flwr_version| \
-        --superlink fleet-supergrid.flower.ai:443 \
+        --superlink api.flower.ai:443 \
         --auth-supernode-private-key /keys/supernode-1
 
 .. dropdown:: Understand the command
@@ -161,7 +164,7 @@ key into the container, then pass the key path to ``flower-supernode``:
       SuperNode private key into the container as read-only. You may need to adjust
       the path if your key has a different name or is in a different location.
     * ``flwr/supernode:XYZ``: Use the official SuperNode Docker image.
-    * ``--superlink fleet-supergrid.flower.ai:443``: Connect the SuperNode to
+    * ``--superlink api.flower.ai:443``: Connect the SuperNode to
       SuperGrid.
     * ``--auth-supernode-private-key /keys/supernode-1``: Use the mounted private key
       to authenticate this SuperNode. You may need to adjust the path if your key has
@@ -202,3 +205,49 @@ selected by runs launched in the federation.
     :alt: SuperNode added to federation
     :align: center
     :target: ./_static/supernode_added_to_federation.png
+
+**********
+ Advanced
+**********
+
+Everything shown above in the SuperGrid UI can also be done with the :doc:`Flower CLI
+<ref-api-cli>`.
+
+Log in to SuperGrid:
+
+.. code-block:: shell
+
+    $ flwr login supergrid
+
+Register a SuperNode public key:
+
+.. code-block:: shell
+
+    # Register a SuperNode with a public key
+    $ flwr supernode register ~/supernodes_keys/supernode-1.pub supergrid
+
+List registered SuperNodes and note the SuperNode ID:
+
+.. code-block:: shell
+
+    # List registered SuperNodes under your account
+    $ flwr supernode list supergrid --verbose
+
+Add the SuperNode to a deployment space you are a member of:
+
+.. code-block:: shell
+
+    $ flwr space add-supernode <supernode-id> \
+        @<username>/<space-name> supergrid
+
+Optionally, remove the SuperNode from a space or unregister it:
+
+.. code-block:: shell
+
+    # Remove the SuperNode from the space
+    $ flwr space remove-supernode <supernode-id> \
+        @<username>/<space-name> supergrid
+
+    # Unregister the SuperNode from SuperGrid. This cannot be undone, and the SuperNode
+    # cannot be used again unless it is registered again with a different key.
+    $ flwr supernode unregister <supernode-id> supergrid

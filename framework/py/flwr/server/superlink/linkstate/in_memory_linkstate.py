@@ -20,14 +20,14 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from logging import ERROR, WARNING
+from logging import ERROR
 from typing import Literal, cast
+from uuid import UUID
 
+from flwr.app import Message
 from flwr.app.user_config import UserConfig
-from flwr.common import Context, Message, log, now
 from flwr.common.constant import (
     HEARTBEAT_PATIENCE,
-    MESSAGE_TTL_TOLERANCE,
     NODE_ID_NUM_BYTES,
     RUN_ID_NUM_BYTES,
     SUPERLINK_NODE_ID,
@@ -35,23 +35,28 @@ from flwr.common.constant import (
     Status,
     SubStatus,
 )
-from flwr.common.typing import Run, RunStatus
+from flwr.common.serde import run_to_proto
+from flwr.proto.control_pb2 import Agent  # pylint: disable=E0611
 from flwr.proto.federation_config_pb2 import SimulationConfig  # pylint: disable=E0611
+from flwr.proto.message_pb2 import ObjectTree  # pylint: disable=E0611
 from flwr.proto.node_pb2 import NodeInfo  # pylint: disable=E0611
-from flwr.proto.task_pb2 import Task, TaskStatus  # pylint: disable=E0611
+from flwr.proto.space_pb2 import SpaceParticipant  # pylint: disable=E0611
+from flwr.proto.task_pb2 import Task, TaskEvent, TaskStatus  # pylint: disable=E0611
 from flwr.server.superlink.linkstate.linkstate import LinkState
-from flwr.server.utils import validate_message
-from flwr.supercore.constant import NodeStatus
+from flwr.supercore import log
+from flwr.supercore.constant import EventType, NodeStatus, TaskType
 from flwr.supercore.corestate.in_memory_corestate import InMemoryCoreState
+from flwr.supercore.corestate.utils import validate_task_event_data
+from flwr.supercore.date import now
 from flwr.supercore.object_store.object_store import ObjectStore
+from flwr.supercore.run import Run, RunStatus
+from flwr.supercore.utils import parse_app_spec, uint64_to_int64
 from flwr.superlink.federation import FederationManager
 
 from .utils import (
-    check_node_availability_for_in_message,
+    create_user_prompt_message,
     generate_rand_int_from_bytes,
-    primary_task_type_from_run_type,
-    verify_found_message_replies,
-    verify_message_ids,
+    log_node_heartbeat_timeout,
 )
 
 
@@ -82,10 +87,6 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
 
         # Map run_id to RunRecord
         self.run_ids: dict[int, RunRecord] = {}
-        self.contexts: dict[int, Context] = {}
-        self.message_ins_store: dict[str, Message] = {}
-        self.message_res_store: dict[str, Message] = {}
-        self.message_ins_id_to_message_res_id: dict[str, str] = {}
 
         # Map flwr_aid to run_ids for O(1) reverse index lookup
         self.flwr_aid_to_run_ids: dict[str, set[int]] = defaultdict(set)
@@ -103,7 +104,8 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
 
     def _get_run(self, run_id: int) -> Run:
         """Return run metadata with lifecycle fields from its primary task."""
-        run = self.run_ids[run_id].run
+        record = self.run_ids[run_id]
+        run = record.run
         task = self.task_store[cast(int, run.primary_task_id)]
         return replace(
             run,
@@ -125,317 +127,56 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
             return False
         return self.run_ids[task.run_id].run.primary_task_id == task_id
 
-    def _is_finished_run(self, run_id: int) -> bool:
-        """Return True if the run has finished."""
-        return self._get_run(run_id).status.status == Status.FINISHED
-
-    def store_message_ins(self, message: Message) -> str | None:
-        """Store one Message."""
-        # Validate message
-        errors = validate_message(message, is_reply_message=False)
-        if any(errors):
-            log(ERROR, errors)
-            return None
-        # Validate source node ID
-        if message.metadata.src_node_id != SUPERLINK_NODE_ID:
-            log(
-                ERROR,
-                "Invalid source node ID for Message: %s",
-                message.metadata.src_node_id,
-            )
-            return None
-
-        message_id = message.metadata.message_id
+    def _get_run_ids_for_space(self, space_id: str) -> Sequence[int]:
+        """Return IDs of runs associated with the given space."""
         with self.lock:
-            # Validate run_id
-            if message.metadata.run_id not in self.run_ids:
-                log(ERROR, "Invalid run ID for Message: %s", message.metadata.run_id)
-                return None
-            if self._is_finished_run(message.metadata.run_id):
-                log(ERROR, "Invalid run ID for Message: %s", message.metadata.run_id)
-                return None
-            federation = self.run_ids[message.metadata.run_id].run.federation
+            return [
+                run_id
+                for run_id, record in self.run_ids.items()
+                if record.run.space_id == space_id
+            ]
 
-            # Validate destination node ID
-            dst_node = self.nodes.get(message.metadata.dst_node_id)
-            if (
-                # Node must exist
-                dst_node is None
-                # Node must be online or offline
-                or dst_node.status not in (NodeStatus.ONLINE, NodeStatus.OFFLINE)
-                # Node must belong to the same federation
-                or not self.federation_manager.has_node(dst_node.node_id, federation)
-            ):
-                log(
-                    ERROR,
-                    "Invalid destination node ID for Message: %s",
-                    message.metadata.dst_node_id,
-                )
-                return None
+    def store_message_and_object_tree(
+        self, message: Message, object_tree: ObjectTree, session_id: str
+    ) -> tuple[bool, list[str]]:
+        """Store a Message and preregister its ObjectTree."""
+        # Policy lookups must precede these locks, including during run creation.
+        if not self._check_message_policy([message])[0]:
+            return False, []
+        with self._lock_object_push_sessions, self.lock_message_store:
+            if not InMemoryCoreState.store_messages(self, [message])[0]:
+                return False, []
 
-            self.message_ins_store[message_id] = message
+            if self.message_store[message.metadata.message_id].message is None:
+                return True, []
 
-        # Return the new message_id
-        return message_id
-
-    def _check_stored_messages(self, message_ids: set[str]) -> None:
-        """Check and delete the message if it's invalid."""
-        with self.lock:
-            invalid_msg_ids: set[str] = set()
-            current = now().timestamp()
-            for msg_id in message_ids:
-                if not (message := self.message_ins_store.get(msg_id)):
-                    continue
-
-                # Check if the message has expired
-                available_until = message.metadata.created_at + message.metadata.ttl
-                if available_until <= current:
-                    invalid_msg_ids.add(msg_id)
-                    continue
-
-                # Check if the destination node and the source node are still in the
-                # same federation
-                src_node_id = message.metadata.src_node_id
-                dst_node_id = message.metadata.dst_node_id
-                filtered = self.federation_manager.filter_nodes(
-                    {src_node_id, dst_node_id},
-                    self.run_ids[message.metadata.run_id].run.federation,
-                )
-                if len(filtered) != 2:  # Not both nodes are in the federation
-                    invalid_msg_ids.add(msg_id)
-
-            # Delete all invalid messages
-            self.delete_messages(invalid_msg_ids)
-
-    def get_message_ins(self, node_id: int, limit: int | None) -> list[Message]:
-        """Get all Messages that have not been delivered yet."""
-        if limit is not None and limit < 1:
-            raise AssertionError("`limit` must be >= 1")
-
-        # Find Message for node_id that were not delivered yet
-        message_ins_list: list[Message] = []
-        with self.lock:
-            for msg_id in list(self.message_ins_store.keys()):
-                self._check_stored_messages({msg_id})
-
-                if (
-                    (msg_ins := self.message_ins_store.get(msg_id))
-                    and msg_ins.metadata.dst_node_id == node_id
-                    and msg_ins.metadata.delivered_at == ""
-                ):
-                    message_ins_list.append(msg_ins)
-                if limit and len(message_ins_list) == limit:
-                    break
-
-        # Mark all of them as delivered
-        delivered_at = now().isoformat()
-        for msg_ins in message_ins_list:
-            msg_ins.metadata.delivered_at = delivered_at
-
-        # Return list of messages
-        return message_ins_list
-
-    # pylint: disable=R0911
-    def store_message_res(self, message: Message) -> str | None:
-        """Store one Message."""
-        # Validate message
-        errors = validate_message(message, is_reply_message=True)
-        if any(errors):
-            log(ERROR, errors)
-            return None
-
-        res_metadata = message.metadata
-        with self.lock:
-            # Check if the Message it is replying to exists and is valid
-            msg_ins_id = res_metadata.reply_to_message_id
-            self._check_stored_messages({msg_ins_id})
-            msg_ins = self.message_ins_store.get(msg_ins_id)
-
-            # Ensure that dst_node_id of original Message matches the src_node_id of
-            # reply Message.
-            if (
-                msg_ins
-                and message
-                and msg_ins.metadata.dst_node_id != res_metadata.src_node_id
-            ):
-                return None
-
-            if msg_ins is None:
-                log(
-                    ERROR,
-                    "Message with ID %s does not exist.",
-                    msg_ins_id,
-                )
-                return None
-
-            # Fail if the Message TTL exceeds the
-            # expiration time of the Message it replies to.
-            # Condition: ins_metadata.created_at + ins_metadata.ttl ≥
-            #            res_metadata.created_at + res_metadata.ttl
-            # A small tolerance is introduced to account
-            # for floating-point precision issues.
-            ins_metadata = msg_ins.metadata
-            max_allowed_ttl = (
-                ins_metadata.created_at + ins_metadata.ttl - res_metadata.created_at
-            )
-            if res_metadata.ttl and (
-                res_metadata.ttl - max_allowed_ttl > MESSAGE_TTL_TOLERANCE
-            ):
-                log(
-                    WARNING,
-                    "Received Message with TTL %.2f exceeding the allowed maximum "
-                    "TTL %.2f.",
-                    res_metadata.ttl,
-                    max_allowed_ttl,
-                )
-                return None
-
-            # Validate run_id
-            if res_metadata.run_id != ins_metadata.run_id:
-                log(ERROR, "`metadata.run_id` is invalid")
-                return None
-            if self._is_finished_run(res_metadata.run_id):
-                log(ERROR, "Invalid run ID for Message: %s", res_metadata.run_id)
-                return None
-
-            message_id = message.metadata.message_id
-            self.message_res_store[message_id] = message
-            self.message_ins_id_to_message_res_id[msg_ins_id] = message_id
-
-        # Return the new message_id
-        return message_id
-
-    def get_message_res(self, message_ids: set[str]) -> list[Message]:
-        """Get reply Messages for the given Message IDs."""
-        ret: dict[str, Message] = {}
-
-        with self.lock:
-            self._check_stored_messages(message_ids)
-            current = now().timestamp()
-
-            # Verify Message IDs
-            ret = verify_message_ids(
-                inquired_message_ids=message_ids,
-                found_message_ins_dict=self.message_ins_store,
-                current_time=current,
-            )
-
-            # Check node availability
-            dst_node_ids = {
-                self.message_ins_store[message_id].metadata.dst_node_id
-                for message_id in message_ids
-            }
-            tmp_ret_dict = check_node_availability_for_in_message(
-                inquired_in_message_ids=message_ids,
-                found_in_message_dict=self.message_ins_store,
-                node_id_to_online_until={
-                    node_id: self.nodes[node_id].online_until
-                    for node_id in dst_node_ids
-                    if node_id in self.nodes
-                    and self.nodes[node_id].status != NodeStatus.UNREGISTERED
-                },
-                current_time=current,
-            )
-            ret.update(tmp_ret_dict)
-
-            # Find all reply Messages
-            message_res_found: list[Message] = []
-            for message_id in message_ids:
-                # If Message exists and is not delivered, add it to the list
-                if message_res_id := self.message_ins_id_to_message_res_id.get(
-                    message_id
-                ):
-                    message_res = self.message_res_store[message_res_id]
-                    if message_res.metadata.delivered_at == "":
-                        message_res_found.append(message_res)
-            tmp_ret_dict = verify_found_message_replies(
-                inquired_message_ids=message_ids,
-                found_message_ins_dict=self.message_ins_store,
-                found_message_res_list=message_res_found,
-                current_time=current,
-            )
-            ret.update(tmp_ret_dict)
-
-            # Mark existing reply Messages to be returned as delivered
-            delivered_at = now().isoformat()
-            for message_res in message_res_found:
-                message_res.metadata.delivered_at = delivered_at
-
-        return list(ret.values())
-
-    def delete_messages(self, message_ins_ids: set[str]) -> None:
-        """Delete a Message and its reply based on provided Message IDs."""
-        if not message_ins_ids:
-            return
-
-        with self.lock:
-            for message_id in message_ins_ids:
-                # Delete Messages
-                if message_id in self.message_ins_store:
-                    del self.message_ins_store[message_id]
-                # Delete Message replies
-                if message_id in self.message_ins_id_to_message_res_id:
-                    message_res_id = self.message_ins_id_to_message_res_id.pop(
-                        message_id
-                    )
-                    del self.message_res_store[message_res_id]
-
-    def get_message_ids_from_run_id(self, run_id: int) -> set[str]:
-        """Get all instruction Message IDs for the given run_id."""
-        message_id_list: set[str] = set()
-        with self.lock:
-            for message_id, message in self.message_ins_store.items():
-                if message.metadata.run_id == run_id:
-                    message_id_list.add(message_id)
-
-        return message_id_list
+            missing_objects = self.preregister_object_tree(object_tree, session_id)
+            return True, missing_objects
 
     def stop_run(self, run_id: int) -> bool:
         """Stop a run and clean up its messages and objects."""
-        update_success = False
-        for task in self.get_tasks(run_ids=[run_id]):
-            update_success |= self.finish_task(task.task_id, SubStatus.STOPPED, "")
-
-        if not update_success:
+        # Check if the run exists
+        run_record = self.run_ids.get(run_id)
+        if run_record is None:
             return False
 
-        with self.lock:
-            message_ids = {
-                message_id
-                for message_id, message in self.message_ins_store.items()
-                if message.metadata.run_id == run_id
-            }
-            for message_id in message_ids:
-                self.message_ins_store.pop(message_id, None)
-                if message_id in self.message_ins_id_to_message_res_id:
-                    message_res_id = self.message_ins_id_to_message_res_id.pop(
-                        message_id
-                    )
-                    self.message_res_store.pop(message_res_id, None)
+        # Stop the run's primary task, which will cascade to stop all its tasks
+        primary_task_id = cast(int, run_record.run.primary_task_id)
+        if not self.finish_task(primary_task_id, SubStatus.STOPPED, ""):
+            return False
 
-        self.object_store.delete_objects_in_run(run_id)
+        self.cleanup_run(run_id)
         return True
 
-    def num_message_ins(self) -> int:
-        """Calculate the number of instruction Messages in store.
-
-        This includes delivered but not yet deleted.
-        """
-        return len(self.message_ins_store)
-
-    def num_message_res(self) -> int:
-        """Calculate the number of reply Messages in store.
-
-        This includes delivered but not yet deleted.
-        """
-        return len(self.message_res_store)
-
-    def create_node(
+    def create_node(  # pylint: disable=too-many-arguments
         self,
         owner_aid: str,
         owner_name: str,
         public_key: bytes,
         heartbeat_interval: float,
+        *,
+        location: str | None = None,
+        name: str | None = None,
     ) -> int:
         """Create, store in the link state, and return `node_id`."""
         # Sample a random int64 as node_id
@@ -463,6 +204,8 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                 online_until=None,
                 heartbeat_interval=heartbeat_interval,
                 public_key=public_key,
+                location=location,
+                name=name,
             )
             self.node_public_key_to_node_id[public_key] = node_id
             self.owner_to_node_ids.setdefault(owner_aid, set()).add(node_id)
@@ -539,12 +282,13 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
         with self.lock:
             if run_id not in self.run_ids:
                 return set()
-            federation = self.run_ids[run_id].run.federation
+            # Resolve node membership from the owning Space.
+            space_id = self.run_ids[run_id].run.space_id
             node_ids = {
                 node.node_id
                 for node in self.get_node_info(statuses=[NodeStatus.ONLINE])
             }
-            return self.federation_manager.filter_nodes(node_ids, federation)
+            return self.federation_manager.filter_nodes(node_ids, space_id)
 
     def get_node_info(
         self,
@@ -569,7 +313,7 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
 
     def _check_and_tag_offline_nodes(self, node_ids: list[int] | None = None) -> None:
         with self.lock:
-            # Set all nodes of "online" status to "offline" if they've offline
+            # Warn when a deadline moves a node offline so later lookups stay quiet.
             current_ts = now().timestamp()
             for node_id in node_ids or self.nodes.keys():
                 if (node := self.nodes.get(node_id)) is None:
@@ -580,6 +324,9 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                         node.last_deactivated_at = datetime.fromtimestamp(
                             node.online_until, tz=UTC
                         ).isoformat()
+                        log_node_heartbeat_timeout(
+                            node_id, node.online_until, node.heartbeat_interval
+                        )
 
     def get_node_id_by_public_key(self, public_key: bytes) -> int | None:
         """Get `node_id` for the specified `public_key` if it exists and is not
@@ -595,22 +342,60 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                 return None
             return node_id
 
-    # pylint: disable=too-many-arguments,too-many-positional-arguments
-    def create_run(
+    # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals
+    def create_run(  # pylint: disable=too-many-branches
         self,
         fab_id: str | None,
         fab_version: str | None,
         fab_hash: str | None,
         override_config: UserConfig,
-        federation: str,
+        space_id: str,
         federation_config: SimulationConfig | None,
         flwr_aid: str | None,
-        run_type: str,
+        primary_task_type: str,
+        series_id: int | None = None,
+        series_description: str | None = None,
+        connector_ids: Sequence[int] = (),
+        initial_task_event: TaskEvent | None = None,
+        user_prompt: str | None = None,
+        agent_id: UUID | None = None,
+        trigger_item_id: int | None = None,
     ) -> int:
         """Create a new run."""
-        task_type = primary_task_type_from_run_type(run_type)
-
-        with self.lock_task_store, self.lock:
+        if initial_task_event is not None:
+            try:
+                validate_task_event_data(initial_task_event.data)
+            except ValueError:
+                return 0
+        with (
+            self.lock_task_store,
+            self.lock,
+            self.lock_task_event_store,
+            self.lock_space_store,
+            self.lock_agent_store,
+        ):
+            if space_id not in self.space_store:
+                return 0
+            if agent_id is not None:
+                self._cleanup_expired_task_tokens_locked()
+                space = self.space_store[space_id]
+                if (
+                    agent_id in self.deleted_agent_store
+                    or SpaceParticipant(agent_id=str(agent_id))
+                    not in space.participants
+                    or self._agent_has_open_run(space_id, agent_id)
+                ):
+                    return 0
+                flwr_aid, agent = next(
+                    (owner, agents[agent_id])
+                    for owner, agents in self.agent_store.items()
+                    if agent_id in agents
+                )
+                app_id, version = parse_app_spec(agent.config.app_spec)
+                if app_id != f"@{fab_id}" or (version and version != fab_version):
+                    return 0
+                if not fab_hash or self.get_fab(fab_hash) is None:
+                    raise ValueError("The resolved AgentApp FAB must be stored first.")
             run_id = generate_rand_int_from_bytes(
                 RUN_ID_NUM_BYTES,
                 exclude=set(self.run_ids),
@@ -619,7 +404,19 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                 TASK_ID_NUM_BYTES,
                 exclude=set(self.task_store),
             )
-            pending_at = now().isoformat()
+            current = now().isoformat()
+            # Keep chat continuity within the owning Space.
+            resolved_series_id = self.store_run_in_series(
+                run_id=run_id,
+                federation_id=space_id,
+                is_agent=primary_task_type == TaskType.AGENT_APP,
+                series_id=series_id,
+                description=series_description,
+            )
+            if resolved_series_id is None:
+                log(ERROR, "Unexpected run series membership failure.")
+                return 0
+            self._refresh_run_series_context(run_id, resolved_series_id)
             run_record = RunRecord(
                 run=Run(
                     run_id=run_id,
@@ -637,12 +434,15 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                         details="",
                     ),
                     flwr_aid=flwr_aid if flwr_aid else "",
-                    federation=federation,
+                    space_id=space_id,
                     primary_task_id=task_id,
                     bytes_sent=0,
                     bytes_recv=0,
                     clientapp_runtime=0.0,
-                    run_type=run_type,
+                    primary_task_type=primary_task_type,
+                    series_id=resolved_series_id,
+                    agent_id=agent_id,
+                    trigger_item_id=trigger_item_id,
                 ),
                 federation_config=federation_config,
             )
@@ -653,31 +453,119 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
 
             self.task_store[task_id] = Task(
                 task_id=task_id,
-                type=task_type,
+                type=primary_task_type,
                 run_id=run_id,
+                space_id=space_id,
                 status=TaskStatus(
                     status=Status.PENDING,
                     sub_status="",
                     details="",
                 ),
-                pending_at=pending_at,
+                pending_at=current,
                 fab_hash=fab_hash,
                 model_ref=None,
                 connector_ref=None,
             )
+            if primary_task_type == TaskType.AGENT_APP and user_prompt is not None:
+                message = create_user_prompt_message(run_id, user_prompt)
+                self.store_messages([message])
+                self._store_generated_message(message)
+            if initial_task_event is not None:
+                initial_task_event.id = self._next_task_event_id
+                initial_task_event.timestamp = current
+                initial_task_event.run_id = run_id
+                initial_task_event.task_id = task_id
+                self.task_event_store.setdefault(run_id, []).append(initial_task_event)
+                self._next_task_event_id += 1
+            self.bind_connectors_to_run(
+                run_id=run_id,
+                connector_ids=connector_ids,
+            )
 
+            # Publish both creations in the same Space as subsequent task events.
+            self.store_event(
+                EventType.RUN_CREATED,
+                run_to_proto(self._get_run(run_id)),
+                space_id=space_id,
+            )
+            self.store_event(
+                EventType.TASK_CREATED,
+                self.task_store[task_id],
+                space_id=space_id,
+            )
             return run_id
 
-    def get_run_info(
+    def _agent_has_open_run(self, space_id: str, agent_id: UUID) -> bool:
+        """Check for an unfinished primary Task while state locks are held."""
+        return any(
+            record.run.space_id == space_id
+            and record.run.agent_id == agent_id
+            and self.task_store[cast(int, record.run.primary_task_id)].status.status
+            != Status.FINISHED
+            for record in self.run_ids.values()
+        )
+
+    def get_agent_run_candidates(
+        self, *, limit: int | None = None
+    ) -> Sequence[tuple[str, Agent, str, int]]:
+        """Find participating agents with unread items and no open Run."""
+        if limit is not None and limit <= 0:
+            return []
+        with (
+            self.lock_task_store,
+            self.lock,
+            self.lock_space_store,
+            self.lock_agent_store,
+        ):
+            self._cleanup_expired_task_tokens_locked()
+            # Admission checks need the same account that will own the Run.
+            agents = {
+                agent_id: (agent, owner)
+                for owner, owned in self.agent_store.items()
+                for agent_id, agent in owned.items()
+                if agent_id not in self.deleted_agent_store
+            }
+            candidates = []
+            for space_id, space in self.space_store.items():
+                for member in space.participants:
+                    if not member.agent_id:
+                        continue
+                    agent_id = UUID(member.agent_id)
+                    if agent_id not in agents or self._agent_has_open_run(
+                        space_id, agent_id
+                    ):
+                        continue
+                    cursor = self.space_participant_item_cursors.get(
+                        (space_id, agent_id), 0
+                    )
+                    trigger_item_id = next(
+                        (
+                            item.id
+                            for item in self.space_item_store[space_id]
+                            if item.id > cursor
+                            and item.author.agent_id != member.agent_id
+                        ),
+                        None,
+                    )
+                    if trigger_item_id is not None:
+                        agent, owner = agents[agent_id]
+                        candidates.append((space_id, agent, owner, trigger_item_id))
+                        if limit is not None and len(candidates) == limit:
+                            return candidates
+            return candidates
+
+    def get_run(
         self,
         *,
         run_ids: Sequence[int] | None = None,
+        space_ids: Sequence[str] | None = None,
+        agent_ids: Sequence[UUID] | None = None,
         statuses: Sequence[str] | None = None,
         flwr_aids: Sequence[str] | None = None,
-        federations: Sequence[str] | None = None,
         order_by: Literal["pending_at"] | None = None,
         ascending: bool = True,
         limit: int | None = None,
+        skip: int = 0,
     ) -> Sequence[Run]:
         """Retrieve information about runs based on the specified filters."""
         with self.lock_task_store:
@@ -692,6 +580,22 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                 if not run_ids:
                     return []
                 matched_run_ids &= set(run_ids)
+
+            if space_ids is not None:
+                space_id_set = set(space_ids)
+                matched_run_ids &= {
+                    run_id
+                    for run_id in matched_run_ids
+                    if self.run_ids[run_id].run.space_id in space_id_set
+                }
+
+            if agent_ids is not None:
+                agent_id_set = set(agent_ids)
+                matched_run_ids &= {
+                    run_id
+                    for run_id in matched_run_ids
+                    if self.run_ids[run_id].run.agent_id in agent_id_set
+                }
 
             # Filter by statuses
             if statuses is not None:
@@ -713,28 +617,16 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                     aid_matched |= self.flwr_aid_to_run_ids.get(flwr_aid, set())
                 matched_run_ids &= aid_matched
 
-            # Filter by federations
-            if federations is not None:
-                if not federations:
-                    return []
-                federation_set = set(federations)
-                matched_run_ids &= {
-                    run_id
-                    for run_id in matched_run_ids
-                    if self.run_ids[run_id].run.federation in federation_set
-                }
-
             runs = [self._get_run(run_id) for run_id in matched_run_ids]
 
             if order_by is not None:
                 runs = sorted(
                     runs,
-                    key=lambda run: run.pending_at,
+                    key=lambda run: (run.pending_at, uint64_to_int64(run.run_id)),
                     reverse=not ascending,
                 )
 
-            if limit is not None:
-                runs = runs[:limit]
+            runs = runs[skip : skip + limit if limit is not None else None]
 
             return runs
 
@@ -758,17 +650,76 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                 if run_id in self.run_ids
             }
 
+    def _finish_run_tasks(
+        self, run_primary_pairs: list[tuple[int, int]], sub_status: str, details: str
+    ) -> None:
+        """Finish all unfinished tasks of the run for the given run/primary-task pairs.
+
+        Each task's ``finished_at`` is copied from its run's primary task.
+        """
+        for run_id, primary_task_id in run_primary_pairs:
+            primary_task = self.task_store.get(primary_task_id)
+            if primary_task is None:
+                continue
+            finished_at = primary_task.finished_at
+            for task in self.task_store.values():
+                if task.run_id == run_id and task.status.status != Status.FINISHED:
+                    task.finished_at = finished_at
+                    task.status.status = Status.FINISHED
+                    task.status.sub_status = sub_status
+                    task.status.details = details
+                    if record := self.task_token_store.pop(task.task_id, None):
+                        self.task_token_to_task_id.pop(record.token, None)
+                    self._store_task_lifecycle_event(EventType.TASK_UPDATED, task)
+                    # Cascaded run shutdowns also produce terminal task transitions.
+                    self._notifier.on_task_finished(task)
+
     def finish_task(self, task_id: int, sub_status: str, details: str) -> bool:
         """Move an unfinished task to finished."""
         result = super().finish_task(task_id, sub_status, details)
         if result and self._is_primary_task(task_id):
+            with self.lock_task_store:
+                task = self.task_store.get(task_id)
+                if task is not None:
+                    # Stop all tasks of the run when the run is stopped
+                    if sub_status == SubStatus.STOPPED:
+                        finish_sub_status = SubStatus.STOPPED
+                        finish_details = "Task stopped because the run was stopped"
+                    # Otherwise, fail all tasks of the run
+                    else:
+                        finish_sub_status = SubStatus.FAILED
+                        finish_details = "Task failed because the run finished"
+                    self._finish_run_tasks(
+                        [(task.run_id, task_id)],
+                        sub_status=finish_sub_status,
+                        details=finish_details,
+                    )
+            # Report every primary task, including agent activity.
             self.federation_manager.report_run_usage()
         return result
 
     def _on_task_tokens_expired(self, tasks: list[Task]) -> None:
-        """Report usage when an expired task is the primary task of its run."""
-        if any(self._is_primary_task(task.task_id) for task in tasks):
-            self.federation_manager.report_run_usage()
+        """Fail unfinished tasks for runs whose primary task expired and report usage.
+
+        When an expired task is the primary task of a run, this hook marks all
+        unfinished tasks in that run as finished with FAILED status, removes any
+        associated task tokens, and reports run usage.
+        """
+        pairs = [
+            (task.run_id, task.task_id)
+            for task in tasks
+            if self._is_primary_task(task.task_id)
+        ]
+        if not pairs:
+            return
+
+        self._finish_run_tasks(
+            pairs,
+            sub_status=SubStatus.FAILED,
+            details="Task failed because the run expired",
+        )
+        # Expired primary tasks also incur usage.
+        self.federation_manager.report_run_usage()
 
     def acknowledge_node_heartbeat(
         self, node_id: int, heartbeat_interval: float
@@ -798,17 +749,6 @@ class InMemoryLinkState(LinkState, InMemoryCoreState):  # pylint: disable=R0902,
                 node.heartbeat_interval = heartbeat_interval
                 return True
             return False
-
-    def get_serverapp_context(self, run_id: int) -> Context | None:
-        """Get the context for the specified `run_id`."""
-        return self.contexts.get(run_id)
-
-    def set_serverapp_context(self, run_id: int, context: Context) -> None:
-        """Set the context for the specified `run_id`."""
-        with self.lock:
-            if run_id not in self.run_ids:
-                raise ValueError(f"Run {run_id} not found")
-            self.contexts[run_id] = context
 
     def store_traffic(self, run_id: int, *, bytes_sent: int, bytes_recv: int) -> None:
         """Store traffic data for the specified `run_id`."""

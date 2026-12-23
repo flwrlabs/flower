@@ -4,10 +4,9 @@
 
 Welcome to the second part of the Flower collaborative AI tutorial!
 
-In the previous tutorial, you created your first federation on SuperGrid using the
-simulation runtime. This allowed you to experiment with simulated SuperNodes, run an
-existing Flower App on SuperGrid, and explore the dashboard to follow its progress and
-view its logs.
+In the previous tutorial, you ran an existing Flower App on SuperGrid using your default
+workspace simulation federation. This allowed you to experiment with simulated
+SuperNodes and explore the dashboard to follow the app's progress and view its logs.
 
 In this tutorial, you'll pull the `@flwrlabs/demo
 <https://flower.ai/apps/flwrlabs/demo/>`__ app from Flower Hub and run it on SuperGrid
@@ -41,7 +40,7 @@ First, we install the Flower package ``flwr`` in a new Python environment.
 
 .. code-block:: shell
 
-    $ pip install -U "flwr[simulation]"
+    $ pip install -U flwr
 
 Then, use ``flwr new`` to fetch an existing Flower App from the Flower Hub. In this
 case, you'll fetch the `@flwrlabs/demo <https://flower.ai/apps/flwrlabs/demo/>`__ app.
@@ -91,26 +90,22 @@ first login to SuperGrid:
     # This will open a browser window where you can enter your SuperGrid credentials.
     $ flwr login supergrid
 
-Once you are logged in, run the following command to run the app on SuperGrid and across
-the federation you created in the previous tutorial:
+Once you are logged in, run the following command to run the app on SuperGrid:
 
 .. code-block:: shell
 
     # Navigate to the directory of the app you want to run
     $ cd /path/to/demo
-    # Run the app across the federation you created in the previous tutorial
-    $ flwr run . supergrid --federation @<username>/<federation-name>
-    # for example
-    # flwr run . supergrid --federation @peter123/my-first-federation
+    # Run the app on SuperGrid
+    $ flwr run . supergrid
 
-Then, if you navigate to the `SuperGrid dashboard <https://flower.ai/federations/>`__,
-you should see a new run in the list of runs of your federation. Click on it to see the
-run details and logs.
+Then, visit the `All runs <https://flower.ai/runs>`__ page. You should see the new run
+in the list. Click it to see the run details and logs.
 
-.. image:: ./_static/second_run_started_dashboard.png
-    :alt: SuperGrid dashboard showing the newly started run in the federation
+.. image:: ./_static/second_run_all_runs_page.png
+    :alt: All runs page showing the newly started run
     :align: center
-    :target: ./_static/second_run_started_dashboard.png
+    :target: ./_static/second_run_all_runs_page.png
 
 If you inspect the logs, you should see the same output as when you ran the app directly
 from the Flower Hub in the previous tutorial. This is because you are running the exact
@@ -159,14 +154,14 @@ SuperGrid:
 .. code-block:: shell
 
     # Run your app
-    $ flwr run . supergrid --federation @<username>/<federation-name>
+    $ flwr run . supergrid
 
-Then, if you navigate to the `SuperGrid dashboard <https://flower.ai/federations/>`__,
-and open the logs of the new run, you should see the new printed messages from the
-``ServerApp`` at the beginning and end of the logs.
+Then, visit the `All runs <https://flower.ai/runs>`__ page, open the new run, and
+inspect its logs. You should see the new messages printed by the ``ServerApp`` at the
+beginning and end of the logs.
 
 .. image:: ./_static/run_with_custom_app_logs.png
-    :alt: SuperGrid run logs showing the custom ServerApp print statements
+    :alt: Run logs highlighting the custom ServerApp goodbye message
     :align: center
     :target: ./_static/run_with_custom_app_logs.png
 
@@ -279,7 +274,7 @@ together to enable collaborative AI workloads across a federation of SuperNodes.
     This tutorial runs the app on SuperGrid with simulated SuperNodes. To run Flower
     Apps on SuperGrid with the Deployment Runtime instead, create a deployment
     federation in the SuperGrid dashboard and connect real SuperNodes to it. See
-    :doc:`how-to-create-and-manage-federations` and
+    :doc:`how-to-create-and-manage-spaces` and
     :doc:`how-to-connect-supernodes-to-supergrid`.
 
 In the next tutorial, you will take a look at a more complex Flower App that uses

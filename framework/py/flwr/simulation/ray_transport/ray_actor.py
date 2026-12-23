@@ -25,9 +25,9 @@ import ray
 from ray import ObjectRef
 from ray.util.actor_pool import ActorPool
 
+from flwr.app import Context, Message
 from flwr.clientapp.client_app import ClientApp, ClientAppException, LoadClientAppError
-from flwr.common import Context, Message
-from flwr.common.logger import log
+from flwr.supercore import log
 
 ClientAppFn = Callable[[], ClientApp]
 
@@ -187,7 +187,9 @@ class VirtualClientEngineActorPool(ActorPool):
 
         # A dict that maps cid to another dict containing: a reference to the remote job
         # and its status (i.e. whether it is ready or not)
-        self._cid_to_future: dict[str, dict[str, bool | ObjectRef[Any] | None]] = {}
+        self._cid_to_future: dict[
+            str, dict[str, bool | ObjectRef[Any] | tuple[Any, ...] | None]
+        ] = {}
         self.actor_to_remove: set[str] = set()  # a set
         self.num_actors = len(actors)
 
@@ -212,7 +214,7 @@ class VirtualClientEngineActorPool(ActorPool):
             self._idle_actors.extend(new_actors)
             self.num_actors += num_actors
 
-    def submit(self, fn: Any, value: tuple[ClientAppFn, Message, str, Context]) -> None:
+    def submit(self, fn: Any, value: Any) -> None:
         """Take an idle actor and assign it to run a client app and Message.
 
         Submit a job to an actor by first removing it from the list of idle actors, then

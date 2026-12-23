@@ -29,6 +29,7 @@ Simulation-oriented APIs
 * ``write_static_topology_yaml``
 """
 
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, Hashable, Mapping, Optional, Tuple, Union
 
@@ -70,8 +71,13 @@ __all__ = [
 ]
 
 
+@lru_cache(maxsize=1)
 def topology_mode_dynamic() -> Any:
-    """Return a dynamic topology mode object for deploy runtime."""
+    """Return the dynamic topology mode object for deploy runtime.
+
+    The same object is always returned: nodemanager modes are opaque and do not
+    compare equal, so callers must detect the dynamic mode by identity.
+    """
     return TopologyMode.dynamic()
 
 

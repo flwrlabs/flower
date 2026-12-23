@@ -15,14 +15,22 @@
 """Executor abstractions and implementations for SuperExec."""
 
 from .factory import get_executor
+from .kubernetes_executor import KubernetesExecutor
+from .kubernetes_resources import (
+    KubernetesExecutorConfig,
+    create_incluster_kubernetes_client,
+)
 from .subprocess_executor import SubprocessExecutor
 from .types import ExecutionSpec, Executor, LaunchResult, LaunchResultStatus
 
 __all__ = [
     "ExecutionSpec",
     "Executor",
+    "KubernetesExecutor",
+    "KubernetesExecutorConfig",
     "LaunchResult",
     "LaunchResultStatus",
     "SubprocessExecutor",
+    "create_incluster_kubernetes_client",
     "get_executor",
 ]

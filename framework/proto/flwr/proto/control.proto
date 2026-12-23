@@ -26,104 +26,41 @@ import "flwr/proto/node.proto";
 import "flwr/proto/message.proto";
 import "flwr/proto/federation.proto";
 import "flwr/proto/federation_config.proto";
+import "flwr/proto/space.proto";
+import "google/protobuf/struct.proto";
 
-service Control {
-  // Start run upon request
-  rpc StartRun(StartRunRequest) returns (StartRunResponse) {}
-
-  // Stop run upon request
-  rpc StopRun(StopRunRequest) returns (StopRunResponse) {}
-
-  // Start log stream upon request
-  rpc StreamLogs(StreamLogsRequest) returns (stream StreamLogsResponse) {}
-
-  // flwr ls command
-  rpc ListRuns(ListRunsRequest) returns (ListRunsResponse) {}
-
-  // List run series
-  rpc ListRunSeries(ListRunSeriesRequest) returns (ListRunSeriesResponse) {}
-
-  // Get run series
-  rpc GetRunSeries(GetRunSeriesRequest) returns (GetRunSeriesResponse) {}
-
-  // Get login details upon request
-  rpc GetLoginDetails(GetLoginDetailsRequest)
-      returns (GetLoginDetailsResponse) {}
-
-  // Get auth tokens upon request
-  rpc GetAuthTokens(GetAuthTokensRequest) returns (GetAuthTokensResponse) {}
-
-  // Pull artifacts generated during a run (flwr pull)
-  rpc PullArtifacts(PullArtifactsRequest) returns (PullArtifactsResponse) {}
-
-  // Register SuperNode
-  rpc RegisterNode(RegisterNodeRequest) returns (RegisterNodeResponse) {}
-
-  // Unregister SuperNode
-  rpc UnregisterNode(UnregisterNodeRequest) returns (UnregisterNodeResponse) {}
-
-  // List SuperNodes
-  rpc ListNodes(ListNodesRequest) returns (ListNodesResponse) {}
-
-  // List Federations
-  rpc ListFederations(ListFederationsRequest)
-      returns (ListFederationsResponse) {}
-
-  // Show Federation
-  rpc ShowFederation(ShowFederationRequest) returns (ShowFederationResponse) {}
-
-  // Create Federation
-  rpc CreateFederation(CreateFederationRequest)
-      returns (CreateFederationResponse) {}
-
-  // Archive Federation
-  rpc ArchiveFederation(ArchiveFederationRequest)
-      returns (ArchiveFederationResponse) {}
-
-  // Add SuperNode to Federation
-  rpc AddNodeToFederation(AddNodeToFederationRequest)
-      returns (AddNodeToFederationResponse) {}
-
-  // Remove SuperNode from Federation
-  rpc RemoveNodeFromFederation(RemoveNodeFromFederationRequest)
-      returns (RemoveNodeFromFederationResponse) {}
-
-  // Remove Account from Federation
-  rpc RemoveAccountFromFederation(RemoveAccountFromFederationRequest)
-      returns (RemoveAccountFromFederationResponse) {}
-
-  // Create Invitation
-  rpc CreateInvitation(CreateInvitationRequest)
-      returns (CreateInvitationResponse) {}
-
-  // List Invitations
-  rpc ListInvitations(ListInvitationsRequest)
-      returns (ListInvitationsResponse) {}
-
-  // Accept Invitation
-  rpc AcceptInvitation(AcceptInvitationRequest)
-      returns (AcceptInvitationResponse) {}
-
-  // Reject Invitation
-  rpc RejectInvitation(RejectInvitationRequest)
-      returns (RejectInvitationResponse) {}
-
-  // Revoke Invitation
-  rpc RevokeInvitation(RevokeInvitationRequest)
-      returns (RevokeInvitationResponse) {}
-
-  // Set Simulation Configuration
-  rpc ConfigureSimulationFederation(ConfigureSimulationFederationRequest)
-      returns (ConfigureSimulationFederationResponse) {}
-
-  // ##############
-  // Unused for now
-  // ##############
-
-  // Start run event stream
-  rpc StreamRunEvents(StreamRunEventsRequest)
-      returns (stream StreamRunEventsResponse) {}
+message AgentConfig {
+  string name = 1;
+  optional string description = 2;
+  optional string title = 3;
+  string app_spec = 4;
+  // Frontend preset avatar identifier.
+  string avatar = 5;
+  // Frontend color identifier.
+  string color = 6;
 }
+message Agent {
+  // Canonical UUID assigned when the Agent is created.
+  string id = 1;
+  AgentConfig config = 2;
+  string created_at = 3;
+  string updated_at = 4;
+  string default_space_id = 5;
+  uint64 config_version = 6;
+}
+message CreateAgentRequest { AgentConfig config = 1; }
+message CreateAgentResponse { Agent agent = 1; }
+message ListAgentsRequest {}
+message ListAgentsResponse { repeated Agent agents = 1; }
+
+message UpdateAgentRequest {
+  string agent_id = 1;
+  uint64 expected_config_version = 2;
+  AgentConfig config = 3;
+}
+message UpdateAgentResponse { Agent agent = 1; }
+message DeleteAgentRequest { string agent_id = 1; }
+message DeleteAgentResponse {}
 
 message StartRunRequest {
   Fab fab = 1;
@@ -132,12 +69,54 @@ message StartRunRequest {
   string app_spec = 4;
   string federation = 5;
   optional uint64 series_id = 6;
+  repeated string connector_refs = 7;
+  string user_prompt = 8;
+  repeated uint64 connector_ids = 9;
 }
 message StartRunResponse {
   optional uint64 run_id = 1;
   optional string note = 2;
   optional uint64 series_id = 3;
+  string federation = 4;
 }
+
+message StartAutomationRequest {
+  StartRunRequest start_run_request = 1;
+  optional string start_at = 2;
+  optional uint64 fixed_interval = 3;
+  optional uint32 max_runs = 4;
+  string title = 5;
+}
+message StartAutomationResponse {
+  uint64 automation_id = 1;
+  uint64 series_id = 2;
+  string next_run_at = 3;
+}
+message Automation {
+  uint64 automation_id = 1;
+  string status = 2;
+  string federation = 3;
+  uint64 series_id = 4;
+  string flwr_aid = 5;
+  string created_at = 6;
+  string updated_at = 7;
+  string next_run_at = 8;
+  optional uint64 fixed_interval = 9;
+  optional uint32 remaining_runs = 10;
+  optional string stopped_at = 11;
+  optional string agent_id = 12;
+  string title = 13;
+}
+message ListAutomationsRequest {
+  string federation = 1;
+  // When set, list this owned Agent's automations instead of federation
+  // automations.
+  optional string agent_id = 2;
+}
+message ListAutomationsResponse { repeated Automation automations = 1; }
+message StopAutomationRequest { uint64 automation_id = 1; }
+message StopAutomationResponse {}
+
 message StreamLogsRequest {
   uint64 run_id = 1;
   double after_timestamp = 2;
@@ -149,15 +128,122 @@ message StreamLogsResponse {
 message ListRunsRequest {
   optional uint64 run_id = 1;
   optional uint64 limit = 2;
+  // Skip this many newer runs when listing runs. Ignored when run_id is set.
+  optional uint64 skip = 3;
 }
 message ListRunsResponse {
   map<uint64, Run> run_dict = 1;
   string now = 2;
 }
 
+// Agents, Spaces, active runs, owned Agent automations and notifications.
+// Fetch item history through GetSpaceItems.
+message BootstrapRequest {}
+message BootstrapResponse {
+  repeated Agent agents = 1;
+  repeated Space spaces = 2;
+  uint64 cursor = 3;
+  repeated Run active_runs = 4;
+  repeated Automation automations = 5;
+  repeated Notification notifications = 6;
+}
+
+// Opening a notification navigates to at most one destination. UUIDs and
+// namespaced Space IDs are strings; run IDs retain their full uint64 range.
+message NotificationTarget {
+  oneof destination {
+    string space_id = 1;
+    uint64 run_id = 2;
+    string agent_id = 3;
+    string organization_id = 4;
+  }
+}
+
+// Recipient-specific content shared across delivery channels. UUIDs are
+// strings; timestamps are UTC ISO 8601 strings, matching the other Control
+// messages.
+message Notification {
+  string id = 1;
+  SpaceParticipant author = 2;
+  string recipient_flwr_aid = 3;
+  string title = 4;
+  string body = 5;
+  NotificationTarget target = 6;
+  string created_at = 7;
+  optional string read_at = 8;
+  optional string archived_at = 9;
+  string activity = 10;
+}
+
+message SetNotificationStateRequest {
+  string notification_id = 1;
+  optional bool read = 2;
+  optional bool archived = 3;
+}
+message SetNotificationStateResponse { Notification notification = 1; }
+
+message NotificationPreferences {
+  string activity = 1;
+  map<string, bool> channels = 2;
+}
+
+// Each activity includes settings copy and the recipient's resolved
+// preferences. IDs remain the keys used by NotificationPreferences for partial
+// writes.
+message NotificationActivityInfo {
+  string id = 1;
+  string label = 2;
+  string description = 3;
+  map<string, bool> channels = 4;
+}
+message NotificationActivityGroup {
+  string id = 1;
+  string label = 2;
+  repeated NotificationActivityInfo activities = 3;
+}
+message NotificationChannelInfo {
+  string id = 1;
+  string label = 2;
+}
+
+message GetNotificationPreferencesRequest {}
+message GetNotificationPreferencesResponse {
+  // Clients render groups, activities, and channels in response order.
+  repeated NotificationActivityGroup groups = 1;
+  repeated NotificationChannelInfo channels = 2;
+}
+message SetNotificationPreferencesRequest {
+  repeated NotificationPreferences preferences = 1;
+}
+message SetNotificationPreferencesResponse {}
+
+message Event {
+  string event_id = 1;
+  string type = 2;
+  optional string space_id = 3;
+  google.protobuf.Struct payload = 4;
+  string created_at = 5;
+}
+
+// POST /v1/control/stream-events uses binary protobuf stream framing.
+// Resume from Bootstrap.cursor or the last consumed seq. Task events use their
+// existing separate stream. The event journal is append-only; replay cursors
+// do not expire.
+message StreamEventsRequest {
+  // Exclusive user-feed cursor. Defaults to zero when absent.
+  optional uint64 after_seq = 1;
+}
+message StreamEventsResponse {
+  // Position in the authenticated user's feed.
+  uint64 seq = 1;
+  Event event = 2;
+}
+
 message ListRunSeriesRequest {
   optional string updated_before = 1;
   optional uint32 limit = 2;
+  optional string federation_id = 3;
+  optional bool is_agent = 4; // Temporary filter for agent run series.
 }
 message ListRunSeriesResponse { repeated RunSeries entries = 1; }
 
@@ -165,7 +251,11 @@ message GetRunSeriesRequest { uint64 series_id = 1; }
 message GetRunSeriesResponse {
   RunSeries series = 1;
   Context context = 2;
+  repeated Run runs = 3;
 }
+
+message ListRunSeriesEventsRequest { uint64 series_id = 1; }
+message ListRunSeriesEventsResponse { repeated TaskEvent events = 1; }
 
 message GetLoginDetailsRequest {}
 message GetLoginDetailsResponse {
@@ -174,12 +264,95 @@ message GetLoginDetailsResponse {
   string verification_uri_complete = 3;
   int64 expires_in = 4;
   int64 interval = 5;
+  // Used with user_code when the provider omits verification_uri_complete.
+  string verification_uri = 6;
+  string user_code = 7;
+  // The SuperLink supports completing account signup in the CLI.
+  bool supports_cli_signup = 8;
+  // Browser URL for completing account signup, if supported.
+  string web_signup_url = 9;
 }
 
 message GetAuthTokensRequest { string device_code = 1; }
 message GetAuthTokensResponse {
   string access_token = 1;
   string refresh_token = 2;
+  // OAuth device authorization error, if reported by the auth plugin.
+  string error = 3;
+}
+
+message RefreshAuthTokensRequest { string refresh_token = 1; }
+message RefreshAuthTokensResponse {
+  string access_token = 1;
+  string refresh_token = 2;
+}
+
+message ListConnectorsRequest {
+  string federation = 1;
+  // Set the Agent owner by ID. Leave empty for federation ownership.
+  string agent_id = 2;
+}
+message Connector {
+  string connector_ref = 1;
+  string display_name = 2;
+  string description = 3;
+  bool connected = 4;
+  uint64 connector_id = 5;
+}
+message ListConnectorsResponse { repeated Connector connectors = 1; }
+
+// List the discovered actions of one configured connector.
+message ListConnectorToolsRequest { uint64 connector_id = 1; }
+message ConnectorTool {
+  // Use the adapter-normalized action name as the connection-scoped grant key.
+  string name = 1;
+  string description = 2;
+  // Intrinsic action type is "read" or "write".
+  string action_type = 3;
+  // V1 permission is "disabled" or "allow_always".
+  string permission = 4;
+}
+message ListConnectorToolsResponse { repeated ConnectorTool tools = 1; }
+
+// Set permissions for adapter-normalized tools on a configured connector.
+message SetConnectorToolGrantRequest {
+  uint64 connector_id = 1;
+  // Map each tool name to "disabled" or "allow_always".
+  map<string, string> permissions = 2;
+}
+message SetConnectorToolGrantResponse {}
+
+message DisconnectConnectorRequest {
+  string connector_ref = 1;
+  uint64 connector_id = 2;
+  string federation = 3;
+  // Set the Agent owner by ID. Leave empty for federation ownership.
+  string agent_id = 4;
+}
+message DisconnectConnectorResponse {}
+
+message BeginConnectorOAuthRequest {
+  string connector_ref = 1;
+  string redirect_uri = 2;
+  string federation = 3;
+  // Set the Agent owner by ID. Leave empty for federation ownership.
+  string agent_id = 4;
+}
+message BeginConnectorOAuthResponse {
+  string oauth_session_id = 1;
+  string authorization_url = 2;
+  string connector_ref = 3;
+  string expires_at = 4;
+}
+
+message CompleteConnectorOAuthRequest {
+  string oauth_session_id = 1;
+  string code = 2;
+  string state = 3;
+}
+message CompleteConnectorOAuthResponse {
+  string connector_ref = 1;
+  uint64 connector_id = 2;
 }
 
 message StopRunRequest { uint64 run_id = 1; }
@@ -188,7 +361,11 @@ message StopRunResponse { bool success = 1; }
 message PullArtifactsRequest { uint64 run_id = 1; }
 message PullArtifactsResponse { optional string url = 1; }
 
-message RegisterNodeRequest { bytes public_key = 1; }
+message RegisterNodeRequest {
+  bytes public_key = 1;
+  optional string location = 2;
+  optional string name = 3;
+}
 message RegisterNodeResponse { optional uint64 node_id = 1; }
 
 message UnregisterNodeRequest { uint64 node_id = 1; }
@@ -203,16 +380,56 @@ message ListNodesResponse {
 message ListFederationsRequest {}
 message ListFederationsResponse { repeated Federation federations = 1; }
 
+message AppInfo {
+  string app_id = 1;
+  string fab_hash = 2;
+  string app_type = 3;
+  // True for Hub apps, false for local/custom apps, and absent for legacy apps
+  // whose provenance is unknown.
+  optional bool is_hub_app = 4;
+  string display_name = 5;
+  string description = 6;
+  string color = 7;
+}
+message ListAppsRequest {
+  string federation_id = 1;
+  optional uint64 limit = 2;
+}
+message ListAppsResponse { repeated AppInfo apps = 1; }
+
+message ListAppAssociationsRequest { string app_id = 1; }
+message ListAppAssociationsResponse { repeated string federation_ids = 1; }
+
+message AddAppRequest {
+  string federation_id = 1;
+  string app_id = 2;
+}
+message AddAppResponse {}
+
+message RemoveAppRequest {
+  string federation_id = 1;
+  string app_id = 2;
+}
+message RemoveAppResponse {}
+
 message ShowFederationRequest { string federation_name = 1; }
 message ShowFederationResponse {
   Federation federation = 1;
   string now = 2;
 }
 
+message SetFederationIconRequest {
+  string federation_name = 1;
+  optional string icon_key = 2;
+}
+message SetFederationIconResponse {}
+
 message CreateFederationRequest {
   string federation_name = 1;
   string description = 2;
   bool simulation = 3;
+  // Bare namespace handle. Omission selects the authenticated caller's handle.
+  optional string handle = 4;
 }
 message CreateFederationResponse { Federation federation = 1; }
 
@@ -265,10 +482,16 @@ message ConfigureSimulationFederationRequest {
   string federation_name = 1;
   SimulationConfig config = 2;
 }
-message ConfigureSimulationFederationResponse {}
+message ConfigureSimulationFederationResponse { string federation_name = 1; }
 
 message StreamRunEventsRequest {
   uint64 run_id = 1;
   optional uint64 after_task_event_id = 2;
 }
 message StreamRunEventsResponse { TaskEvent task_event = 1; }
+
+message UpdateRunSeriesDescriptionRequest {
+  uint64 series_id = 1;
+  string description = 2;
+}
+message UpdateRunSeriesDescriptionResponse { RunSeries series = 1; }

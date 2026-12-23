@@ -19,15 +19,24 @@ import random
 import string
 from collections.abc import Callable
 from typing import Any, TypeVar, cast
+from uuid import uuid4
 
 import pytest
 
+from flwr import common
 from flwr.app.message import make_message
 from flwr.app.user_config import UserConfig
 from flwr.common.constant import SUPERLINK_NODE_ID
 
 # pylint: disable=E0611
 from flwr.proto import transport_pb2 as pb2
+from flwr.proto.control_pb2 import Agent as ProtoAgent
+from flwr.proto.control_pb2 import AgentConfig as ProtoAgentConfig
+from flwr.proto.control_pb2 import (
+    CreateAgentRequest,
+    CreateAgentResponse,
+    ListAgentsResponse,
+)
 from flwr.proto.fab_pb2 import Fab as ProtoFab
 from flwr.proto.message_pb2 import Context as ProtoContext
 from flwr.proto.message_pb2 import Message as ProtoMessage
@@ -37,22 +46,16 @@ from flwr.proto.recorddict_pb2 import ConfigRecord as ProtoConfigRecord
 from flwr.proto.recorddict_pb2 import MetricRecord as ProtoMetricRecord
 from flwr.proto.recorddict_pb2 import RecordDict as ProtoRecordDict
 from flwr.proto.run_pb2 import Run as ProtoRun
-from flwr.supercore.constant import RunType
+from flwr.supercore.constant import TaskType
 from flwr.supercore.date import now
+from flwr.supercore.fab import Fab
+from flwr.supercore.run import Run, RunStatus
 
 from ..app.error import Error
 from ..app.metadata import Metadata
 
 # pylint: enable=E0611
-from . import (
-    Array,
-    ArrayRecord,
-    ConfigRecord,
-    Context,
-    MetricRecord,
-    RecordDict,
-    typing,
-)
+from . import Array, ArrayRecord, ConfigRecord, Context, MetricRecord, RecordDict
 from .serde import (
     array_from_proto,
     array_record_from_proto,
@@ -94,14 +97,63 @@ def test_serialisation_deserialisation() -> None:
         assert actual == scalar
 
 
+@pytest.mark.parametrize("title", [None, "", "Researcher"])
+@pytest.mark.parametrize("description", [None, "", "Investigate and cite sources."])
+def test_agent_config_proto_roundtrip(
+    title: str | None, description: str | None
+) -> None:
+    """Preserve absent and empty nullable Agent configuration fields on the wire."""
+    config = ProtoAgentConfig(name="Research Agent", app_spec="@flower/research==1.2.3")
+    if title is not None:
+        config.title = title
+    if description is not None:
+        config.description = description
+
+    actual = ProtoAgentConfig.FromString(config.SerializeToString())
+
+    assert actual == config
+    assert actual.HasField("title") is (title is not None)
+    assert actual.HasField("description") is (description is not None)
+
+
+def test_agent_messages_proto_roundtrip() -> None:
+    """Preserve Agent configuration, identity, and timestamps in Control messages."""
+    config = ProtoAgentConfig(
+        name="Research Agent",
+        title="Researcher",
+        description="Investigate and cite sources.",
+        app_spec="@flower/research",
+    )
+    request = CreateAgentRequest(config=config)
+    agent = ProtoAgent(
+        id=str(uuid4()),
+        config=config,
+        created_at="2026-10-29T08:00:00Z",
+        updated_at="2026-10-29T09:00:00Z",
+        default_space_id="a513879f-6f39-4e53-9515-f7d5d36865ab",
+    )
+    create_response = CreateAgentResponse(agent=agent)
+    list_response = ListAgentsResponse(agents=[agent])
+
+    assert CreateAgentRequest.FromString(request.SerializeToString()) == request
+    assert (
+        CreateAgentResponse.FromString(create_response.SerializeToString())
+        == create_response
+    )
+    assert (
+        ListAgentsResponse.FromString(list_response.SerializeToString())
+        == list_response
+    )
+
+
 def test_status_to_proto() -> None:
     """Test status message (de-)serialization."""
     # Prepare
     code_msg = pb2.Code.OK  # pylint: disable=E1101
     status_msg = pb2.Status(code=code_msg, message="Success")  # pylint: disable=E1101
 
-    code = typing.Code.OK
-    status = typing.Status(code=code, message="Success")
+    code = common.Code.OK
+    status = common.Status(code=code, message="Success")
 
     # Execute
     actual_status_msg = status_to_proto(status=status)
@@ -116,8 +168,8 @@ def test_status_from_proto() -> None:
     code_msg = pb2.Code.OK  # pylint: disable=E1101
     status_msg = pb2.Status(code=code_msg, message="Success")  # pylint: disable=E1101
 
-    code = typing.Code.OK
-    status = typing.Status(code=code, message="Success")
+    code = common.Code.OK
+    status = common.Status(code=code, message="Success")
 
     # Execute
     actual_status = status_from_proto(msg=status_msg)
@@ -134,7 +186,7 @@ def test_fab_to_proto() -> None:
         verifications={"fab_test_meta": "fab_test_meta"},
     )
 
-    py_fab = typing.Fab(
+    py_fab = Fab(
         hash_str="fab_test_hash",
         content=b"fab_test_content",
         verifications={"fab_test_meta": "fab_test_meta"},
@@ -154,7 +206,7 @@ def test_fab_from_proto() -> None:
         verifications={"meta_key": "meta_value"},
     )
 
-    py_fab = typing.Fab(
+    py_fab = Fab(
         hash_str="fab_test_hash",
         content=b"fab_test_content",
         verifications={"meta_key": "meta_value"},
@@ -247,7 +299,9 @@ class RecordMaker:
         types = (float, int)
         return MetricRecord(
             metric_dict={
-                self.get_str(): self.get_value(self.rng.choice(types))
+                self.get_str(): cast(
+                    int | float, self.get_value(self.rng.choice(types))
+                )
                 for _ in range(num_entries)
             },
             keep_input=False,
@@ -259,7 +313,10 @@ class RecordMaker:
         types = (str, int, float, bytes, bool)
         return ConfigRecord(
             config_dict={
-                self.get_str(): self.get_value(self.rng.choice(types))
+                self.get_str(): cast(
+                    bool | bytes | float | int | str,
+                    self.get_value(self.rng.choice(types)),
+                )
                 for _ in range(num_entries)
             },
             keep_input=False,
@@ -474,7 +531,7 @@ def test_run_serialization_deserialization() -> None:
     """Test serialization and deserialization of Run."""
     # Prepare
     maker = RecordMaker()
-    original = typing.Run(
+    original = Run(
         run_id=1,
         fab_id="lorem",
         fab_version="ipsum",
@@ -484,15 +541,18 @@ def test_run_serialization_deserialization() -> None:
         starting_at="2021-01-02T23:02:11Z",
         running_at="2021-01-03T12:00:50Z",
         finished_at="",
-        status=typing.RunStatus(status="running", sub_status="", details="OK"),
+        status=RunStatus(status="running", sub_status="", details="OK"),
         flwr_aid="user123",
-        federation="mock-fed",
         primary_task_id=42,
         bytes_sent=2048,
         bytes_recv=1024,
         clientapp_runtime=3.14,
-        run_type=RunType.SIMULATION,
+        primary_task_type=TaskType.SIMULATION,
         series_id=123,
+        account_name="test-account",
+        space_id="@alice/space",
+        agent_id=uuid4(),
+        trigger_item_id=123,
     )
 
     # Execute
@@ -501,4 +561,14 @@ def test_run_serialization_deserialization() -> None:
 
     # Assert
     assert isinstance(proto, ProtoRun)
+    assert proto.space_id == original.space_id
+    assert proto.agent_id == str(original.agent_id)
+    assert proto.trigger_item_id == original.trigger_item_id
     assert original == deserialized
+    assert not run_to_proto(Run.create_empty(2)).HasField("space_id")
+    assert proto.federation == original.space_id
+    assert run_from_proto(ProtoRun(federation="@me/legacy")).space_id == ""
+    assert not run_to_proto(Run.create_empty(2)).HasField("agent_id")
+    assert run_from_proto(ProtoRun()).agent_id is None
+    assert not run_to_proto(Run.create_empty(2)).HasField("trigger_item_id")
+    assert run_from_proto(ProtoRun()).trigger_item_id is None

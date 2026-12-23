@@ -1,0 +1,127 @@
+# Copyright 2026 Flower Labs GmbH. All Rights Reserved.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ==============================================================================
+"""Flower command line interface `space create` command."""
+
+
+from typing import Annotated, Literal
+
+import click
+import typer
+
+from flwr.cli.config_migration import migrate
+from flwr.cli.flower_config import read_superlink_connection
+from flwr.common.constant import CliOutputFormat
+from flwr.proto.control_pb2 import (  # pylint: disable=E0611
+    CreateFederationRequest,
+    CreateFederationResponse,
+)
+from flwr.supercore.control import ControlHttpClient
+from flwr.supercore.corestate.utils import validate_space_id, validate_space_slug
+
+from ..utils import (
+    cli_output_handler,
+    flwr_cli_exc_handler,
+    init_http_client_from_connection,
+    print_json_to_stdout,
+)
+
+
+def create(  # pylint: disable=R0914, R0913, R0917, R0912
+    ctx: typer.Context,
+    space_name: Annotated[
+        str,
+        typer.Argument(
+            help="Lowercase space name, optionally prefixed by @namespace/."
+        ),
+    ],
+    superlink: Annotated[
+        str | None,
+        typer.Argument(help="Name of the SuperLink connection."),
+    ] = None,
+    output_format: Annotated[
+        Literal["default", "json"],
+        typer.Option(
+            "--format",
+            case_sensitive=False,
+            help="Format output using 'default' view or 'json'",
+        ),
+    ] = CliOutputFormat.DEFAULT,
+    description: Annotated[
+        str | None,
+        typer.Option(
+            "--description",
+            case_sensitive=False,
+            help="Description of the space.",
+        ),
+    ] = None,
+    simulation: Annotated[
+        bool,
+        typer.Option(
+            "--simulation",
+            help="Create this space for simulation use.",
+            is_flag=True,
+        ),
+    ] = False,
+) -> None:
+    """Create a new space."""
+    with cli_output_handler(output_format=output_format) as is_json:
+        # Migrate legacy usage if any
+        migrate(superlink, args=ctx.args)
+
+        # The SuperLink supplies the personal namespace for a bare slug.
+        handle = None
+        try:
+            if space_name.startswith("@"):
+                validate_space_id(space_name)
+                handle, space_name = space_name[1:].split("/", 1)
+            else:
+                validate_space_slug(space_name)
+        except ValueError as err:
+            raise click.ClickException(str(err)) from err
+
+        # Read superlink connection configuration
+        superlink_connection = read_superlink_connection(superlink)
+        control_client = None
+
+        try:
+            control_client = init_http_client_from_connection(superlink_connection)
+
+            request = CreateFederationRequest(
+                federation_name=space_name,
+                description=description if description else "",
+                simulation=simulation,
+                handle=handle,
+            )
+            _create_federation(stub=control_client, request=request, is_json=is_json)
+
+        finally:
+            if control_client:
+                control_client.close()
+
+
+def _create_federation(  # pylint: disable=W0613
+    stub: ControlHttpClient, request: CreateFederationRequest, is_json: bool
+) -> None:
+    """Create a space."""
+    with flwr_cli_exc_handler():
+        response: CreateFederationResponse = stub.CreateFederation(request)
+
+    if fed_id := response.federation.name:
+        if is_json:
+            print_json_to_stdout({"success": True, "federation-id": fed_id})
+        else:
+            click.echo(f"✅ Space '{fed_id}' created successfully.")
+    else:
+        raise click.ClickException("Space couldn't be created.")

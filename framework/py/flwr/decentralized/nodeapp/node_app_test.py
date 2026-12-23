@@ -22,6 +22,7 @@ from typing import cast
 import numpy as np
 import pytest
 
+from flwr.app import Context
 from flwr.app.message_type import MessageType
 from flwr.common import RecordDict
 from flwr.app.message.message import Message
@@ -134,7 +135,9 @@ def test_average_array_records_adopts_peer_when_local_is_empty() -> None:
     local = ArrayRecord({})
     peer = ArrayRecord({"w": Array(np.asarray([3.0], dtype=np.float32))})
 
-    averaged = NodeApp._average_array_records(local, peer)  # pylint: disable=protected-access
+    averaged = NodeApp._average_array_records(
+        local, peer
+    )  # pylint: disable=protected-access
 
     assert "w" in averaged
     np.testing.assert_allclose(averaged["w"].numpy(), np.asarray([3.0]))
@@ -155,7 +158,9 @@ def test_average_array_records_merges_union_of_keys() -> None:
         }
     )
 
-    averaged = NodeApp._average_array_records(local, peer)  # pylint: disable=protected-access
+    averaged = NodeApp._average_array_records(
+        local, peer
+    )  # pylint: disable=protected-access
 
     assert set(averaged.keys()) == {"w", "local_only", "peer_only"}
     np.testing.assert_allclose(averaged["w"].numpy(), np.asarray([4.0]))
@@ -483,3 +488,110 @@ def test_aggregate_request_round_validation(round_number: int) -> None:
 
     expected = 0 if round_number < 1 else 1
     assert len(seen) == expected
+
+
+def _create_pushpull_app(timeout: int = 30) -> tuple[NodeApp, list[tuple[Action, str]]]:
+    """Return a push-pull NodeApp that always communicates, and its sent requests."""
+    app = NodeApp(
+        subject="trainer",
+        run_config={
+            "rounds": 10,
+            "n_aggregation_steps": 4,
+            "communication_probability": 1.0,
+        },
+        elapsed_time=2,
+        timeout=timeout,
+        id="me",
+    )
+    sent: list[tuple[Action, str]] = []
+
+    def send_message(message: str, destination: str, timeout: int = 2) -> str:
+        del timeout
+        sent.append((app.aggregate_request_from_str(message).action, destination))
+        return "message-id"
+
+    app.send_message = send_message
+    return app, sent
+
+
+def _receive(app: NodeApp, action: Action, source: str) -> None:
+    """Deliver a request without payload to `app`."""
+    request = app.create_aggregate_request(action, source, round_number=1)
+    app.handle_message(app.aggregate_request_to_str(request))
+
+
+def test_repeated_cancel_in_same_round_releases_node() -> None:
+    """Every CANCEL should release the node, even within a single round."""
+    app, sent = _create_pushpull_app()
+    app.periodic_run(view=[])  # Training step
+
+    for _ in range(2):
+        app.periodic_run(view=["peer-a"])
+        assert "peer-a" in app.waiting_for_reply_from
+        _receive(app, Action.CANCEL, "peer-a")
+        assert not app.waiting_for_reply_from
+
+    _receive(app, Action.PUSHPULL, "peer-b")
+    assert sent[-1] == (Action.PUSH, "peer-b")
+
+
+def test_lost_reply_expires_after_timeout() -> None:
+    """A peer that never replies should not block exchanges with other peers."""
+    app, sent = _create_pushpull_app(timeout=4)  # 2 steps
+    app.periodic_run(view=[])  # Training step
+    app.periodic_run(view=["peer-a"])
+
+    app.periodic_run(view=[])
+    app.periodic_run(view=[])
+    _receive(app, Action.PUSHPULL, "peer-b")
+    assert sent[-1] == (Action.CANCEL, "peer-b")
+
+    app.periodic_run(view=[])
+    _receive(app, Action.PUSHPULL, "peer-c")
+    assert sent[-1] == (Action.PUSH, "peer-c")
+
+
+def test_pending_replies_are_cleared_after_last_round() -> None:
+    """A finished node should not keep cancelling requests from its peers."""
+    app, sent = _create_pushpull_app()
+    app.waiting_for_reply_from["peer-a"] = 0
+
+    app._training_round(11)  # pylint: disable=protected-access
+    _receive(app, Action.PUSHPULL, "peer-b")
+
+    assert sent == [(Action.PUSH, "peer-b")]
+
+
+def test_context_state_persists_across_rounds_and_callbacks() -> None:
+    """State written by a callback should be visible to the following ones."""
+    app = NodeApp(subject="trainer", run_config={"rounds": 2})
+    seen: list[list[str]] = []
+
+    @app.train()
+    def train(message: Message, context: Context) -> Message:
+        seen.append(list(context.state))
+        context.state = RecordDict(
+            {**context.state, f"train-{len(seen)}": ArrayRecord({})}
+        )
+        return message
+
+    @app.evaluate()
+    def evaluate(message: Message, context: Context) -> Message:
+        seen.append(list(context.state))
+        return message
+
+    app._training_round(1)  # pylint: disable=protected-access
+    app._training_round(2)  # pylint: disable=protected-access
+
+    assert seen == [[], ["train-1"], ["train-1"]]
+
+
+def test_context_state_is_not_shared_between_simulated_nodes() -> None:
+    """Clones created for simulation should own their state."""
+    app = NodeApp(subject="trainer")
+    node_a, node_b = app.for_node(0, 2), app.for_node(1, 2)
+
+    node_a.create_context().state["x"] = ArrayRecord({})
+
+    assert list(node_a.state) == ["x"]
+    assert not node_b.state

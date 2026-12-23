@@ -23,7 +23,6 @@ def main() -> None:
     args, passthrough_args = parser.parse_known_args(sys.argv[1:])
 
     pyproject_path = Path(__file__).resolve().parents[1] / "pyproject.toml"
-    sampling_config_path = Path(__file__).resolve().parents[1] / "config_sampling.json"
 
     run_super_dnode(
         [
@@ -31,8 +30,6 @@ def main() -> None:
             "simulation",
             "--nodeapps-pyproject",
             str(pyproject_path),
-            "--sampling-config-file",
-            str(sampling_config_path),
             "--nb-nodes",
             str(args.nb_nodes),
             "--max-sim-time",

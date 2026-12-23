@@ -12,36 +12,34 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Concrete NoOp implementation for Servicer-side account authentication and
-authorization plugins."""
+"""Concrete NoOp implementation for Servicer-side account authentication."""
 
 
 from collections.abc import Sequence
-from pathlib import Path
 
 from flwr.common.constant import NOOP_ACCOUNT_NAME, NOOP_FLWR_AID, AuthnType
-from flwr.common.typing import (
+from flwr.supercore.auth.typing import (
     AccountAuthCredentials,
     AccountAuthLoginDetails,
-    AccountInfo,
+    AuthenticatedUser,
 )
+from flwr.supercore.error import ApiErrorCode, FlowerError
 
-from .auth_plugin import ControlAuthnPlugin, ControlAuthzPlugin
+from .auth_plugin import ControlAuthnPlugin
 
-NOOP_ACCOUNT_INFO = AccountInfo(
-    flwr_aid=NOOP_FLWR_AID,
-    account_name=NOOP_ACCOUNT_NAME,
-)
+
+def _create_noop_user() -> AuthenticatedUser:
+    """Create the identity for explicitly unauthenticated Control operation."""
+    return AuthenticatedUser(
+        user_id=NOOP_FLWR_AID,
+        handle=NOOP_ACCOUNT_NAME,
+    )
 
 
 class NoOpControlAuthnPlugin(ControlAuthnPlugin):
     """No-operation implementation of ControlAuthnPlugin."""
 
-    def __init__(
-        self,
-        account_auth_config_path: Path,
-        verify_tls_cert: bool,
-    ):
+    def __init__(self) -> None:
         pass
 
     def get_login_details(self) -> AccountAuthLoginDetails | None:
@@ -58,27 +56,19 @@ class NoOpControlAuthnPlugin(ControlAuthnPlugin):
 
     def validate_tokens_in_metadata(
         self, metadata: Sequence[tuple[str, str | bytes]]
-    ) -> tuple[bool, AccountInfo | None]:
+    ) -> tuple[bool, AuthenticatedUser | None]:
         """Return valid for no-op plugin."""
-        return True, NOOP_ACCOUNT_INFO
+        return True, _create_noop_user()
 
     def get_auth_tokens(self, device_code: str) -> AccountAuthCredentials | None:
         """Get authentication tokens."""
-        raise RuntimeError("NoOp plugin does not support getting auth tokens.")
+        raise FlowerError(
+            ApiErrorCode.NO_ACCOUNT_AUTH,
+            "Account authentication is not enabled on this SuperLink.",
+        )
 
     def refresh_tokens(
         self, metadata: Sequence[tuple[str, str | bytes]]
-    ) -> tuple[Sequence[tuple[str, str | bytes]] | None, AccountInfo | None]:
+    ) -> tuple[Sequence[tuple[str, str | bytes]] | None, AuthenticatedUser | None]:
         """Refresh authentication tokens in the provided metadata."""
-        return metadata, NOOP_ACCOUNT_INFO
-
-
-class NoOpControlAuthzPlugin(ControlAuthzPlugin):
-    """No-operation implementation of ControlAuthzPlugin."""
-
-    def __init__(self, account_auth_config_path: Path, verify_tls_cert: bool):
-        pass
-
-    def authorize(self, account_info: AccountInfo) -> bool:
-        """Return True for no-op plugin."""
-        return True
+        return metadata, _create_noop_user()

@@ -26,14 +26,211 @@ import flwr.proto.message_pb2
 import flwr.proto.node_pb2
 import flwr.proto.run_pb2
 import flwr.proto.runseries_pb2
+import flwr.proto.space_pb2
 import flwr.proto.task_pb2
 import flwr.proto.transport_pb2
 import google.protobuf.descriptor
 import google.protobuf.internal.containers
 import google.protobuf.message
+import google.protobuf.struct_pb2
 import typing
 
 DESCRIPTOR: google.protobuf.descriptor.FileDescriptor
+
+@typing.final
+class AgentConfig(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    NAME_FIELD_NUMBER: builtins.int
+    DESCRIPTION_FIELD_NUMBER: builtins.int
+    TITLE_FIELD_NUMBER: builtins.int
+    APP_SPEC_FIELD_NUMBER: builtins.int
+    AVATAR_FIELD_NUMBER: builtins.int
+    COLOR_FIELD_NUMBER: builtins.int
+    name: builtins.str
+    description: builtins.str
+    title: builtins.str
+    app_spec: builtins.str
+    avatar: builtins.str
+    """Frontend preset avatar identifier."""
+    color: builtins.str
+    """Frontend color identifier."""
+    def __init__(
+        self,
+        *,
+        name: builtins.str = ...,
+        description: builtins.str | None = ...,
+        title: builtins.str | None = ...,
+        app_spec: builtins.str = ...,
+        avatar: builtins.str = ...,
+        color: builtins.str = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["_description", b"_description", "_title", b"_title", "description", b"description", "title", b"title"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_description", b"_description", "_title", b"_title", "app_spec", b"app_spec", "avatar", b"avatar", "color", b"color", "description", b"description", "name", b"name", "title", b"title"]) -> None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_description", b"_description"]) -> typing.Literal["description"] | None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_title", b"_title"]) -> typing.Literal["title"] | None: ...
+
+global___AgentConfig = AgentConfig
+
+@typing.final
+class Agent(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    ID_FIELD_NUMBER: builtins.int
+    CONFIG_FIELD_NUMBER: builtins.int
+    CREATED_AT_FIELD_NUMBER: builtins.int
+    UPDATED_AT_FIELD_NUMBER: builtins.int
+    DEFAULT_SPACE_ID_FIELD_NUMBER: builtins.int
+    CONFIG_VERSION_FIELD_NUMBER: builtins.int
+    id: builtins.str
+    """Canonical UUID assigned when the Agent is created."""
+    created_at: builtins.str
+    updated_at: builtins.str
+    default_space_id: builtins.str
+    config_version: builtins.int
+    @property
+    def config(self) -> global___AgentConfig: ...
+    def __init__(
+        self,
+        *,
+        id: builtins.str = ...,
+        config: global___AgentConfig | None = ...,
+        created_at: builtins.str = ...,
+        updated_at: builtins.str = ...,
+        default_space_id: builtins.str = ...,
+        config_version: builtins.int = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["config", b"config"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["config", b"config", "config_version", b"config_version", "created_at", b"created_at", "default_space_id", b"default_space_id", "id", b"id", "updated_at", b"updated_at"]) -> None: ...
+
+global___Agent = Agent
+
+@typing.final
+class CreateAgentRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    CONFIG_FIELD_NUMBER: builtins.int
+    @property
+    def config(self) -> global___AgentConfig: ...
+    def __init__(
+        self,
+        *,
+        config: global___AgentConfig | None = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["config", b"config"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["config", b"config"]) -> None: ...
+
+global___CreateAgentRequest = CreateAgentRequest
+
+@typing.final
+class CreateAgentResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    AGENT_FIELD_NUMBER: builtins.int
+    @property
+    def agent(self) -> global___Agent: ...
+    def __init__(
+        self,
+        *,
+        agent: global___Agent | None = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["agent", b"agent"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["agent", b"agent"]) -> None: ...
+
+global___CreateAgentResponse = CreateAgentResponse
+
+@typing.final
+class ListAgentsRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    def __init__(
+        self,
+    ) -> None: ...
+
+global___ListAgentsRequest = ListAgentsRequest
+
+@typing.final
+class ListAgentsResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    AGENTS_FIELD_NUMBER: builtins.int
+    @property
+    def agents(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Agent]: ...
+    def __init__(
+        self,
+        *,
+        agents: collections.abc.Iterable[global___Agent] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["agents", b"agents"]) -> None: ...
+
+global___ListAgentsResponse = ListAgentsResponse
+
+@typing.final
+class UpdateAgentRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    AGENT_ID_FIELD_NUMBER: builtins.int
+    EXPECTED_CONFIG_VERSION_FIELD_NUMBER: builtins.int
+    CONFIG_FIELD_NUMBER: builtins.int
+    agent_id: builtins.str
+    expected_config_version: builtins.int
+    @property
+    def config(self) -> global___AgentConfig: ...
+    def __init__(
+        self,
+        *,
+        agent_id: builtins.str = ...,
+        expected_config_version: builtins.int = ...,
+        config: global___AgentConfig | None = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["config", b"config"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "config", b"config", "expected_config_version", b"expected_config_version"]) -> None: ...
+
+global___UpdateAgentRequest = UpdateAgentRequest
+
+@typing.final
+class UpdateAgentResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    AGENT_FIELD_NUMBER: builtins.int
+    @property
+    def agent(self) -> global___Agent: ...
+    def __init__(
+        self,
+        *,
+        agent: global___Agent | None = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["agent", b"agent"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["agent", b"agent"]) -> None: ...
+
+global___UpdateAgentResponse = UpdateAgentResponse
+
+@typing.final
+class DeleteAgentRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    AGENT_ID_FIELD_NUMBER: builtins.int
+    agent_id: builtins.str
+    def __init__(
+        self,
+        *,
+        agent_id: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id"]) -> None: ...
+
+global___DeleteAgentRequest = DeleteAgentRequest
+
+@typing.final
+class DeleteAgentResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    def __init__(
+        self,
+    ) -> None: ...
+
+global___DeleteAgentResponse = DeleteAgentResponse
 
 @typing.final
 class StartRunRequest(google.protobuf.message.Message):
@@ -63,15 +260,23 @@ class StartRunRequest(google.protobuf.message.Message):
     APP_SPEC_FIELD_NUMBER: builtins.int
     FEDERATION_FIELD_NUMBER: builtins.int
     SERIES_ID_FIELD_NUMBER: builtins.int
+    CONNECTOR_REFS_FIELD_NUMBER: builtins.int
+    USER_PROMPT_FIELD_NUMBER: builtins.int
+    CONNECTOR_IDS_FIELD_NUMBER: builtins.int
     app_spec: builtins.str
     federation: builtins.str
     series_id: builtins.int
+    user_prompt: builtins.str
     @property
     def fab(self) -> flwr.proto.fab_pb2.Fab: ...
     @property
     def override_config(self) -> google.protobuf.internal.containers.MessageMap[builtins.str, flwr.proto.transport_pb2.Scalar]: ...
     @property
     def override_federation_config(self) -> flwr.proto.federation_config_pb2.SimulationConfig: ...
+    @property
+    def connector_refs(self) -> google.protobuf.internal.containers.RepeatedScalarFieldContainer[builtins.str]: ...
+    @property
+    def connector_ids(self) -> google.protobuf.internal.containers.RepeatedScalarFieldContainer[builtins.int]: ...
     def __init__(
         self,
         *,
@@ -81,9 +286,12 @@ class StartRunRequest(google.protobuf.message.Message):
         app_spec: builtins.str = ...,
         federation: builtins.str = ...,
         series_id: builtins.int | None = ...,
+        connector_refs: collections.abc.Iterable[builtins.str] | None = ...,
+        user_prompt: builtins.str = ...,
+        connector_ids: collections.abc.Iterable[builtins.int] | None = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["_series_id", b"_series_id", "fab", b"fab", "override_federation_config", b"override_federation_config", "series_id", b"series_id"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["_series_id", b"_series_id", "app_spec", b"app_spec", "fab", b"fab", "federation", b"federation", "override_config", b"override_config", "override_federation_config", b"override_federation_config", "series_id", b"series_id"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["_series_id", b"_series_id", "app_spec", b"app_spec", "connector_ids", b"connector_ids", "connector_refs", b"connector_refs", "fab", b"fab", "federation", b"federation", "override_config", b"override_config", "override_federation_config", b"override_federation_config", "series_id", b"series_id", "user_prompt", b"user_prompt"]) -> None: ...
     def WhichOneof(self, oneof_group: typing.Literal["_series_id", b"_series_id"]) -> typing.Literal["series_id"] | None: ...
 
 global___StartRunRequest = StartRunRequest
@@ -95,18 +303,21 @@ class StartRunResponse(google.protobuf.message.Message):
     RUN_ID_FIELD_NUMBER: builtins.int
     NOTE_FIELD_NUMBER: builtins.int
     SERIES_ID_FIELD_NUMBER: builtins.int
+    FEDERATION_FIELD_NUMBER: builtins.int
     run_id: builtins.int
     note: builtins.str
     series_id: builtins.int
+    federation: builtins.str
     def __init__(
         self,
         *,
         run_id: builtins.int | None = ...,
         note: builtins.str | None = ...,
         series_id: builtins.int | None = ...,
+        federation: builtins.str = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["_note", b"_note", "_run_id", b"_run_id", "_series_id", b"_series_id", "note", b"note", "run_id", b"run_id", "series_id", b"series_id"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["_note", b"_note", "_run_id", b"_run_id", "_series_id", b"_series_id", "note", b"note", "run_id", b"run_id", "series_id", b"series_id"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["_note", b"_note", "_run_id", b"_run_id", "_series_id", b"_series_id", "federation", b"federation", "note", b"note", "run_id", b"run_id", "series_id", b"series_id"]) -> None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_note", b"_note"]) -> typing.Literal["note"] | None: ...
     @typing.overload
@@ -115,6 +326,186 @@ class StartRunResponse(google.protobuf.message.Message):
     def WhichOneof(self, oneof_group: typing.Literal["_series_id", b"_series_id"]) -> typing.Literal["series_id"] | None: ...
 
 global___StartRunResponse = StartRunResponse
+
+@typing.final
+class StartAutomationRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    START_RUN_REQUEST_FIELD_NUMBER: builtins.int
+    START_AT_FIELD_NUMBER: builtins.int
+    FIXED_INTERVAL_FIELD_NUMBER: builtins.int
+    MAX_RUNS_FIELD_NUMBER: builtins.int
+    TITLE_FIELD_NUMBER: builtins.int
+    start_at: builtins.str
+    fixed_interval: builtins.int
+    max_runs: builtins.int
+    title: builtins.str
+    @property
+    def start_run_request(self) -> global___StartRunRequest: ...
+    def __init__(
+        self,
+        *,
+        start_run_request: global___StartRunRequest | None = ...,
+        start_at: builtins.str | None = ...,
+        fixed_interval: builtins.int | None = ...,
+        max_runs: builtins.int | None = ...,
+        title: builtins.str = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["_fixed_interval", b"_fixed_interval", "_max_runs", b"_max_runs", "_start_at", b"_start_at", "fixed_interval", b"fixed_interval", "max_runs", b"max_runs", "start_at", b"start_at", "start_run_request", b"start_run_request"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_fixed_interval", b"_fixed_interval", "_max_runs", b"_max_runs", "_start_at", b"_start_at", "fixed_interval", b"fixed_interval", "max_runs", b"max_runs", "start_at", b"start_at", "start_run_request", b"start_run_request", "title", b"title"]) -> None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_fixed_interval", b"_fixed_interval"]) -> typing.Literal["fixed_interval"] | None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_max_runs", b"_max_runs"]) -> typing.Literal["max_runs"] | None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_start_at", b"_start_at"]) -> typing.Literal["start_at"] | None: ...
+
+global___StartAutomationRequest = StartAutomationRequest
+
+@typing.final
+class StartAutomationResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    AUTOMATION_ID_FIELD_NUMBER: builtins.int
+    SERIES_ID_FIELD_NUMBER: builtins.int
+    NEXT_RUN_AT_FIELD_NUMBER: builtins.int
+    automation_id: builtins.int
+    series_id: builtins.int
+    next_run_at: builtins.str
+    def __init__(
+        self,
+        *,
+        automation_id: builtins.int = ...,
+        series_id: builtins.int = ...,
+        next_run_at: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["automation_id", b"automation_id", "next_run_at", b"next_run_at", "series_id", b"series_id"]) -> None: ...
+
+global___StartAutomationResponse = StartAutomationResponse
+
+@typing.final
+class Automation(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    AUTOMATION_ID_FIELD_NUMBER: builtins.int
+    STATUS_FIELD_NUMBER: builtins.int
+    FEDERATION_FIELD_NUMBER: builtins.int
+    SERIES_ID_FIELD_NUMBER: builtins.int
+    FLWR_AID_FIELD_NUMBER: builtins.int
+    CREATED_AT_FIELD_NUMBER: builtins.int
+    UPDATED_AT_FIELD_NUMBER: builtins.int
+    NEXT_RUN_AT_FIELD_NUMBER: builtins.int
+    FIXED_INTERVAL_FIELD_NUMBER: builtins.int
+    REMAINING_RUNS_FIELD_NUMBER: builtins.int
+    STOPPED_AT_FIELD_NUMBER: builtins.int
+    AGENT_ID_FIELD_NUMBER: builtins.int
+    TITLE_FIELD_NUMBER: builtins.int
+    automation_id: builtins.int
+    status: builtins.str
+    federation: builtins.str
+    series_id: builtins.int
+    flwr_aid: builtins.str
+    created_at: builtins.str
+    updated_at: builtins.str
+    next_run_at: builtins.str
+    fixed_interval: builtins.int
+    remaining_runs: builtins.int
+    stopped_at: builtins.str
+    agent_id: builtins.str
+    title: builtins.str
+    def __init__(
+        self,
+        *,
+        automation_id: builtins.int = ...,
+        status: builtins.str = ...,
+        federation: builtins.str = ...,
+        series_id: builtins.int = ...,
+        flwr_aid: builtins.str = ...,
+        created_at: builtins.str = ...,
+        updated_at: builtins.str = ...,
+        next_run_at: builtins.str = ...,
+        fixed_interval: builtins.int | None = ...,
+        remaining_runs: builtins.int | None = ...,
+        stopped_at: builtins.str | None = ...,
+        agent_id: builtins.str | None = ...,
+        title: builtins.str = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "_fixed_interval", b"_fixed_interval", "_remaining_runs", b"_remaining_runs", "_stopped_at", b"_stopped_at", "agent_id", b"agent_id", "fixed_interval", b"fixed_interval", "remaining_runs", b"remaining_runs", "stopped_at", b"stopped_at"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "_fixed_interval", b"_fixed_interval", "_remaining_runs", b"_remaining_runs", "_stopped_at", b"_stopped_at", "agent_id", b"agent_id", "automation_id", b"automation_id", "created_at", b"created_at", "federation", b"federation", "fixed_interval", b"fixed_interval", "flwr_aid", b"flwr_aid", "next_run_at", b"next_run_at", "remaining_runs", b"remaining_runs", "series_id", b"series_id", "status", b"status", "stopped_at", b"stopped_at", "title", b"title", "updated_at", b"updated_at"]) -> None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_agent_id", b"_agent_id"]) -> typing.Literal["agent_id"] | None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_fixed_interval", b"_fixed_interval"]) -> typing.Literal["fixed_interval"] | None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_remaining_runs", b"_remaining_runs"]) -> typing.Literal["remaining_runs"] | None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_stopped_at", b"_stopped_at"]) -> typing.Literal["stopped_at"] | None: ...
+
+global___Automation = Automation
+
+@typing.final
+class ListAutomationsRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    FEDERATION_FIELD_NUMBER: builtins.int
+    AGENT_ID_FIELD_NUMBER: builtins.int
+    federation: builtins.str
+    agent_id: builtins.str
+    """When set, list this owned Agent's automations instead of federation
+    automations.
+    """
+    def __init__(
+        self,
+        *,
+        federation: builtins.str = ...,
+        agent_id: builtins.str | None = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "agent_id", b"agent_id"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_agent_id", b"_agent_id", "agent_id", b"agent_id", "federation", b"federation"]) -> None: ...
+    def WhichOneof(self, oneof_group: typing.Literal["_agent_id", b"_agent_id"]) -> typing.Literal["agent_id"] | None: ...
+
+global___ListAutomationsRequest = ListAutomationsRequest
+
+@typing.final
+class ListAutomationsResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    AUTOMATIONS_FIELD_NUMBER: builtins.int
+    @property
+    def automations(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Automation]: ...
+    def __init__(
+        self,
+        *,
+        automations: collections.abc.Iterable[global___Automation] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["automations", b"automations"]) -> None: ...
+
+global___ListAutomationsResponse = ListAutomationsResponse
+
+@typing.final
+class StopAutomationRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    AUTOMATION_ID_FIELD_NUMBER: builtins.int
+    automation_id: builtins.int
+    def __init__(
+        self,
+        *,
+        automation_id: builtins.int = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["automation_id", b"automation_id"]) -> None: ...
+
+global___StopAutomationRequest = StopAutomationRequest
+
+@typing.final
+class StopAutomationResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    def __init__(
+        self,
+    ) -> None: ...
+
+global___StopAutomationResponse = StopAutomationResponse
 
 @typing.final
 class StreamLogsRequest(google.protobuf.message.Message):
@@ -158,20 +549,26 @@ class ListRunsRequest(google.protobuf.message.Message):
 
     RUN_ID_FIELD_NUMBER: builtins.int
     LIMIT_FIELD_NUMBER: builtins.int
+    SKIP_FIELD_NUMBER: builtins.int
     run_id: builtins.int
     limit: builtins.int
+    skip: builtins.int
+    """Skip this many newer runs when listing runs. Ignored when run_id is set."""
     def __init__(
         self,
         *,
         run_id: builtins.int | None = ...,
         limit: builtins.int | None = ...,
+        skip: builtins.int | None = ...,
     ) -> None: ...
-    def HasField(self, field_name: typing.Literal["_limit", b"_limit", "_run_id", b"_run_id", "limit", b"limit", "run_id", b"run_id"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["_limit", b"_limit", "_run_id", b"_run_id", "limit", b"limit", "run_id", b"run_id"]) -> None: ...
+    def HasField(self, field_name: typing.Literal["_limit", b"_limit", "_run_id", b"_run_id", "_skip", b"_skip", "limit", b"limit", "run_id", b"run_id", "skip", b"skip"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_limit", b"_limit", "_run_id", b"_run_id", "_skip", b"_skip", "limit", b"limit", "run_id", b"run_id", "skip", b"skip"]) -> None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_limit", b"_limit"]) -> typing.Literal["limit"] | None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_run_id", b"_run_id"]) -> typing.Literal["run_id"] | None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_skip", b"_skip"]) -> typing.Literal["skip"] | None: ...
 
 global___ListRunsRequest = ListRunsRequest
 
@@ -213,21 +610,462 @@ class ListRunsResponse(google.protobuf.message.Message):
 global___ListRunsResponse = ListRunsResponse
 
 @typing.final
+class BootstrapRequest(google.protobuf.message.Message):
+    """Agents, Spaces, active runs, owned Agent automations and notifications.
+    Fetch item history through GetSpaceItems.
+    """
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    def __init__(
+        self,
+    ) -> None: ...
+
+global___BootstrapRequest = BootstrapRequest
+
+@typing.final
+class BootstrapResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    AGENTS_FIELD_NUMBER: builtins.int
+    SPACES_FIELD_NUMBER: builtins.int
+    CURSOR_FIELD_NUMBER: builtins.int
+    ACTIVE_RUNS_FIELD_NUMBER: builtins.int
+    AUTOMATIONS_FIELD_NUMBER: builtins.int
+    NOTIFICATIONS_FIELD_NUMBER: builtins.int
+    cursor: builtins.int
+    @property
+    def agents(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Agent]: ...
+    @property
+    def spaces(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[flwr.proto.space_pb2.Space]: ...
+    @property
+    def active_runs(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[flwr.proto.run_pb2.Run]: ...
+    @property
+    def automations(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Automation]: ...
+    @property
+    def notifications(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Notification]: ...
+    def __init__(
+        self,
+        *,
+        agents: collections.abc.Iterable[global___Agent] | None = ...,
+        spaces: collections.abc.Iterable[flwr.proto.space_pb2.Space] | None = ...,
+        cursor: builtins.int = ...,
+        active_runs: collections.abc.Iterable[flwr.proto.run_pb2.Run] | None = ...,
+        automations: collections.abc.Iterable[global___Automation] | None = ...,
+        notifications: collections.abc.Iterable[global___Notification] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["active_runs", b"active_runs", "agents", b"agents", "automations", b"automations", "cursor", b"cursor", "notifications", b"notifications", "spaces", b"spaces"]) -> None: ...
+
+global___BootstrapResponse = BootstrapResponse
+
+@typing.final
+class NotificationTarget(google.protobuf.message.Message):
+    """Opening a notification navigates to at most one destination. UUIDs and
+    namespaced Space IDs are strings; run IDs retain their full uint64 range.
+    """
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    SPACE_ID_FIELD_NUMBER: builtins.int
+    RUN_ID_FIELD_NUMBER: builtins.int
+    AGENT_ID_FIELD_NUMBER: builtins.int
+    ORGANIZATION_ID_FIELD_NUMBER: builtins.int
+    space_id: builtins.str
+    run_id: builtins.int
+    agent_id: builtins.str
+    organization_id: builtins.str
+    def __init__(
+        self,
+        *,
+        space_id: builtins.str = ...,
+        run_id: builtins.int = ...,
+        agent_id: builtins.str = ...,
+        organization_id: builtins.str = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["agent_id", b"agent_id", "destination", b"destination", "organization_id", b"organization_id", "run_id", b"run_id", "space_id", b"space_id"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "destination", b"destination", "organization_id", b"organization_id", "run_id", b"run_id", "space_id", b"space_id"]) -> None: ...
+    def WhichOneof(self, oneof_group: typing.Literal["destination", b"destination"]) -> typing.Literal["space_id", "run_id", "agent_id", "organization_id"] | None: ...
+
+global___NotificationTarget = NotificationTarget
+
+@typing.final
+class Notification(google.protobuf.message.Message):
+    """Recipient-specific content shared across delivery channels. UUIDs are
+    strings; timestamps are UTC ISO 8601 strings, matching the other Control
+    messages.
+    """
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    ID_FIELD_NUMBER: builtins.int
+    AUTHOR_FIELD_NUMBER: builtins.int
+    RECIPIENT_FLWR_AID_FIELD_NUMBER: builtins.int
+    TITLE_FIELD_NUMBER: builtins.int
+    BODY_FIELD_NUMBER: builtins.int
+    TARGET_FIELD_NUMBER: builtins.int
+    CREATED_AT_FIELD_NUMBER: builtins.int
+    READ_AT_FIELD_NUMBER: builtins.int
+    ARCHIVED_AT_FIELD_NUMBER: builtins.int
+    ACTIVITY_FIELD_NUMBER: builtins.int
+    id: builtins.str
+    recipient_flwr_aid: builtins.str
+    title: builtins.str
+    body: builtins.str
+    created_at: builtins.str
+    read_at: builtins.str
+    archived_at: builtins.str
+    activity: builtins.str
+    @property
+    def author(self) -> flwr.proto.space_pb2.SpaceParticipant: ...
+    @property
+    def target(self) -> global___NotificationTarget: ...
+    def __init__(
+        self,
+        *,
+        id: builtins.str = ...,
+        author: flwr.proto.space_pb2.SpaceParticipant | None = ...,
+        recipient_flwr_aid: builtins.str = ...,
+        title: builtins.str = ...,
+        body: builtins.str = ...,
+        target: global___NotificationTarget | None = ...,
+        created_at: builtins.str = ...,
+        read_at: builtins.str | None = ...,
+        archived_at: builtins.str | None = ...,
+        activity: builtins.str = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["_archived_at", b"_archived_at", "_read_at", b"_read_at", "archived_at", b"archived_at", "author", b"author", "read_at", b"read_at", "target", b"target"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_archived_at", b"_archived_at", "_read_at", b"_read_at", "activity", b"activity", "archived_at", b"archived_at", "author", b"author", "body", b"body", "created_at", b"created_at", "id", b"id", "read_at", b"read_at", "recipient_flwr_aid", b"recipient_flwr_aid", "target", b"target", "title", b"title"]) -> None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_archived_at", b"_archived_at"]) -> typing.Literal["archived_at"] | None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_read_at", b"_read_at"]) -> typing.Literal["read_at"] | None: ...
+
+global___Notification = Notification
+
+@typing.final
+class SetNotificationStateRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    NOTIFICATION_ID_FIELD_NUMBER: builtins.int
+    READ_FIELD_NUMBER: builtins.int
+    ARCHIVED_FIELD_NUMBER: builtins.int
+    notification_id: builtins.str
+    read: builtins.bool
+    archived: builtins.bool
+    def __init__(
+        self,
+        *,
+        notification_id: builtins.str = ...,
+        read: builtins.bool | None = ...,
+        archived: builtins.bool | None = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["_archived", b"_archived", "_read", b"_read", "archived", b"archived", "read", b"read"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_archived", b"_archived", "_read", b"_read", "archived", b"archived", "notification_id", b"notification_id", "read", b"read"]) -> None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_archived", b"_archived"]) -> typing.Literal["archived"] | None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_read", b"_read"]) -> typing.Literal["read"] | None: ...
+
+global___SetNotificationStateRequest = SetNotificationStateRequest
+
+@typing.final
+class SetNotificationStateResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    NOTIFICATION_FIELD_NUMBER: builtins.int
+    @property
+    def notification(self) -> global___Notification: ...
+    def __init__(
+        self,
+        *,
+        notification: global___Notification | None = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["notification", b"notification"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["notification", b"notification"]) -> None: ...
+
+global___SetNotificationStateResponse = SetNotificationStateResponse
+
+@typing.final
+class NotificationPreferences(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    @typing.final
+    class ChannelsEntry(google.protobuf.message.Message):
+        DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+        KEY_FIELD_NUMBER: builtins.int
+        VALUE_FIELD_NUMBER: builtins.int
+        key: builtins.str
+        value: builtins.bool
+        def __init__(
+            self,
+            *,
+            key: builtins.str = ...,
+            value: builtins.bool = ...,
+        ) -> None: ...
+        def ClearField(self, field_name: typing.Literal["key", b"key", "value", b"value"]) -> None: ...
+
+    ACTIVITY_FIELD_NUMBER: builtins.int
+    CHANNELS_FIELD_NUMBER: builtins.int
+    activity: builtins.str
+    @property
+    def channels(self) -> google.protobuf.internal.containers.ScalarMap[builtins.str, builtins.bool]: ...
+    def __init__(
+        self,
+        *,
+        activity: builtins.str = ...,
+        channels: collections.abc.Mapping[builtins.str, builtins.bool] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["activity", b"activity", "channels", b"channels"]) -> None: ...
+
+global___NotificationPreferences = NotificationPreferences
+
+@typing.final
+class NotificationActivityInfo(google.protobuf.message.Message):
+    """Each activity includes settings copy and the recipient's resolved
+    preferences. IDs remain the keys used by NotificationPreferences for partial
+    writes.
+    """
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    @typing.final
+    class ChannelsEntry(google.protobuf.message.Message):
+        DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+        KEY_FIELD_NUMBER: builtins.int
+        VALUE_FIELD_NUMBER: builtins.int
+        key: builtins.str
+        value: builtins.bool
+        def __init__(
+            self,
+            *,
+            key: builtins.str = ...,
+            value: builtins.bool = ...,
+        ) -> None: ...
+        def ClearField(self, field_name: typing.Literal["key", b"key", "value", b"value"]) -> None: ...
+
+    ID_FIELD_NUMBER: builtins.int
+    LABEL_FIELD_NUMBER: builtins.int
+    DESCRIPTION_FIELD_NUMBER: builtins.int
+    CHANNELS_FIELD_NUMBER: builtins.int
+    id: builtins.str
+    label: builtins.str
+    description: builtins.str
+    @property
+    def channels(self) -> google.protobuf.internal.containers.ScalarMap[builtins.str, builtins.bool]: ...
+    def __init__(
+        self,
+        *,
+        id: builtins.str = ...,
+        label: builtins.str = ...,
+        description: builtins.str = ...,
+        channels: collections.abc.Mapping[builtins.str, builtins.bool] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["channels", b"channels", "description", b"description", "id", b"id", "label", b"label"]) -> None: ...
+
+global___NotificationActivityInfo = NotificationActivityInfo
+
+@typing.final
+class NotificationActivityGroup(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    ID_FIELD_NUMBER: builtins.int
+    LABEL_FIELD_NUMBER: builtins.int
+    ACTIVITIES_FIELD_NUMBER: builtins.int
+    id: builtins.str
+    label: builtins.str
+    @property
+    def activities(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationActivityInfo]: ...
+    def __init__(
+        self,
+        *,
+        id: builtins.str = ...,
+        label: builtins.str = ...,
+        activities: collections.abc.Iterable[global___NotificationActivityInfo] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["activities", b"activities", "id", b"id", "label", b"label"]) -> None: ...
+
+global___NotificationActivityGroup = NotificationActivityGroup
+
+@typing.final
+class NotificationChannelInfo(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    ID_FIELD_NUMBER: builtins.int
+    LABEL_FIELD_NUMBER: builtins.int
+    id: builtins.str
+    label: builtins.str
+    def __init__(
+        self,
+        *,
+        id: builtins.str = ...,
+        label: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["id", b"id", "label", b"label"]) -> None: ...
+
+global___NotificationChannelInfo = NotificationChannelInfo
+
+@typing.final
+class GetNotificationPreferencesRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    def __init__(
+        self,
+    ) -> None: ...
+
+global___GetNotificationPreferencesRequest = GetNotificationPreferencesRequest
+
+@typing.final
+class GetNotificationPreferencesResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    GROUPS_FIELD_NUMBER: builtins.int
+    CHANNELS_FIELD_NUMBER: builtins.int
+    @property
+    def groups(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationActivityGroup]:
+        """Clients render groups, activities, and channels in response order."""
+
+    @property
+    def channels(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationChannelInfo]: ...
+    def __init__(
+        self,
+        *,
+        groups: collections.abc.Iterable[global___NotificationActivityGroup] | None = ...,
+        channels: collections.abc.Iterable[global___NotificationChannelInfo] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["channels", b"channels", "groups", b"groups"]) -> None: ...
+
+global___GetNotificationPreferencesResponse = GetNotificationPreferencesResponse
+
+@typing.final
+class SetNotificationPreferencesRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    PREFERENCES_FIELD_NUMBER: builtins.int
+    @property
+    def preferences(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___NotificationPreferences]: ...
+    def __init__(
+        self,
+        *,
+        preferences: collections.abc.Iterable[global___NotificationPreferences] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["preferences", b"preferences"]) -> None: ...
+
+global___SetNotificationPreferencesRequest = SetNotificationPreferencesRequest
+
+@typing.final
+class SetNotificationPreferencesResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    def __init__(
+        self,
+    ) -> None: ...
+
+global___SetNotificationPreferencesResponse = SetNotificationPreferencesResponse
+
+@typing.final
+class Event(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    EVENT_ID_FIELD_NUMBER: builtins.int
+    TYPE_FIELD_NUMBER: builtins.int
+    SPACE_ID_FIELD_NUMBER: builtins.int
+    PAYLOAD_FIELD_NUMBER: builtins.int
+    CREATED_AT_FIELD_NUMBER: builtins.int
+    event_id: builtins.str
+    type: builtins.str
+    space_id: builtins.str
+    created_at: builtins.str
+    @property
+    def payload(self) -> google.protobuf.struct_pb2.Struct: ...
+    def __init__(
+        self,
+        *,
+        event_id: builtins.str = ...,
+        type: builtins.str = ...,
+        space_id: builtins.str | None = ...,
+        payload: google.protobuf.struct_pb2.Struct | None = ...,
+        created_at: builtins.str = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["_space_id", b"_space_id", "payload", b"payload", "space_id", b"space_id"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_space_id", b"_space_id", "created_at", b"created_at", "event_id", b"event_id", "payload", b"payload", "space_id", b"space_id", "type", b"type"]) -> None: ...
+    def WhichOneof(self, oneof_group: typing.Literal["_space_id", b"_space_id"]) -> typing.Literal["space_id"] | None: ...
+
+global___Event = Event
+
+@typing.final
+class StreamEventsRequest(google.protobuf.message.Message):
+    """POST /v1/control/stream-events uses binary protobuf stream framing.
+    Resume from Bootstrap.cursor or the last consumed seq. Task events use their
+    existing separate stream. The event journal is append-only; replay cursors
+    do not expire.
+    """
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    AFTER_SEQ_FIELD_NUMBER: builtins.int
+    after_seq: builtins.int
+    """Exclusive user-feed cursor. Defaults to zero when absent."""
+    def __init__(
+        self,
+        *,
+        after_seq: builtins.int | None = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["_after_seq", b"_after_seq", "after_seq", b"after_seq"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_after_seq", b"_after_seq", "after_seq", b"after_seq"]) -> None: ...
+    def WhichOneof(self, oneof_group: typing.Literal["_after_seq", b"_after_seq"]) -> typing.Literal["after_seq"] | None: ...
+
+global___StreamEventsRequest = StreamEventsRequest
+
+@typing.final
+class StreamEventsResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    SEQ_FIELD_NUMBER: builtins.int
+    EVENT_FIELD_NUMBER: builtins.int
+    seq: builtins.int
+    """Position in the authenticated user's feed."""
+    @property
+    def event(self) -> global___Event: ...
+    def __init__(
+        self,
+        *,
+        seq: builtins.int = ...,
+        event: global___Event | None = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["event", b"event"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["event", b"event", "seq", b"seq"]) -> None: ...
+
+global___StreamEventsResponse = StreamEventsResponse
+
+@typing.final
 class ListRunSeriesRequest(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     UPDATED_BEFORE_FIELD_NUMBER: builtins.int
     LIMIT_FIELD_NUMBER: builtins.int
+    FEDERATION_ID_FIELD_NUMBER: builtins.int
+    IS_AGENT_FIELD_NUMBER: builtins.int
     updated_before: builtins.str
     limit: builtins.int
+    federation_id: builtins.str
+    is_agent: builtins.bool
+    """Temporary filter for agent run series."""
     def __init__(
         self,
         *,
         updated_before: builtins.str | None = ...,
         limit: builtins.int | None = ...,
+        federation_id: builtins.str | None = ...,
+        is_agent: builtins.bool | None = ...,
     ) -> None: ...
-    def HasField(self, field_name: typing.Literal["_limit", b"_limit", "_updated_before", b"_updated_before", "limit", b"limit", "updated_before", b"updated_before"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["_limit", b"_limit", "_updated_before", b"_updated_before", "limit", b"limit", "updated_before", b"updated_before"]) -> None: ...
+    def HasField(self, field_name: typing.Literal["_federation_id", b"_federation_id", "_is_agent", b"_is_agent", "_limit", b"_limit", "_updated_before", b"_updated_before", "federation_id", b"federation_id", "is_agent", b"is_agent", "limit", b"limit", "updated_before", b"updated_before"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_federation_id", b"_federation_id", "_is_agent", b"_is_agent", "_limit", b"_limit", "_updated_before", b"_updated_before", "federation_id", b"federation_id", "is_agent", b"is_agent", "limit", b"limit", "updated_before", b"updated_before"]) -> None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_federation_id", b"_federation_id"]) -> typing.Literal["federation_id"] | None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_is_agent", b"_is_agent"]) -> typing.Literal["is_agent"] | None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_limit", b"_limit"]) -> typing.Literal["limit"] | None: ...
     @typing.overload
@@ -272,20 +1110,55 @@ class GetRunSeriesResponse(google.protobuf.message.Message):
 
     SERIES_FIELD_NUMBER: builtins.int
     CONTEXT_FIELD_NUMBER: builtins.int
+    RUNS_FIELD_NUMBER: builtins.int
     @property
     def series(self) -> flwr.proto.runseries_pb2.RunSeries: ...
     @property
     def context(self) -> flwr.proto.message_pb2.Context: ...
+    @property
+    def runs(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[flwr.proto.run_pb2.Run]: ...
     def __init__(
         self,
         *,
         series: flwr.proto.runseries_pb2.RunSeries | None = ...,
         context: flwr.proto.message_pb2.Context | None = ...,
+        runs: collections.abc.Iterable[flwr.proto.run_pb2.Run] | None = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["context", b"context", "series", b"series"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["context", b"context", "series", b"series"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["context", b"context", "runs", b"runs", "series", b"series"]) -> None: ...
 
 global___GetRunSeriesResponse = GetRunSeriesResponse
+
+@typing.final
+class ListRunSeriesEventsRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    SERIES_ID_FIELD_NUMBER: builtins.int
+    series_id: builtins.int
+    def __init__(
+        self,
+        *,
+        series_id: builtins.int = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["series_id", b"series_id"]) -> None: ...
+
+global___ListRunSeriesEventsRequest = ListRunSeriesEventsRequest
+
+@typing.final
+class ListRunSeriesEventsResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    EVENTS_FIELD_NUMBER: builtins.int
+    @property
+    def events(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[flwr.proto.task_pb2.TaskEvent]: ...
+    def __init__(
+        self,
+        *,
+        events: collections.abc.Iterable[flwr.proto.task_pb2.TaskEvent] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["events", b"events"]) -> None: ...
+
+global___ListRunSeriesEventsResponse = ListRunSeriesEventsResponse
 
 @typing.final
 class GetLoginDetailsRequest(google.protobuf.message.Message):
@@ -306,11 +1179,22 @@ class GetLoginDetailsResponse(google.protobuf.message.Message):
     VERIFICATION_URI_COMPLETE_FIELD_NUMBER: builtins.int
     EXPIRES_IN_FIELD_NUMBER: builtins.int
     INTERVAL_FIELD_NUMBER: builtins.int
+    VERIFICATION_URI_FIELD_NUMBER: builtins.int
+    USER_CODE_FIELD_NUMBER: builtins.int
+    SUPPORTS_CLI_SIGNUP_FIELD_NUMBER: builtins.int
+    WEB_SIGNUP_URL_FIELD_NUMBER: builtins.int
     authn_type: builtins.str
     device_code: builtins.str
     verification_uri_complete: builtins.str
     expires_in: builtins.int
     interval: builtins.int
+    verification_uri: builtins.str
+    """Used with user_code when the provider omits verification_uri_complete."""
+    user_code: builtins.str
+    supports_cli_signup: builtins.bool
+    """The SuperLink supports completing account signup in the CLI."""
+    web_signup_url: builtins.str
+    """Browser URL for completing account signup, if supported."""
     def __init__(
         self,
         *,
@@ -319,8 +1203,12 @@ class GetLoginDetailsResponse(google.protobuf.message.Message):
         verification_uri_complete: builtins.str = ...,
         expires_in: builtins.int = ...,
         interval: builtins.int = ...,
+        verification_uri: builtins.str = ...,
+        user_code: builtins.str = ...,
+        supports_cli_signup: builtins.bool = ...,
+        web_signup_url: builtins.str = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["authn_type", b"authn_type", "device_code", b"device_code", "expires_in", b"expires_in", "interval", b"interval", "verification_uri_complete", b"verification_uri_complete"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["authn_type", b"authn_type", "device_code", b"device_code", "expires_in", b"expires_in", "interval", b"interval", "supports_cli_signup", b"supports_cli_signup", "user_code", b"user_code", "verification_uri", b"verification_uri", "verification_uri_complete", b"verification_uri_complete", "web_signup_url", b"web_signup_url"]) -> None: ...
 
 global___GetLoginDetailsResponse = GetLoginDetailsResponse
 
@@ -345,6 +1233,43 @@ class GetAuthTokensResponse(google.protobuf.message.Message):
 
     ACCESS_TOKEN_FIELD_NUMBER: builtins.int
     REFRESH_TOKEN_FIELD_NUMBER: builtins.int
+    ERROR_FIELD_NUMBER: builtins.int
+    access_token: builtins.str
+    refresh_token: builtins.str
+    error: builtins.str
+    """OAuth device authorization error, if reported by the auth plugin."""
+    def __init__(
+        self,
+        *,
+        access_token: builtins.str = ...,
+        refresh_token: builtins.str = ...,
+        error: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["access_token", b"access_token", "error", b"error", "refresh_token", b"refresh_token"]) -> None: ...
+
+global___GetAuthTokensResponse = GetAuthTokensResponse
+
+@typing.final
+class RefreshAuthTokensRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    REFRESH_TOKEN_FIELD_NUMBER: builtins.int
+    refresh_token: builtins.str
+    def __init__(
+        self,
+        *,
+        refresh_token: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["refresh_token", b"refresh_token"]) -> None: ...
+
+global___RefreshAuthTokensRequest = RefreshAuthTokensRequest
+
+@typing.final
+class RefreshAuthTokensResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    ACCESS_TOKEN_FIELD_NUMBER: builtins.int
+    REFRESH_TOKEN_FIELD_NUMBER: builtins.int
     access_token: builtins.str
     refresh_token: builtins.str
     def __init__(
@@ -355,7 +1280,301 @@ class GetAuthTokensResponse(google.protobuf.message.Message):
     ) -> None: ...
     def ClearField(self, field_name: typing.Literal["access_token", b"access_token", "refresh_token", b"refresh_token"]) -> None: ...
 
-global___GetAuthTokensResponse = GetAuthTokensResponse
+global___RefreshAuthTokensResponse = RefreshAuthTokensResponse
+
+@typing.final
+class ListConnectorsRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    FEDERATION_FIELD_NUMBER: builtins.int
+    AGENT_ID_FIELD_NUMBER: builtins.int
+    federation: builtins.str
+    agent_id: builtins.str
+    """Set the Agent owner by ID. Leave empty for federation ownership."""
+    def __init__(
+        self,
+        *,
+        federation: builtins.str = ...,
+        agent_id: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "federation", b"federation"]) -> None: ...
+
+global___ListConnectorsRequest = ListConnectorsRequest
+
+@typing.final
+class Connector(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    CONNECTOR_REF_FIELD_NUMBER: builtins.int
+    DISPLAY_NAME_FIELD_NUMBER: builtins.int
+    DESCRIPTION_FIELD_NUMBER: builtins.int
+    CONNECTED_FIELD_NUMBER: builtins.int
+    CONNECTOR_ID_FIELD_NUMBER: builtins.int
+    connector_ref: builtins.str
+    display_name: builtins.str
+    description: builtins.str
+    connected: builtins.bool
+    connector_id: builtins.int
+    def __init__(
+        self,
+        *,
+        connector_ref: builtins.str = ...,
+        display_name: builtins.str = ...,
+        description: builtins.str = ...,
+        connected: builtins.bool = ...,
+        connector_id: builtins.int = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["connected", b"connected", "connector_id", b"connector_id", "connector_ref", b"connector_ref", "description", b"description", "display_name", b"display_name"]) -> None: ...
+
+global___Connector = Connector
+
+@typing.final
+class ListConnectorsResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    CONNECTORS_FIELD_NUMBER: builtins.int
+    @property
+    def connectors(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___Connector]: ...
+    def __init__(
+        self,
+        *,
+        connectors: collections.abc.Iterable[global___Connector] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["connectors", b"connectors"]) -> None: ...
+
+global___ListConnectorsResponse = ListConnectorsResponse
+
+@typing.final
+class ListConnectorToolsRequest(google.protobuf.message.Message):
+    """List the discovered actions of one configured connector."""
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    CONNECTOR_ID_FIELD_NUMBER: builtins.int
+    connector_id: builtins.int
+    def __init__(
+        self,
+        *,
+        connector_id: builtins.int = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["connector_id", b"connector_id"]) -> None: ...
+
+global___ListConnectorToolsRequest = ListConnectorToolsRequest
+
+@typing.final
+class ConnectorTool(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    NAME_FIELD_NUMBER: builtins.int
+    DESCRIPTION_FIELD_NUMBER: builtins.int
+    ACTION_TYPE_FIELD_NUMBER: builtins.int
+    PERMISSION_FIELD_NUMBER: builtins.int
+    name: builtins.str
+    """Use the adapter-normalized action name as the connection-scoped grant key."""
+    description: builtins.str
+    action_type: builtins.str
+    """Intrinsic action type is "read" or "write"."""
+    permission: builtins.str
+    """V1 permission is "disabled" or "allow_always"."""
+    def __init__(
+        self,
+        *,
+        name: builtins.str = ...,
+        description: builtins.str = ...,
+        action_type: builtins.str = ...,
+        permission: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["action_type", b"action_type", "description", b"description", "name", b"name", "permission", b"permission"]) -> None: ...
+
+global___ConnectorTool = ConnectorTool
+
+@typing.final
+class ListConnectorToolsResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    TOOLS_FIELD_NUMBER: builtins.int
+    @property
+    def tools(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___ConnectorTool]: ...
+    def __init__(
+        self,
+        *,
+        tools: collections.abc.Iterable[global___ConnectorTool] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["tools", b"tools"]) -> None: ...
+
+global___ListConnectorToolsResponse = ListConnectorToolsResponse
+
+@typing.final
+class SetConnectorToolGrantRequest(google.protobuf.message.Message):
+    """Set permissions for adapter-normalized tools on a configured connector."""
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    @typing.final
+    class PermissionsEntry(google.protobuf.message.Message):
+        DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+        KEY_FIELD_NUMBER: builtins.int
+        VALUE_FIELD_NUMBER: builtins.int
+        key: builtins.str
+        value: builtins.str
+        def __init__(
+            self,
+            *,
+            key: builtins.str = ...,
+            value: builtins.str = ...,
+        ) -> None: ...
+        def ClearField(self, field_name: typing.Literal["key", b"key", "value", b"value"]) -> None: ...
+
+    CONNECTOR_ID_FIELD_NUMBER: builtins.int
+    PERMISSIONS_FIELD_NUMBER: builtins.int
+    connector_id: builtins.int
+    @property
+    def permissions(self) -> google.protobuf.internal.containers.ScalarMap[builtins.str, builtins.str]:
+        """Map each tool name to "disabled" or "allow_always"."""
+
+    def __init__(
+        self,
+        *,
+        connector_id: builtins.int = ...,
+        permissions: collections.abc.Mapping[builtins.str, builtins.str] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["connector_id", b"connector_id", "permissions", b"permissions"]) -> None: ...
+
+global___SetConnectorToolGrantRequest = SetConnectorToolGrantRequest
+
+@typing.final
+class SetConnectorToolGrantResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    def __init__(
+        self,
+    ) -> None: ...
+
+global___SetConnectorToolGrantResponse = SetConnectorToolGrantResponse
+
+@typing.final
+class DisconnectConnectorRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    CONNECTOR_REF_FIELD_NUMBER: builtins.int
+    CONNECTOR_ID_FIELD_NUMBER: builtins.int
+    FEDERATION_FIELD_NUMBER: builtins.int
+    AGENT_ID_FIELD_NUMBER: builtins.int
+    connector_ref: builtins.str
+    connector_id: builtins.int
+    federation: builtins.str
+    agent_id: builtins.str
+    """Set the Agent owner by ID. Leave empty for federation ownership."""
+    def __init__(
+        self,
+        *,
+        connector_ref: builtins.str = ...,
+        connector_id: builtins.int = ...,
+        federation: builtins.str = ...,
+        agent_id: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "connector_id", b"connector_id", "connector_ref", b"connector_ref", "federation", b"federation"]) -> None: ...
+
+global___DisconnectConnectorRequest = DisconnectConnectorRequest
+
+@typing.final
+class DisconnectConnectorResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    def __init__(
+        self,
+    ) -> None: ...
+
+global___DisconnectConnectorResponse = DisconnectConnectorResponse
+
+@typing.final
+class BeginConnectorOAuthRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    CONNECTOR_REF_FIELD_NUMBER: builtins.int
+    REDIRECT_URI_FIELD_NUMBER: builtins.int
+    FEDERATION_FIELD_NUMBER: builtins.int
+    AGENT_ID_FIELD_NUMBER: builtins.int
+    connector_ref: builtins.str
+    redirect_uri: builtins.str
+    federation: builtins.str
+    agent_id: builtins.str
+    """Set the Agent owner by ID. Leave empty for federation ownership."""
+    def __init__(
+        self,
+        *,
+        connector_ref: builtins.str = ...,
+        redirect_uri: builtins.str = ...,
+        federation: builtins.str = ...,
+        agent_id: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["agent_id", b"agent_id", "connector_ref", b"connector_ref", "federation", b"federation", "redirect_uri", b"redirect_uri"]) -> None: ...
+
+global___BeginConnectorOAuthRequest = BeginConnectorOAuthRequest
+
+@typing.final
+class BeginConnectorOAuthResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    OAUTH_SESSION_ID_FIELD_NUMBER: builtins.int
+    AUTHORIZATION_URL_FIELD_NUMBER: builtins.int
+    CONNECTOR_REF_FIELD_NUMBER: builtins.int
+    EXPIRES_AT_FIELD_NUMBER: builtins.int
+    oauth_session_id: builtins.str
+    authorization_url: builtins.str
+    connector_ref: builtins.str
+    expires_at: builtins.str
+    def __init__(
+        self,
+        *,
+        oauth_session_id: builtins.str = ...,
+        authorization_url: builtins.str = ...,
+        connector_ref: builtins.str = ...,
+        expires_at: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["authorization_url", b"authorization_url", "connector_ref", b"connector_ref", "expires_at", b"expires_at", "oauth_session_id", b"oauth_session_id"]) -> None: ...
+
+global___BeginConnectorOAuthResponse = BeginConnectorOAuthResponse
+
+@typing.final
+class CompleteConnectorOAuthRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    OAUTH_SESSION_ID_FIELD_NUMBER: builtins.int
+    CODE_FIELD_NUMBER: builtins.int
+    STATE_FIELD_NUMBER: builtins.int
+    oauth_session_id: builtins.str
+    code: builtins.str
+    state: builtins.str
+    def __init__(
+        self,
+        *,
+        oauth_session_id: builtins.str = ...,
+        code: builtins.str = ...,
+        state: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["code", b"code", "oauth_session_id", b"oauth_session_id", "state", b"state"]) -> None: ...
+
+global___CompleteConnectorOAuthRequest = CompleteConnectorOAuthRequest
+
+@typing.final
+class CompleteConnectorOAuthResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    CONNECTOR_REF_FIELD_NUMBER: builtins.int
+    CONNECTOR_ID_FIELD_NUMBER: builtins.int
+    connector_ref: builtins.str
+    connector_id: builtins.int
+    def __init__(
+        self,
+        *,
+        connector_ref: builtins.str = ...,
+        connector_id: builtins.int = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["connector_id", b"connector_id", "connector_ref", b"connector_ref"]) -> None: ...
+
+global___CompleteConnectorOAuthResponse = CompleteConnectorOAuthResponse
 
 @typing.final
 class StopRunRequest(google.protobuf.message.Message):
@@ -424,13 +1643,24 @@ class RegisterNodeRequest(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     PUBLIC_KEY_FIELD_NUMBER: builtins.int
+    LOCATION_FIELD_NUMBER: builtins.int
+    NAME_FIELD_NUMBER: builtins.int
     public_key: builtins.bytes
+    location: builtins.str
+    name: builtins.str
     def __init__(
         self,
         *,
         public_key: builtins.bytes = ...,
+        location: builtins.str | None = ...,
+        name: builtins.str | None = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["public_key", b"public_key"]) -> None: ...
+    def HasField(self, field_name: typing.Literal["_location", b"_location", "_name", b"_name", "location", b"location", "name", b"name"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_location", b"_location", "_name", b"_name", "location", b"location", "name", b"name", "public_key", b"public_key"]) -> None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_location", b"_location"]) -> typing.Literal["location"] | None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_name", b"_name"]) -> typing.Literal["name"] | None: ...
 
 global___RegisterNodeRequest = RegisterNodeRequest
 
@@ -532,6 +1762,167 @@ class ListFederationsResponse(google.protobuf.message.Message):
 global___ListFederationsResponse = ListFederationsResponse
 
 @typing.final
+class AppInfo(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    APP_ID_FIELD_NUMBER: builtins.int
+    FAB_HASH_FIELD_NUMBER: builtins.int
+    APP_TYPE_FIELD_NUMBER: builtins.int
+    IS_HUB_APP_FIELD_NUMBER: builtins.int
+    DISPLAY_NAME_FIELD_NUMBER: builtins.int
+    DESCRIPTION_FIELD_NUMBER: builtins.int
+    COLOR_FIELD_NUMBER: builtins.int
+    app_id: builtins.str
+    fab_hash: builtins.str
+    app_type: builtins.str
+    is_hub_app: builtins.bool
+    """True for Hub apps, false for local/custom apps, and absent for legacy apps
+    whose provenance is unknown.
+    """
+    display_name: builtins.str
+    description: builtins.str
+    color: builtins.str
+    def __init__(
+        self,
+        *,
+        app_id: builtins.str = ...,
+        fab_hash: builtins.str = ...,
+        app_type: builtins.str = ...,
+        is_hub_app: builtins.bool | None = ...,
+        display_name: builtins.str = ...,
+        description: builtins.str = ...,
+        color: builtins.str = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["_is_hub_app", b"_is_hub_app", "is_hub_app", b"is_hub_app"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_is_hub_app", b"_is_hub_app", "app_id", b"app_id", "app_type", b"app_type", "color", b"color", "description", b"description", "display_name", b"display_name", "fab_hash", b"fab_hash", "is_hub_app", b"is_hub_app"]) -> None: ...
+    def WhichOneof(self, oneof_group: typing.Literal["_is_hub_app", b"_is_hub_app"]) -> typing.Literal["is_hub_app"] | None: ...
+
+global___AppInfo = AppInfo
+
+@typing.final
+class ListAppsRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    FEDERATION_ID_FIELD_NUMBER: builtins.int
+    LIMIT_FIELD_NUMBER: builtins.int
+    federation_id: builtins.str
+    limit: builtins.int
+    def __init__(
+        self,
+        *,
+        federation_id: builtins.str = ...,
+        limit: builtins.int | None = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["_limit", b"_limit", "limit", b"limit"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_limit", b"_limit", "federation_id", b"federation_id", "limit", b"limit"]) -> None: ...
+    def WhichOneof(self, oneof_group: typing.Literal["_limit", b"_limit"]) -> typing.Literal["limit"] | None: ...
+
+global___ListAppsRequest = ListAppsRequest
+
+@typing.final
+class ListAppsResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    APPS_FIELD_NUMBER: builtins.int
+    @property
+    def apps(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___AppInfo]: ...
+    def __init__(
+        self,
+        *,
+        apps: collections.abc.Iterable[global___AppInfo] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["apps", b"apps"]) -> None: ...
+
+global___ListAppsResponse = ListAppsResponse
+
+@typing.final
+class ListAppAssociationsRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    APP_ID_FIELD_NUMBER: builtins.int
+    app_id: builtins.str
+    def __init__(
+        self,
+        *,
+        app_id: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["app_id", b"app_id"]) -> None: ...
+
+global___ListAppAssociationsRequest = ListAppAssociationsRequest
+
+@typing.final
+class ListAppAssociationsResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    FEDERATION_IDS_FIELD_NUMBER: builtins.int
+    @property
+    def federation_ids(self) -> google.protobuf.internal.containers.RepeatedScalarFieldContainer[builtins.str]: ...
+    def __init__(
+        self,
+        *,
+        federation_ids: collections.abc.Iterable[builtins.str] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["federation_ids", b"federation_ids"]) -> None: ...
+
+global___ListAppAssociationsResponse = ListAppAssociationsResponse
+
+@typing.final
+class AddAppRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    FEDERATION_ID_FIELD_NUMBER: builtins.int
+    APP_ID_FIELD_NUMBER: builtins.int
+    federation_id: builtins.str
+    app_id: builtins.str
+    def __init__(
+        self,
+        *,
+        federation_id: builtins.str = ...,
+        app_id: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["app_id", b"app_id", "federation_id", b"federation_id"]) -> None: ...
+
+global___AddAppRequest = AddAppRequest
+
+@typing.final
+class AddAppResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    def __init__(
+        self,
+    ) -> None: ...
+
+global___AddAppResponse = AddAppResponse
+
+@typing.final
+class RemoveAppRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    FEDERATION_ID_FIELD_NUMBER: builtins.int
+    APP_ID_FIELD_NUMBER: builtins.int
+    federation_id: builtins.str
+    app_id: builtins.str
+    def __init__(
+        self,
+        *,
+        federation_id: builtins.str = ...,
+        app_id: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["app_id", b"app_id", "federation_id", b"federation_id"]) -> None: ...
+
+global___RemoveAppRequest = RemoveAppRequest
+
+@typing.final
+class RemoveAppResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    def __init__(
+        self,
+    ) -> None: ...
+
+global___RemoveAppResponse = RemoveAppResponse
+
+@typing.final
 class ShowFederationRequest(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
@@ -567,23 +1958,59 @@ class ShowFederationResponse(google.protobuf.message.Message):
 global___ShowFederationResponse = ShowFederationResponse
 
 @typing.final
+class SetFederationIconRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    FEDERATION_NAME_FIELD_NUMBER: builtins.int
+    ICON_KEY_FIELD_NUMBER: builtins.int
+    federation_name: builtins.str
+    icon_key: builtins.str
+    def __init__(
+        self,
+        *,
+        federation_name: builtins.str = ...,
+        icon_key: builtins.str | None = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["_icon_key", b"_icon_key", "icon_key", b"icon_key"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_icon_key", b"_icon_key", "federation_name", b"federation_name", "icon_key", b"icon_key"]) -> None: ...
+    def WhichOneof(self, oneof_group: typing.Literal["_icon_key", b"_icon_key"]) -> typing.Literal["icon_key"] | None: ...
+
+global___SetFederationIconRequest = SetFederationIconRequest
+
+@typing.final
+class SetFederationIconResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    def __init__(
+        self,
+    ) -> None: ...
+
+global___SetFederationIconResponse = SetFederationIconResponse
+
+@typing.final
 class CreateFederationRequest(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
     FEDERATION_NAME_FIELD_NUMBER: builtins.int
     DESCRIPTION_FIELD_NUMBER: builtins.int
     SIMULATION_FIELD_NUMBER: builtins.int
+    HANDLE_FIELD_NUMBER: builtins.int
     federation_name: builtins.str
     description: builtins.str
     simulation: builtins.bool
+    handle: builtins.str
+    """Bare namespace handle. Omission selects the authenticated caller's handle."""
     def __init__(
         self,
         *,
         federation_name: builtins.str = ...,
         description: builtins.str = ...,
         simulation: builtins.bool = ...,
+        handle: builtins.str | None = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["description", b"description", "federation_name", b"federation_name", "simulation", b"simulation"]) -> None: ...
+    def HasField(self, field_name: typing.Literal["_handle", b"_handle", "handle", b"handle"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_handle", b"_handle", "description", b"description", "federation_name", b"federation_name", "handle", b"handle", "simulation", b"simulation"]) -> None: ...
+    def WhichOneof(self, oneof_group: typing.Literal["_handle", b"_handle"]) -> typing.Literal["handle"] | None: ...
 
 global___CreateFederationRequest = CreateFederationRequest
 
@@ -875,9 +2302,14 @@ global___ConfigureSimulationFederationRequest = ConfigureSimulationFederationReq
 class ConfigureSimulationFederationResponse(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
+    FEDERATION_NAME_FIELD_NUMBER: builtins.int
+    federation_name: builtins.str
     def __init__(
         self,
+        *,
+        federation_name: builtins.str = ...,
     ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["federation_name", b"federation_name"]) -> None: ...
 
 global___ConfigureSimulationFederationResponse = ConfigureSimulationFederationResponse
 
@@ -917,3 +2349,38 @@ class StreamRunEventsResponse(google.protobuf.message.Message):
     def ClearField(self, field_name: typing.Literal["task_event", b"task_event"]) -> None: ...
 
 global___StreamRunEventsResponse = StreamRunEventsResponse
+
+@typing.final
+class UpdateRunSeriesDescriptionRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    SERIES_ID_FIELD_NUMBER: builtins.int
+    DESCRIPTION_FIELD_NUMBER: builtins.int
+    series_id: builtins.int
+    description: builtins.str
+    def __init__(
+        self,
+        *,
+        series_id: builtins.int = ...,
+        description: builtins.str = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["description", b"description", "series_id", b"series_id"]) -> None: ...
+
+global___UpdateRunSeriesDescriptionRequest = UpdateRunSeriesDescriptionRequest
+
+@typing.final
+class UpdateRunSeriesDescriptionResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    SERIES_FIELD_NUMBER: builtins.int
+    @property
+    def series(self) -> flwr.proto.runseries_pb2.RunSeries: ...
+    def __init__(
+        self,
+        *,
+        series: flwr.proto.runseries_pb2.RunSeries | None = ...,
+    ) -> None: ...
+    def HasField(self, field_name: typing.Literal["series", b"series"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["series", b"series"]) -> None: ...
+
+global___UpdateRunSeriesDescriptionResponse = UpdateRunSeriesDescriptionResponse

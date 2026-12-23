@@ -12,13 +12,13 @@
 
 .. |flwr_new_link| replace:: ``flwr new``
 
-.. |flwr_fed_sim_config_link| replace:: ``flwr federation simulation-config``
+.. |flwr_fed_sim_config_link| replace:: ``flwr space simulation-config``
 
 .. _clientapp_link: ref-api/flwr.client.ClientApp.html
 
 .. _context_link: ref-api/flwr.app.Context.html
 
-.. _flwr_fed_sim_config_link: ref-api-cli.html#flwr-federation-simulation-config
+.. _flwr_fed_sim_config_link: ref-api-cli.html#flwr-space-simulation-config
 
 .. _flwr_new_link: ref-api-cli.html#flwr-new
 
@@ -99,8 +99,8 @@ particular, each worker is an `Actor
 
 .. tip::
 
-    If you haven't already, install Flower via ``pip install -U "flwr[simulation]"`` in
-    a Python environment.
+    If you haven't already, install Flower via ``pip install -U flwr`` in a Python
+    environment.
 
 Running a simulation is straightforward; in fact, it is the default mode of operation
 for |flwr_run_link|_. Therefore, the only requirement for running Flower simulations is
@@ -151,14 +151,16 @@ simulation-ready.
 The complete list of examples can be found in `the Flower GitHub
 <https://github.com/flwrlabs/flower/tree/main/examples>`_.
 
+.. _clientappresources:
+
 **********************************
  Customize the Simulation Runtime
 **********************************
 
-By default, the Simulation Runtime simulates a cohort of 10 SuperNodes and assigns two
-CPU cores to each backend worker. This means that if your system has 12 CPU cores, six
-backend workers can be running in parallel, each executing a different ``ClientApp``
-instance.
+By default, the Simulation Runtime simulates a cohort of two SuperNodes and assigns two
+CPU cores to each backend worker. This means that if your system has four or more CPU
+cores, all backend workers can be running in parallel, each executing a different
+``ClientApp`` instance.
 
 More often than not, you would probably like to adjust the resources your ``ClientApp``
 gets assigned based on the complexity (i.e., compute and memory footprint) of your
@@ -189,34 +191,13 @@ each ``ClientApp`` is assigned 4 CPUs and 25% of a GPU, you would run:
 
 .. code-block:: shell
 
-    flwr federation simulation-config \
+    flwr space simulation-config \
             --num-supernodes 100 \
             --client-resources-num-cpus 4 \
             --client-resources-num-gpus 0.25
 
 Then, for every subsequent runs, the SuperLink will use the above configuration by
-default. Use ``flwr federation simulation-config --help`` to see all the options you can
-set.
-
-Per-run override of Simulation Runtime configuration
-====================================================
-
-Sometimes, you might want to override the default simulation configuration for a
-specific run. You can do so by passing the same options as above to |flwr_run_link|_ but
-using the `--federation-config` flag, and expressed as a single string. For example,
-let's say you want to run a single simulation with 256 ``SuperNodes`` instead of the now
-default 100, reduce the number of CPUs per ``ClientApp`` to 1 and leave the GPU
-allocation unchanged. You would run:
-
-.. code-block:: shell
-
-    flwr run . --federation-config="num-supernodes=256 client-resources-num-cpus=1"
-
-.. tip::
-
-    The `--federation-config` flag accepts any of the options that can be set with
-    ``flwr federation simulation-config`` using the same syntax but expressed as a
-    single string and without the ``--`` prefix.
+default. Use ``flwr space simulation-config --help`` to see all the options you can set.
 
 Understanding Simulation Runtime resource assignment
 ====================================================
@@ -264,7 +245,7 @@ Configuration <ref-flower-configuration>` by passing a value to the ``init-args`
 
 .. code-block:: shell
 
-    flwr federation simulation-config --init-args-num-cpus 1 --init-args-num-gpus 0
+    flwr space simulation-config --init-args-num-cpus 1 --init-args-num-gpus 0
 
 With the above setup, the Backend will be initialized with a single CPU and no GPUs.
 Therefore, even if more CPUs and GPUs are available in your system, they will not be

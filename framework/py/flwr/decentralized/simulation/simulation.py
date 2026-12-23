@@ -22,6 +22,7 @@ instances to ``run_discrete_event_simulation``.
 """
 
 import logging
+from pathlib import Path
 from typing import Dict, List, Optional
 
 from nodemanager.simulation import run_discrete_event_simulation  # type: ignore[import-untyped]
@@ -46,6 +47,9 @@ from flwr.decentralized.simulation.config import (
     LatencyConfig,
     SynchronizationConfig,
 )
+
+# nodemanager always reads this file from the current working directory.
+SIMULATION_CONFIG_FILE = "config_sampling.json"
 
 # NodeApp is imported lazily inside the function to avoid circular imports.
 
@@ -93,7 +97,7 @@ def build_sim_config(
 def build_sampling_config(
     *,
     network_config_mode: str = "sampling",
-    config_file: str = "config_sampling.json",
+    config_file: str = SIMULATION_CONFIG_FILE,
     nb_nodes: Optional[int] = None,
     sampling_algorithm: str = "gbps",
     topology_kind: str = "ring",
@@ -123,6 +127,12 @@ def build_sampling_config(
     This ensures simulation always has an explicit network configuration file,
     which is required by nodemanager.
     """
+    if Path(config_file).resolve() != Path(SIMULATION_CONFIG_FILE).resolve():
+        raise ValueError(
+            f"Unsupported simulation config file '{config_file}': nodemanager only "
+            f"reads '{SIMULATION_CONFIG_FILE}' from the current working directory."
+        )
+
     if sampling_algorithm == "gbps":
         sampling = Gbps(
             view_size=view_size,

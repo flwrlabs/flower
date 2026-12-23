@@ -17,24 +17,26 @@
 
 import ctypes
 import json
+import math
 import os
 import re
+import subprocess
 import sys
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from logging import WARN
 from pathlib import Path
-from typing import Any, Literal, TypeVar
+from typing import Any, Literal, cast
 
 import requests
 
-from flwr.common.constant import FLWR_DIR, FLWR_HOME
-from flwr.common.logger import log
+from flwr.common.constant import FLWR_DIR, FLWR_HOME, NOOP_ACCOUNT_NAME, NOOP_FLWR_AID
 from flwr.proto.federation_config_pb2 import SimulationConfig  # pylint: disable=E0611
+from flwr.supercore import log
 from flwr.supercore.version import package_version as flwr_version
 
 from .constant import APP_ID_PATTERN, APP_VERSION_PATTERN, MAX_NAME_LENGTH
+from .typing import JSONObject, JSONValue
 
-T = TypeVar("T", str, bytes)
 PR_SET_DUMPABLE = 4  # from /usr/include/linux/prctl.h
 
 
@@ -58,6 +60,63 @@ class MetadataLookupError(Exception):
         else:
             message = f"Metadata key '{key}' has an unknown error: {error_type}."
         super().__init__(message)
+
+
+def _reject_non_finite_strict_json(value: str) -> None:
+    """Reject JSON constants that are not valid JSON values."""
+    raise ValueError(f"Strict JSON value contains non-finite number {value}.")
+
+
+def strict_json_loads(raw: str | bytes | bytearray) -> JSONValue:
+    """Parse a strict JSON value.
+
+    Strict JSON values reject Python's non-standard ``NaN`` and ``Infinity``
+    number constants.
+    """
+    return cast(
+        JSONValue,
+        json.loads(raw, parse_constant=_reject_non_finite_strict_json),
+    )
+
+
+def strict_json_loads_object(raw: str | bytes | bytearray) -> JSONObject:
+    """Parse a strict JSON value and require an object."""
+    value = strict_json_loads(raw)
+    if not isinstance(value, dict):
+        raise ValueError("JSON value must be an object.")
+    return value
+
+
+def strict_json_dumps(value: JSONValue, *, compact: bool = False) -> str:
+    """Serialize a strict JSON value.
+
+    Strict JSON values reject non-finite floating-point values.
+    """
+    if compact:
+        return json.dumps(value, separators=(",", ":"), allow_nan=False)
+    return json.dumps(value, allow_nan=False)
+
+
+def validate_node_location(location: str) -> None:
+    """Validate a SuperNode location in ``<latitude>,<longitude>`` format."""
+    try:
+        latitude_str, longitude_str = location.split(",")
+        latitude = float(latitude_str)
+        longitude = float(longitude_str)
+    except ValueError as err:
+        raise ValueError(
+            "Location must contain two comma-separated numbers: "
+            '"<latitude>,<longitude>".'
+        ) from err
+
+    if not math.isfinite(latitude) or not math.isfinite(longitude):
+        raise ValueError("Latitude and longitude must be finite numbers.")
+
+    if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
+        raise ValueError(
+            "Latitude must be between -90 and 90 and longitude must be between "
+            "-180 and 180."
+        )
 
 
 def mask_string(value: str, head: int = 4, tail: int = 4) -> str:
@@ -95,6 +154,15 @@ def int64_to_uint64(signed: int) -> int:
     if signed < 0:
         return signed + (1 << 64)
     return signed
+
+
+def build_sql_in_params(
+    values: Iterable[Any], prefix: str
+) -> tuple[str, dict[str, Any]]:
+    """Build SQL IN-clause placeholders and a matching parameter dictionary."""
+    params = {f"{prefix}_{i}": value for i, value in enumerate(values)}
+    placeholders = ",".join(f":{key}" for key in params)
+    return placeholders, params
 
 
 def get_flwr_home() -> Path:
@@ -319,29 +387,8 @@ def humanize_bytes(num_bytes: int) -> str:
     raise RuntimeError("Unreachable code")  # Make mypy happy
 
 
-def check_federation_format(federation: str) -> None:
-    """Check if the federation string is valid.
-
-    Parameters
-    ----------
-    federation : str
-        The federation string to check.
-
-    Raises
-    ------
-    ValueError
-        If the federation string is not valid. The expected
-        format is '@<account-name>/<federation-name>'.
-    """
-    if not re.match(r"^@[a-zA-Z0-9\-_]+/[a-zA-Z0-9\-_]+$", federation):
-        raise ValueError(
-            f"Invalid federation format: {federation}. "
-            f"Expected format: '@<account-name>/<federation-name>'."
-        )
-
-
 def is_valid_name(name: str) -> tuple[bool, str]:
-    """Check if the given string is a valid name for an app or federation.
+    """Check if the given string is a valid name for an app.
 
     A valid name must start with a letter and can only contain letters, digits, and
     hyphens. It must be less than or equal to MAX_NAME_LENGTH characters.
@@ -365,24 +412,11 @@ def is_valid_name(name: str) -> tuple[bool, str]:
     return True, ""
 
 
-def find_metadata_keys(
-    metadata: Sequence[tuple[str, str | bytes]] | None,
-    keys: Iterable[str],
-) -> set[str]:
-    """Return the subset of `keys` present in the gRPC metadata sequence."""
-    if metadata is None:
-        return set()
-
-    key_set = set(keys)
-    return {metadata_key for metadata_key, _ in metadata if metadata_key in key_set}
-
-
-def _get_metadata_typed_checked(
+def get_metadata_str_checked(
     metadata: Sequence[tuple[str, str | bytes]] | None,
     key: str,
-    value_type: type[T],
-) -> T:
-    """Return exactly one non-empty string or bytes metadata value for `key`.
+) -> str:
+    """Return exactly one non-empty string metadata value for `key`.
 
     Raises
     ------
@@ -398,41 +432,11 @@ def _get_metadata_typed_checked(
     if len(values) > 1:
         raise MetadataLookupError(key, "duplicate")
     value = values[0]
-    if not isinstance(value, value_type):
+    if not isinstance(value, str):
         raise MetadataLookupError(key, "wrong_type")
     if value in ("", b""):
         raise MetadataLookupError(key, "empty")
     return value
-
-
-def get_metadata_str_checked(
-    metadata: Sequence[tuple[str, str | bytes]] | None,
-    key: str,
-) -> str:
-    """Return exactly one non-empty string metadata value for `key`.
-
-    Raises
-    ------
-    MetadataLookupError
-        If the metadata value for `key` is missing, duplicated, of the wrong type,
-        or empty.
-    """
-    return _get_metadata_typed_checked(metadata, key, str)
-
-
-def get_metadata_bytes_checked(
-    metadata: Sequence[tuple[str, str | bytes]] | None,
-    key: str,
-) -> bytes:
-    """Return exactly one non-empty bytes metadata value for `key`.
-
-    Raises
-    ------
-    MetadataLookupError
-        If the metadata value for `key` is missing, duplicated, of the wrong type,
-        or empty.
-    """
-    return _get_metadata_typed_checked(metadata, key, bytes)
 
 
 def get_metadata_str(
@@ -443,18 +447,6 @@ def get_metadata_str(
     found or invalid."""
     try:
         return get_metadata_str_checked(metadata, key)
-    except MetadataLookupError:
-        return None
-
-
-def get_metadata_bytes(
-    metadata: Sequence[tuple[str, str | bytes]] | None,
-    key: str,
-) -> bytes | None:
-    """Return exactly one non-empty bytes metadata value for `key`, or None if not found
-    or invalid."""
-    try:
-        return get_metadata_bytes_checked(metadata, key)
     except MetadataLookupError:
         return None
 
@@ -479,3 +471,28 @@ def disable_process_dumping(strict: bool) -> None:
         if strict:
             raise RuntimeError(f"Failed to disable process dumping: {e!r}") from e
         log(WARN, "Failed to disable process dumping: %s", e)
+
+
+def resolve_account_ids(ids: Iterable[str]) -> dict[str, str]:
+    """Resolve account IDs to account names."""
+    # Lazy import to avoid circular dependency with flwr.ee.utils
+    try:
+        # pylint: disable-next=import-outside-toplevel
+        from flwr.ee.utils import resolve_account_ids as _resolve_account_ids_ee
+
+        resolve_account_ids_ee: Callable[[Iterable[str]], dict[str, str]]
+        resolve_account_ids_ee = _resolve_account_ids_ee
+        return resolve_account_ids_ee(ids)
+    except ModuleNotFoundError:
+        return {id_: NOOP_ACCOUNT_NAME for id_ in ids if id_ == NOOP_FLWR_AID}
+
+
+def get_popen_detach_kwargs() -> dict[str, Any]:
+    """Return platform-specific Popen kwargs to detach the process."""
+    if os.name == "nt":
+        return {
+            # The Windows-only constant is absent from non-Windows type stubs.
+            "creationflags": subprocess.CREATE_NEW_PROCESS_GROUP,  # type: ignore[attr-defined]
+        }
+
+    return {"start_new_session": True}

@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Fleet Simulation Engine API."""
+"""Fleet Simulation Runtime API."""
 
 
 import json
@@ -27,11 +27,10 @@ from pathlib import Path
 from queue import Empty, Queue
 from uuid import uuid4
 
+from flwr.app import Message
 from flwr.app.error import Error
-from flwr.client.run_info_store import DeprecatedRunInfoStore
 from flwr.clientapp.client_app import ClientApp, ClientAppException, LoadClientAppError
 from flwr.clientapp.utils import get_load_client_app_fn
-from flwr.common import Message
 from flwr.common.constant import (
     HEARTBEAT_INTERVAL_INF,
     NOOP_ACCOUNT_NAME,
@@ -40,11 +39,12 @@ from flwr.common.constant import (
     PARTITION_ID_KEY,
     ErrorCode,
 )
-from flwr.common.logger import log
-from flwr.common.typing import Run
+from flwr.compat.client.run_info_store import DeprecatedRunInfoStore
 from flwr.server.superlink.linkstate import LinkState, LinkStateFactory
+from flwr.supercore import log
 from flwr.supercore.constant import FLWR_IN_MEMORY_DB_NAME
 from flwr.supercore.object_store import ObjectStoreFactory
+from flwr.supercore.run import Run
 from flwr.superlink.federation import NoOpFederationManager
 
 from .backend import Backend
@@ -109,7 +109,7 @@ def worker(
     node_info_store: dict[int, DeprecatedRunInfoStore],
     backend: Backend,
     f_stop: threading.Event,
-    metrics: VceMetrics | None = None,
+    metrics: VceMetrics,
 ) -> None:
     """Process messages from the queue, execute them, update context, and enqueue
     replies."""
@@ -154,7 +154,7 @@ def worker(
             out_mssg = Message(Error(code=e_code, reason=reason), reply_to=message)
 
         finally:
-            if metrics is not None and processing_started_at is not None:
+            if processing_started_at is not None:
                 metrics.add_clientapp_runtime(
                     time.perf_counter() - processing_started_at
                 )
@@ -174,9 +174,10 @@ def add_messages_to_queue(
     """Put Messages in the queue from the LinkState."""
     while not f_stop.is_set():
         for node_id in nodes_mapping.keys():
-            message_ins_list = state.get_message_ins(node_id=node_id, limit=1)
-            for msg in message_ins_list:
+            messages = state.get_messages(dst_node_id=node_id, limit=1)
+            for msg in messages:
                 queue.put(msg)
+                state.acknowledge_messages([msg.metadata.message_id])
         f_stop.wait(0.1)
 
 
@@ -187,7 +188,7 @@ def put_message_into_state(
     while not f_stop.is_set():
         try:
             message_reply = queue.get(timeout=1.0)
-            state.store_message_res(message_reply)
+            state.store_messages([message_reply])
         except Empty:
             # queue is empty when timeout was triggered
             pass
@@ -201,9 +202,9 @@ def run_api(
     state_factory: LinkStateFactory,
     node_info_stores: dict[int, DeprecatedRunInfoStore],
     f_stop: threading.Event,
-    metrics: VceMetrics | None = None,
+    metrics: VceMetrics,
 ) -> None:
-    """Run the VCE."""
+    """Run the Simulation Runtime."""
     messageins_queue: Queue[Message] = Queue()
     messageres_queue: Queue[Message] = Queue()
 
@@ -261,10 +262,10 @@ def run_api(
 
         log(ERROR, "An exception occured!! %s", ex)
         log(ERROR, traceback.format_exc())
-        log(WARN, "Stopping Simulation Engine.")
+        log(WARN, "Stopping Simulation Runtime.")
 
         # Raise exception
-        raise RuntimeError("Simulation Engine crashed.") from ex
+        raise RuntimeError("Simulation Runtime crashed.") from ex
 
     finally:
         # Manually trigger stopping event
@@ -284,14 +285,14 @@ def start_vce(
     is_app: bool,
     f_stop: threading.Event,
     run: Run,
+    metrics: VceMetrics,
     client_app: ClientApp | None = None,
     client_app_attr: str | None = None,
     num_supernodes: int | None = None,
     state_factory: LinkStateFactory | None = None,
     existing_nodes_mapping: NodeToPartitionMapping | None = None,
-    metrics: VceMetrics | None = None,
 ) -> None:
-    """Start Fleet API with the Simulation Engine."""
+    """Start Fleet API with the Simulation Runtime."""
     nodes_mapping = {}
 
     if client_app_attr is not None and client_app is not None:

@@ -107,7 +107,10 @@ def add_simulation_args(parser: argparse.ArgumentParser) -> None:
         "--sampling-config-file",
         type=str,
         default="config_sampling.json",
-        help="Path to the generated sampling/network JSON configuration file.",
+        help=(
+            "Path to the generated sampling/network JSON configuration file. "
+            "Must be 'config_sampling.json' in the current working directory."
+        ),
     )
     grp.add_argument(
         "--sampling-algorithm",
