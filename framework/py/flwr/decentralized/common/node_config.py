@@ -92,9 +92,11 @@ Supported YAML schema
 
 from __future__ import annotations
 
-import os
+import tomllib
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import Any
+
+import yaml
 
 from flwr.decentralized.common.graph import (
     RandomExact,
@@ -127,7 +129,7 @@ from flwr.decentralized.common.typing import DEFAULT_IP_ADDRESS, DEFAULT_PORT
 # ---------------------------------------------------------------------------
 
 
-def _build_sampling(sampling_cfg: Dict[str, Any]) -> Configuration:
+def _build_sampling(sampling_cfg: dict[str, Any]) -> Configuration:
     """Build a :class:`~flwr.decentralized.common.sampling.Configuration`
     from the ``sampling`` section of a config file.
 
@@ -147,8 +149,8 @@ def _build_sampling(sampling_cfg: Dict[str, Any]) -> Configuration:
         If the algorithm name is unknown or required params are missing.
     """
     algo = sampling_cfg.get("algorithm", "").lower()
-    params: Dict[str, Any] = sampling_cfg.get("params", {})
-    config_file: Optional[str] = sampling_cfg.get("config_file", None)
+    params: dict[str, Any] = sampling_cfg.get("params", {})
+    config_file: str | None = sampling_cfg.get("config_file", None)
 
     if algo == "gbps":
         sampling_obj = Gbps(
@@ -185,7 +187,7 @@ def _build_sampling(sampling_cfg: Dict[str, Any]) -> Configuration:
     return Configuration(config=sampling_obj, config_file=config_file)
 
 
-def _build_network_settings(net_cfg: Dict[str, Any]) -> NetworkSettings:
+def _build_network_settings(net_cfg: dict[str, Any]) -> NetworkSettings:
     """Build a :class:`~flwr.decentralized.common.network.NetworkSettings`
     from the ``network`` section of a config file.
 
@@ -243,8 +245,8 @@ def _build_network_settings(net_cfg: Dict[str, Any]) -> NetworkSettings:
 
 
 def _resolve_topology(
-    topology_cfg: Dict[str, Any],
-    node_name: Optional[str] = None,
+    topology_cfg: dict[str, Any],
+    node_name: str | None = None,
 ) -> Any:
     """Resolve the topology mode from the ``topology`` section.
 
@@ -271,11 +273,11 @@ def _resolve_topology(
         provided, or if ``node_name`` is missing for static mode.
     """
     mode = topology_cfg.get("mode", "dynamic")
-    resolved_node_name: Optional[str] = node_name or topology_cfg.get("node_name")
+    resolved_node_name: str | None = node_name or topology_cfg.get("node_name")
 
     def _build_random_topology_input(
-        random_cfg: Optional[Dict[str, Any]],
-    ) -> Optional[RandomInput]:
+        random_cfg: dict[str, Any] | None,
+    ) -> RandomInput | None:
         if random_cfg is None:
             return None
 
@@ -308,7 +310,7 @@ def _resolve_topology(
             "topology.node_name is required when topology.mode is 'static'."
         )
 
-    topology_file: Optional[str] = topology_cfg.get("file")
+    topology_file: str | None = topology_cfg.get("file")
 
     if topology_file is None:
         generate_cfg = topology_cfg.get("generate")
@@ -339,11 +341,10 @@ def _resolve_topology(
 
 
 def load_node_config_yaml(
-    path: Union[str, Path],
-    overrides: Optional[Dict[str, Any]] = None,
+    path: str | Path,
+    overrides: dict[str, Any] | None = None,
 ) -> RuntimeNode:
-    """Load a node configuration from a YAML file and return a
-    :class:`~flwr.decentralized.common.runtime_node.RuntimeNode`.
+    """Load a node configuration from a YAML file.
 
     Parameters
     ----------
@@ -358,38 +359,28 @@ def load_node_config_yaml(
     Returns
     -------
     RuntimeNode
+        The resolved node configuration.
 
     Raises
     ------
-    ImportError
-        If PyYAML (``pyyaml``) is not installed.
     FileNotFoundError
         If the file does not exist.
     """
-    try:
-        import yaml  # type: ignore[import-untyped]
-    except ImportError as exc:
-        raise ImportError(
-            "PyYAML is required to load YAML config files. "
-            "Install it with: pip install pyyaml"
-        ) from exc
-
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(f"Config file not found: {path}")
 
     with open(path, encoding="utf-8") as fh:
-        data: Dict[str, Any] = yaml.safe_load(fh) or {}
+        data: dict[str, Any] = yaml.safe_load(fh) or {}
 
     return _build_runtime_node(data, overrides or {})
 
 
 def load_node_config_toml(
-    path: Union[str, Path],
-    overrides: Optional[Dict[str, Any]] = None,
+    path: str | Path,
+    overrides: dict[str, Any] | None = None,
 ) -> RuntimeNode:
-    """Load a node configuration from a TOML file and return a
-    :class:`~flwr.decentralized.common.runtime_node.RuntimeNode`.
+    """Load a node configuration from a TOML file.
 
     Parameters
     ----------
@@ -402,31 +393,19 @@ def load_node_config_toml(
     Returns
     -------
     RuntimeNode
+        The resolved node configuration.
 
     Raises
     ------
-    ImportError
-        If ``tomllib`` / ``tomli`` is not available (Python < 3.11).
     FileNotFoundError
         If the file does not exist.
     """
-    try:
-        import tomllib  # type: ignore[import-untyped]  # Python 3.11+
-    except ImportError:
-        try:
-            import tomli as tomllib  # type: ignore[import-untyped,no-redef]
-        except ImportError as exc:
-            raise ImportError(
-                "tomli is required to load TOML config files on Python < 3.11. "
-                "Install it with: pip install tomli"
-            ) from exc
-
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(f"Config file not found: {path}")
 
     with open(path, "rb") as fh:
-        data: Dict[str, Any] = tomllib.load(fh)
+        data: dict[str, Any] = tomllib.load(fh)
 
     return _build_runtime_node(data, overrides or {})
 
@@ -436,9 +415,10 @@ def load_node_config_toml(
 # ---------------------------------------------------------------------------
 
 
+# pylint: disable-next=too-many-locals
 def _build_runtime_node(
-    data: Dict[str, Any],
-    overrides: Dict[str, Any],
+    data: dict[str, Any],
+    overrides: dict[str, Any],
 ) -> RuntimeNode:
     """Construct a :class:`RuntimeNode` from a raw config dict plus CLI overrides.
 
@@ -473,7 +453,7 @@ def _build_runtime_node(
     bootnodes = _get("bootnodes", None)
 
     # --- topology ---
-    topology_cfg: Dict[str, Any] = dict(data.get("topology", {}))
+    topology_cfg: dict[str, Any] = dict(data.get("topology", {}))
 
     # CLI overrides for topology
     cli_topo_mode = overrides.get("topology_mode")
@@ -489,13 +469,13 @@ def _build_runtime_node(
 
     # --- sampling ---
     sampling_cfg = data.get("sampling")
-    sampling_conf: Optional[Configuration] = (
+    sampling_conf: Configuration | None = (
         _build_sampling(sampling_cfg) if sampling_cfg else None
     )
 
     # --- network ---
     network_cfg = data.get("network")
-    network_settings: Optional[NetworkSettings] = (
+    network_settings: NetworkSettings | None = (
         _build_network_settings(network_cfg) if network_cfg else None
     )
 

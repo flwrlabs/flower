@@ -16,23 +16,24 @@
 
 from __future__ import annotations
 
+from argparse import Namespace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from flwr.decentralized.superdnode.cli.flower_super_dnode import (
-    _load_nodeapps_from_pyproject,
-    _parse_args_run,
     _run_deploy,
     _run_simulation,
     run,
 )
+from flwr.decentralized.superdnode.config.helper import _load_nodeapps_from_pyproject
+from flwr.decentralized.superdnode.config.parser import _parse_args_run
 
 
 def test_load_nodeapps_from_missing_pyproject_returns_empty(tmp_path: Path) -> None:
     """No pyproject -> no apps loaded."""
     missing = tmp_path / "pyproject.toml"
-    assert _load_nodeapps_from_pyproject(missing) == []
+    assert not _load_nodeapps_from_pyproject(missing)
 
 
 def test_load_nodeapps_from_existing_pyproject_calls_factory(tmp_path: Path) -> None:
@@ -57,7 +58,7 @@ def test_run_deploy_registers_loaded_apps_and_runs(tmp_path: Path) -> None:
     app_a = SimpleNamespace(name="subject_a", subject="subject_a", node=None)
     app_b = SimpleNamespace(name="subject_b", subject="subject_b", node=None)
 
-    args = SimpleNamespace(
+    args = Namespace(
         timeout=123,
         disable_nodeapps_autoload=False,
         nodeapps_pyproject=tmp_path / "pyproject.toml",
@@ -100,7 +101,7 @@ def test_run_deploy_registers_loaded_apps_and_runs(tmp_path: Path) -> None:
 
 def test_run_deploy_skips_autoload_when_disabled(tmp_path: Path) -> None:
     """Disable flag prevents loading NodeApps from pyproject."""
-    args = SimpleNamespace(
+    args = Namespace(
         timeout=5,
         disable_nodeapps_autoload=True,
         nodeapps_pyproject=tmp_path / "pyproject.toml",
@@ -155,7 +156,7 @@ def test_run_simulation_dispatches_to_run_simulation() -> None:
 
 def test_run_simulation_respects_network_config_mode_override(tmp_path: Path) -> None:
     """Use explicit `network_config_mode` when provided by args."""
-    args = SimpleNamespace(
+    args = Namespace(
         disable_nodeapps_autoload=True,
         nodeapps_pyproject=tmp_path / "pyproject.toml",
         base_latency_ms=30.0,

@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+"""Shared types and defaults for decentralized nodes."""
+
 from enum import Enum
 
 DEFAULT_IP_ADDRESS = "0.0.0.0"

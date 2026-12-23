@@ -12,10 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+"""Messages exchanged between decentralized nodes."""
+
 from dataclasses import dataclass
+from typing import Any
 
 from flwr.app.message import Message
-from flwr.app.message.recorddict import RecordDict
 
 from .typing import Action
 
@@ -45,7 +47,7 @@ class AggregateRequest:
     msg: Message | None = None
     exchange_id: str | None = None
 
-    def to_kwargs(self) -> dict:
+    def to_kwargs(self) -> dict[str, Any]:
         """Convert message to kwargs for easier handling."""
         return {
             "action": self.action,

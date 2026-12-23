@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+"""Peer sampling configuration for decentralized nodes."""
+
 from .api import (
     Basalt,
     Brahams,
@@ -22,3 +24,14 @@ from .api import (
     Sampling,
     SelectionPolicy,
 )
+
+__all__ = [
+    "Basalt",
+    "Brahams",
+    "CSRMatrix",
+    "Configuration",
+    "Gbps",
+    "PropagationPolicy",
+    "Sampling",
+    "SelectionPolicy",
+]

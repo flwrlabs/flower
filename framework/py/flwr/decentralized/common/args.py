@@ -18,8 +18,9 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Optional, Sequence
+from typing import TYPE_CHECKING
 
 from flwr.decentralized.common.typing import DEFAULT_IP_ADDRESS, DEFAULT_PORT
 
@@ -64,7 +65,8 @@ def validate_topology_args(
     ):
         parser.error(
             "--topology-file is required when --topology-mode is set to 'static' "
-            "(or provide a --config file that defines topology.file or topology.generate)."
+            "(or provide a --config file that defines topology.file or "
+            "topology.generate)."
         )
 
 
@@ -83,7 +85,6 @@ def _parse_args_nodes(parser: argparse.ArgumentParser) -> None:
     -------
     argparse.ArgumentParser
     """
-
     # --- Config file (optional, all other args become overrides) ---
     parser.add_argument(
         "--config",
@@ -186,7 +187,7 @@ def validate_node_args(
         # context is mandatory when not using a config file
         if not args.context:
             parser.error(
-                "--context is required (or provide a --config file that " "defines it)."
+                "--context is required (or provide a --config file that defines it)."
             )
         # static mode also needs a node-name when no config file
         if (
@@ -197,10 +198,9 @@ def validate_node_args(
 
 
 def get_args_nodes(
-    argv: Optional[Sequence[str]] = None,
+    argv: Sequence[str] | None = None,
 ) -> RuntimeNode:
-    """Parse CLI arguments and return a fully resolved
-    :class:`~flwr.decentralized.common.runtime_node.RuntimeNode`.
+    r"""Parse CLI arguments into a fully resolved ``RuntimeNode``.
 
     If ``--config`` is provided, values from the file are used as base and
     any CLI flag overrides them. When ``--config`` is absent, all parameters
@@ -220,7 +220,7 @@ def get_args_nodes(
     --------
     From the command line::
 
-        flwr-super-dnode --execution-mode deploy --context cls --port 9100 \\
+        flwr-super-dnode --execution-mode deploy --context cls --port 9100 \
             --topology-mode static --topology-file topology.yaml --node-name node_1
 
     With a config file::
@@ -234,7 +234,8 @@ def get_args_nodes(
         ... )
         >>> dnode = DNode(**runtime_node.to_dnode_kwargs())
     """
-    # Import here to avoid circular imports at module level.
+    # Import here because node_config requires the optional nodemanager dependency.
+    # pylint: disable-next=import-outside-toplevel
     from flwr.decentralized.common.node_config import (
         _build_runtime_node,
         load_node_config_toml,
@@ -253,7 +254,7 @@ def get_args_nodes(
     }
     provided_dests = {
         action.dest
-        for action in parser._actions
+        for action in parser._actions  # pylint: disable=protected-access
         if any(
             option in provided_option_strings
             for option in getattr(action, "option_strings", [])
@@ -274,13 +275,12 @@ def get_args_nodes(
         suffix = config_path.suffix.lower()
         if suffix in (".yaml", ".yml"):
             return load_node_config_yaml(config_path, overrides=overrides)
-        elif suffix == ".toml":
+        if suffix == ".toml":
             return load_node_config_toml(config_path, overrides=overrides)
-        else:
-            parser.error(
-                f"Unsupported config file format '{suffix}'. "
-                "Expected .yaml, .yml, or .toml."
-            )
+        parser.error(
+            f"Unsupported config file format '{suffix}'. "
+            "Expected .yaml, .yml, or .toml."
+        )
 
     # No config file: build entirely from CLI args.
     return _build_runtime_node(data={}, overrides=overrides)

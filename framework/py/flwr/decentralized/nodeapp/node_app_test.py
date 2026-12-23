@@ -14,11 +14,13 @@
 # ==============================================================================
 """Unit tests for decentralized NodeApp."""
 
+# pylint: disable=protected-access
+
 from __future__ import annotations
 
 import random
 from pathlib import Path
-from typing import cast
+from typing import Any
 
 import numpy as np
 import pytest
@@ -46,12 +48,14 @@ COMPONENT_APP1 = NodeApp(subject="component_app1", run_config={"local-epochs": 3
 COMPONENT_APP2 = NodeApp(subject="component_app2", run_config={"batch-size": 16})
 
 
-def mapped_train_handler(message: str, **kwargs) -> None:  # type: ignore[no-untyped-def]
+def mapped_train_handler(message: str, **kwargs: Any) -> None:
+    """Record a train call; loaded by name from pyproject.toml."""
     del kwargs
     TRAIN_CALLS.append(message)
 
 
-def mapped_evaluate_handler(message: str, **kwargs) -> None:  # type: ignore[no-untyped-def]
+def mapped_evaluate_handler(message: str, **kwargs: Any) -> None:
+    """Record an evaluate call; loaded by name from pyproject.toml."""
     del kwargs
     EVAL_CALLS.append(message)
 
@@ -61,8 +65,8 @@ def test_train_decorator_registered_via_periodic_run() -> None:
     app = NodeApp(subject="trainer", run_config={"local-epochs": 2})
     calls: list[str] = []
 
-    @app.train()
-    def train(message: str, **kwargs) -> None:  # type: ignore[no-untyped-def]
+    @app.train()  # type: ignore[arg-type]
+    def train(message: str, **kwargs: Any) -> None:
         del kwargs
         calls.append(message)
 
@@ -74,10 +78,10 @@ def test_train_decorator_registered_via_periodic_run() -> None:
 def test_legacy_callback_only_receives_declared_kwargs() -> None:
     """Legacy callbacks without **kwargs should not receive extra arguments."""
     app = NodeApp(subject="trainer", run_config={"local-epochs": 2})
-    calls: list[tuple[str, dict]] = []
+    calls: list[tuple[str, dict[str, Any]]] = []
 
-    @app.train()
-    def train(message: str, run_config: dict) -> None:
+    @app.train()  # type: ignore[arg-type]
+    def train(message: str, run_config: dict[str, Any]) -> None:
         calls.append((message, run_config))
 
     app.periodic_run(view=[], node_id="node-1")
@@ -92,8 +96,8 @@ def test_periodic_run_invokes_train_callback_when_registered() -> None:
     app = NodeApp(subject="periodic")
     called = {"value": False}
 
-    @app.train()
-    def train(message: str, **kwargs) -> None:  # type: ignore[no-untyped-def]
+    @app.train()  # type: ignore[arg-type]
+    def train(message: str, **kwargs: Any) -> None:
         del message
         del kwargs
         called["value"] = True
@@ -126,7 +130,7 @@ def test_training_round_persists_callback_returned_arrays() -> None:
         )
         return response
 
-    app._training_round(1)  # pylint: disable=protected-access
+    app._training_round(1)
 
     np.testing.assert_allclose(app.arrays["w"].numpy(), np.asarray([5.0]))
 
@@ -136,9 +140,7 @@ def test_average_array_records_adopts_peer_when_local_is_empty() -> None:
     local = ArrayRecord({})
     peer = ArrayRecord({"w": Array(np.asarray([3.0], dtype=np.float32))})
 
-    averaged = NodeApp._average_array_records(
-        local, peer
-    )  # pylint: disable=protected-access
+    averaged = NodeApp._average_array_records(local, peer)
 
     assert "w" in averaged
     np.testing.assert_allclose(averaged["w"].numpy(), np.asarray([3.0]))
@@ -150,9 +152,7 @@ def test_average_array_records_preserves_key_order() -> None:
     local = ArrayRecord({name: Array(np.zeros(1)) for name in names})
     peer = ArrayRecord({name: Array(np.zeros(1)) for name in ["b", *names[::-1], "a"]})
 
-    averaged = NodeApp._average_array_records(  # pylint: disable=protected-access
-        local, peer
-    )
+    averaged = NodeApp._average_array_records(local, peer)
 
     assert list(averaged.keys()) == [*names, "b", "a"]
 
@@ -170,7 +170,7 @@ def test_average_array_records_preserves_dtype_without_overflow(
     dtype: str, local: float, peer: float, expected: float
 ) -> None:
     """Average within the range of the storage dtype and return the same dtype."""
-    averaged = NodeApp._average_array_records(  # pylint: disable=protected-access
+    averaged = NodeApp._average_array_records(
         ArrayRecord({"w": Array(np.array([local], dtype=dtype))}),
         ArrayRecord({"w": Array(np.array([peer], dtype=dtype))}),
     )["w"].numpy()
@@ -194,9 +194,7 @@ def test_average_array_records_merges_union_of_keys() -> None:
         }
     )
 
-    averaged = NodeApp._average_array_records(
-        local, peer
-    )  # pylint: disable=protected-access
+    averaged = NodeApp._average_array_records(local, peer)
 
     assert set(averaged.keys()) == {"w", "local_only", "peer_only"}
     np.testing.assert_allclose(averaged["w"].numpy(), np.asarray([4.0]))
@@ -278,8 +276,8 @@ def test_create_nodeapps_from_pyproject_with_handler_mapping(tmp_path: Path) -> 
                 "",
                 "[tool.flwr.nodeapp.apps.subject_a]",
                 'subject = "subject_a"',
-                'train = "flwr.decentralized.nodeapp.node_app_test:mapped_train_handler"',
-                'evaluate = "flwr.decentralized.nodeapp.node_app_test:mapped_evaluate_handler"',
+                f'train = "{__name__}:mapped_train_handler"',
+                f'evaluate = "{__name__}:mapped_evaluate_handler"',
             ]
         )
     )
@@ -288,9 +286,9 @@ def test_create_nodeapps_from_pyproject_with_handler_mapping(tmp_path: Path) -> 
     app = apps["subject_a"]
 
     # round 1 → train callback fires
-    app._training_round(1)  # pylint: disable=protected-access
+    app._training_round(1)
     # round 2 → evaluate callback fires for round 1, then halts (rounds=1)
-    app._training_round(2)  # pylint: disable=protected-access
+    app._training_round(2)
 
     assert len(TRAIN_CALLS) == 1
     assert len(EVAL_CALLS) == 1
@@ -345,9 +343,8 @@ def test_push_protocol_ignores_non_push_actions() -> None:
     app.current_round = 1
     seen: list[str] = []
 
-    app._update_own_parameters = cast(  # pylint: disable=protected-access
-        object,
-        lambda request: seen.append(request.action.value),
+    app._update_own_parameters = (  # type: ignore[method-assign]
+        lambda request: seen.append(request.action.value)
     )
 
     req = app.create_aggregate_request(
@@ -359,7 +356,7 @@ def test_push_protocol_ignores_non_push_actions() -> None:
 
     app.handle_message(app.aggregate_request_to_str(req))
 
-    assert seen == []
+    assert not seen
 
 
 def test_aggregate_request_deduplication_in_same_round() -> None:
@@ -368,9 +365,8 @@ def test_aggregate_request_deduplication_in_same_round() -> None:
     app.current_round = 1
     seen: list[str] = []
 
-    app._update_own_parameters = cast(  # pylint: disable=protected-access
-        object,
-        lambda request: seen.append(request.source_node_id),
+    app._update_own_parameters = (  # type: ignore[method-assign]
+        lambda request: seen.append(request.source_node_id)
     )
 
     req = app.create_aggregate_request(
@@ -394,9 +390,8 @@ def test_aggregate_request_deduplication_with_slower_peer() -> None:
     app.count_steps = 3 * app.run_config.get_steps_per_round()
     seen: list[str] = []
 
-    app._update_own_parameters = cast(  # pylint: disable=protected-access
-        object,
-        lambda request: seen.append(request.source_node_id),
+    app._update_own_parameters = (  # type: ignore[method-assign]
+        lambda request: seen.append(request.source_node_id)
     )
 
     req = app.create_aggregate_request(
@@ -414,7 +409,6 @@ def test_aggregate_request_deduplication_with_slower_peer() -> None:
     # Old entries are evicted, so the history stays bounded
     app.count_steps += 2 * app.run_config.get_steps_per_round() + 1
     _receive(app, Action.PUSH, "peer-b")
-    # pylint: disable-next=protected-access
     assert [key[0] for key in app._handled_requests] == ["peer-b"]
 
 
@@ -424,9 +418,8 @@ def test_aggregate_request_deduplication_allows_distinct_payloads() -> None:
     app.current_round = 1
     seen: list[str] = []
 
-    app._update_own_parameters = cast(  # pylint: disable=protected-access
-        object,
-        lambda request: seen.append(request.msg.object_id if request.msg else ""),
+    app._update_own_parameters = (  # type: ignore[method-assign]
+        lambda request: seen.append(request.msg.object_id if request.msg else "")
     )
 
     msg_a = app.create_message(message_type="train", config=app.train_config)
@@ -457,14 +450,13 @@ def test_aggregate_handler_error_does_not_fallback_to_train_callback() -> None:
     app.current_round = 1
     train_calls: list[str] = []
 
-    @app.train()
-    def train(message: str, **kwargs) -> None:  # type: ignore[no-untyped-def]
+    @app.train()  # type: ignore[arg-type]
+    def train(message: str, **kwargs: Any) -> None:
         del kwargs
         train_calls.append(message)
 
-    app._handle_push_request = cast(  # pylint: disable=protected-access
-        object,
-        lambda request: (_ for _ in ()).throw(RuntimeError("boom")),
+    app._handle_push_request = (  # type: ignore[method-assign]
+        lambda request: (_ for _ in ()).throw(RuntimeError("boom"))
     )
 
     req = app.create_aggregate_request(
@@ -477,7 +469,7 @@ def test_aggregate_handler_error_does_not_fallback_to_train_callback() -> None:
     with pytest.raises(RuntimeError, match="boom"):
         app.handle_message(app.aggregate_request_to_str(req))
 
-    assert train_calls == []
+    assert not train_calls
 
 
 def test_non_aggregate_payload_is_silently_ignored() -> None:
@@ -485,15 +477,15 @@ def test_non_aggregate_payload_is_silently_ignored() -> None:
     app = NodeApp(subject="trainer")
     seen: list[str] = []
 
-    @app.train()
-    def train(message: str, **kwargs) -> None:  # type: ignore[no-untyped-def]
+    @app.train()  # type: ignore[arg-type]
+    def train(message: str, **kwargs: Any) -> None:
         del kwargs
         seen.append(message)
 
     app.handle_message('{"foo": "bar"}')
     app.handle_message("hello")
 
-    assert seen == []
+    assert not seen
 
 
 def test_aggregate_request_with_empty_source_is_ignored() -> None:
@@ -502,9 +494,8 @@ def test_aggregate_request_with_empty_source_is_ignored() -> None:
     app.current_round = 1
     seen: list[str] = []
 
-    app._update_own_parameters = cast(  # pylint: disable=protected-access
-        object,
-        lambda request: seen.append("called"),
+    app._update_own_parameters = (  # type: ignore[method-assign]
+        lambda request: seen.append("called")
     )
 
     req = app.create_aggregate_request(
@@ -515,7 +506,7 @@ def test_aggregate_request_with_empty_source_is_ignored() -> None:
     )
     app.handle_message(app.aggregate_request_to_str(req))
 
-    assert seen == []
+    assert not seen
 
 
 @pytest.mark.parametrize("spec", ["invalidspec", "pathlib:"])
@@ -534,14 +525,13 @@ def test_load_handler_rejects_invalid_spec_format(spec: str) -> None:
 
 @pytest.mark.parametrize("round_number", [0, 1, 2, 3])
 def test_aggregate_request_round_validation(round_number: int) -> None:
-    """Reject round_number < 1; accept any positive round regardless of current_round."""
+    """Reject round_number < 1; accept any positive round."""
     app = NodeApp(subject="trainer", run_config={"rounds": 3})
     app.current_round = 2
     seen: list[AggregateRequest] = []
 
-    app._handle_push_request = cast(  # pylint: disable=protected-access
-        object,
-        lambda request: seen.append(request),
+    app._handle_push_request = (  # type: ignore[method-assign]
+        lambda request: seen.append(request)  # pylint: disable=unnecessary-lambda
     )
 
     req = app.create_aggregate_request(
@@ -747,7 +737,7 @@ def test_pending_replies_are_cleared_after_last_round() -> None:
     app, sent = _create_pushpull_app()
     app.waiting_for_reply_from["peer-a"] = ("exchange", 0)
 
-    app._training_round(11)  # pylint: disable=protected-access
+    app._training_round(11)
     _receive(app, Action.PUSHPULL, "peer-b")
 
     assert sent == [(Action.PUSH, "peer-b")]
@@ -771,8 +761,8 @@ def test_context_state_persists_across_rounds_and_callbacks() -> None:
         seen.append(list(context.state))
         return message
 
-    app._training_round(1)  # pylint: disable=protected-access
-    app._training_round(2)  # pylint: disable=protected-access
+    app._training_round(1)
+    app._training_round(2)
 
     assert seen == [[], ["train-1"], ["train-1"]]
 

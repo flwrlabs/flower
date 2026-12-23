@@ -96,7 +96,7 @@ def test_load_nodeapps_from_pyproject_missing_file_returns_empty(
     """Return empty list when pyproject file does not exist."""
     missing = tmp_path / "pyproject.toml"
 
-    assert _load_nodeapps_from_pyproject(missing) == []
+    assert not _load_nodeapps_from_pyproject(missing)
 
 
 def test_load_nodeapps_from_pyproject_existing_file_loads_values(

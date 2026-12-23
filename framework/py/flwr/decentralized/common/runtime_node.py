@@ -17,14 +17,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, List, Optional
+from typing import Any
 
 from flwr.decentralized.common.network import NetworkSettings
 from flwr.decentralized.common.sampling import Configuration
 
 
 @dataclass
-class RuntimeNode:
+class RuntimeNode:  # pylint: disable=too-many-instance-attributes
     """Resolved configuration for a :class:`~flwr.decentralized.node.DNode`.
 
     All fields have been validated and are ready to be forwarded directly to
@@ -88,13 +88,13 @@ class RuntimeNode:
     address: str
     port: int
     topology_mode: Any
-    sampling_conf: Optional[Configuration] = None
+    sampling_conf: Configuration | None = None
     tcp: bool = True
     udp: bool = False
-    network_settings: Optional[NetworkSettings] = None
-    bootnodes: Optional[List[str]] = field(default=None)
+    network_settings: NetworkSettings | None = None
+    bootnodes: list[str] | None = field(default=None)
 
-    def to_dnode_kwargs(self) -> dict:
+    def to_dnode_kwargs(self) -> dict[str, Any]:
         """Return a dict of keyword arguments ready to unpack into ``DNode()``.
 
         Returns

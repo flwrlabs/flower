@@ -29,6 +29,8 @@
 It also supports loading multiple app definitions from `pyproject.toml`.
 """
 
+# pylint: disable=too-many-lines
+
 from __future__ import annotations
 
 import base64
@@ -40,12 +42,14 @@ import json
 import logging
 import math
 import random
+import tomllib
 import uuid
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional, Union
+from typing import Any, cast
 
 import numpy as np
-from nodemanager.application._application import App  # type: ignore[import-untyped]
+from nodemanager.application._application import App
 
 from flwr.app.message.array import Array
 from flwr.app.message.arrayrecord import ArrayRecord
@@ -66,7 +70,6 @@ from flwr.decentralized.common.message import AggregateRequest
 from flwr.decentralized.common.run_config import DLRunConfig
 from flwr.decentralized.common.typing import Action, Mode
 from flwr.serverapp.strategy.fedavg import FedAvg
-from flwr.serverapp.strategy.strategy import Strategy
 from flwr.supercore.date import now
 from flwr.supercore.inflatable.inflatable_object import InflatableObject
 from flwr.supercore.inflatable.inflatable_utils import inflate_object_from_contents
@@ -75,7 +78,7 @@ NodeFn = ClientAppCallable
 LOGGER = logging.getLogger(__name__)
 
 
-class NodeApp(App):
+class NodeApp(App):  # type: ignore[misc]
     """Decorator-based decentralized app built on top of nodemanager `App`.
 
     Parameters
@@ -95,21 +98,21 @@ class NodeApp(App):
     - The callbacks run periodically; peer messages only update the local arrays.
     """
 
-    # one too-many attribute; pylint: disable=too-many-instance-attributes
-    # pylint: disable-next=too-many-positional-arguments
+    # pylint: disable=too-many-instance-attributes
+    # pylint: disable-next=too-many-arguments,too-many-positional-arguments,too-many-locals
     def __init__(
         self,
         subject: str,
         initial_arrays: ArrayRecord | None = None,
         data_config: ConfigRecord | None = None,
-        strategy: Strategy | None = None,
-        run_config: DLRunConfig | Dict[str, Any] | None = None,
-        train_config: Optional[ConfigRecord] = None,
-        eval_config: Optional[ConfigRecord] = None,
+        strategy: FedAvg | None = None,
+        run_config: DLRunConfig | dict[str, Any] | None = None,
+        train_config: ConfigRecord | None = None,
+        eval_config: ConfigRecord | None = None,
         mods: list[Mod] | None = None,
         elapsed_time: int = 2,
-        id: Optional[str] = None,
-        node_name: Optional[str] = None,
+        id: str | None = None,  # pylint: disable=redefined-builtin
+        node_name: str | None = None,
         timeout: int = 30,
     ) -> None:
         """Initialize a NodeApp instance.
@@ -119,11 +122,13 @@ class NodeApp(App):
         subject : str
             Logical topic/application name. This value is used as `App.name`.
         initial_arrays : ArrayRecord | None, default=None
-            Initial arrays for the NodeApp. Represents model parameters or other stateful arrays to be used in training/evaluation.
+            Initial arrays for the NodeApp. Represents model parameters or
+            other stateful arrays to be used in training/evaluation.
         data_config : ConfigRecord | None, default=None
             Data configuration for the NodeApp.
-        strategy : Strategy | None, default=None
-            Strategy for the NodeApp.
+        strategy : FedAvg | None, default=None
+            Strategy defining the record keys used in messages. Its aggregation is not
+            used: peer arrays are always averaged with equal weights.
         run_config : DLRunConfig | Dict[str, Any] | None, default=None
             Run configuration for the NodeApp.
         train_config : Optional[ConfigRecord], default=None
@@ -151,7 +156,7 @@ class NodeApp(App):
             }
             run_config = runtime_run_config
             if extra_train_config:
-                base_train_config: Dict[str, Any] = (
+                base_train_config: dict[str, Any] = (
                     dict(train_config) if train_config is not None else {}
                 )
                 base_train_config.update(extra_train_config)
@@ -178,8 +183,8 @@ class NodeApp(App):
         self._mods: list[Mod] = mods if mods is not None else []
         self.subject = subject
 
-        self.strategy: Strategy = strategy or FedAvg()
-        self.parameters: Optional[NDArrays] = None
+        self.strategy: FedAvg = strategy or FedAvg()
+        self.parameters: NDArrays | None = None
 
         self.run_config = run_config
         self.train_config: ConfigRecord = (
@@ -188,8 +193,8 @@ class NodeApp(App):
         self.eval_config: ConfigRecord = (
             ConfigRecord() if eval_config is None else eval_config
         )
-        self._train_fn: Optional[NodeFn] = None
-        self._evaluate_fn: Optional[NodeFn] = None
+        self._train_fn: NodeFn | None = None
+        self._evaluate_fn: NodeFn | None = None
 
         self.timeout = timeout
         self.node_name = node_name
@@ -214,22 +219,25 @@ class NodeApp(App):
         if NUM_PARTITIONS_KEY not in self.data_config:
             raise ValueError(f"data_config must include '{NUM_PARTITIONS_KEY}' key")
 
-    def set_data_config(self, override: ConfigRecord | Dict[str, Any]) -> None:
+    def set_data_config(self, override: ConfigRecord | dict[str, Any]) -> None:
         """Override data_config with provided config (merge on top of existing).
 
         Parameters
         ----------
         override : ConfigRecord | Dict[str, Any]
-            Configuration dict containing at minimum PARTITION_ID_KEY and NUM_PARTITIONS_KEY.
+            Configuration dict containing at minimum PARTITION_ID_KEY and
+            NUM_PARTITIONS_KEY.
             Will be merged into self.data_config.
         """
         if isinstance(override, dict):
             override = ConfigRecord(override)
         self.data_config.update(override)
         self._validate_data_config()
-        self._rng.seed(self.run_config.seed + int(self.data_config[PARTITION_ID_KEY]))
+        self._rng.seed(
+            self.run_config.seed + cast(int, self.data_config[PARTITION_ID_KEY])
+        )
 
-    def for_node(self, partition_id: int, num_partitions: int) -> "NodeApp":
+    def for_node(self, partition_id: int, num_partitions: int) -> NodeApp:
         """Return a deep copy of this NodeApp configured for a specific node.
 
         Parameters
@@ -311,7 +319,8 @@ class NodeApp(App):
         Returns
         -------
         Message
-            A Flower `Message` instance containing the provided configuration and current arrays.
+            A Flower `Message` instance containing the provided configuration and
+            current arrays.
         """
         record = RecordDict(
             {
@@ -338,8 +347,8 @@ class NodeApp(App):
         self,
         *,
         run_id: int = 0,
-        state: Optional[RecordDict] = None,
-        run_config: Optional[ConfigRecord] = None,
+        state: RecordDict | None = None,
+        run_config: ConfigRecord | None = None,
     ) -> Context:
         """Create a Flower `Context` for a NodeApp callback.
 
@@ -358,7 +367,7 @@ class NodeApp(App):
         Context
             A Flower `Context` instance containing the provided configuration and state.
         """
-        resolved_node_config: UserConfig = self.data_config
+        resolved_node_config = cast(UserConfig, self.data_config)
         if self.id is not None:
             resolved_node_config["node-id"] = self.id
 
@@ -367,19 +376,20 @@ class NodeApp(App):
             node_id=0,
             node_config=resolved_node_config,
             state=self.state if state is None else state,
-            run_config=dict(run_config or self.train_config),
+            run_config=dict(cast(UserConfig, run_config or self.train_config)),
         )
 
     @staticmethod
     def _parse_run_config(
-        run_config: DLRunConfig | Dict[str, Any] | None,
+        run_config: DLRunConfig | dict[str, Any] | None,
     ) -> DLRunConfig:
         """Parse a DLRunConfig from a dict or return it if already a DLRunConfig.
 
         Parameters
         ----------
         run_config : DLRunConfig | Dict[str, Any] | None
-            The run configuration to parse. Can be a DLRunConfig instance, a dict containing DLRunConfig fields, or None.
+            The run configuration to parse. Can be a DLRunConfig instance, a dict
+            containing DLRunConfig fields, or None.
 
         Returns
         -------
@@ -478,14 +488,14 @@ class NodeApp(App):
         return callback(message, context)
 
     @staticmethod
-    def _legacy_callback_kwargs(
+    def _legacy_callback_kwargs(  # pylint: disable=too-many-arguments
         callback: NodeFn,
         *,
         message: str,
-        node_id: Optional[str],
+        node_id: str | None,
         run_config: ConfigRecord,
         subject: str,
-        app: "NodeApp",
+        app: NodeApp,
     ) -> dict[str, Any]:
         """Return only keyword arguments accepted by a legacy callback."""
         try:
@@ -522,21 +532,21 @@ class NodeApp(App):
 
         return accepted_kwargs
 
-    def _invoke_callback(
+    def _invoke_callback(  # pylint: disable=too-many-arguments
         self,
         callback: NodeFn,
         *,
         message_type: str,
         config: ConfigRecord,
-        context: Optional[Context] = None,
+        context: Context | None = None,
         payload: str | None = None,
-        node_id: Optional[str] = None,
+        node_id: str | None = None,
     ) -> Message:
         """Invoke a callback with new-style or legacy arguments.
 
-        If the callback supports the new signature (message, context), it will be called with a
-        constructed Message and Context. Otherwise, it will be called with the legacy signature
-        (message, node_id, run_config, subject, app).
+        If the callback supports the new signature (message, context), it will be called
+        with a constructed Message and Context. Otherwise, it will be called with the
+        legacy signature (message, node_id, run_config, subject, app).
 
         Parameters
         ----------
@@ -547,16 +557,19 @@ class NodeApp(App):
         config : ConfigRecord
             The configuration to include in the message if using the new signature.
         context : Optional[Context], optional
-            The context to pass if using the new signature. If None, a context will be created from the config.
+            The context to pass if using the new signature. If None, a
+            context will be created from the config.
         payload : Optional[str], optional
-            The raw message payload to pass if using the legacy signature, by default None.
+            The raw message payload to pass if using the legacy signature, by default
+            None.
         node_id : Optional[str], optional
             The node ID to pass if using the legacy signature, by default None.
 
         Returns
         -------
         Message
-            The message returned by the callback, or a newly created message if the callback uses the legacy signature.
+            The message returned by the callback, or a newly created message if a legacy
+            callback does not return one.
         """
         if self._supports_message_context_signature(callback):
             msg = self.create_message(
@@ -579,9 +592,7 @@ class NodeApp(App):
             subject=self.subject,
             app=self,
         )
-        callback_result = callback(  # type: ignore[misc]
-            **callback_kwargs,
-        )
+        callback_result = cast(Callable[..., Any], callback)(**callback_kwargs)
         if isinstance(callback_result, Message):
             return callback_result
 
@@ -633,7 +644,7 @@ class NodeApp(App):
         str
             JSON-encoded representation of *msg*.
         """
-        payload: dict = {
+        payload: dict[str, Any] = {
             "action": msg.action.value,
             "source_node_id": msg.source_node_id,
             "round_number": msg.round_number,
@@ -674,7 +685,10 @@ class NodeApp(App):
         if request.round_number < 1:
             log(
                 logging.WARNING,
-                f"[NodeApp:{self.name}] Ignoring request with invalid round {request.round_number} from {request.source_node_id}.",
+                "[NodeApp:%s] Ignoring request with invalid round %s from %s.",
+                self.name,
+                request.round_number,
+                request.source_node_id,
             )
             return False
 
@@ -707,14 +721,18 @@ class NodeApp(App):
         if request_key in self._handled_requests:
             log(
                 logging.INFO,
-                f"[NodeApp:{self.name}] Ignoring duplicate {request.action.value} request from {request.source_node_id} for round {request.round_number}.",
+                "[NodeApp:%s] Ignoring duplicate %s request from %s for round %s.",
+                self.name,
+                request.action.value,
+                request.source_node_id,
+                request.round_number,
             )
             return True
 
         self._handled_requests[request_key] = self.count_steps
         return False
 
-    def handle_message(self, message: str, node_id: Optional[str] = None) -> None:
+    def handle_message(self, message: str, node_id: str | None = None) -> None:
         """Handle an `AggregateRequest` received from a peer.
 
         The request is validated, then dispatched to the handler of its action. Messages
@@ -730,7 +748,7 @@ class NodeApp(App):
         parsed_aggregate_message: AggregateRequest | None = None
         try:
             parsed_aggregate_message = self.aggregate_request_from_str(message)
-        except Exception as exc:
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             LOGGER.debug(
                 "Failed to parse message as AggregateRequest: %s. Error: %s",
                 message,
@@ -742,14 +760,18 @@ class NodeApp(App):
             if not msg.source_node_id:
                 log(
                     logging.WARNING,
-                    f"[NodeApp:{self.name}] Ignoring request with empty source node id.",
+                    "[NodeApp:%s] Ignoring request with empty source node id.",
+                    self.name,
                 )
                 return
 
             if not self._is_supported_action(msg.action):
                 log(
                     logging.WARNING,
-                    f"[NodeApp:{self.name}] Ignoring unsupported action {msg.action.value} for protocol {self.run_config.protocol.value}.",
+                    "[NodeApp:%s] Ignoring unsupported action %s for protocol %s.",
+                    self.name,
+                    msg.action.value,
+                    self.run_config.protocol.value,
                 )
                 return
 
@@ -772,24 +794,20 @@ class NodeApp(App):
                 return
             return
 
-    def periodic_run(self, view: list[str], node_id: Optional[str] = None) -> None:
-        """Default periodic behavior: call registered `train` callback if present.
+    def periodic_run(self, view: list[str], node_id: str | None = None) -> None:
+        """Run the next step of the current round.
 
-        This method is called by the nodemanager framework at intervals defined by `elapsed_time`.
-        It determines the current round and step within the round based on `count_steps` and the
-        configured number of steps per round. If it's the first step of a new round, it invokes
-        the `_training_round` method to execute the training logic. For subsequent steps within
-        the same round, it calls `_try_communication` to potentially send messages to peers based
-        on the current view and communication probability defined in the run configuration.
+        This method is called by nodemanager every `elapsed_time` seconds. The first
+        step of a round evaluates the previous round and trains (`_training_round`). The
+        other steps may exchange arrays with peers in view (`_try_communication`).
 
         Parameters
         ----------
         view : list[str]
             List of peer node IDs currently in view for communication.
         node_id : Optional[str], optional
-            The ID of this node, if available. This can be used for logging or callback invocation
+            The ID of this node, if available. Unused.
         """
-
         if self.node_name is None:
             self.node_name = self.id
         # Skip peers that still owe a reply. Filtering before expiry leaves one step
@@ -835,7 +853,9 @@ class NodeApp(App):
             if self._evaluate_fn is not None:
                 log(
                     logging.INFO,
-                    f"[NodeApp:{self.name}] Starting evaluation for round {round_i}",
+                    "[NodeApp:%s] Starting evaluation for round %s",
+                    self.name,
+                    round_i,
                 )
                 # An error must not prevent the next training round from running
                 try:
@@ -849,22 +869,33 @@ class NodeApp(App):
                         context=ctxt,
                     )
 
-                    self.eval_metrics = msg.content.get("metrics", MetricRecord())
+                    self.eval_metrics = cast(
+                        MetricRecord, msg.content.get("metrics", MetricRecord())
+                    )
                     log(
                         logging.INFO,
-                        f"[NodeApp:{self.name}] Completed evaluation for round {round_i} with metrics: {self.eval_metrics}",
+                        "[NodeApp:%s] Completed evaluation for round %s with "
+                        "metrics: %s",
+                        self.name,
+                        round_i,
+                        self.eval_metrics,
                     )
-                except Exception as exc:
+                except Exception as exc:  # pylint: disable=broad-exception-caught
                     log(
                         logging.ERROR,
-                        f"[NodeApp:{self.name}] Error during evaluation of round {round_i}: {exc}",
+                        "[NodeApp:%s] Error during evaluation of round %s: %s",
+                        self.name,
+                        round_i,
+                        exc,
                     )
         if round_num > self.run_config.rounds:
             # No further periodic run will expire pending replies
             self.waiting_for_reply_from.clear()
             log(
                 logging.INFO,
-                f"[NodeApp:{self.name}] Reached max rounds ({self.run_config.rounds}). Stopping training.",
+                "[NodeApp:%s] Reached max rounds (%s). Stopping training.",
+                self.name,
+                self.run_config.rounds,
             )
             return
 
@@ -880,15 +911,23 @@ class NodeApp(App):
                     context=ctxt,
                 )
                 self._store_arrays_from_message(msg)
-                self.train_metrics = msg.content.get("metrics", MetricRecord())
+                self.train_metrics = cast(
+                    MetricRecord, msg.content.get("metrics", MetricRecord())
+                )
                 log(
                     logging.INFO,
-                    f"[NodeApp:{self.name}] Completed training round {round_num} with metrics: {self.train_metrics}",
+                    "[NodeApp:%s] Completed training round %s with metrics: %s",
+                    self.name,
+                    round_num,
+                    self.train_metrics,
                 )
-        except Exception as exc:
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             log(
                 logging.ERROR,
-                f"[NodeApp:{self.name}] Error during training round {round_num}: {exc}",
+                "[NodeApp:%s] Error during training round %s: %s",
+                self.name,
+                round_num,
+                exc,
             )
 
     def _try_communication(
@@ -904,7 +943,11 @@ class NodeApp(App):
         if not view:
             log(
                 logging.WARNING,
-                f"[NodeApp:{self.name}] No available peers for communication at round {round_num}, step {step_in_round}",
+                "[NodeApp:%s] No available peers for communication at round"
+                " %s, step %s",
+                self.name,
+                round_num,
+                step_in_round,
             )
             return
         try:
@@ -932,18 +975,26 @@ class NodeApp(App):
 
                 log(
                     logging.INFO,
-                    f"Node {self.id} retrieved list of nodes {peers_to_contact} "
-                    f"at round {round_num} - Communication step "
-                    f"{step_in_round}/{self.run_config.n_aggregation_steps}.",
+                    "Node %s retrieved list of nodes %s at round %s - "
+                    "Communication step %s/%s.",
+                    self.id,
+                    peers_to_contact,
+                    round_num,
+                    step_in_round,
+                    self.run_config.n_aggregation_steps,
                 )
 
                 for peer_id in peers_to_contact:
                     self._send_request(request, destination=peer_id)
 
-        except Exception as exc:
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             log(
                 logging.ERROR,
-                f"[NodeApp:{self.name}] Communication attempt failed at round {round_num}, step {step_in_round}: {exc}",
+                "[NodeApp:%s] Communication attempt failed at round %s, step %s: %s",
+                self.name,
+                round_num,
+                step_in_round,
+                exc,
             )
 
     @staticmethod
@@ -979,7 +1030,9 @@ class NodeApp(App):
         """Merge local weights with the peer's weights using equal-weight averaging."""
         log(
             logging.INFO,
-            f"[NodeApp:{self.name}] Updating parameters from message by {request.source_node_id}",
+            "[NodeApp:%s] Updating parameters from message by %s",
+            self.name,
+            request.source_node_id,
         )
         if request.msg is None:
             return
@@ -989,8 +1042,10 @@ class NodeApp(App):
         if peer_arrays is None:
             log(
                 logging.WARNING,
-                f"[NodeApp:{self.name}] Peer message from {request.source_node_id} "
-                "has no ArrayRecord — skipping parameter update.",
+                "[NodeApp:%s] Peer message from %s has no ArrayRecord — "
+                "skipping parameter update.",
+                self.name,
+                request.source_node_id,
             )
             return
 
@@ -1052,7 +1107,7 @@ class NodeApp(App):
             del self.waiting_for_reply_from[request.source_node_id]
 
     def _send_request(self, request: AggregateRequest, destination: str) -> None:
-        """Helper to send requests to peers."""
+        """Send a request to a peer and track the reply expected for a PUSHPULL."""
         self.send_message(
             message=self.aggregate_request_to_str(request),
             destination=destination,
@@ -1070,8 +1125,8 @@ class NodeApp(App):
 
 
 def load_nodeapp_configs_from_pyproject(
-    pyproject_path: Union[str, Path],
-) -> Dict[str, Dict[str, Any]]:
+    pyproject_path: str | Path,
+) -> dict[str, dict[str, Any]]:
     """Load per-subject NodeApp configurations from `pyproject.toml`.
 
     Supported layout:
@@ -1090,16 +1145,16 @@ def load_nodeapp_configs_from_pyproject(
         [tool.flwr.nodeapp.apps.trainer.config]
         local-epochs = 2
 
+    Parameters
+    ----------
+    pyproject_path : str | Path
+        Path to the `pyproject.toml` file.
+
     Returns
     -------
     Dict[str, Dict[str, Any]]
         Mapping `{subject: {"timeout": int, "run_config": dict}}`.
     """
-    try:
-        import tomllib
-    except ImportError:  # pragma: no cover
-        import tomli as tomllib  # type: ignore[import-untyped,no-redef]
-
     path = Path(pyproject_path)
     with open(path, "rb") as fh:
         data = tomllib.load(fh)
@@ -1115,7 +1170,7 @@ def load_nodeapp_configs_from_pyproject(
     if not isinstance(apps, dict):
         return {}
 
-    result: Dict[str, Dict[str, Any]] = {}
+    result: dict[str, dict[str, Any]] = {}
     for app_key, app_cfg in apps.items():
         if not isinstance(app_cfg, dict):
             continue
@@ -1148,7 +1203,7 @@ def _load_handler(spec: str) -> NodeFn:
         raise ValueError(
             f"Handler '{symbol_name}' not found or not callable in '{module_name}'."
         )
-    return handler
+    return cast(NodeFn, handler)
 
 
 def _load_object(spec: str) -> Any:
@@ -1167,8 +1222,8 @@ def _load_object(spec: str) -> Any:
 
 
 def _load_nodeapps_from_components(
-    pyproject_path: Union[str, Path],
-) -> Dict[str, NodeApp]:
+    pyproject_path: str | Path,
+) -> dict[str, NodeApp]:
     """Load NodeApp objects from `[tool.flwr.app.components]` nodeapp entries.
 
     Expected layout:
@@ -1179,11 +1234,6 @@ def _load_nodeapps_from_components(
         nodeapp1 = "my_pkg.node_app:app1"
         nodeapp2 = "my_pkg.node_app:app2"
     """
-    try:
-        import tomllib
-    except ImportError:  # pragma: no cover
-        import tomli as tomllib  # type: ignore[import-untyped,no-redef]
-
     path = Path(pyproject_path)
     with open(path, "rb") as fh:
         data = tomllib.load(fh)
@@ -1196,7 +1246,7 @@ def _load_nodeapps_from_components(
     if not isinstance(components, dict):
         return {}
 
-    result: Dict[str, NodeApp] = {}
+    result: dict[str, NodeApp] = {}
     for component_name, spec in components.items():
         if not str(component_name).startswith("nodeapp"):
             continue
@@ -1215,9 +1265,14 @@ def _load_nodeapps_from_components(
 
 
 def create_nodeapps_from_pyproject(
-    pyproject_path: Union[str, Path],
-) -> Dict[str, NodeApp]:
+    pyproject_path: str | Path,
+) -> dict[str, NodeApp]:
     """Create NodeApp instances from `pyproject.toml` configuration.
+
+    Parameters
+    ----------
+    pyproject_path : str | Path
+        Path to the `pyproject.toml` file.
 
     Returns
     -------
@@ -1233,7 +1288,7 @@ def create_nodeapps_from_pyproject(
     # Backward-compatible mode: construct NodeApp objects from
     # [tool.flwr.nodeapp.apps.*] mapping.
     configs = load_nodeapp_configs_from_pyproject(pyproject_path)
-    apps: Dict[str, NodeApp] = {}
+    apps: dict[str, NodeApp] = {}
     for subject, cfg in configs.items():
         run_config_from_file = cfg.get("run_config", {})
         if not isinstance(run_config_from_file, dict):

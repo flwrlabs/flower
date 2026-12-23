@@ -12,7 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-from nodemanager.network._network import (  # type: ignore[import-untyped]
+"""Network settings for decentralized nodes, re-exported from nodemanager."""
+
+from nodemanager.network._network import (
     KademliaSettings,
     MdnsSettings,
     NetworkSettings,

@@ -12,7 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-from nodemanager.simulation._config import DiscreteEventSimConfig, DisconnectionConfig, LatencyConfig, SynchronizationConfig  # type: ignore[import-untyped]
+"""Simulation configuration classes, re-exported from nodemanager."""
+
+from nodemanager.simulation._config import (
+    DisconnectionConfig,
+    DiscreteEventSimConfig,
+    LatencyConfig,
+    SynchronizationConfig,
+)
 
 __all__ = [
     "DiscreteEventSimConfig",

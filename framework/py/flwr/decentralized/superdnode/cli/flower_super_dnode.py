@@ -12,11 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+"""Command line interface of Flower Super DNode."""
+
 import argparse
 import json
 import logging
 import sys
-from typing import Any, Optional, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 from flwr.common.logger import log
 from flwr.decentralized.superdnode.config.helper import (
@@ -25,6 +28,9 @@ from flwr.decentralized.superdnode.config.helper import (
     _strip_superdnode_only_args,
 )
 from flwr.decentralized.superdnode.config.parser import _parse_args_run
+
+# Modules requiring the optional nodemanager dependency are imported lazily
+# pylint: disable=import-outside-toplevel
 
 
 def _missing_decentralized_dependency(exc: ModuleNotFoundError) -> None:
@@ -226,8 +232,8 @@ def _run_simulation(args: argparse.Namespace) -> None:
     )
 
 
-def run(argv: Optional[Sequence[str]] = None) -> None:
-    """Internal `run` command for Flower Super DNode CLI."""
+def run(argv: Sequence[str] | None = None) -> None:
+    """Run Flower Super DNode with the given arguments."""
     parser = _parse_args_run()
     args = parser.parse_args(argv)
     raw_argv = list(argv) if argv is not None else sys.argv[1:]

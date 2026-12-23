@@ -29,11 +29,12 @@ Simulation-oriented APIs
 * ``write_static_topology_yaml``
 """
 
+from collections.abc import Hashable, Mapping
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, Hashable, Mapping, Optional, Tuple, Union
+from typing import Any, cast
 
-from nodemanager.graph._graph import (  # type: ignore[import-untyped]
+from nodemanager.graph._graph import (
     GraphMapping,
     generate_csr_matrix,
     generate_topology_graph,
@@ -41,17 +42,14 @@ from nodemanager.graph._graph import (  # type: ignore[import-untyped]
     graph_to_static_topology,
     write_static_topology_yaml,
 )
-from nodemanager.network._topology import (  # type: ignore[import-untyped]
-    TopologyMode,
-    generate_topology_yaml_file,
-)
-from nodemanager.network._topology_specs import (  # type: ignore[import-untyped]
+from nodemanager.network._topology import TopologyMode, generate_topology_yaml_file
+from nodemanager.network._topology_specs import (
     RandomExact,
     RandomInput,
     RandomRange,
     TopologyKind,
 )
-from nodemanager.utils._utils import CSRMatrix  # type: ignore[import-untyped]
+from nodemanager.utils._utils import CSRMatrix
 
 __all__ = [
     "TopologyMode",
@@ -82,7 +80,7 @@ def topology_mode_dynamic() -> Any:
 
 
 def topology_mode_static(
-    config_path: Union[str, Path],
+    config_path: str | Path,
     node_name: str,
 ) -> Any:
     """Return a static topology mode object for deploy runtime.
@@ -104,9 +102,9 @@ def topology_mode_static(
 
 def generate_deploy_topology_yaml(
     node_count: int,
-    kind: Union[str, TopologyKind],
-    output_path: Union[str, Path],
-    random: Optional[RandomInput] = None,
+    kind: str | TopologyKind,
+    output_path: str | Path,
+    random: RandomInput | None = None,
 ) -> None:
     """Generate a topology YAML file for deploy static topology mode.
 
@@ -133,9 +131,9 @@ def generate_deploy_topology_yaml(
 
 def generate_simulation_graph(
     node_count: int,
-    kind: Union[str, TopologyKind],
-    random: Optional[RandomInput] = None,
-    seed: Optional[int] = None,
+    kind: str | TopologyKind,
+    random: RandomInput | None = None,
+    seed: int | None = None,
 ) -> Any:
     """Generate a graph for simulation from a topology specification.
 
@@ -167,11 +165,11 @@ def generate_simulation_graph(
 
 def generate_simulation_csr(
     node_count: int,
-    kind: Union[str, TopologyKind],
-    random: Optional[RandomInput] = None,
+    kind: str | TopologyKind,
+    random: RandomInput | None = None,
     sampling: Any = None,
-    seed: Optional[int] = None,
-) -> Tuple[CSRMatrix, GraphMapping]:
+    seed: int | None = None,
+) -> tuple[CSRMatrix, GraphMapping]:
     """Generate a CSR matrix for simulation from a topology specification.
 
     Parameters
@@ -195,20 +193,21 @@ def generate_simulation_csr(
     Tuple[CSRMatrix, GraphMapping]
         A tuple containing the CSR matrix and the graph mapping.
     """
-    return generate_csr_matrix(
+    csr = generate_csr_matrix(
         node_count=node_count,
         kind=kind,
         random=random,
         sampling=sampling,
         seed=seed,
     )
+    return cast(tuple[CSRMatrix, GraphMapping], csr)
 
 
 def convert_graph_to_csr(
     graph: Any,
-    node_to_name: Optional[Mapping[Hashable, str]] = None,
+    node_to_name: Mapping[Hashable, str] | None = None,
     sampling: Any = None,
-) -> Tuple[CSRMatrix, GraphMapping]:
+) -> tuple[CSRMatrix, GraphMapping]:
     """Convert an existing graph into a simulation-ready CSR matrix.
 
     Parameters
@@ -227,18 +226,18 @@ def convert_graph_to_csr(
     Tuple[CSRMatrix, GraphMapping]
         A tuple containing the CSR matrix and the graph mapping.
     """
-
-    return graph_to_csr_matrix(
+    csr = graph_to_csr_matrix(
         graph=graph,
         node_to_name=node_to_name,
         sampling=sampling,
     )
+    return cast(tuple[CSRMatrix, GraphMapping], csr)
 
 
 def convert_graph_to_static_topology(
     graph: Any,
-    node_to_name: Optional[Mapping[Hashable, str]] = None,
-) -> Tuple[Dict[str, Any], GraphMapping]:
+    node_to_name: Mapping[Hashable, str] | None = None,
+) -> tuple[dict[str, Any], GraphMapping]:
     """Convert an existing graph into a static topology dictionary in
     deployment settings.
 
@@ -256,4 +255,5 @@ def convert_graph_to_static_topology(
         A tuple containing the static topology dictionary and the graph
         mapping.
     """
-    return graph_to_static_topology(graph=graph, node_to_name=node_to_name)
+    topology = graph_to_static_topology(graph=graph, node_to_name=node_to_name)
+    return cast(tuple[dict[str, Any], GraphMapping], topology)

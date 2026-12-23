@@ -23,9 +23,9 @@ instances to ``run_discrete_event_simulation``.
 
 import logging
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import TYPE_CHECKING
 
-from nodemanager.simulation import run_discrete_event_simulation  # type: ignore[import-untyped]
+from nodemanager.simulation import run_discrete_event_simulation
 
 from flwr.common.logger import log
 from flwr.decentralized.common.graph import (
@@ -42,18 +42,20 @@ from flwr.decentralized.common.sampling import (
     SelectionPolicy,
 )
 from flwr.decentralized.simulation.config import (
-    DiscreteEventSimConfig,
     DisconnectionConfig,
+    DiscreteEventSimConfig,
     LatencyConfig,
     SynchronizationConfig,
 )
 
+if TYPE_CHECKING:
+    from flwr.decentralized.nodeapp import NodeApp
+
 # nodemanager always reads this file from the current working directory.
 SIMULATION_CONFIG_FILE = "config_sampling.json"
 
-# NodeApp is imported lazily inside the function to avoid circular imports.
 
-
+# pylint: disable-next=too-many-arguments
 def build_sim_config(
     *,
     base_latency_ms: float = 50.0,
@@ -94,20 +96,21 @@ def build_sim_config(
     )
 
 
+# pylint: disable-next=too-many-arguments, too-many-locals
 def build_sampling_config(
     *,
     network_config_mode: str = "sampling",
     config_file: str = SIMULATION_CONFIG_FILE,
-    nb_nodes: Optional[int] = None,
+    nb_nodes: int | None = None,
     sampling_algorithm: str = "gbps",
     topology_kind: str = "ring",
     topology_seed: int = 42,
     random_mode: str = "exact",
     random_send_to: int = 1,
     random_receive_from: int = 1,
-    random_min_send_to: Optional[int] = None,
+    random_min_send_to: int | None = None,
     random_max_send_to: int = 2,
-    random_min_receive_from: Optional[int] = None,
+    random_min_receive_from: int | None = None,
     random_max_receive_from: int = 2,
     view_size: int = 4,
     heal: int = 0,
@@ -194,15 +197,16 @@ def build_sampling_config(
     return Configuration(config=csr, config_file=config_file)
 
 
+# pylint: disable-next=too-many-arguments
 def run_nodeapp_simulation(
     nb_nodes: int,
-    apps: "List",  # List[NodeApp]
+    apps: list["NodeApp"],
     config: DiscreteEventSimConfig,
     *,
     timeout: int = 300,
     multi_thread: bool = False,
     sampling_period: int = 1000,
-    sampling_config: Optional[Configuration] = None,
+    sampling_config: Configuration | None = None,
     enable_sampling: bool = False,
 ) -> None:
     """Run a discrete-event simulation with virtual ``NodeApp`` instances.
@@ -233,7 +237,7 @@ def run_nodeapp_simulation(
     enable_sampling : bool
             Whether to activate peer sampling.
     """
-    applications: Dict[str, List] = {}
+    applications: dict[str, list[NodeApp]] = {}
 
     for app in apps:
         instances = [app.for_node(i, nb_nodes) for i in range(nb_nodes)]

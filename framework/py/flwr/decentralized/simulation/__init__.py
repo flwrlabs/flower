@@ -15,8 +15,8 @@
 """Simulation support for Flower decentralized federated learning."""
 
 from flwr.decentralized.simulation.config import (
-    DiscreteEventSimConfig,
     DisconnectionConfig,
+    DiscreteEventSimConfig,
     LatencyConfig,
     SynchronizationConfig,
 )
@@ -27,8 +27,8 @@ from flwr.decentralized.simulation.simulation import (
 )
 
 __all__ = [
-    "DiscreteEventSimConfig",
     "DisconnectionConfig",
+    "DiscreteEventSimConfig",
     "LatencyConfig",
     "SynchronizationConfig",
     "build_sampling_config",

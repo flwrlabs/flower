@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+"""Shared configuration and CLI helpers for decentralized nodes."""
+
 from flwr.decentralized.common.args import (
     _parse_args_nodes,
     add_args_topology,
@@ -27,11 +29,11 @@ from flwr.decentralized.common.runtime_node import RuntimeNode
 
 __all__ = [
     "RuntimeNode",
-    "get_args_nodes",
     "_parse_args_nodes",
     "add_args_topology",
-    "validate_topology_args",
-    "validate_node_args",
-    "load_node_config_yaml",
+    "get_args_nodes",
     "load_node_config_toml",
+    "load_node_config_yaml",
+    "validate_node_args",
+    "validate_topology_args",
 ]

@@ -16,18 +16,15 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from nodemanager.application._application import App
 from nodemanager.node._node import Node
 
-from flwr.common.logger import log
 from flwr.decentralized.common.graph import TopologyMode, topology_mode_dynamic
 from flwr.decentralized.common.network import NetworkSettings
 from flwr.decentralized.common.sampling import Configuration
 
 
-class DNode(Node):
+class DNode(Node):  # type: ignore[misc]
     """Decentralized Federated Learning node orchestration class.
 
     This class wraps a :class:`nodemanager.node.Node` to simplify node startup
@@ -72,18 +69,18 @@ class DNode(Node):
     """
 
     # one too-many attribute; pylint: disable=too-many-instance-attributes
-    # pylint: disable-next=too-many-positional-arguments
-    def __init__(  # noqa: PLR0913
+    # pylint: disable-next=too-many-arguments, too-many-positional-arguments
+    def __init__(
         self,
         context: str,
         address: str,
         port: int,
-        topology_mode: Optional[TopologyMode] = None,
-        sampling_conf: Optional[Configuration] = None,
+        topology_mode: TopologyMode | None = None,
+        sampling_conf: Configuration | None = None,
         tcp: bool = True,
         udp: bool = False,
-        network_settings: Optional[NetworkSettings] = None,
-        bootnodes: Optional[list] = None,
+        network_settings: NetworkSettings | None = None,
+        bootnodes: list[str] | None = None,
     ) -> None:
         """Initialize a decentralized node and optional network configuration.
 
@@ -133,7 +130,6 @@ class DNode(Node):
         ...     udp=False,
         ... )
         """
-
         if topology_mode is None:
             topology_mode = topology_mode_dynamic()
 
@@ -195,7 +191,6 @@ class DNode(Node):
         >>> app = App(name="my_fl_app")
         >>> node.run_node(app=app, timeout=500)
         """
-
         app.node = self
 
         self.register(app_name=app.name, app=app)
@@ -232,7 +227,6 @@ def start_node(
     >>> node.create_node()
     >>> start_node(node, applications=[app1, app2], timeout=500)
     """
-
     for app in applications:
         # Link the app to the node and register it by name.
         # This allows the app to access node functionalities

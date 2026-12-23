@@ -12,16 +12,76 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+"""Configuration loading helpers for Flower Super DNode."""
+
 import argparse
+import tomllib
+from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Sequence
+from typing import TYPE_CHECKING, Any
+
+import yaml
 
 if TYPE_CHECKING:
     from flwr.decentralized.nodeapp.node_app import NodeApp
 
 
+# Flags unknown to the node argument parser (`get_args_nodes`)
+SUPERDNODE_ONLY_FLAGS = frozenset(
+    {
+        "--execution-mode",
+        "--timeout",
+        "--nodeapps-pyproject",
+        "--disable-nodeapps-autoload",
+        "--node-data-config-json",
+        "--nb-nodes",
+        "--sim-config",
+        "--sim-timeout",
+        "--max-sim-time",
+        "--time-step-ms",
+        "--real-time-factor",
+        "--multi-thread",
+        "--verbose-sim",
+        "--sampling-period",
+        "--enable-sampling",
+        "--no-enable-sampling",
+        "--network-config-mode",
+        "--sampling-config-file",
+        "--sampling-algorithm",
+        "--sampling-view-size",
+        "--sampling-heal",
+        "--sampling-swap",
+        "--sampling-selection-policy",
+        "--sampling-propagation-policy",
+        "--sampling-delay",
+        "--sampling-age",
+        "--sampling-sampler-size",
+        "--sampling-alpha",
+        "--sampling-beta",
+        "--sampling-refresh",
+        "--topology-kind",
+        "--topology-seed",
+        "--random-mode",
+        "--random-send-to",
+        "--random-receive-from",
+        "--random-min-send-to",
+        "--random-max-send-to",
+        "--random-min-receive-from",
+        "--random-max-receive-from",
+        "--base-latency-ms",
+        "--jitter-factor",
+        "--failure-probability",
+        "--recovery-time",
+        "--sync-node-count",
+        "--sync-interval-ms",
+        "--max-drift-ms",
+    }
+)
+
+
 def _create_nodeapps_from_pyproject(pyproject_path: Path) -> dict[str, "NodeApp"]:
     """Lazily import and call NodeApp factory from pyproject."""
+    # pylint: disable-next=import-outside-toplevel
     from flwr.decentralized.nodeapp.node_app import create_nodeapps_from_pyproject
 
     return create_nodeapps_from_pyproject(pyproject_path)
@@ -31,20 +91,9 @@ def _load_simulation_config_file(path: Path) -> dict[str, Any]:
     """Load simulation config from YAML/TOML and normalize to CLI arg keys."""
     suffix = path.suffix.lower()
     if suffix in {".yaml", ".yml"}:
-        try:
-            import yaml  # type: ignore[import-untyped]
-        except ImportError as exc:  # pragma: no cover
-            raise ImportError(
-                "PyYAML is required to load YAML simulation config files. "
-                "Install it with: pip install pyyaml"
-            ) from exc
         with open(path, encoding="utf-8") as file:
             data = yaml.safe_load(file) or {}
     elif suffix == ".toml":
-        try:
-            import tomllib  # type: ignore[import-untyped]
-        except ImportError:  # pragma: no cover
-            import tomli as tomllib  # type: ignore[import-untyped,no-redef]
         with open(path, "rb") as file:
             data = tomllib.load(file)
     else:
@@ -166,7 +215,7 @@ def _apply_simulation_config_overrides(
 
     try:
         file_values = _load_simulation_config_file(config_path)
-    except (ValueError, ImportError) as exc:
+    except ValueError as exc:
         parser.error(str(exc))
 
     provided_option_strings = {
@@ -174,7 +223,7 @@ def _apply_simulation_config_overrides(
     }
     provided_dests = {
         action.dest
-        for action in parser._actions
+        for action in parser._actions  # pylint: disable=protected-access
         if any(
             option in provided_option_strings
             for option in getattr(action, "option_strings", [])
@@ -201,105 +250,17 @@ def _strip_superdnode_only_args(argv: Sequence[str]) -> list[str]:
             skip_next = False
             continue
 
-        if token in {
-            "--execution-mode",
-            "--timeout",
-            "--nodeapps-pyproject",
-            "--disable-nodeapps-autoload",
-            "--node-data-config-json",
-            "--nb-nodes",
-            "--sim-config",
-            "--sim-timeout",
-            "--max-sim-time",
-            "--time-step-ms",
-            "--real-time-factor",
-            "--multi-thread",
-            "--verbose-sim",
-            "--sampling-period",
-            "--enable-sampling",
-            "--no-enable-sampling",
-            "--network-config-mode",
-            "--sampling-config-file",
-            "--sampling-algorithm",
-            "--sampling-view-size",
-            "--sampling-heal",
-            "--sampling-swap",
-            "--sampling-selection-policy",
-            "--sampling-propagation-policy",
-            "--sampling-delay",
-            "--sampling-age",
-            "--sampling-sampler-size",
-            "--sampling-alpha",
-            "--sampling-beta",
-            "--sampling-refresh",
-            "--topology-kind",
-            "--topology-seed",
-            "--random-mode",
-            "--random-send-to",
-            "--random-receive-from",
-            "--random-min-send-to",
-            "--random-max-send-to",
-            "--random-min-receive-from",
-            "--random-max-receive-from",
-            "--base-latency-ms",
-            "--jitter-factor",
-            "--failure-probability",
-            "--recovery-time",
-            "--sync-node-count",
-            "--sync-interval-ms",
-            "--max-drift-ms",
-        }:
-            # If the next token exists and is not an option, it belongs to this flag.
-            if index + 1 < len(argv) and not argv[index + 1].startswith("-"):
-                skip_next = True
+        flag, has_inline_value, _ = token.partition("=")
+        if flag not in SUPERDNODE_ONLY_FLAGS:
+            passthrough.append(token)
             continue
 
-        if (
-            token.startswith("--execution-mode=")
-            or token.startswith("--timeout=")
-            or token.startswith("--nodeapps-pyproject=")
-            or token.startswith("--node-data-config-json=")
-            or token.startswith("--nb-nodes=")
-            or token.startswith("--sim-config=")
-            or token.startswith("--sim-timeout=")
-            or token.startswith("--max-sim-time=")
-            or token.startswith("--time-step-ms=")
-            or token.startswith("--real-time-factor=")
-            or token.startswith("--sampling-period=")
-            or token.startswith("--network-config-mode=")
-            or token.startswith("--sampling-config-file=")
-            or token.startswith("--sampling-algorithm=")
-            or token.startswith("--sampling-view-size=")
-            or token.startswith("--sampling-heal=")
-            or token.startswith("--sampling-swap=")
-            or token.startswith("--sampling-selection-policy=")
-            or token.startswith("--sampling-propagation-policy=")
-            or token.startswith("--sampling-delay=")
-            or token.startswith("--sampling-age=")
-            or token.startswith("--sampling-sampler-size=")
-            or token.startswith("--sampling-alpha=")
-            or token.startswith("--sampling-beta=")
-            or token.startswith("--sampling-refresh=")
-            or token.startswith("--topology-kind=")
-            or token.startswith("--topology-seed=")
-            or token.startswith("--random-mode=")
-            or token.startswith("--random-send-to=")
-            or token.startswith("--random-receive-from=")
-            or token.startswith("--random-min-send-to=")
-            or token.startswith("--random-max-send-to=")
-            or token.startswith("--random-min-receive-from=")
-            or token.startswith("--random-max-receive-from=")
-            or token.startswith("--base-latency-ms=")
-            or token.startswith("--jitter-factor=")
-            or token.startswith("--failure-probability=")
-            or token.startswith("--recovery-time=")
-            or token.startswith("--sync-node-count=")
-            or token.startswith("--sync-interval-ms=")
-            or token.startswith("--max-drift-ms=")
-        ):
-            continue
-
-        passthrough.append(token)
+        # If the next token exists and is not an option, it belongs to this flag.
+        skip_next = (
+            not has_inline_value
+            and index + 1 < len(argv)
+            and not argv[index + 1].startswith("-")
+        )
 
     return passthrough
 

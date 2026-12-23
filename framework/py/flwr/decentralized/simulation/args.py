@@ -21,8 +21,8 @@ def add_simulation_args(parser: argparse.ArgumentParser) -> None:
     """Register simulation-specific arguments on *parser*.
 
     All arguments are grouped under "simulation" for help readability.
-    They are used by :func:`flwr.decentralized.superdnode.cli.flower_super_dnode._run_simulation`
-    to build a :class:`~flwr.decentralized.simulation.config.DiscreteEventSimConfig`.
+    They are used by ``flower-super-dnode`` to build a
+    :class:`~flwr.decentralized.simulation.config.DiscreteEventSimConfig`.
     """
     grp = parser.add_argument_group("simulation")
 
@@ -32,8 +32,8 @@ def add_simulation_args(parser: argparse.ArgumentParser) -> None:
         type=str,
         default=None,
         help=(
-            "Path to a YAML (.yaml/.yml) or TOML (.toml) simulation configuration file. "
-            "CLI flags override values from this file."
+            "Path to a YAML (.yaml/.yml) or TOML (.toml) simulation configuration "
+            "file. CLI flags override values from this file."
         ),
     )
     grp.add_argument(

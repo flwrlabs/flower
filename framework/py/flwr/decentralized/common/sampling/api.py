@@ -12,7 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-from nodemanager.utils._utils import (  # type: ignore[import-untyped]
+"""Peer sampling configuration for decentralized nodes, re-exported from nodemanager."""
+
+from nodemanager.utils._utils import (
     Basalt,
     Brahams,
     Configuration,

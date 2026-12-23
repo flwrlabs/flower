@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+"""NodeApp API for decentralized applications."""
+
 from .node_app import (
     NodeApp,
     create_nodeapps_from_pyproject,
@@ -20,6 +22,6 @@ from .node_app import (
 
 __all__ = [
     "NodeApp",
-    "load_nodeapp_configs_from_pyproject",
     "create_nodeapps_from_pyproject",
+    "load_nodeapp_configs_from_pyproject",
 ]
