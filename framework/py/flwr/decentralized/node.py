@@ -137,10 +137,10 @@ class DNode(Node):
 
         config_path = None
 
-        if topology_mode == TopologyMode.dynamic() and sampling_conf is None:
+        if topology_mode is topology_mode_dynamic() and sampling_conf is None:
             raise ValueError(
                 "A sampling configuration must be provided for dynamic "
-                "topology mode."
+                "topology mode (`sampling` section of the node config file)."
             )
 
         if sampling_conf is not None:

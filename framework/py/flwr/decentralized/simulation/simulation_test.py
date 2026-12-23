@@ -40,6 +40,20 @@ def test_build_sampling_config_rejects_unknown_algorithm() -> None:
         build_sampling_config(sampling_algorithm="unknown")
 
 
+@pytest.mark.parametrize("config_file", ["custom.json", "/tmp/config_sampling.json"])
+def test_build_sampling_config_rejects_unreadable_config_file(config_file: str) -> None:
+    """Reject files that nodemanager would not read instead of crashing later."""
+    with pytest.raises(ValueError, match="config_sampling.json"):
+        build_sampling_config(config_file=config_file)
+
+
+def test_build_sampling_config_accepts_explicit_default_path() -> None:
+    """Accept any spelling of the path read by nodemanager."""
+    cfg = build_sampling_config(config_file="./config_sampling.json")
+
+    assert cfg.config_file == "./config_sampling.json"
+
+
 def test_build_sampling_config_csr_requires_nb_nodes() -> None:
     """CSR network mode requires explicit node count."""
     with pytest.raises(ValueError, match="nb_nodes is required"):

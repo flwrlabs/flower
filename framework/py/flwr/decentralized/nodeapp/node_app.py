@@ -35,6 +35,7 @@ import inspect
 import importlib
 import json
 import logging
+import math
 import base64
 import copy
 import dataclasses
@@ -46,10 +47,12 @@ from flwr.app.message.array import Array
 from flwr.app.message.arrayrecord import ArrayRecord
 from flwr.app.message.configrecord import ConfigRecord
 from flwr.app.message.context import Context
-from flwr.app.message.message import Message
+from flwr.app.message.message import Message, make_message
 from flwr.app.message.metricrecord import MetricRecord
+from flwr.app.metadata import Metadata
 from flwr.app.user_config import UserConfig
-from flwr.client.mod.utils import make_ffn
+from flwr.clientapp.mod.utils import make_ffn
+from flwr.clientapp.typing import ClientAppCallable, Mod
 from flwr.common import RecordDict
 from flwr.common.logger import log
 from flwr.common.constant import NUM_PARTITIONS_KEY, PARTITION_ID_KEY
@@ -64,10 +67,10 @@ from flwr.serverapp.strategy.fedavg import FedAvg
 from flwr.serverapp.strategy.strategy import Strategy
 
 from flwr.app.message_type import MessageType
-from flwr.client.typing import ClientAppCallable, Mod
 
 # from flwr.common.context import Context
 # from flwr.common.message import Message
+from flwr.supercore.date import now
 from flwr.supercore.inflatable.inflatable_object import InflatableObject
 from flwr.supercore.inflatable.inflatable_utils import inflate_object_from_contents
 
@@ -196,9 +199,11 @@ class NodeApp(App):
         self.timeout = timeout
         self.node_name = node_name
 
-        self.waiting_for_reply_from: set = (
-            set()
-        )  # track pending replies to avoid duplicate sends
+        # Context state shared by all callbacks and persisted across rounds
+        self.state: RecordDict = RecordDict()
+
+        # Peers that owe us a PUSHPULL reply, mapped to the step of the request
+        self.waiting_for_reply_from: dict[str, int] = {}
         self._handled_requests: set[tuple[str, str, int]] = set()
         self.count_steps: int = 0
         self.current_round: int = 0
@@ -317,13 +322,20 @@ class NodeApp(App):
                 self.strategy.configrecord_key: config,
             }
         )
-        return Message(
-            content=record,
+        # Set metadata explicitly: `Message(...)` reads the run and node IDs from
+        # `TaskIdentity`, which only exists in SuperLink/SuperNode task processes.
+        metadata = Metadata(
+            run_id=0,
+            message_id="",
+            src_node_id=0,
             dst_node_id=0,
-            message_type=message_type,
-            ttl=self.timeout,
+            reply_to_message_id="",
             group_id=self.subject,
+            created_at=now().timestamp(),
+            ttl=self.timeout,
+            message_type=message_type,
         )
+        return make_message(metadata=metadata, content=record)
 
     def create_context(
         self,
@@ -339,7 +351,8 @@ class NodeApp(App):
         run_id : int, optional
             The run ID, by default 0.
         state : Optional[RecordDict], optional
-            The state to include in the context, by default None.
+            The state to include in the context. If None, the persistent state
+            of this NodeApp is used.
         run_config : Optional[ConfigRecord], optional
             The run configuration to include in the context, by default None.
 
@@ -356,7 +369,7 @@ class NodeApp(App):
             run_id=run_id,
             node_id=0,
             node_config=resolved_node_config,
-            state=state or RecordDict(),
+            state=self.state if state is None else state,
             run_config=dict(run_config or self.train_config),
         )
 
@@ -552,7 +565,9 @@ class NodeApp(App):
             ctxt = context or self.create_context(
                 run_config=config,
             )
-            return self._call_fn(callback, msg, ctxt)
+            reply = self._call_fn(callback, msg, ctxt)
+            self.state = ctxt.state
+            return reply
 
         legacy_message = payload if payload is not None else ""
         callback_kwargs = self._legacy_callback_kwargs(
@@ -663,7 +678,14 @@ class NodeApp(App):
         return True
 
     def _is_duplicate_request(self, request: AggregateRequest) -> bool:
-        """Return whether request was already handled in this round."""
+        """Return whether request was already handled in this round.
+
+        CANCEL is never a duplicate: it carries no payload to tell two of them
+        apart, and dropping one would leave this node waiting for a reply.
+        """
+        if request.action == Action.CANCEL:
+            return False
+
         min_round_to_keep = max(self.current_round - 1, 1)
         if self._handled_requests:
             self._handled_requests = {
@@ -767,6 +789,7 @@ class NodeApp(App):
 
         if self.node_name is None:
             self.node_name = self.id
+        self._expire_pending_replies()
         round_num = self.count_steps // self.run_config.get_steps_per_round() + 1
         step_in_round = self.count_steps % self.run_config.get_steps_per_round()
 
@@ -779,6 +802,15 @@ class NodeApp(App):
             )
 
         self.count_steps += 1
+
+    def _expire_pending_replies(self) -> None:
+        """Stop waiting for peers that did not reply within `timeout` seconds."""
+        max_steps = max(1, math.ceil(self.timeout / self.elapsed_time))
+        self.waiting_for_reply_from = {
+            peer_id: step
+            for peer_id, step in self.waiting_for_reply_from.items()
+            if self.count_steps - step <= max_steps
+        }
 
     def _training_round(self, round_num: int) -> None:
         """Helper to execute logic at the end of each training round."""
@@ -805,6 +837,8 @@ class NodeApp(App):
                     f"[NodeApp:{self.name}] Completed evaluation for round {round_i} with metrics: {self.eval_metrics}",
                 )
         if round_num > self.run_config.rounds:
+            # No further periodic run will expire pending replies
+            self.waiting_for_reply_from.clear()
             log(
                 logging.INFO,
                 f"[NodeApp:{self.name}] Reached max rounds ({self.run_config.rounds}). Stopping training.",
@@ -954,7 +988,7 @@ class NodeApp(App):
 
         if request.source_node_id in self.waiting_for_reply_from:
             self._update_own_parameters(request)
-            self.waiting_for_reply_from.remove(request.source_node_id)
+            del self.waiting_for_reply_from[request.source_node_id]
             return
 
         agg_request = self.create_aggregate_request(
@@ -968,12 +1002,11 @@ class NodeApp(App):
         """Handle incoming PUSH request."""
         if request.source_node_id in self.waiting_for_reply_from:
             self._update_own_parameters(request)
-            self.waiting_for_reply_from.remove(request.source_node_id)
+            del self.waiting_for_reply_from[request.source_node_id]
 
     def _handle_cancel_request(self, request: AggregateRequest) -> None:
         """Handle incoming CANCEL request."""
-        if request.source_node_id in self.waiting_for_reply_from:
-            self.waiting_for_reply_from.remove(request.source_node_id)
+        self.waiting_for_reply_from.pop(request.source_node_id, None)
 
     def _send_request(self, request: AggregateRequest, destination: str) -> None:
         """Helper to send requests to peers."""
@@ -987,7 +1020,7 @@ class NodeApp(App):
             self.run_config.protocol == Mode.PUSHPULL
             and request.action == Action.PUSHPULL
         ):
-            self.waiting_for_reply_from.add(destination)
+            self.waiting_for_reply_from[destination] = self.count_steps
 
 
 def load_nodeapp_configs_from_pyproject(

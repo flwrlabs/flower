@@ -15,38 +15,41 @@
 """Unit tests for decentralized node orchestration."""
 
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock, patch
 
+import pytest
+
+from flwr.decentralized.common.graph import topology_mode_dynamic, topology_mode_static
 from flwr.decentralized.node import DNode, start_node
 
 
-def test_dnode_dynamic_without_sampling_raises_value_error() -> None:
+@pytest.mark.parametrize("topology_mode", [None, topology_mode_dynamic()])
+def test_dnode_dynamic_without_sampling_raises_value_error(topology_mode: Any) -> None:
     """Dynamic topology without sampling should fail fast."""
-    dynamic_mode = object()
-
-    with (
-        patch("flwr.decentralized.node.TopologyMode") as topology_mode,
-        patch(
-            "flwr.decentralized.node.Node.__init__",
-            return_value=None,
-        ) as node_init,
-    ):
-        topology_mode.dynamic.return_value = dynamic_mode
-
-        try:
+    with patch("flwr.decentralized.node.Node.__init__", return_value=None) as node_init:
+        with pytest.raises(ValueError, match="sampling configuration"):
             DNode(
                 context="ctx",
                 address="0.0.0.0",
                 port=1234,
-                topology_mode=dynamic_mode,
-                sampling_conf=None,
+                topology_mode=topology_mode,
             )
-            raised = False
-        except ValueError:
-            raised = True
 
-    assert raised
     node_init.assert_not_called()
+
+
+def test_dnode_static_without_sampling_is_accepted() -> None:
+    """Static topology does not need a sampling configuration."""
+    with patch("flwr.decentralized.node.Node.__init__", return_value=None) as node_init:
+        DNode(
+            context="ctx",
+            address="0.0.0.0",
+            port=1234,
+            topology_mode=topology_mode_static("topology.yaml", "node_1"),
+        )
+
+    node_init.assert_called_once()
 
 
 def test_dnode_uses_sampling_config_file_when_sampling_is_provided() -> None:

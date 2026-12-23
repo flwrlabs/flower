@@ -52,7 +52,7 @@ def validate_topology_args(
     args: argparse.Namespace, parser: argparse.ArgumentParser
 ) -> None:
     """Validate topology-related command-line arguments.
-    
+
     When a config file is provided, topology file validation is deferred since
     topology configuration may be loaded from the config and merged with CLI
     overrides. Validation only applies when using CLI args exclusively (no config).
@@ -220,18 +220,17 @@ def get_args_nodes(
     --------
     From the command line::
 
-        flwr-super-dnode run --context cls --address 0.0.0.0 --port 9100 \\
-            --topology-mode dynamic
+        flwr-super-dnode --execution-mode deploy --context cls --port 9100 \\
+            --topology-mode static --topology-file topology.yaml --node-name node_1
 
     With a config file::
 
-        flwr-super-dnode run --config node.yaml --port 9200  # port overrides file
+        flwr-super-dnode --execution-mode deploy --config node.yaml --port 9200
 
     Programmatically::
 
         >>> runtime_node = get_args_nodes(
-        ...     ["--context", "cls", "--address", "0.0.0.0", "--port", "9100",
-        ...      "--topology-mode", "dynamic"]
+        ...     ["--config", "node.yaml", "--port", "9100"]
         ... )
         >>> dnode = DNode(**runtime_node.to_dnode_kwargs())
     """
