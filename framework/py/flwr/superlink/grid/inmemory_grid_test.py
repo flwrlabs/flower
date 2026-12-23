@@ -105,7 +105,7 @@ class TestInMemoryGrid(unittest.TestCase):
             finished_at="",
             status=RunStatus(status=Status.PENDING, sub_status="", details=""),
             flwr_aid="user123",
-            federation_id="@me/fed",
+            space_id="@me/fed",
             primary_task_id=None,
             bytes_sent=0,
             bytes_recv=0,
@@ -270,6 +270,7 @@ class TestInMemoryGrid(unittest.TestCase):
                     database, NoOpFederationManager(), ObjectStoreFactory()
                 )
                 state = state_factory.state()
+                state.create_space(space_id=NOOP_FEDERATION_ID, participants=[])
                 run_id = state.create_run(
                     "", "", "", {}, NOOP_FEDERATION_ID, None, "", TaskType.SERVER_APP
                 )

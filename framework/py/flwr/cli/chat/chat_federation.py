@@ -19,7 +19,6 @@ from collections.abc import Iterable
 import click
 from prompt_toolkit.completion import Completion
 
-from flwr.cli.constant import CHAT_FEDERATION_COMMAND
 from flwr.proto.federation_pb2 import Federation  # pylint: disable=E0611
 
 
@@ -40,9 +39,8 @@ def complete_federations(
             )
 
 
-def select_federation(prompt: str, federations: list[Federation]) -> str:
-    """Return the federation selected by a command prompt."""
-    federation_name = prompt[len(CHAT_FEDERATION_COMMAND) :].strip()
-    if federation_name not in {federation.name for federation in federations}:
-        raise click.ClickException(f"Unknown federation: {federation_name}")
-    return federation_name
+def select_federation(space_id: str, federations: list[Federation]) -> str:
+    """Validate the selected space ID against the available spaces."""
+    if space_id not in {federation.name for federation in federations}:
+        raise click.ClickException(f"Unknown space: {space_id}")
+    return space_id

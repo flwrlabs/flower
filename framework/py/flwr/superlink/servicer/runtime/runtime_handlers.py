@@ -267,12 +267,12 @@ def get_connector(
     connector = state.get_connector_by_id(task.connector_id)
     if connector is None or connector.connector_ref != task.connector_ref:
         raise FlowerError(ApiErrorCode.CONNECTOR_NOT_FOUND, "Connector not found.")
+    # Agent credentials are private. Shared connectors require a Run binding.
     if run.agent_id is not None:
         authorized = connector.agent_id == run.agent_id
     else:
         authorized = (
-            bool(run.federation_id)
-            and connector.federation_id == run.federation_id
+            connector.federation_id == run.space_id
             and connector.agent_id is None
             and task.connector_id in state.get_run_connector_ids(task.run_id)
         )
@@ -317,20 +317,19 @@ def pull_task_input(
         return core_runtime_handlers.pull_connector_task_input(state, task)
 
     fab = state.get_fab(run.fab_hash) if run.fab_hash else None
-    context = None
-    if not run.federation_id:
-        context = create_run_context(run_id)
-    elif run.series_id:
-        context = state.get_run_series_context(run.series_id)
+    # Remove the fallback once pre-migration Runs without a series have finished.
+    context = (
+        state.get_run_series_context(run.series_id)
+        if run.series_id
+        else create_run_context(run_id)
+    )
     if fab and context and state.activate_task(task.task_id):
         log(INFO, "Started task %d of run %d", task.task_id, run_id)
         return PullTaskInputResponse(
             context=context_to_proto(context),
             run=run_to_proto(run),
             fab=fab_to_proto(fab),
-            federation_config=(
-                state.get_federation_config(run_id) if run.federation_id else None
-            ),
+            federation_config=state.get_federation_config(run_id),
             task_id=task.task_id,
             agent=agent,
         )
@@ -461,7 +460,8 @@ def start_automation(
             "Automation title must be nonempty.",
             public_details="The automation title must be nonempty.",
         )
-    if run.space_id is not None and run.agent_id is not None:
+    # Only a bound agent can own a schedule.
+    if run.agent_id is not None:
         prompt = request.start_run_request.user_prompt.strip()
         if not prompt:
             raise FlowerError(

@@ -339,7 +339,9 @@ class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
         """Set up test fixture."""
         self.agent_id = uuid4()
         self.state = Mock()
-        self.state.get_run.return_value = [Run.create_empty(run_id=123)]
+        run = Run.create_empty(run_id=123)
+        run.space_id = "@alice/space"
+        self.state.get_run.return_value = [run]
         self.state.get_tasks.return_value = []
 
     def _primary_space_agent_task(self) -> Task:
@@ -528,7 +530,7 @@ class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
         self.state.create_task.assert_called_once_with(
             task_type=TaskType.SIMULATION,
             run_id=123,
-            space_id=None,
+            space_id="@alice/space",
             fab_hash="fab-hash",
             model_ref=None,
             connector_ref=None,
@@ -558,7 +560,7 @@ class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
                 self.state.create_task.assert_called_once_with(
                     task_type=TaskType.SIMULATION,
                     run_id=123,
-                    space_id=None,
+                    space_id="@alice/space",
                     fab_hash="fab-hash",
                     model_ref=None,
                     connector_ref=None,
@@ -654,7 +656,7 @@ class TestRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0904
         self.state.create_task.assert_called_once_with(
             task_type=TaskType.SIMULATION,
             run_id=123,
-            space_id=None,
+            space_id="@alice/space",
             fab_hash="fab-hash",
             model_ref=None,
             connector_ref=None,

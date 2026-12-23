@@ -1,98 +1,91 @@
-:og:description: Guide to manage Flower federations using the Deployment Runtime.
+:og:description: Guide to manage Flower spaces using the Deployment Runtime.
 .. meta::
-    :description: Guide to manage Flower federations using the Deployment Runtime.
+    :description: Guide to manage Flower spaces using the Deployment Runtime.
 
-.. |flower_cli_federation_link| replace:: ``Flower CLI``
+.. |flower_cli_space_link| replace:: ``Flower CLI``
 
-.. _flower_cli_federation_link: ref-api-cli.html#flwr-federation
+.. _flower_cli_space_link: ref-api-cli.html#flwr-space
 
 .. note::
 
-    Flower Federation management is a new feature introduced in Flower 1.24.0. It gains
-    new functionality in subsequent releases. Changes to the functionality described in
-    this guide are also expected as the features provided via the ``flwr federation``
-    commands mature.
+    The Flower CLI uses ``space`` for what was previously called a federation.
 
-###########################
- Manage Flower Federations
-###########################
+######################
+ Manage Flower Spaces
+######################
 
-A Flower federation is comprised of a set of users and some or all the SuperNodes they
-own that are registered with the same SuperLink. Members of a Flower federation can
-execute runs (e.g. to federate the training of an AI model) across all SuperNodes that
-are part of it.
+A Flower space is comprised of a set of users and some or all the SuperNodes they own
+that are registered with the same SuperLink. Members of a Flower space can execute runs
+(e.g. to federate the training of an AI model) across all SuperNodes that are part of
+it.
 
-Federations can be addressed by their federation ID, which has the form
-``@<account-name>/<federation-name>``. The ``<account-name>`` is the name of the account
-that created the federation, and ``<federation-name>`` is the name of the federation.
+Spaces can be addressed by their space ID, which has the form
+``@<account-name>/<space-name>``. The ``<account-name>`` is the name of the account that
+created the space, and ``<space-name>`` is the name of the space.
 
 In this how-to guide, you will:
 
-- Learn how to see the federations you are part of.
-- Learn how to display information about a specific federation.
+- Learn how to see the spaces you are part of.
+- Learn how to display information about a specific space.
 
 .. note::
 
-    This guide covers inspecting federations through the Flower CLI when using a
-    self-hosted SuperLink. To create and manage federations in the SuperGrid dashboard,
-    see :doc:`how-to-create-and-manage-federations`.
+    This guide covers inspecting spaces through the Flower CLI when using a self-hosted
+    SuperLink. To create and manage spaces in the SuperGrid dashboard, see
+    :doc:`how-to-create-and-manage-spaces`.
 
-******************
- List Federations
-******************
+*************
+ List Spaces
+*************
 
-With the |flower_cli_federation_link|_, you can easily inspect the federations your
-Flower account is part of:
-
-.. code-block:: shell
-
-    $ flwr federation list
-
-The above command will display a table with a row for each federation you are part of.
-In this case there is one federation: ``@none/default``. Its federation name is
-``default``, and it belongs to the ``none`` account:
+With the |flower_cli_space_link|_, you can easily inspect the spaces your Flower account
+is part of:
 
 .. code-block:: shell
 
-    📄 Listing federations...
+    $ flwr space list
+
+The above command will display a table with a row for each space you are part of. In
+this case there is one space: ``@none/default``. Its space name is ``default``, and it
+belongs to the ``none`` account:
+
+.. code-block:: shell
+
+    📄 Listing spaces...
     ┏━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━┓
-    ┃  Federation   ┃                    Description                     ┃  Runtime   ┃ Status ┃
+    ┃     Space     ┃                    Description                     ┃  Runtime   ┃ Status ┃
     ┡━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━┩
-    │ @none/default │ A federation for testing and development purposes. │ deployment │ active │
+    │ @none/default │ A space for testing and development purposes.      │ deployment │ active │
     └───────────────┴────────────────────────────────────────────────────┴────────────┴────────┘
 
-**********************
- Inspect a Federation
-**********************
+*****************
+ Inspect a Space
+*****************
 
-You can inspect a specific federation by passing its federation ID to ``flwr federation
-list``. With this command, you will be able to see the following information about a
-federation:
+Use ``flwr space list --space <space-id>`` to see the following information about a
+space:
 
-- The members of the federation.
-- The SuperNodes registered with the federation and their status.
-- The runs executed via the federation.
-
-The ``flwr federation list --federation <federation-id>`` command expects the federation
-ID as an argument:
+- The members of the space.
+- The SuperNodes registered with the space and their status.
+- The runs executed via the space.
 
 .. code-block:: shell
 
-    $ flwr federation list local-deployment --federation="@none/default"
+    $ flwr space list local-deployment --space="@none/default"
 
 Then, assuming that there are two ``SuperNodes`` connected and that three runs have been
-submitted through the federation, a representative output would be similar to:
+submitted through the space, a representative output would be similar to:
 
 .. code-block:: shell
 
-    📄 Showing ' @none/default' federation ...
-        Federation Members
+    📄 Showing space '@none/default'...
+        Space Members
     ┏━━━━━━━━━━━━━━┳━━━━━━━━┓
     ┃ Account Name ┃  Role  ┃
     ┡━━━━━━━━━━━━━━╇━━━━━━━━┩
     │ none         │ Member │
     └──────────────┴────────┘
-           SuperNodes in the Federation
+           SuperNodes in the Space
     ┏━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━┳━━━━━━━━┓
     ┃       Node ID        ┃ Owner ┃ Status ┃
     ┡━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━╇━━━━━━━━┩
@@ -100,7 +93,7 @@ submitted through the federation, a representative output would be similar to:
     ├──────────────────────┼───────┼────────┤
     │ 13280365719060659445 │ none  │ online │
     └──────────────────────┴───────┴────────┘
-                                Runs in the Federation
+                                Runs in the Space
     ┏━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━┓
     ┃       Run ID        ┃             App            ┃       Status       ┃ Elapsed  ┃
     ┡━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━┩
