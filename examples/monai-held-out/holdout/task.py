@@ -29,6 +29,8 @@ def indices(labels, site, count):
 def _loader(split, site, count, batch_size):
     """Read only the requested arrays from the official archive."""
     path = Path.home() / ".cache" / "monai-held-out" / "organamnist.npz"
+    # MedMNIST's published MD5 for the original 28x28 OrganAMNIST archive.
+    # Other resolution variants have different checksums.
     if hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest() != (
         "68e3f8846a6bd62f0c9bf841c0d9eacc"
     ):
