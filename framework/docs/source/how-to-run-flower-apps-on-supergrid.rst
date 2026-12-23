@@ -99,7 +99,7 @@ authenticate with your SuperGrid account. Finally, run the app with ``flwr run``
     # This opens a browser window where you can log in to SuperGrid.
     $ flwr login supergrid
 
-    $ flwr run . --space @<username>/<space-name>
+    $ flwr run . supergrid --space @<username>/<space-name>
     🎊 Successfully started run 1859953118041441032 in space @<username>/<space-name>
 
 The run appears on the `All runs <https://flower.ai/runs>`__ page.

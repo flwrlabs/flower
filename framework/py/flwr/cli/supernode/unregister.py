@@ -54,7 +54,7 @@ def unregister(  # pylint: disable=R0914
         ),
     ] = CliOutputFormat.DEFAULT,
 ) -> None:
-    """Unregister a SuperNode from the space."""
+    """Unregister a SuperNode from the SuperLink, affecting all its spaces."""
     with cli_output_handler(output_format=output_format) as is_json:
         # Migrate legacy usage if any
         migrate(superlink, args=ctx.args)

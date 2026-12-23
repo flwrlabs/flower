@@ -80,7 +80,7 @@ def register(  # pylint: disable=R0913,R0914
         ),
     ] = CliOutputFormat.DEFAULT,
 ) -> None:
-    """Add a SuperNode to the space."""
+    """Register a SuperNode under your account."""
     location = _validate_location(location)
 
     # Load public key
