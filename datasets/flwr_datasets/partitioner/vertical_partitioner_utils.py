@@ -95,9 +95,11 @@ def _add_active_party_columns(  # pylint: disable=R0912
             for column in active_party_columns:
                 partition_columns[-1].append(column)
         elif active_party_columns_mode == "create_as_first":
-            partition_columns.insert(0, active_party_columns)
+            # Copy so that adding shared columns later cannot change the input list
+            partition_columns.insert(0, list(active_party_columns))
         elif active_party_columns_mode == "create_as_last":
-            partition_columns.append(active_party_columns)
+            # Copy for the same reason as in "create_as_first"
+            partition_columns.append(list(active_party_columns))
         elif active_party_columns_mode == "add_to_all":
             for column in active_party_columns:
                 for partition in partition_columns:

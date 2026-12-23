@@ -139,6 +139,22 @@ class TestVerticalPartitionerUtils(unittest.TestCase):
             _add_active_party_columns(active_party_columns, mode, partition_columns)
         self.assertIn("Invalid partition index", str(context.exception))
 
+    def test_create_modes_copy_active_party_columns(self) -> None:
+        """Check changing the new partition keeps the input list unchanged."""
+        modes: list[Literal["create_as_first", "create_as_last"]] = [
+            "create_as_first",
+            "create_as_last",
+        ]
+        for mode in modes:
+            with self.subTest(mode=mode):
+                active_party_columns = ["active"]
+                result = _add_active_party_columns(
+                    active_party_columns, mode, [["col1"], ["col2"]]
+                )
+                for partition in result:
+                    partition.append("shared")
+                self.assertEqual(active_party_columns, ["active"])
+
 
 if __name__ == "__main__":
     unittest.main()
