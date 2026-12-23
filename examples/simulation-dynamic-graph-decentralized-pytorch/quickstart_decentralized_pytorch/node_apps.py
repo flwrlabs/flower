@@ -69,14 +69,13 @@ _NODE_STATE: dict[str, dict[str, Any]] = {}
 
 def _get_or_create_state(context: Context) -> dict[str, Any]:
     partition_id, num_partitions, node_id = _partition_info(context)
-    batch_size = int(context.run_config.get("batch-size", 32))
 
     if node_id not in _NODE_STATE:
         train_ds, test_ds = _make_partition_dataset(partition_id, num_partitions)
         _NODE_STATE[node_id] = {
             "model": TinyNet(),
-            "train_loader": DataLoader(train_ds, batch_size=batch_size, shuffle=True),
-            "test_loader": DataLoader(test_ds, batch_size=batch_size, shuffle=False),
+            "train_dataset": train_ds,
+            "test_dataset": test_ds,
             "round": 0,
         }
 
@@ -138,7 +137,10 @@ def train(message: Message, context: Context) -> Message:
     """Train for one local round and return arrays + metrics."""
     state = _get_or_create_state(context)
     model: TinyNet = state["model"]
-    train_loader: DataLoader = state["train_loader"]
+    batch_size = int(context.run_config.get("batch-size", 32))
+    train_loader = DataLoader(
+        state["train_dataset"], batch_size=batch_size, shuffle=True
+    )
 
     incoming_arrays = message.content.array_records.get(app.strategy.arrayrecord_key)
     if incoming_arrays is not None:
@@ -170,7 +172,8 @@ def evaluate(message: Message, context: Context) -> Message:
     """Evaluate local model and return metrics."""
     state = _get_or_create_state(context)
     model: TinyNet = state["model"]
-    test_loader: DataLoader = state["test_loader"]
+    batch_size = int(context.run_config.get("batch-size", 32))
+    test_loader = DataLoader(state["test_dataset"], batch_size=batch_size)
 
     incoming_arrays = message.content.array_records.get(app.strategy.arrayrecord_key)
     if incoming_arrays is not None:

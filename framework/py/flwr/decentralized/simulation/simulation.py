@@ -221,9 +221,9 @@ def run_nodeapp_simulation(
     nb_nodes : int
             Number of virtual nodes per app subject.
     apps : list[NodeApp]
-            Prototype NodeApp instances (one per subject).  Each app must **not**
-            already have a fully configured ``data_config`` — partition-id and
-            num-partitions will be injected per clone.
+            Prototype NodeApp instances (one per subject). Prototypes are not modified:
+            each clone gets its own partition-id and num-partitions, which override
+            those of the prototype's ``data_config``, if any.
     config : DiscreteEventSimConfig
             Network / timing configuration for the simulation engine.
     timeout : int

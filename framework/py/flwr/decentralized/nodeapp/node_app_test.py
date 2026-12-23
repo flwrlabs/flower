@@ -21,6 +21,7 @@ from __future__ import annotations
 import random
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -89,6 +90,25 @@ def test_legacy_callback_only_receives_declared_kwargs() -> None:
     assert len(calls) == 1
     assert calls[0][0] == ""
     assert calls[0][1]["local-epochs"] == 2
+
+
+def test_legacy_callbacks_receive_runtime_node_id() -> None:
+    """Periodic callbacks should be able to identify the node they run on."""
+    app = NodeApp(subject="trainer", id="me")
+    calls: list[tuple[str, str]] = []
+
+    @app.train()  # type: ignore[arg-type]
+    def train(node_id: str) -> None:
+        calls.append(("train", node_id))
+
+    @app.evaluate()  # type: ignore[arg-type]
+    def evaluate(node_id: str) -> None:
+        calls.append(("evaluate", node_id))
+
+    for _ in range(app.cycles):
+        app.periodic_run(view=[])
+
+    assert calls == [("train", "me"), ("evaluate", "me")]
 
 
 def test_periodic_run_invokes_train_callback_when_registered() -> None:
@@ -407,7 +427,7 @@ def test_aggregate_request_deduplication_with_slower_peer() -> None:
     assert seen == ["peer-a"]
 
     # Old entries are evicted, so the history stays bounded
-    app.count_steps += 2 * app.run_config.get_steps_per_round() + 1
+    app.count_steps += app.timeout // app.elapsed_time + 1
     _receive(app, Action.PUSH, "peer-b")
     assert [key[0] for key in app._handled_requests] == ["peer-b"]
 
@@ -634,6 +654,31 @@ def test_unresponsive_peer_in_view_does_not_block_other_peers() -> None:
     app.periodic_run(view=["peer-a"])  # Training step
     app.periodic_run(view=["peer-a"])
     assert sent[-1] == (Action.PUSHPULL, "peer-a")
+
+
+def test_zero_interval_uses_wall_clock_for_ages() -> None:
+    """Without a pause between steps, many steps may run within the timeout."""
+    app, _ = _create_pushpull_app(timeout=30)
+    app.elapsed_time = 0
+    msg = app.create_message("train", app.train_config)
+    request = app.create_aggregate_request(Action.PUSH, "peer-b", 1, msg)
+
+    with patch("flwr.decentralized.nodeapp.node_app.time.monotonic") as clock:
+        clock.return_value = 100.0
+        app.periodic_run(view=[])  # Training step
+        app.periodic_run(view=["peer-a"])
+        assert not app._is_duplicate_request(request)
+
+        clock.return_value = 130.0
+        for _ in range(40):
+            app.periodic_run(view=[])
+        assert "peer-a" in app.waiting_for_reply_from
+        assert app._is_duplicate_request(request)
+
+        clock.return_value = 130.1
+        app.periodic_run(view=[])
+        assert not app.waiting_for_reply_from
+        assert not app._is_duplicate_request(request)
 
 
 def test_late_replies_do_not_affect_newer_exchange() -> None:

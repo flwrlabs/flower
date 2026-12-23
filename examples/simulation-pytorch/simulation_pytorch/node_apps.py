@@ -71,22 +71,21 @@ def _partition_info(context: Context) -> tuple[int, int, str]:
 _NODE_STATE: dict[str, dict[str, Any]] = {}
 
 
-def _get_or_create_state(context: Context) -> tuple[dict[str, Any], int]:
+def _get_or_create_state(context: Context) -> dict[str, Any]:
     partition_id, num_partitions, node_id = _partition_info(context)
-    batch_size = int(context.run_config.get("batch-size", 32))
 
     state = _NODE_STATE.get(node_id)
     if state is None:
         train_ds, test_ds = _make_partition_dataset(partition_id, num_partitions)
         state = {
             "model": TinyNet(),
-            "train_loader": DataLoader(train_ds, batch_size=batch_size, shuffle=True),
-            "test_loader": DataLoader(test_ds, batch_size=batch_size, shuffle=False),
+            "train_dataset": train_ds,
+            "test_dataset": test_ds,
             "round": 0,
         }
         _NODE_STATE[node_id] = state
 
-    return state, batch_size
+    return state
 
 
 def _train_one_round(
@@ -164,9 +163,12 @@ app = NodeApp(
 @app.train()
 def train(message: Message, context: Context) -> Message:
     """Train one local round and return updated arrays + train metrics."""
-    state, _ = _get_or_create_state(context)
+    state = _get_or_create_state(context)
     model: TinyNet = state["model"]
-    train_loader: DataLoader = state["train_loader"]
+    batch_size = int(context.run_config.get("batch-size", 32))
+    train_loader = DataLoader(
+        state["train_dataset"], batch_size=batch_size, shuffle=True
+    )
 
     incoming_arrays = message.content.array_records.get(app.strategy.arrayrecord_key)
     if incoming_arrays is not None:
@@ -202,9 +204,10 @@ def train(message: Message, context: Context) -> Message:
 @app.evaluate()
 def evaluate(message: Message, context: Context) -> Message:
     """Evaluate local model and return evaluation metrics."""
-    state, _ = _get_or_create_state(context)
+    state = _get_or_create_state(context)
     model: TinyNet = state["model"]
-    test_loader: DataLoader = state["test_loader"]
+    batch_size = int(context.run_config.get("batch-size", 32))
+    test_loader = DataLoader(state["test_dataset"], batch_size=batch_size)
 
     incoming_arrays = message.content.array_records.get(app.strategy.arrayrecord_key)
     if incoming_arrays is not None:

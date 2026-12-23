@@ -12,7 +12,7 @@ from flwr.decentralized.common.run_config import DLRunConfig
 import torch
 import torch.nn as nn
 import torch.nn.functional as func
-from datasets import load_dataset
+from datasets import Dataset, load_dataset
 from flwr.common import Context, Message
 from flwr.common.constant import NUM_PARTITIONS_KEY, PARTITION_ID_KEY
 from flwr.app.message.arrayrecord import ArrayRecord
@@ -101,9 +101,8 @@ def apply_transforms(batch: dict[str, list[Any]]) -> dict[str, list[Any]]:
 def load_partition_data(
     partition_id: int,
     num_partitions: int,
-    batch_size: int,
-) -> tuple[DataLoader, DataLoader]:
-    """Load partitioned train/test dataloaders."""
+) -> tuple[Dataset, Dataset]:
+    """Load the train/test datasets of a partition."""
     global fds
     if fds is None:
         partitioner = IidPartitioner(num_partitions=num_partitions)
@@ -115,11 +114,7 @@ def load_partition_data(
     partition = fds.load_partition(partition_id)
     split_partition = partition.train_test_split(test_size=0.2, seed=42)
     transformed_partition = split_partition.with_transform(apply_transforms)
-    train_loader = DataLoader(
-        transformed_partition["train"], batch_size=batch_size, shuffle=True
-    )
-    test_loader = DataLoader(transformed_partition["test"], batch_size=batch_size)
-    return train_loader, test_loader
+    return transformed_partition["train"], transformed_partition["test"]
 
 
 def _get_partition_info(context: Context) -> tuple[int, int, str]:
@@ -134,21 +129,20 @@ def _get_partition_info(context: Context) -> tuple[int, int, str]:
     return partition_id, num_partitions, node_id
 
 
-def _get_or_init_state(context: Context, batch_size: int) -> tuple[str, dict[str, Any]]:
+def _get_or_init_state(context: Context) -> tuple[str, dict[str, Any]]:
     partition_id, num_partitions, node_id = _get_partition_info(context)
 
     if node_id not in _NODE_STATE:
-        train_loader, test_loader = load_partition_data(
+        train_dataset, test_dataset = load_partition_data(
             partition_id=partition_id,
             num_partitions=num_partitions,
-            batch_size=batch_size,
         )
 
         model = Net()
         _NODE_STATE[node_id] = {
             "model": model,
-            "train_loader": train_loader,
-            "test_loader": test_loader,
+            "train_dataset": train_dataset,
+            "test_dataset": test_dataset,
             "cycle": 0,
             "history": [],
         }
@@ -223,9 +217,11 @@ def train_app1(message: Message, context: Context) -> Message:
     local_epochs = int(run_config.get("local-epochs", 1))
     learning_rate = float(run_config.get("lr", 0.1))
 
-    node_id, state = _get_or_init_state(context, batch_size=batch_size)
+    node_id, state = _get_or_init_state(context)
     model: Net = state["model"]
-    train_loader: DataLoader = state["train_loader"]
+    train_loader = DataLoader(
+        state["train_dataset"], batch_size=batch_size, shuffle=True
+    )
 
     # Load peer-averaged weights
     incoming_arrays = message.content.array_records.get(app1.strategy.arrayrecord_key)
@@ -260,13 +256,13 @@ def train_app1(message: Message, context: Context) -> Message:
 def evaluate_app1(message: Message, context: Context) -> Message:
     """Evaluate the local PyTorch model on held-out partition data."""
     batch_size = int(context.run_config.get("batch-size", 32))
-    node_id, state = _get_or_init_state(context, batch_size=batch_size)
+    node_id, state = _get_or_init_state(context)
 
     if state["cycle"] == 0:
         return Message(content=message.content, reply_to=message)
 
     model: Net = state["model"]
-    test_loader: DataLoader = state["test_loader"]
+    test_loader = DataLoader(state["test_dataset"], batch_size=batch_size)
 
     # Load peer-averaged weights
     incoming_arrays = message.content.array_records.get(app1.strategy.arrayrecord_key)

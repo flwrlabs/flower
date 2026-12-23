@@ -40,8 +40,8 @@ import importlib
 import inspect
 import json
 import logging
-import math
 import random
+import time
 import tomllib
 import uuid
 from collections.abc import Callable
@@ -202,11 +202,11 @@ class NodeApp(App):  # type: ignore[misc]
         # Context state shared by all callbacks and persisted across rounds
         self.state: RecordDict = RecordDict()
 
-        # Peers that owe us a PUSHPULL reply, mapped to the exchange ID and the step of
-        # the request
-        self.waiting_for_reply_from: dict[str, tuple[str | None, int]] = {}
-        # Local step at which each request was first received
-        self._handled_requests: dict[tuple[str, str, int], int] = {}
+        # Peers that owe us a PUSHPULL reply, mapped to the exchange ID and the time of
+        # the request (see `_now`)
+        self.waiting_for_reply_from: dict[str, tuple[str | None, float]] = {}
+        # Time at which each request was first received (see `_now`)
+        self._handled_requests: dict[tuple[str, str, int], float] = {}
         self.count_steps: int = 0
         self.current_round: int = 0
 
@@ -563,7 +563,8 @@ class NodeApp(App):  # type: ignore[misc]
             The raw message payload to pass if using the legacy signature, by default
             None.
         node_id : Optional[str], optional
-            The node ID to pass if using the legacy signature, by default None.
+            The node ID to pass if using the legacy signature. If None, the ID of this
+            node is used.
 
         Returns
         -------
@@ -587,7 +588,7 @@ class NodeApp(App):  # type: ignore[misc]
         callback_kwargs = self._legacy_callback_kwargs(
             callback,
             message=legacy_message,
-            node_id=node_id,
+            node_id=node_id if node_id is not None else self.id,
             run_config=config,
             subject=self.subject,
             app=self,
@@ -694,6 +695,17 @@ class NodeApp(App):  # type: ignore[misc]
 
         return True
 
+    def _now(self) -> float:
+        """Return the current time in seconds, from an arbitrary origin.
+
+        Time is derived from the number of steps, so that it follows the simulated clock
+        in simulations. Without a pause between steps (`elapsed_time=0`), steps say
+        nothing about time and the wall clock is used instead.
+        """
+        if self.elapsed_time == 0:
+            return time.monotonic()
+        return float(self.count_steps * self.elapsed_time)
+
     def _is_duplicate_request(self, request: AggregateRequest) -> bool:
         """Return whether request was already handled recently.
 
@@ -703,13 +715,15 @@ class NodeApp(App):  # type: ignore[misc]
         if request.action == Action.CANCEL:
             return False
 
-        # Forget requests received more than two local rounds ago. Age is measured in
-        # local steps because peers may lag behind or be ahead of `current_round`.
-        max_age = 2 * self.run_config.get_steps_per_round()
+        # Forget requests received more than two local rounds and `timeout` ago. Rounds
+        # of the requests are not used: peers may lag behind or be ahead of this node.
+        current_time = self._now()
+        two_rounds = 2 * self.run_config.get_steps_per_round() * self.elapsed_time
+        max_age = max(two_rounds, self.timeout)
         self._handled_requests = {
-            key: step
-            for key, step in self._handled_requests.items()
-            if self.count_steps - step <= max_age
+            key: received_at
+            for key, received_at in self._handled_requests.items()
+            if current_time - received_at <= max_age
         }
 
         msg_key = request.msg.object_id if request.msg is not None else ""
@@ -729,7 +743,7 @@ class NodeApp(App):  # type: ignore[misc]
             )
             return True
 
-        self._handled_requests[request_key] = self.count_steps
+        self._handled_requests[request_key] = current_time
         return False
 
     def handle_message(self, message: str, node_id: str | None = None) -> None:
@@ -834,12 +848,13 @@ class NodeApp(App):  # type: ignore[misc]
 
     def _expire_pending_replies(self) -> None:
         """Stop waiting for peers that did not reply within `timeout` seconds."""
-        # `elapsed_time` may be 0 (no pause between steps)
-        max_steps = max(1, math.ceil(self.timeout / max(self.elapsed_time, 1)))
+        current_time = self._now()
+        # Expiry is only checked once per step, so wait for at least one full step
+        max_age = max(self.timeout, self.elapsed_time)
         self.waiting_for_reply_from = {
-            peer_id: (exchange_id, step)
-            for peer_id, (exchange_id, step) in self.waiting_for_reply_from.items()
-            if self.count_steps - step <= max_steps
+            peer_id: (exchange_id, sent_at)
+            for peer_id, (exchange_id, sent_at) in self.waiting_for_reply_from.items()
+            if current_time - sent_at <= max_age
         }
 
     def _training_round(self, round_num: int) -> None:
@@ -1120,7 +1135,7 @@ class NodeApp(App):  # type: ignore[misc]
         ):
             self.waiting_for_reply_from[destination] = (
                 request.exchange_id,
-                self.count_steps,
+                self._now(),
             )
 
 

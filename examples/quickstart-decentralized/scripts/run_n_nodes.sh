@@ -11,6 +11,8 @@ set -euo pipefail
 #
 # Notes:
 # - Nodes discover each other via mDNS.
+# - Nodes are named node_1..node_N. With a static topology, N must match its node count
+#   (4 in configs/node_static.yaml).
 # - Logs are written under ./logs/run_n_nodes
 # - Stop all spawned nodes with Ctrl+C
 
@@ -74,8 +76,9 @@ trap cleanup EXIT INT TERM
 
 for ((i=0; i<N; i++)); do
   port=$((BASE_PORT + i))
-  node_name="node_$i"
-  log_file="$LOG_DIR/node_${i}.log"
+  # Generated static topologies name their nodes node_1..node_N
+  node_name="node_$((i + 1))"
+  log_file="$LOG_DIR/${node_name}.log"
 
   # Build data_config: each node gets partition-id=$i with num-partitions=$N
   data_config_json="{\"partition-id\": $i, \"num-partitions\": $N}"
@@ -91,7 +94,7 @@ for ((i=0; i<N; i++)); do
     --node-data-config-json "$data_config_json"
   )
 
-  echo "Starting node $i on port $port (log: $log_file)"
+  echo "Starting $node_name on port $port (log: $log_file)"
   "${cmd[@]}" >"$log_file" 2>&1 &
   PIDS+=("$!")
 done

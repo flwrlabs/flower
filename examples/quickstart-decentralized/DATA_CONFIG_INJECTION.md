@@ -48,7 +48,7 @@ flower-super-dnode \
   --config configs/node_dynamic.yaml \
   --nodeapps-pyproject pyproject.toml \
   --port 9100 \
-  --node-name node_0 \
+  --node-name node_3 \
   --node-data-config-json '{"partition-id": 2, "num-partitions": 10}'
 ```
 
@@ -60,10 +60,10 @@ flower-super-dnode \
 ```
 
 This automatically sets:
-- Node 0: `partition-id: 0, num-partitions: 4`
-- Node 1: `partition-id: 1, num-partitions: 4`
-- Node 2: `partition-id: 2, num-partitions: 4`
-- Node 3: `partition-id: 3, num-partitions: 4`
+- `node_1`: `partition-id: 0, num-partitions: 4`
+- `node_2`: `partition-id: 1, num-partitions: 4`
+- `node_3`: `partition-id: 2, num-partitions: 4`
+- `node_4`: `partition-id: 3, num-partitions: 4`
 
 ### Programmatic (Python)
 
