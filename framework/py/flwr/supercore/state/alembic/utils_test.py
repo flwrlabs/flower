@@ -16,12 +16,13 @@
 
 
 import unittest
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from typing import Any, cast
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
+from uuid import UUID, uuid4
 
 from alembic import command
 from alembic.autogenerate import compare_metadata
@@ -38,10 +39,11 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.engine import URL, Connection, Engine
+from sqlalchemy.exc import IntegrityError
 
 from flwr.common.constant import SubStatus
-from flwr.common.exit import ExitCode
-from flwr.supercore.constant import RunType, TaskType
+from flwr.supercore.constant import TaskType
+from flwr.supercore.exit import ExitCode
 from flwr.supercore.state.alembic.utils import (
     ALEMBIC_DIR,
     ALEMBIC_VERSION_TABLE,
@@ -55,6 +57,22 @@ from flwr.supercore.state.alembic.utils import (
     register_version_location,
     run_migrations,
 )
+
+
+class TestMigrationGraph(unittest.TestCase):
+    """Test the structure of the Flower migration graph."""
+
+    def test_flwr_migrations_have_single_head(self) -> None:
+        """Ensure Flower migrations form a graph with exactly one head."""
+        script = ScriptDirectory(str(ALEMBIC_DIR))
+
+        heads = script.get_heads()
+
+        self.assertEqual(
+            len(heads),
+            1,
+            f"Expected exactly one Flower migration head, found: {heads}",
+        )
 
 
 class TestAlembicRun(unittest.TestCase):
@@ -76,6 +94,28 @@ class TestAlembicRun(unittest.TestCase):
         """Create a SQLAlchemy engine for a test database."""
         db_path = self.temp_path / db_name
         return create_engine(f"sqlite:///{db_path}")
+
+    def create_mock_engine(self, dialect_name: str) -> tuple[MagicMock, MagicMock]:
+        """Create a mock SQLAlchemy engine and connection."""
+        engine = MagicMock()
+        connection = MagicMock(spec=Connection)
+        engine.dialect.name = dialect_name
+        engine.connect.return_value.__enter__.return_value = connection
+        return engine, connection
+
+    def create_advisory_lock_event_recorder(
+        self, events: list[str]
+    ) -> Callable[[object, object], None]:
+        """Return a side effect that records advisory lock SQL statements."""
+
+        def record_event(statement: object, _params: object) -> None:
+            sql = str(statement)
+            if "pg_advisory_lock" in sql:
+                events.append("lock")
+            if "pg_advisory_unlock" in sql:
+                events.append("unlock")
+
+        return record_event
 
     def upgrade_to_revision(self, engine: Engine, revision: str) -> None:
         """Upgrade the test database to the specified Alembic revision."""
@@ -109,9 +149,9 @@ class TestAlembicRun(unittest.TestCase):
             "usage_reported_at": "",
             "sub_status": None,
             "details": None,
-            "federation": "fed",
+            "federation": "@me/fed",
             "federation_config": None,
-            "run_type": RunType.SERVER_APP,
+            "run_type": "serverapp",
             "flwr_aid": "aid",
             "bytes_sent": 0,
             "bytes_recv": 0,
@@ -155,6 +195,279 @@ class TestAlembicRun(unittest.TestCase):
 
         self.assertEqual(normalize(actual), normalize(expected))
 
+    def test_require_agent_default_space_id(self) -> None:
+        """Remove only agents missing a default Space and their foreign-key rows."""
+        engine = self.create_engine()
+        self.addCleanup(engine.dispose)
+        self.upgrade_to_revision(engine, "0969435b9ca6")
+        config = build_alembic_config(engine)
+        space = "00000000000000000000000000000001"
+        children = {
+            "automation": (
+                "flwr_aid, status, created_at, updated_at, next_run_at",
+                "flwr_aid, 'active', created_at, updated_at, created_at",
+            ),
+            "compacted_contexts": (
+                "through_event_id, text, token_count, created_at",
+                "1, 'summary', 1, created_at",
+            ),
+            "connector": (
+                "connector_ref, credentials_json, config_json, created_at, created_by",
+                "'ref', '{}', '{}', created_at, flwr_aid",
+            ),
+            "connector_oauth_session": (
+                "oauth_session_id, flwr_aid, connector_ref, state, redirect_uri, "
+                "created_at, expires_at",
+                "name, flwr_aid, 'ref', 'state', 'uri', created_at, updated_at",
+            ),
+            "run": ("run_id, primary_task_id", "agent_id, 1"),
+            "space_message": (
+                "space_id, created_at, content",
+                ":space, created_at, name",
+            ),
+            "space_participant": ("space_id", ":space"),
+        }
+        with engine.connect() as conn:
+            config.attributes["connection"] = conn
+            conn.execute(text("PRAGMA foreign_keys = ON"))
+            conn.execute(
+                text(
+                    "INSERT INTO space (id, created_at, title) "
+                    "VALUES (:space, CURRENT_TIMESTAMP, '')"
+                ),
+                {"space": space},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO agent (agent_id, default_space_id, name, app_spec, "
+                    "flwr_aid, created_at, updated_at) VALUES "
+                    "(:id, :space, :name, 'app', 'alice', CURRENT_TIMESTAMP, "
+                    "CURRENT_TIMESTAMP)"
+                ),
+                [
+                    {"id": 1, "space": space, "name": "kept"},
+                    {"id": 2, "space": None, "name": "removed"},
+                ],
+            )
+            for table, (columns, values) in children.items():
+                conn.execute(
+                    text(
+                        f"INSERT INTO {table} (agent_id, {columns}) "
+                        f"SELECT agent_id, {values} FROM agent"
+                    ),
+                    {"space": space},
+                )
+            conn.commit()
+
+            command.upgrade(config, "3fb31831d5eb")
+            for table in ("agent", *children):
+                self.assertEqual(
+                    conn.execute(text(f"SELECT agent_id FROM {table}")).scalars().all(),
+                    [1],
+                    table,
+                )
+            self.assertEqual(
+                conn.scalar(text("SELECT default_space_id FROM agent")), space
+            )
+            with self.assertRaises(IntegrityError), conn.begin_nested():
+                conn.execute(text("UPDATE agent SET default_space_id = NULL"))
+            conn.commit()
+
+            command.downgrade(config, "0969435b9ca6")
+            conn.execute(text("UPDATE agent SET default_space_id = NULL"))
+            conn.commit()
+            self.assertEqual(
+                conn.execute(text("SELECT agent_id FROM agent")).scalars().all(), [1]
+            )
+            self.assertEqual(conn.scalar(text("PRAGMA foreign_keys")), 1)
+            self.assertEqual(conn.execute(text("PRAGMA foreign_key_check")).all(), [])
+
+    def test_namespaced_space_ids_remove_only_orphaned_spaces(self) -> None:
+        """Remove orphaned Space data and preserve an archived Agent's default Space."""
+        self.check_namespaced_space_ids(foreign_keys=True)
+
+    def test_namespaced_space_ids_without_foreign_keys(self) -> None:
+        """Remove orphaned execution records with SQLite foreign keys disabled."""
+        self.check_namespaced_space_ids(foreign_keys=False)
+
+    def check_namespaced_space_ids(self, *, foreign_keys: bool) -> None:
+        """Exercise the same populated upgrade and downgrade in both SQLite modes."""
+        engine = self.create_engine()
+        self.addCleanup(engine.dispose)
+        self.upgrade_to_revision(engine, "ab0128c2c9e6")
+        config = build_alembic_config(engine)
+        agent, old = uuid4(), uuid4()
+        values = {
+            "agent": agent.hex,
+            "old": old.hex,
+            "orphan": uuid4().hex,
+            "event": uuid4().hex,
+            "orphan_event": uuid4().hex,
+            "time": "2026-12-01T00:00:00+00:00",
+        }
+        with engine.connect() as conn:
+            config.attributes["connection"] = conn
+            if conn.dialect.name == "sqlite":
+                conn.execute(text(f"PRAGMA foreign_keys = {int(foreign_keys)}"))
+                self.assertEqual(conn.scalar(text("PRAGMA foreign_keys")), foreign_keys)
+            for sql in (
+                "INSERT INTO space (id, title, created_at) VALUES "
+                "(:old, '', :time), (:orphan, '', :time)",
+                "INSERT INTO agent (agent_id, flwr_aid, app_spec, config_version, "
+                "default_space_id, created_at, updated_at, deleted_at) "
+                "VALUES (:agent, '<id:none>', '@test/app', 1, :old, "
+                ":time, :time, :time)",
+                "INSERT INTO agent_config (agent_id, version, name, created_at) "
+                "VALUES (:agent, 1, 'agent', :time)",
+                "INSERT INTO space_participant "
+                "(space_id, flwr_aid, read_through_item_id) "
+                "VALUES (:old, '<id:none>', 17), (:orphan, '<id:none>', 18)",
+                "INSERT INTO space_participant (space_id, agent_id) "
+                "VALUES (:orphan, :agent)",
+                "INSERT INTO space_item (id, space_id, type, created_at, content) "
+                "VALUES (17, :old, 'automation', :time, 'prompt'), "
+                "(18, :orphan, 'automation', :time, 'orphan prompt')",
+                "INSERT INTO events (event_id, type, space_id, payload, created_at) "
+                "VALUES (:event, 'space.created', :old, '{}', :time), "
+                "(:orphan_event, 'space.created', :orphan, '{}', :time)",
+                "INSERT INTO user_event_feeds (user_id, last_seq) VALUES ('reader', 2)",
+                "INSERT INTO user_events (user_id, seq, event_id) VALUES "
+                "('reader', 1, :event), ('reader', 2, :orphan_event)",
+                "INSERT INTO run (run_id, primary_task_id, space_id, trigger_item_id) "
+                "VALUES (1, 1, :old, 17), (2, 2, :orphan, 18)",
+                "INSERT INTO task (task_id, type, run_id, space_id, pending_at) "
+                "VALUES (1, 'AgentApp', 1, :old, :time), "
+                "(2, 'AgentApp', 2, NULL, :time), (3, 'AgentApp', 3, :orphan, :time)",
+                "INSERT INTO task_logs (task_id, timestamp, log) VALUES "
+                "(1, 0, 'kept'), (2, 0, 'removed'), (3, 0, 'removed')",
+                # Isolate stale Run IDs from orphan Task IDs, including either endpoint.
+                "INSERT INTO task_event (event, run_id, task_id, timestamp, data) "
+                "VALUES ('kept', 1, 1, :time, '{}'), ('run', 2, 1, :time, '{}'), "
+                "('task', 1, 2, :time, '{}')",
+                "INSERT INTO task_usage (usage_type, run_id, task_id, created_at) "
+                "SELECT event, run_id, task_id, timestamp FROM task_event",
+                "INSERT INTO task_message (message_id, run_id, src_task_id, "
+                "dst_task_id, created_at, ttl, message_type) VALUES "
+                "('kept', 1, 1, 1, 0, 60, 'test'), ('run', 2, 1, 1, 0, 60, 'test'), "
+                "('src', 1, 2, 1, 0, 60, 'test'), ('dst', 1, 1, 3, 0, 60, 'test')",
+                "INSERT INTO objects (object_id, ref_count) VALUES "
+                "('parent', 0), ('shared', 1)",
+                "INSERT INTO object_children (parent_id, child_id) "
+                "VALUES ('parent', 'shared')",
+                "INSERT INTO run_objects (run_id, object_id) VALUES "
+                "(1, 'shared'), (2, 'parent'), (2, 'shared'), (3, 'shared')",
+            ):
+                conn.execute(text(sql), values)
+            conn.commit()
+
+            command.upgrade(config, "220b7d39762e")
+            expected = f"@none/{agent}"
+            for table, column in (
+                ("space", "id"),
+                ("events", "space_id"),
+                ("agent", "default_space_id"),
+                ("space_participant", "space_id"),
+                ("space_item", "space_id"),
+                ("run", "space_id"),
+                ("task", "space_id"),
+            ):
+                self.assertEqual(
+                    conn.scalars(text(f"SELECT {column} FROM {table}")).all(),
+                    [expected],
+                )
+            self.assertEqual(
+                conn.scalar(text("SELECT read_through_item_id FROM space_participant")),
+                17,
+            )
+            self.assertEqual(conn.scalar(text("SELECT trigger_item_id FROM run")), 17)
+            for table, column in (
+                ("task_logs", "log"),
+                ("task_event", "event"),
+                ("task_usage", "usage_type"),
+                ("task_message", "message_id"),
+            ):
+                self.assertEqual(
+                    conn.scalars(text(f"SELECT {column} FROM {table}")).all(),
+                    ["kept"],
+                    table,
+                )
+            self.assertEqual(
+                conn.execute(text("SELECT run_id, object_id FROM run_objects")).all(),
+                [(1, "shared")],
+            )
+            self.assertEqual(
+                conn.execute(text("SELECT object_id, ref_count FROM objects")).all(),
+                [("shared", 0)],
+            )
+            self.assertEqual(
+                conn.scalars(text("SELECT seq FROM user_events")).all(), [1]
+            )
+            self.assertEqual(
+                conn.scalar(text("SELECT last_seq FROM user_event_feeds")), 2
+            )
+            if foreign_keys:
+                with self.assertRaises(IntegrityError), conn.begin_nested():
+                    conn.execute(
+                        text("UPDATE space_item SET space_id = '@none/missing'")
+                    )
+            conn.commit()
+            command.downgrade(config, "ab0128c2c9e6")
+            restored = conn.scalar(text("SELECT id FROM space"))
+            self.assertEqual(UUID(str(restored)).version, 4)
+            self.assertEqual(conn.scalar(text("SELECT space_id FROM run")), restored)
+
+    def test_participant_cursor_rename_preserves_values(self) -> None:
+        """Preserve cursor positions and defaults across upgrade and downgrade."""
+        engine = self.create_engine("participant_cursor.db")
+        try:
+            self.upgrade_to_revision(engine, "6aa3c50bb2cd")
+            with engine.begin() as connection:
+                connection.execute(
+                    text(
+                        "INSERT INTO space (id, created_at, title) "
+                        "VALUES ('00000000000000000000000000000001', "
+                        "'2026-11-11T00:00:00+00:00', '')"
+                    )
+                )
+                connection.execute(
+                    text(
+                        "INSERT INTO space_participant "
+                        "(space_id, flwr_aid, seen_through_message_id) "
+                        "VALUES ('00000000000000000000000000000001', 'alice', 42)"
+                    )
+                )
+            self.upgrade_to_revision(engine, "6cbf924cf5ec")
+            with engine.begin() as connection:
+                self.assertEqual(
+                    connection.scalar(
+                        text("SELECT read_through_message_id FROM space_participant")
+                    ),
+                    42,
+                )
+                connection.execute(
+                    text("UPDATE space_participant SET read_through_message_id = 99")
+                )
+                connection.execute(
+                    text(
+                        "INSERT INTO space_participant (space_id, flwr_aid) "
+                        "VALUES ('00000000000000000000000000000001', 'bob')"
+                    )
+                )
+            self.downgrade_to_revision(engine, "6aa3c50bb2cd")
+            with engine.connect() as connection:
+                positions = connection.execute(
+                    text(
+                        "SELECT flwr_aid, seen_through_message_id "
+                        "FROM space_participant"
+                    )
+                ).all()
+                self.assertEqual(
+                    {row[0]: row[1] for row in positions},
+                    {"alice": 99, "bob": 0},
+                )
+        finally:
+            engine.dispose()
+
     def test_run_migrations_sets_revision(self) -> None:
         """Ensure migrations advance the database to the latest head."""
         # Prepare
@@ -175,6 +488,70 @@ class TestAlembicRun(unittest.TestCase):
             self.assertFalse(check_migrations_pending(engine))
         finally:
             engine.dispose()
+
+    @patch("flwr.supercore.state.alembic.utils._run_migration_workflow")
+    def test_run_migrations_uses_postgresql_advisory_lock(
+        self, mock_run_migrations: MagicMock
+    ) -> None:
+        """Ensure PostgreSQL migrations are serialized with an advisory lock."""
+        # Prepare
+        events: list[str] = []
+        engine, connection = self.create_mock_engine("postgresql")
+        connection.in_transaction.return_value = True
+        connection.execute.side_effect = self.create_advisory_lock_event_recorder(
+            events
+        )
+        connection.commit.side_effect = lambda: events.append("commit")
+        mock_run_migrations.side_effect = lambda _engine, _bind: events.append(
+            "migrate"
+        )
+
+        # Execute
+        run_migrations(engine)
+
+        # Assert
+        self.assertEqual(
+            events, ["lock", "commit", "migrate", "commit", "unlock", "commit"]
+        )
+        self.assertEqual(connection.commit.call_count, 3)
+        mock_run_migrations.assert_called_once_with(engine, connection)
+
+    @patch("flwr.supercore.state.alembic.utils._run_migration_workflow")
+    def test_run_migrations_releases_postgresql_advisory_lock_on_error(
+        self, mock_run_migrations: MagicMock
+    ) -> None:
+        """Ensure PostgreSQL advisory locks are released when migrations fail."""
+        # Prepare
+        events: list[str] = []
+        engine, connection = self.create_mock_engine("postgresql")
+        connection.in_transaction.return_value = True
+        connection.execute.side_effect = self.create_advisory_lock_event_recorder(
+            events
+        )
+        mock_run_migrations.side_effect = RuntimeError("migration failed")
+
+        # Execute & Assert
+        with self.assertRaisesRegex(RuntimeError, "migration failed"):
+            run_migrations(engine)
+
+        self.assertEqual(events, ["lock", "unlock"])
+        connection.rollback.assert_called_once_with()
+        mock_run_migrations.assert_called_once_with(engine, connection)
+
+    @patch("flwr.supercore.state.alembic.utils._run_migration_workflow")
+    def test_run_migrations_does_not_lock_non_postgresql_backends(
+        self, mock_run_migrations: MagicMock
+    ) -> None:
+        """Ensure non-PostgreSQL backends keep the existing migration behavior."""
+        # Prepare
+        engine, _ = self.create_mock_engine("sqlite")
+
+        # Execute
+        run_migrations(engine)
+
+        # Assert
+        engine.connect.assert_not_called()
+        mock_run_migrations.assert_called_once_with(engine, engine)
 
     def test_migrated_schema_matches_metadata(self) -> None:
         """Verify that migrations match current SQLAlchemy metadata."""
@@ -199,6 +576,337 @@ class TestAlembicRun(unittest.TestCase):
         finally:
             engine.dispose()
 
+    def test_hub_origin_migration_preserves_unknown_legacy_rows(self) -> None:
+        """Ensure legacy federation apps retain unknown Hub provenance."""
+        engine = self.create_engine("federation_app_hub_origin.db")
+        try:
+            self.upgrade_to_revision(engine, "03f4cfe3ff15")
+            with engine.begin() as connection:
+                connection.execute(
+                    text(
+                        """
+                        INSERT INTO federation_app (
+                            federation_id, app_id, fab_hash, app_type,
+                            added_by, added_at
+                        ) VALUES (
+                            :federation_id, :app_id, :fab_hash, :app_type,
+                            :added_by, :added_at
+                        )
+                        """
+                    ),
+                    {
+                        "federation_id": "@alice/research",
+                        "app_id": "@flwragent/flwr-agent",
+                        "fab_hash": "legacy-hash",
+                        "app_type": TaskType.AGENT_APP,
+                        "added_by": "alice",
+                        "added_at": "2026-08-23 10:00:00+00:00",
+                    },
+                )
+
+            self.upgrade_to_revision(engine, "heads")
+
+            with engine.connect() as connection:
+                is_hub_app = connection.execute(
+                    text(
+                        """
+                        SELECT is_hub_app
+                        FROM federation_app
+                        WHERE federation_id = :federation_id
+                          AND app_id = :app_id
+                        """
+                    ),
+                    {
+                        "federation_id": "@alice/research",
+                        "app_id": "@flwragent/flwr-agent",
+                    },
+                ).scalar_one()
+
+            self.assertIsNone(is_hub_app)
+        finally:
+            engine.dispose()
+
+    def test_legacy_message_migration(self) -> None:  # pylint: disable=too-many-locals
+        """Copy metadata while preserving bodies, IDs, and delivery outcomes."""
+        engine = self.create_engine("legacy_messages.db")
+        try:
+            self.upgrade_to_revision(engine, "d9bd9d502cf9")
+            metadata = MetaData()
+            metadata.reflect(engine)
+            original, reply, message, objects = (
+                metadata.tables[name]
+                for name in ("message_ins", "message_res", "message", "objects")
+            )
+            cases = (
+                ("unpulled", "", None, False),
+                ("null-delivered", None, None, False),
+                ("unpulled-empty-root", "", b"", False),
+                ("pulled-empty-root", "pulled", b"", False),
+                ("pulled-body", "pulled", b"body", False),
+                ("pulled-missing-root", "pulled", None, True),
+            )
+            rows = [
+                {
+                    "message_id": message_id,
+                    "run_id": -1,
+                    "src_node_id": -2,
+                    "dst_node_id": 1,
+                    "reply_to_message_id": "",
+                    "group_id": "group",
+                    "created_at": 1.0,
+                    "ttl": 2.0,
+                    "message_type": "query",
+                    "delivered_at": delivered_at,
+                    "content": b"legacy body",
+                    "error": None,
+                }
+                for message_id, delivered_at, _, _ in cases
+            ]
+            with engine.begin() as connection:
+                connection.execute(text("PRAGMA foreign_keys=ON"))
+                connection.execute(
+                    metadata.tables["run"].insert(),
+                    {"run_id": -1, "primary_task_id": 1},
+                )
+                connection.execute(original.insert(), rows)
+                connection.execute(
+                    reply.insert(),
+                    dict(rows[0], message_id="reply", reply_to_message_id="unpulled"),
+                )
+                connection.execute(
+                    objects.insert(),
+                    [
+                        {"object_id": message_id, "content": content, "is_available": 0}
+                        for message_id, _, content, _ in cases
+                        if content is not None
+                    ],
+                )
+                old_rows = connection.execute(original.select()).all()
+                old_objects = connection.execute(objects.select()).all()
+
+            self.upgrade_to_revision(engine, "4c9b3f185c5b")
+
+            with engine.connect() as connection:
+                migrated = {
+                    row["message_id"]: dict(row)
+                    for row in connection.execute(message.select()).mappings()
+                }
+                self.assertEqual(connection.execute(original.select()).all(), old_rows)
+                self.assertEqual(
+                    connection.execute(objects.select()).all(), old_objects
+                )
+                self.assertEqual(len(connection.execute(reply.select()).all()), 1)
+            self.assertEqual(len(migrated), len(rows) + 1)
+            for message_id, _, _, cleared in cases:
+                with self.subTest(message_id=message_id):
+                    row = migrated[message_id]
+                    self.assertEqual(row["run_id"], -1)
+                    self.assertEqual(row["src_node_id"], -2)
+                    self.assertEqual(row["dst_node_id"], 1)
+                    self.assertIsNone(row["reply_to_message_id"])
+                    self.assert_timestamp_equal(
+                        row["expires_at"], "1970-01-01 00:00:03"
+                    )
+                    self.assertIsNone(row["cancelled_at"])
+                    self.assertEqual(row["cleared"], cleared)
+                    self.assertIsNone(row["src_task_id"])
+                    self.assertIsNone(row["dst_task_id"])
+                    self.assertIsNone(row["acknowledged_at"])
+            self.assertEqual(migrated["reply"]["reply_to_message_id"], "unpulled")
+            self.assertFalse(migrated["reply"]["cleared"])
+
+            with engine.begin() as connection:
+                connection.execute(
+                    message.update()
+                    .where(message.c.message_id == "unpulled")
+                    .values(cleared=True)
+                )
+            migrated["unpulled"]["cleared"] = True
+            self.downgrade_to_revision(engine, "d9bd9d502cf9")
+            with engine.connect() as connection:
+                self.assertEqual(
+                    len(connection.execute(message.select()).all()), len(rows) + 1
+                )
+            self.upgrade_to_revision(engine, "4c9b3f185c5b")
+            with engine.connect() as connection:
+                self.assertEqual(
+                    {
+                        row["message_id"]: row
+                        for row in connection.execute(message.select()).mappings()
+                    },
+                    migrated,
+                )
+
+            self.downgrade_to_revision(engine, "d9bd9d502cf9")
+            with engine.begin() as connection:
+                connection.execute(message.update().values(reply_to_message_id=None))
+                connection.execute(message.delete())
+                connection.execute(
+                    reply.insert(),
+                    dict(rows[0], message_id="orphan", reply_to_message_id="missing"),
+                )
+            with self.assertRaisesRegex(ValueError, "Missing original message missing"):
+                self.upgrade_to_revision(engine, "4c9b3f185c5b")
+        finally:
+            engine.dispose()
+
+    def test_automation_timestamp_migration_normalizes_sqlite_text(self) -> None:
+        """Ensure legacy SQLite automation timestamps use ORM-compatible text."""
+        engine = self.create_engine("automation_timestamp_normalization.db")
+        try:
+            self.upgrade_to_revision(engine, "28482626dbdc")
+            with engine.begin() as connection:
+                connection.execute(
+                    text(
+                        """
+                        INSERT INTO automation (
+                            federation_id, flwr_aid, series_id, status,
+                            created_at, updated_at, next_run_at, stopped_at,
+                            fixed_interval, remaining_runs, start_run_request
+                        ) VALUES (
+                            :federation_id, :flwr_aid, :series_id, :status,
+                            :created_at, :updated_at, :next_run_at, :stopped_at,
+                            :fixed_interval, :remaining_runs, :start_run_request
+                        )
+                        """
+                    ),
+                    {
+                        "federation_id": "fed",
+                        "flwr_aid": "aid",
+                        "series_id": 7,
+                        "status": "active",
+                        "created_at": "2026-08-10T10:00:00+00:00",
+                        "updated_at": "2026-08-10T10:01:00+00:00",
+                        "next_run_at": "2026-08-10T10:02:00+00:00",
+                        "stopped_at": "2026-08-10T10:03:00+00:00",
+                        "fixed_interval": 60,
+                        "remaining_runs": 1,
+                        "start_run_request": None,
+                    },
+                )
+
+            self.upgrade_to_revision(engine, "7208a0cbdcd7")
+
+            with engine.connect() as connection:
+                automation = (
+                    connection.execute(
+                        text(
+                            """
+                            SELECT created_at, updated_at, next_run_at, stopped_at
+                            FROM automation
+                            WHERE federation_id = :federation_id
+                            """
+                        ),
+                        {"federation_id": "fed"},
+                    )
+                    .mappings()
+                    .one()
+                )
+
+            self.assertEqual(automation["created_at"], "2026-08-10 10:00:00+00:00")
+            self.assertEqual(automation["updated_at"], "2026-08-10 10:01:00+00:00")
+            self.assertEqual(automation["next_run_at"], "2026-08-10 10:02:00+00:00")
+            self.assertEqual(automation["stopped_at"], "2026-08-10 10:03:00+00:00")
+        finally:
+            engine.dispose()
+
+    def provision_run_spaces(self, engine: Engine) -> None:
+        """Model extension provisioning before the shared Run backfill."""
+        self.upgrade_to_revision(engine, "054f684b52d1")
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO space (id, title, created_at) "
+                    "SELECT DISTINCT federation_id, '', CURRENT_TIMESTAMP FROM run"
+                )
+            )
+
+    def test_backfill_run_spaces(self) -> None:
+        """Map both OSS default IDs and their tasks while preserving existing Spaces."""
+        engine = self.create_engine()
+        self.addCleanup(engine.dispose)
+        self.upgrade_to_revision(engine, "054f684b52d1")
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO space (id, title, created_at) "
+                    "VALUES ('@alice/agent', '', CURRENT_TIMESTAMP)"
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                        INSERT INTO run
+                            (run_id, primary_task_id, federation_id, space_id, flwr_aid)
+                        VALUES (1, 10, '@none/default', NULL, '<id:none>'),
+                               (2, 20, NULL, '@alice/agent', 'alice'),
+                               (3, 30, 'default', NULL, '<id:none>')
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                        INSERT INTO task (task_id, type, run_id, space_id, pending_at)
+                        VALUES (10, 'serverapp', 1, NULL, CURRENT_TIMESTAMP),
+                               (11, 'connector', 1, NULL, CURRENT_TIMESTAMP),
+                               (20, 'agentapp', 2, '@alice/agent', CURRENT_TIMESTAMP),
+                               (30, 'serverapp', 3, NULL, CURRENT_TIMESTAMP)
+                    """
+                )
+            )
+        self.upgrade_to_revision(engine, "7a11a542b84c")
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    "SELECT federation_id, space_id, usage_reported_at "
+                    "FROM run ORDER BY run_id"
+                )
+            )
+            assert [tuple(row) for row in rows] == [
+                ("@none/default", "@none/default", ""),
+                (None, "@alice/agent", ""),
+                ("@none/default", "@none/default", ""),
+            ]
+            assert conn.scalars(
+                text("SELECT space_id FROM task ORDER BY task_id")
+            ).all() == [
+                "@none/default",
+                "@none/default",
+                "@alice/agent",
+                "@none/default",
+            ]
+            member = conn.execute(
+                text("SELECT space_id, flwr_aid FROM space_participant")
+            ).one()
+            assert tuple(member) == ("@none/default", "<id:none>")
+
+    def test_backfill_rejects_invalid_ownership(self) -> None:
+        """Require an existing Space and agreement between a Run and its tasks."""
+        engine = self.create_engine()
+        self.addCleanup(engine.dispose)
+        self.upgrade_to_revision(engine, "054f684b52d1")
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO run (run_id, primary_task_id, federation_id) "
+                    "VALUES (1, 10, '@alice/missing')"
+                )
+            )
+        with self.assertRaisesRegex(RuntimeError, "Missing or conflicting"):
+            self.upgrade_to_revision(engine, "7a11a542b84c")
+
+        self.provision_run_spaces(engine)
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO task (task_id, type, run_id, space_id, pending_at) "
+                    "VALUES (10, 'serverapp', 1, '@bob/other', CURRENT_TIMESTAMP)"
+                )
+            )
+        with self.assertRaisesRegex(RuntimeError, "Task Space conflicts"):
+            self.upgrade_to_revision(engine, "7a11a542b84c")
+
     def test_primary_task_backfill_populates_historical_runs(self) -> None:
         """Ensure historical runs get backfilled primary tasks during migration."""
         engine = self.create_engine("primary_task_backfill.db")
@@ -214,7 +922,7 @@ class TestAlembicRun(unittest.TestCase):
                             fab_version="1.0.0",
                             fab_hash="fab-pending",
                             pending_at="2026-04-27T10:00:00+00:00",
-                            federation="fed-a",
+                            federation="@me/fed-a",
                             flwr_aid="aid-a",
                         ),
                         self.build_run_row(
@@ -228,9 +936,9 @@ class TestAlembicRun(unittest.TestCase):
                             finished_at="2026-04-27T11:03:00+00:00",
                             sub_status="completed",
                             details="done",
-                            federation="fed-b",
+                            federation="@me/fed-b",
                             federation_config="{}",
-                            run_type=RunType.SIMULATION,
+                            run_type="simulation",
                             flwr_aid="aid-b",
                             bytes_sent=7,
                             bytes_recv=8,
@@ -245,7 +953,7 @@ class TestAlembicRun(unittest.TestCase):
                             finished_at="2026-04-27T12:05:00+00:00",
                             sub_status="failed",
                             details="boom",
-                            federation="fed-c",
+                            federation="@me/fed-c",
                             flwr_aid="aid-c",
                             bytes_sent=1,
                             bytes_recv=2,
@@ -254,6 +962,7 @@ class TestAlembicRun(unittest.TestCase):
                     ],
                 )
 
+            self.provision_run_spaces(engine)
             self.upgrade_to_revision(engine, "heads")
 
             with engine.connect() as connection:
@@ -336,12 +1045,13 @@ class TestAlembicRun(unittest.TestCase):
                             pending_at="2026-04-27T13:00:00+00:00",
                             starting_at="2026-04-27T13:01:00+00:00",
                             running_at="2026-04-27T13:02:00+00:00",
-                            federation="fed-live",
+                            federation="@me/live",
                             flwr_aid="aid-live",
                         )
                     ],
                 )
 
+            self.provision_run_spaces(engine)
             self.upgrade_to_revision(engine, "heads")
 
             with engine.connect() as connection:
@@ -385,7 +1095,7 @@ class TestAlembicRun(unittest.TestCase):
             engine.dispose()
 
     def test_squashed_migration_downgrade_restores_parent_schema(self) -> None:
-        """Ensure downgrade from the squashed head returns to the nonce revision."""
+        """Ensure the squashed revision can downgrade to its nonce-store parent."""
         engine = self.create_engine("squashed_migration_downgrade.db")
         try:
             self.upgrade_to_revision(engine, "b277e6f3656c")
@@ -404,7 +1114,7 @@ class TestAlembicRun(unittest.TestCase):
                             finished_at="2026-04-27T10:03:00+00:00",
                             sub_status=SubStatus.COMPLETED,
                             details="done",
-                            federation="fed",
+                            federation="@me/fed",
                             flwr_aid="aid",
                         )
                     ],
@@ -424,7 +1134,7 @@ class TestAlembicRun(unittest.TestCase):
                     },
                 )
 
-            self.upgrade_to_revision(engine, "heads")
+            self.upgrade_to_revision(engine, "26b5d6018750")
             self.downgrade_to_revision(engine, "b277e6f3656c")
 
             inspector = inspect(engine)

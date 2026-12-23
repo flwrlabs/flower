@@ -8,8 +8,14 @@ echo "=== test.sh ==="
 # Default value (true)
 RUN_FULL_TEST=${1:-true}
 echo "RUN_FULL_TEST: $RUN_FULL_TEST"
+RUN_PYTEST=${RUN_PYTEST:-true}
+echo "RUN_PYTEST: $RUN_PYTEST"
 
 echo "- Start Python checks"
+
+echo "- connector registry: start"
+python -m dev.generate_connector --check
+echo "- connector registry: done"
 
 echo "- clang-format:  start"
 clang-format --Werror --dry-run proto/flwr/proto/*
@@ -60,9 +66,20 @@ python -m pylint --ignore=py/flwr/proto py/flwr
 echo "- pylint: done"
 
 echo "- pytest: start"
-# Ray's uv runtime-env hook can stall under `uv run` during pytest.
-RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 python -m pytest --cov=py/flwr
-echo "- pytest: done"
+case "$RUN_PYTEST" in
+true)
+    # Ray's uv runtime-env hook can stall under `uv run` during pytest.
+    RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 python -m pytest --cov=py/flwr
+    echo "- pytest: done"
+    ;;
+false)
+    echo "- pytest: skipped"
+    ;;
+*)
+    echo "RUN_PYTEST must be 'true' or 'false' (got '$RUN_PYTEST')" >&2
+    exit 1
+    ;;
+esac
 
 echo "- All Python checks passed"
 
@@ -123,7 +140,9 @@ if $RUN_FULL_TEST; then
 fi
 
 echo "- licensecheck: start"
-python -m licensecheck --fail-licenses gpl --zero
+# Newer licensecheck needs Python 3.12+ and Rich 15; isolate it from Flower.
+python -m uv tool run --python '>=3.12' \
+    licensecheck==2026.0.8 --fail-licenses gpl --zero
 echo "- licensecheck: done"
 
 echo "- All license checks passed"

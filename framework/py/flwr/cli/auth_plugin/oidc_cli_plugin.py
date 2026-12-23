@@ -14,7 +14,6 @@
 # ==============================================================================
 """Flower CLI account auth plugin for OIDC."""
 
-
 import time
 import webbrowser
 from collections.abc import Sequence
@@ -28,14 +27,14 @@ from flwr.cli.constant import (
     REFRESH_TOKEN_STORE_KEY,
 )
 from flwr.common.constant import ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, AuthnType
-from flwr.common.typing import AccountAuthCredentials, AccountAuthLoginDetails
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     GetAuthTokensRequest,
     GetAuthTokensResponse,
 )
-from flwr.proto.control_pb2_grpc import ControlStub
+from flwr.supercore.auth.typing import AccountAuthCredentials, AccountAuthLoginDetails
+from flwr.supercore.constant import DeviceAuthorizationError
+from flwr.supercore.control import ControlHttpClient
 from flwr.supercore.credential_store import get_credential_store
-from flwr.supercore.utils import get_metadata_str
 
 from .auth_plugin import CliAuthPlugin, LoginError
 
@@ -56,7 +55,7 @@ class OidcCliPlugin(CliAuthPlugin):
     @staticmethod
     def login(
         login_details: AccountAuthLoginDetails,
-        control_stub: ControlStub,
+        control_client: ControlHttpClient,
     ) -> AccountAuthCredentials:
         """Authenticate the account and retrieve authentication credentials.
 
@@ -64,8 +63,8 @@ class OidcCliPlugin(CliAuthPlugin):
         ----------
         login_details : AccountAuthLoginDetails
             Login details containing device code and verification URI.
-        control_stub : ControlStub
-            Control stub for making authentication requests.
+        control_client : ControlHttpClient
+            Control client for making authentication requests.
 
         Returns
         -------
@@ -75,37 +74,50 @@ class OidcCliPlugin(CliAuthPlugin):
         Raises
         ------
         LoginError
-            If authentication times out.
+            If verification details are incomplete or device authorization fails.
         """
-        # Prompt user to login via browser
-        webbrowser.open(login_details.verification_uri_complete)
+        deadline = time.monotonic() + login_details.expires_in
+        verification_uri = login_details.verification_uri_complete
+        if not verification_uri:
+            verification_uri = login_details.verification_uri
+            if not verification_uri or not login_details.user_code:
+                raise LoginError(
+                    "The provider did not return a verification URL and code."
+                )
+            typer.secho(
+                f"Enter this code on the sign-in page: {login_details.user_code}",
+                fg=typer.colors.BLUE,
+            )
+
+        webbrowser.open(verification_uri)
         typer.secho(
             "A browser window has been opened for you to "
             "log into your Flower account.\n"
             "If it did not open automatically, use this URL:\n"
-            f"{login_details.verification_uri_complete}",
+            f"{verification_uri}",
             fg=typer.colors.BLUE,
         )
 
-        # Wait for user to complete login
-        start_time = time.time()
-        time.sleep(login_details.interval)
-
-        while (time.time() - start_time) < login_details.expires_in:
-            res: GetAuthTokensResponse = control_stub.GetAuthTokens(
+        interval = login_details.interval if login_details.interval > 0 else 5
+        while (remaining := deadline - time.monotonic()) > 0:
+            time.sleep(min(interval, remaining))
+            if time.monotonic() >= deadline:
+                break
+            res: GetAuthTokensResponse = control_client.GetAuthTokens(
                 GetAuthTokensRequest(device_code=login_details.device_code)
             )
-
-            access_token = res.access_token
-            refresh_token = res.refresh_token
-
-            if access_token and refresh_token:
-                return AccountAuthCredentials(
-                    access_token=access_token,
-                    refresh_token=refresh_token,
-                )
-
-            time.sleep(login_details.interval)
+            if res.error == DeviceAuthorizationError.SLOW_DOWN:
+                interval += 5
+            elif res.error == DeviceAuthorizationError.ACCESS_DENIED:
+                raise LoginError("Device authorization was denied.")
+            elif res.error == DeviceAuthorizationError.EXPIRED_TOKEN:
+                raise LoginError("The device code has expired. Run flwr login again.")
+            elif res.error == DeviceAuthorizationError.AUTHORIZATION_PENDING:
+                continue
+            elif res.error:
+                raise LoginError("Device authorization failed.")
+            elif res.access_token and res.refresh_token:
+                return AccountAuthCredentials(res.access_token, res.refresh_token)
 
         raise LoginError("Process timed out.")
 
@@ -147,18 +159,3 @@ class OidcCliPlugin(CliAuthPlugin):
             (ACCESS_TOKEN_KEY, self.access_token),
             (REFRESH_TOKEN_KEY, self.refresh_token),
         ]
-
-    def read_tokens_from_metadata(
-        self, metadata: Sequence[tuple[str, str | bytes]]
-    ) -> AccountAuthCredentials | None:
-        """Read authentication tokens from the provided metadata."""
-        access_token = get_metadata_str(metadata, ACCESS_TOKEN_KEY)
-        refresh_token = get_metadata_str(metadata, REFRESH_TOKEN_KEY)
-
-        if access_token is not None and refresh_token is not None:
-            return AccountAuthCredentials(
-                access_token=access_token,
-                refresh_token=refresh_token,
-            )
-
-        return None

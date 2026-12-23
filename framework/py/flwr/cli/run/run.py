@@ -25,31 +25,27 @@ import typer
 from flwr.cli.build import build_fab_from_disk, get_fab_filename
 from flwr.cli.config_migration import migrate
 from flwr.cli.config_utils import load_and_validate
-from flwr.cli.constant import FEDERATION_CONFIG_HELP_MESSAGE, RUN_CONFIG_HELP_MESSAGE
+from flwr.cli.constant import RUN_CONFIG_HELP_MESSAGE, SPACE_CONFIG_HELP_MESSAGE
 from flwr.cli.flower_config import read_superlink_connection
 from flwr.cli.typing import SuperLinkConnection
 from flwr.common.config import get_metadata_from_config, parse_config_args
 from flwr.common.constant import FAB_CONFIG_FILE, CliOutputFormat
 from flwr.common.serde import fab_to_proto, user_config_to_proto
-from flwr.common.typing import Fab
 from flwr.proto.control_pb2 import StartRunRequest  # pylint: disable=E0611
-from flwr.proto.control_pb2_grpc import ControlStub
 from flwr.proto.federation_config_pb2 import SimulationConfig  # pylint: disable=E0611
-from flwr.supercore.utils import (
-    check_federation_format,
-    parse_app_spec,
-    simulation_config_from_json,
-)
+from flwr.supercore.constant import NOOP_FEDERATION_ID
+from flwr.supercore.corestate.utils import canonical_space_id, validate_space_id
+from flwr.supercore.fab import Fab
+from flwr.supercore.utils import parse_app_spec, simulation_config_from_json
 
 from ..log import start_stream
 from ..utils import (
+    AppPathDepthError,
     cli_output_handler,
-    flwr_cli_grpc_exc_handler,
-    init_channel_from_connection,
+    flwr_cli_exc_handler,
+    init_http_client_from_connection,
     print_json_to_stdout,
 )
-
-CONN_REFRESH_PERIOD = 60  # Connection refresh period for log streaming (seconds)
 
 
 # pylint: disable-next=too-many-locals, too-many-branches, R0913, R0917
@@ -65,12 +61,12 @@ def run(
         str | None,
         typer.Argument(help="Name of the SuperLink connection."),
     ] = None,
-    federation: Annotated[
+    space: Annotated[
         str | None,
         typer.Option(
+            "--space",
             "--federation",
-            help="The federation to submit the run to; must be in the "
-            "format `@<account>/<federation>`.",
+            help="Space ID to submit the run to, such as `@account/my-space`.",
         ),
     ] = None,
     run_config_overrides: Annotated[
@@ -81,11 +77,12 @@ def run(
             help=RUN_CONFIG_HELP_MESSAGE,
         ),
     ] = None,
-    federation_config_overrides: Annotated[
+    space_config_overrides: Annotated[
         list[str] | None,
         typer.Option(
+            "--space-config",
             "--federation-config",
-            help=FEDERATION_CONFIG_HELP_MESSAGE,
+            help=SPACE_CONFIG_HELP_MESSAGE,
         ),
     ] = None,
     stream: Annotated[
@@ -143,10 +140,10 @@ def run(
         _run_with_control_api(
             app_path,
             config,
-            federation,
+            space,
             superlink_connection,
             run_config_overrides,
-            federation_config_overrides,
+            space_config_overrides,
             stream,
             is_json,
             app_spec,
@@ -157,30 +154,33 @@ def run(
 def _run_with_control_api(
     app: Path,
     config: dict[str, Any],
-    federation: str | None,
+    space_id: str | None,
     superlink_connection: SuperLinkConnection,
     config_overrides: list[str] | None,
-    federation_config_overrides: list[str] | None,
+    space_config_overrides: list[str] | None,
     stream: bool,
     is_json: bool,
     app_spec: str | None,
 ) -> None:
-    channel = None
+    control_client = None
     is_remote_app = app_spec is not None
 
-    # Determine federation to use
-    if federation:  # Override federation from CLI
-        check_federation_format(federation)
-    else:  # Use federation from SuperLink connection if set
-        federation = superlink_connection.federation or ""
+    # An explicit space overrides the SuperLink connection default.
+    if space_id:
+        # Validate the legacy spelling without rewriting the ID sent to Control.
+        validate_space_id(canonical_space_id(space_id))
+    else:
+        space_id = superlink_connection.federation or ""
 
     try:
-        channel = init_channel_from_connection(superlink_connection)
-        stub = ControlStub(channel)
+        control_client = init_http_client_from_connection(superlink_connection)
 
         # Build FAB if local app
         if not is_remote_app:
-            fab_bytes = build_fab_from_disk(app)
+            try:
+                fab_bytes = build_fab_from_disk(app)
+            except AppPathDepthError as err:
+                raise err.to_click_exception() from None
             fab_hash = hashlib.sha256(fab_bytes).hexdigest()
             fab_id, fab_version = get_metadata_from_config(config)
             fab = Fab(fab_hash, fab_bytes, {})
@@ -193,22 +193,23 @@ def _run_with_control_api(
         req = StartRunRequest(
             fab=fab_to_proto(fab),
             override_config=user_config_to_proto(parse_config_args(config_overrides)),
-            federation=federation,
-            override_federation_config=_parse_federation_config_overrides(
-                federation_config_overrides, superlink_connection
+            federation=space_id,
+            override_federation_config=_parse_space_config_overrides(
+                space_config_overrides, superlink_connection
             ),
             app_spec=app_spec or "",
         )
-        with flwr_cli_grpc_exc_handler():
-            res = stub.StartRun(req)
+        with flwr_cli_exc_handler():
+            res = control_client.StartRun(req)
 
         if res.HasField("note"):
             typer.secho(f"Note: {res.note}", fg=typer.colors.YELLOW, err=True)
 
         if res.HasField("run_id"):
-            typer.secho(
-                f"🎊 Successfully started run {res.run_id}", fg=typer.colors.GREEN
-            )
+            message = f"Successfully started run {res.run_id}"
+            if res.federation and res.federation != NOOP_FEDERATION_ID:
+                message += f" in space {res.federation}"
+            typer.secho(message, fg=typer.colors.GREEN)
         else:
             raise click.ClickException("Failed to start run")
 
@@ -217,6 +218,7 @@ def _run_with_control_api(
             payload: dict[str, Any] = {
                 "success": res.HasField("run_id"),
                 "run-id": f"{res.run_id}" if res.HasField("run_id") else None,
+                "federation-id": res.federation,
             }
             if res.HasField("note"):
                 payload["note"] = res.note
@@ -233,21 +235,21 @@ def _run_with_control_api(
             print_json_to_stdout(payload)
 
         if stream:
-            start_stream(res.run_id, channel, CONN_REFRESH_PERIOD)
+            start_stream(res.run_id, control_client)
     finally:
-        if channel:
-            channel.close()
+        if control_client:
+            control_client.close()
 
 
-def _parse_federation_config_overrides(
-    federation_config_overrides: list[str] | None,
+def _parse_space_config_overrides(
+    space_config_overrides: list[str] | None,
     superlink_connection: SuperLinkConnection,
 ) -> SimulationConfig | None:
     override_federation_config = _parse_deprecated_options(superlink_connection)
-    if federation_config_overrides:
+    if space_config_overrides:
         if override_federation_config:
             typer.secho(
-                "⚠️ Warning: `--federation-config` was provided, so deprecated "
+                "⚠️ Warning: `--space-config` was provided, so deprecated "
                 "`options.` entries from the SuperLink connection in your Flower "
                 "configuration will be ignored.",
                 fg=typer.colors.YELLOW,
@@ -255,7 +257,7 @@ def _parse_federation_config_overrides(
 
         # Convert CLI overrides to `SimulationConfig`
         # The `-` in CLI keys shall be replaced with `_` to match proto field names
-        tmp_dict = parse_config_args(federation_config_overrides)
+        tmp_dict = parse_config_args(space_config_overrides)
         tmp_dict = {k.replace("-", "_"): v for k, v in tmp_dict.items()}
         override_federation_config = simulation_config_from_json(tmp_dict)
 
@@ -267,9 +269,9 @@ def _parse_deprecated_options(conn: SuperLinkConnection) -> SimulationConfig | N
         return None
     typer.secho(
         "⚠️ Warning: `options.` fields in the SuperLink connection configuration are "
-        "deprecated. Use `--federation-config` with `flwr run` instead. "
+        "deprecated. Use `--space-config` with `flwr run` instead. "
         "Alternatively, permanently set your simulation configuration via "
-        "`flwr federation simulation-config`.",
+        "`flwr space simulation-config`.",
         fg=typer.colors.YELLOW,
     )
     kwargs: dict[str, Any] = {

@@ -20,7 +20,7 @@ import signal
 import threading
 from collections.abc import Callable
 
-import grpc
+import httpx
 
 from flwr.common.constant import (
     HEARTBEAT_BASE_MULTIPLIER,
@@ -28,12 +28,11 @@ from flwr.common.constant import (
     HEARTBEAT_DEFAULT_INTERVAL,
     HEARTBEAT_RANDOM_RANGE,
 )
-from flwr.common.retry_invoker import RetryInvoker, exponential
 
 # pylint: disable=E0611
-from flwr.proto.appio_pb2 import SendTaskHeartbeatRequest
-from flwr.proto.clientappio_pb2_grpc import ClientAppIoStub
-from flwr.proto.serverappio_pb2_grpc import ServerAppIoStub
+from flwr.proto.runtime_pb2 import SendTaskHeartbeatRequest
+from flwr.supercore.retry import RetryInvoker, exponential
+from flwr.supercore.runtime import RuntimeHttpClient
 
 # pylint: enable=E0611
 
@@ -52,7 +51,7 @@ class HeartbeatSender:
     ----------
     heartbeat_fn : Callable[[], bool]
         Function used to send a heartbeat signal. It should return True if the heartbeat
-        succeeds, or False if it fails. Any internal exceptions (e.g., gRPC errors)
+        succeeds, or False if it fails. Any internal exceptions (e.g., HTTP errors)
         should be handled within this function to ensure boolean return values.
     """
 
@@ -118,39 +117,26 @@ class HeartbeatSender:
                 raise HeartbeatFailure
 
 
-def make_task_heartbeat_fn_grpc(
-    stub: ServerAppIoStub | ClientAppIoStub,
+def make_task_heartbeat_fn_http(
+    client: RuntimeHttpClient,
 ) -> Callable[[], bool]:
-    """Get the function to send a heartbeat to gRPC endpoint from a task executor.
-
-    Parameters
-    ----------
-    stub : ServerAppIoStub | ClientAppIoStub
-        gRPC stub to send the heartbeat.
-
-    Returns
-    -------
-    Callable[[], bool]
-        Function that sends a heartbeat to the gRPC endpoint.
-    """
-    # Construct the heartbeat request
+    """Get the function to send a heartbeat to an HTTP Runtime endpoint."""
     req = SendTaskHeartbeatRequest()
 
     def fn() -> bool:
-        # Call ServerAppIo API
         try:
-            res = stub.SendTaskHeartbeat(req)
-        except grpc.RpcError as e:
-            status_code = e.code()
-            if status_code == grpc.StatusCode.UNAVAILABLE:
-                return False
-            if status_code == grpc.StatusCode.DEADLINE_EXCEEDED:
+            res = client.SendTaskHeartbeat(req)
+        except httpx.TransportError:
+            return False
+        except httpx.HTTPStatusError as err:
+            if err.response.status_code in (
+                httpx.codes.SERVICE_UNAVAILABLE,  # 503
+                httpx.codes.GATEWAY_TIMEOUT,  # 504
+            ):
                 return False
             raise
 
-        # Raise SIGINT to trigger graceful shutdown if heartbeat failed
         if not res.success:
-            # Never reach here due to token authentication unless race conditions occur
             signal.raise_signal(signal.SIGINT)
         return True
 

@@ -18,8 +18,8 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from flwr.common.typing import Run
 from flwr.supercore.date import isoformat8601_utc
+from flwr.supercore.run import Run
 
 
 @dataclass
@@ -30,8 +30,8 @@ class RunRow:  # pylint: disable=too-many-instance-attributes
     ----------
     run_id : int
         The unique identifier for the run.
-    federation : str
-        The federation name.
+    federation_id : str
+        The federation ID.
     fab_id : str
         The Flower App Bundle identifier.
     fab_version : str
@@ -65,7 +65,7 @@ class RunRow:  # pylint: disable=too-many-instance-attributes
     """
 
     run_id: int
-    federation: str
+    federation_id: str
     fab_id: str
     fab_version: str
     fab_hash: str
@@ -130,9 +130,10 @@ def format_runs(runs: list[Run], now_isoformat: str) -> list[RunRow]:
                 end_time = datetime.fromisoformat(now_isoformat)
             elapsed_time = end_time - running_at
 
+        # Keep the CLI column name stable for existing consumers.
         row = RunRow(
             run_id=run.run_id,
-            federation=run.federation,
+            federation_id=run.space_id,
             fab_id=run.fab_id,
             fab_version=run.fab_version,
             fab_hash=run.fab_hash,

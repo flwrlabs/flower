@@ -34,21 +34,19 @@ from flwr.common import (
     ndarrays_to_parameters,
     parameters_to_ndarrays,
 )
-from flwr.common.differential_privacy import (
+from flwr.server.client_manager import ClientManager
+from flwr.server.client_proxy import ClientProxy
+from flwr.server.strategy.strategy import Strategy
+from flwr.supercore import log
+from flwr.supercore.differential_privacy import (
+    CLIENTS_DISCREPANCY_WARNING,
+    KEY_CLIPPING_NORM,
+    KEY_NORM_BIT,
     adaptive_clip_inputs_inplace,
     add_gaussian_noise_to_params,
     compute_adaptive_noise_params,
     compute_stdv,
 )
-from flwr.common.differential_privacy_constants import (
-    CLIENTS_DISCREPANCY_WARNING,
-    KEY_CLIPPING_NORM,
-    KEY_NORM_BIT,
-)
-from flwr.common.logger import log
-from flwr.server.client_manager import ClientManager
-from flwr.server.client_proxy import ClientProxy
-from flwr.server.strategy.strategy import Strategy
 
 
 class DifferentialPrivacyServerSideAdaptiveClipping(Strategy):
@@ -212,11 +210,6 @@ class DifferentialPrivacyServerSideAdaptiveClipping(Strategy):
             np.random.normal(norm_bit_set_count, self.clipped_count_stddev)
         )
         noised_norm_bit_set_fraction = noised_norm_bit_set_count / len(results)
-        # Geometric update
-        self.clipping_norm *= math.exp(
-            -self.clip_norm_lr
-            * (noised_norm_bit_set_fraction - self.target_clipped_quantile)
-        )
 
         aggregated_params, metrics = self.strategy.aggregate_fit(
             server_round, results, failures
@@ -237,6 +230,14 @@ class DifferentialPrivacyServerSideAdaptiveClipping(Strategy):
                     self.noise_multiplier, self.clipping_norm, self.num_sampled_clients
                 ),
             )
+
+        # Adapt clipping_norm only after noising so this round's Gaussian noise
+        # uses the pre-update sensitivity bound; KEY_NORM_BIT is 1 when clipped,
+        # so a positive exponent grows the norm toward target_clipped_quantile.
+        self.clipping_norm *= math.exp(
+            self.clip_norm_lr
+            * (noised_norm_bit_set_fraction - self.target_clipped_quantile)
+        )
 
         return aggregated_params, metrics
 
@@ -408,7 +409,6 @@ class DifferentialPrivacyClientSideAdaptiveClipping(Strategy):
         aggregated_params, metrics = self.strategy.aggregate_fit(
             server_round, results, failures
         )
-        self._update_clip_norm(results)
 
         # Add Gaussian noise to the aggregated parameters
         if aggregated_params:
@@ -425,6 +425,10 @@ class DifferentialPrivacyClientSideAdaptiveClipping(Strategy):
                     self.noise_multiplier, self.clipping_norm, self.num_sampled_clients
                 ),
             )
+
+        # Adapt clipping_norm only after noising so this round's Gaussian noise
+        # uses the pre-update sensitivity bound that clipped these updates.
+        self._update_clip_norm(results)
 
         return aggregated_params, metrics
 
@@ -444,9 +448,11 @@ class DifferentialPrivacyClientSideAdaptiveClipping(Strategy):
         )
 
         noised_norm_bit_set_fraction = noised_norm_bit_set_count / len(results)
-        # Geometric update
+        # KEY_NORM_BIT is 1 for clipped updates (opposite of Andrew et al.'s
+        # unclipped indicator), so a positive exponent grows the norm toward
+        # target_clipped_quantile.
         self.clipping_norm *= math.exp(
-            -self.clip_norm_lr
+            self.clip_norm_lr
             * (noised_norm_bit_set_fraction - self.target_clipped_quantile)
         )
 

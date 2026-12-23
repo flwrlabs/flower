@@ -22,17 +22,17 @@ import typer
 
 from flwr.cli.auth_plugin import LoginError, NoOpCliAuthPlugin
 from flwr.cli.constant import FEDERATION_CONFIG_HELP_MESSAGE
-from flwr.cli.utils import init_channel_from_connection
-from flwr.common.typing import AccountAuthLoginDetails
+from flwr.cli.utils import init_http_client_from_connection
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     GetLoginDetailsRequest,
     GetLoginDetailsResponse,
 )
-from flwr.proto.control_pb2_grpc import ControlStub
+from flwr.supercore.auth.typing import AccountAuthLoginDetails
 
 from ..config_migration import migrate, warn_if_federation_config_overrides
 from ..flower_config import read_superlink_connection
-from ..utils import flwr_cli_grpc_exc_handler, load_cli_auth_plugin_from_connection
+from ..utils import flwr_cli_exc_handler, load_cli_auth_plugin_from_connection
+from .signup import complete_signup, wait_for_web_signup
 
 
 def login(
@@ -59,45 +59,67 @@ def login(
 
     # Read superlink connection configuration
     superlink_connection = read_superlink_connection(superlink)
-    superlink = superlink_connection.name
 
     # Check if insecure flag is set to `True`
     if superlink_connection.insecure:
         raise click.ClickException(
             "`flwr login` requires TLS to be enabled. `insecure` must NOT be set to "
-            "`true` in the federation configuration."
+            "`true` in the SuperLink connection configuration."
         )
 
-    channel = init_channel_from_connection(superlink_connection, NoOpCliAuthPlugin())
-    stub = ControlStub(channel)
-
-    login_request = GetLoginDetailsRequest()
-    with flwr_cli_grpc_exc_handler():
-        login_response: GetLoginDetailsResponse = stub.GetLoginDetails(login_request)
-
-    # Get the auth plugin
-    authn_plugin = load_cli_auth_plugin_from_connection(
-        cast(str, superlink_connection.address), login_response.authn_type
-    )
-
-    # Login
-    details = AccountAuthLoginDetails(
-        authn_type=login_response.authn_type,
-        device_code=login_response.device_code,
-        verification_uri_complete=login_response.verification_uri_complete,
-        expires_in=login_response.expires_in,
-        interval=login_response.interval,
+    control_client = init_http_client_from_connection(
+        superlink_connection, NoOpCliAuthPlugin()
     )
     try:
-        with flwr_cli_grpc_exc_handler():
-            credentials = authn_plugin.login(details, stub)
+        login_request = GetLoginDetailsRequest()
+        with flwr_cli_exc_handler():
+            login_response: GetLoginDetailsResponse = control_client.GetLoginDetails(
+                login_request
+            )
+
+        # Get the auth plugin
+        authn_plugin = load_cli_auth_plugin_from_connection(
+            cast(str, superlink_connection.address), login_response.authn_type
+        )
+
+        # Login
+        details = AccountAuthLoginDetails(
+            authn_type=login_response.authn_type,
+            device_code=login_response.device_code,
+            verification_uri_complete=login_response.verification_uri_complete,
+            expires_in=login_response.expires_in,
+            interval=login_response.interval,
+            verification_uri=login_response.verification_uri,
+            user_code=login_response.user_code,
+            supports_cli_signup=login_response.supports_cli_signup,
+            web_signup_url=login_response.web_signup_url,
+        )
+        try:
+            with flwr_cli_exc_handler():
+                credentials = authn_plugin.login(details, control_client)
+        except LoginError as e:
+            raise click.ClickException(f"Login failed: {e.message}") from None
+
+        # Browser signup can require more than a handle, so it takes precedence.
+        if details.web_signup_url:
+            wait_for_web_signup(
+                superlink_connection,
+                credentials,
+                control_client,
+                details.web_signup_url,
+                authn_plugin.store_tokens,
+            )
+        else:
+            if details.supports_cli_signup:
+                credentials = complete_signup(
+                    superlink_connection, credentials, control_client
+                )
+            authn_plugin.store_tokens(credentials)
+
         typer.secho(
             "✅ Login successful.",
             fg=typer.colors.GREEN,
             bold=False,
         )
-    except LoginError as e:
-        raise click.ClickException(f"Login failed: {e.message}") from None
-
-    # Store the tokens
-    authn_plugin.store_tokens(credentials)
+    finally:
+        control_client.close()
