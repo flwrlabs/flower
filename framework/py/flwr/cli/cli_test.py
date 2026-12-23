@@ -247,19 +247,6 @@ def test_run_combines_space_config_aliases() -> None:
     )
 
 
-@pytest.mark.parametrize(
-    "command", [["list"], ["ls"], ["log", "1"], ["login"], ["pull", "1"], ["stop", "1"]]
-)
-@pytest.mark.parametrize("option", ["--space-config", "--federation-config"])
-def test_legacy_space_config_is_ignored(command: list[str], option: str) -> None:
-    """Parse and warn about either spelling before setting up a connection."""
-    with patch("flwr.cli.config_migration.init_flwr_config", side_effect=SystemExit(0)):
-        result = _invoke_flwr([*command, option, "num-supernodes=4"])
-
-    assert result.exit_code == 0, result.output
-    assert "`--space-config` option is deprecated and will be ignored" in result.output
-
-
 def test_build_command() -> None:
     """Add appropriate assertions for the build command."""
     result = _invoke_flwr(["build", "--help"])

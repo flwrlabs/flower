@@ -36,7 +36,15 @@ RUN_CONFIG_HELP_MESSAGE = CONFIG_HELP_MESSAGE.format(
     "containing key-value pair overrides.",
 )
 
-# Use the preferred spelling in examples for the shared space config option.
+# Keep the original option metadata for commands that ignore this legacy flag.
+FEDERATION_CONFIG_HELP_MESSAGE = CONFIG_HELP_MESSAGE.format(
+    "federation configuration",
+    "federation-config",
+    "",
+    "",
+)
+
+# Show the preferred spelling in simulation override examples for flwr run.
 SPACE_CONFIG_HELP_MESSAGE = CONFIG_HELP_MESSAGE.format(
     "space configuration",
     "space-config",

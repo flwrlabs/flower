@@ -20,8 +20,8 @@ from typing import Annotated, Literal
 import click
 import typer
 
-from flwr.cli.config_migration import migrate, warn_if_space_config_overrides
-from flwr.cli.constant import SPACE_CONFIG_HELP_MESSAGE
+from flwr.cli.config_migration import migrate, warn_if_federation_config_overrides
+from flwr.cli.constant import FEDERATION_CONFIG_HELP_MESSAGE
 from flwr.cli.flower_config import read_superlink_connection
 from flwr.common.constant import CliOutputFormat
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
@@ -48,12 +48,11 @@ def stop(  # pylint: disable=R0914
         str | None,
         typer.Argument(help="Name of the SuperLink connection."),
     ] = None,
-    space_config_overrides: Annotated[
+    federation_config_overrides: Annotated[
         list[str] | None,
         typer.Option(
-            "--space-config",
             "--federation-config",
-            help=SPACE_CONFIG_HELP_MESSAGE,
+            help=FEDERATION_CONFIG_HELP_MESSAGE,
             hidden=True,
         ),
     ] = None,
@@ -72,8 +71,8 @@ def stop(  # pylint: disable=R0914
     SuperLink via the Control API.
     """
     with cli_output_handler(output_format=output_format) as is_json:
-        # Warn that space config overrides are ignored for this command.
-        warn_if_space_config_overrides(space_config_overrides)
+        # Warn `--federation-config` is ignored
+        warn_if_federation_config_overrides(federation_config_overrides)
 
         migrate(superlink, args=ctx.args)
 
