@@ -10,8 +10,7 @@ set -euo pipefail
 #   ./scripts/run_n_nodes.sh 3 9100 configs/node_dynamic.yaml
 #
 # Notes:
-# - Node #1 is started without bootnode.
-# - Nodes #2..N use node #1 as bootnode.
+# - Nodes discover each other via mDNS.
 # - Logs are written under ./logs/run_n_nodes
 # - Stop all spawned nodes with Ctrl+C
 
@@ -62,7 +61,6 @@ else
 fi
 
 PIDS=()
-FIRST_PORT="$BASE_PORT"
 
 cleanup() {
   echo "Stopping ${#PIDS[@]} node(s)..."
@@ -92,10 +90,6 @@ for ((i=0; i<N; i++)); do
     --node-name "$node_name"
     --node-data-config-json "$data_config_json"
   )
-
-#   if [[ "$i" -gt 0 ]]; then
-#     cmd+=(--bootnodes "127.0.0.1:${FIRST_PORT}")
-#   fi
 
   echo "Starting node $i on port $port (log: $log_file)"
   "${cmd[@]}" >"$log_file" 2>&1 &

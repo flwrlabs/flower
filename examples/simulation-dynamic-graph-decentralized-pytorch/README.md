@@ -1,3 +1,9 @@
+---
+tags: [decentralized, simulation]
+dataset: [Synthetic]
+framework: [torch]
+---
+
 # Simulation + Graph Dynamic (PyTorch)
 
 This example demonstrates a **decentralized Flower simulation** in PyTorch using:
@@ -8,7 +14,7 @@ This example demonstrates a **decentralized Flower simulation** in PyTorch using
 
 ## Prerequisites (recommended for first run)
 
-- Python 3.10+ available in your shell
+- Python 3.11+ available in your shell
 - Run from this example directory: `examples/simulation-dynamic-graph-decentralized-pytorch`
 - Use a virtual environment (recommended)
 - Install this example with `pip install -e .` so `flower-super-dnode` is available

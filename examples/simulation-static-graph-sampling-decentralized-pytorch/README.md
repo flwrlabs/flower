@@ -1,3 +1,9 @@
+---
+tags: [decentralized, simulation]
+dataset: [Synthetic]
+framework: [torch]
+---
+
 # Simulation + Graph Static + Sampling (PyTorch)
 
 This example demonstrates a **decentralized Flower simulation** in PyTorch with:
@@ -10,7 +16,7 @@ The goal is to show how to configure a scenario where nodes exchange updates on 
 
 ## Prerequisites (recommended for first run)
 
-- Python 3.10+ available in your shell
+- Python 3.11+ available in your shell
 - Run from this example directory: `examples/simulation-static-graph-sampling-decentralized-pytorch`
 - Use a virtual environment (recommended)
 - Install this example with `pip install -e .` so `flower-super-dnode` is available
@@ -72,7 +78,7 @@ Default FL run configuration in the NodeApp:
 
 ## Static topology (CSR) and sampling
 
-Network behavior is controlled by [configs/simulation_static_graph_sampling.yaml](configs/simulation_static_graph_sampling.yaml) and [config_sampling.json](config_sampling.json).
+Network behavior is controlled by [configs/simulation_static_graph_sampling.yaml](configs/simulation_static_graph_sampling.yaml) and the generated `config_sampling.json`.
 
 - `nb_nodes: 6` for six simulated nodes
 - `topology.kind: ring` as the base topology
@@ -80,7 +86,7 @@ Network behavior is controlled by [configs/simulation_static_graph_sampling.yaml
 - `sampling_period: 1000` ms for periodic sampling updates
 - sampling parameters (`view_size`, `sampler_size`, `alpha`, `beta`, `delay`) in YAML and JSON
 
-[config_sampling.json](config_sampling.json) also contains the CSR arrays (`rows`, `cols`) describing static graph connectivity.
+The generated `config_sampling.json` also contains the CSR arrays (`rows`, `cols`) describing static graph connectivity.
 
 ## Useful simulation parameters
 
@@ -109,5 +115,5 @@ Good signs:
 ## Troubleshooting
 
 - `flower-super-dnode: command not found` → run `pip install -e .` again in this folder
-- Script exits with config error → verify [configs/simulation_static_graph_sampling.yaml](configs/simulation_static_graph_sampling.yaml) and [config_sampling.json](config_sampling.json)
+- Script exits with config error → verify [configs/simulation_static_graph_sampling.yaml](configs/simulation_static_graph_sampling.yaml) and the generated `config_sampling.json`
 - Another local simulation is still active → stop it, then rerun

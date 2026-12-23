@@ -31,17 +31,21 @@ It also supports loading multiple app definitions from `pyproject.toml`.
 
 from __future__ import annotations
 
-import inspect
-import importlib
-import json
-import logging
-import math
 import base64
 import copy
 import dataclasses
-from pathlib import Path
+import importlib
+import inspect
+import json
+import logging
+import math
 import random
+import uuid
+from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Union
+
+import numpy as np
+from nodemanager.application._application import App  # type: ignore[import-untyped]
 
 from flwr.app.message.array import Array
 from flwr.app.message.arrayrecord import ArrayRecord
@@ -49,35 +53,23 @@ from flwr.app.message.configrecord import ConfigRecord
 from flwr.app.message.context import Context
 from flwr.app.message.message import Message, make_message
 from flwr.app.message.metricrecord import MetricRecord
+from flwr.app.message_type import MessageType
 from flwr.app.metadata import Metadata
 from flwr.app.user_config import UserConfig
 from flwr.clientapp.mod.utils import make_ffn
 from flwr.clientapp.typing import ClientAppCallable, Mod
 from flwr.common import RecordDict
-from flwr.common.logger import log
 from flwr.common.constant import NUM_PARTITIONS_KEY, PARTITION_ID_KEY
-import numpy as np
-
-# from flwr.common.record.arrayrecord import ArrayRecord
-# from flwr.common.record.array import Array
-# from flwr.common.record.configrecord import ConfigRecord
-# from flwr.common.record.metricrecord import MetricRecord
+from flwr.common.logger import log
 from flwr.common.typing import NDArrays
-from flwr.serverapp.strategy.fedavg import FedAvg
-from flwr.serverapp.strategy.strategy import Strategy
-
-from flwr.app.message_type import MessageType
-
-# from flwr.common.context import Context
-# from flwr.common.message import Message
-from flwr.supercore.date import now
-from flwr.supercore.inflatable.inflatable_object import InflatableObject
-from flwr.supercore.inflatable.inflatable_utils import inflate_object_from_contents
-
 from flwr.decentralized.common.message import AggregateRequest
 from flwr.decentralized.common.run_config import DLRunConfig
 from flwr.decentralized.common.typing import Action, Mode
-from nodemanager.application._application import App  # type: ignore[import-untyped]
+from flwr.serverapp.strategy.fedavg import FedAvg
+from flwr.serverapp.strategy.strategy import Strategy
+from flwr.supercore.date import now
+from flwr.supercore.inflatable.inflatable_object import InflatableObject
+from flwr.supercore.inflatable.inflatable_utils import inflate_object_from_contents
 
 NodeFn = ClientAppCallable
 LOGGER = logging.getLogger(__name__)
@@ -90,15 +82,17 @@ class NodeApp(App):
     ----------
     subject : str
         Logical topic/application name. This value is used as `App.name`.
+    elapsed_time : int, default=2
+        Seconds between two periodic runs.
     timeout : int, default=30
-        Elapsed time between periodic runs (forwarded to `App.elapsed_time`).
-    train_config : dict[str, Any] | None, default=None
-        Per-app runtime/training configuration.
+        Seconds to wait for a message to be sent and for a peer to reply.
+    train_config : ConfigRecord | None, default=None
+        Configuration passed to the `train` callback.
 
     Notes
     -----
     - Use :meth:`train` and :meth:`evaluate` decorators to register handlers.
-    - Incoming messages are routed by event type (`train` or `evaluate`).
+    - The callbacks run periodically; peer messages only update the local arrays.
     """
 
     # one too-many attribute; pylint: disable=too-many-instance-attributes
@@ -139,13 +133,13 @@ class NodeApp(App):
         mods : list[Mod] | None, default=None
             List of mods for the NodeApp.
         elapsed_time : int, default=2
-            Elapsed time for the NodeApp.
+            Seconds between two periodic runs.
         id : Optional[str], default=None
             ID for the NodeApp.
         node_name : Optional[str], default=None
             Node name for the NodeApp.
         timeout : int, default=30
-            Timeout for the NodeApp.
+            Seconds to wait for a message to be sent and for a peer to reply.
         """
         if isinstance(run_config, dict):
             dl_fields = {field.name for field in dataclasses.fields(DLRunConfig)}
@@ -172,7 +166,8 @@ class NodeApp(App):
 
         run_config = self._parse_run_config(run_config)
 
-        random.seed(run_config.seed)
+        # Own generator: seeding the global one would affect user code and other apps
+        self._rng = random.Random(run_config.seed)
         super().__init__(
             name=subject,
             elapsed_time=elapsed_time,
@@ -202,8 +197,9 @@ class NodeApp(App):
         # Context state shared by all callbacks and persisted across rounds
         self.state: RecordDict = RecordDict()
 
-        # Peers that owe us a PUSHPULL reply, mapped to the step of the request
-        self.waiting_for_reply_from: dict[str, int] = {}
+        # Peers that owe us a PUSHPULL reply, mapped to the exchange ID and the step of
+        # the request
+        self.waiting_for_reply_from: dict[str, tuple[str | None, int]] = {}
         # Local step at which each request was first received
         self._handled_requests: dict[tuple[str, str, int], int] = {}
         self.count_steps: int = 0
@@ -231,7 +227,7 @@ class NodeApp(App):
             override = ConfigRecord(override)
         self.data_config.update(override)
         self._validate_data_config()
-        random.seed(self.run_config.seed + int(self.data_config[PARTITION_ID_KEY]))
+        self._rng.seed(self.run_config.seed + int(self.data_config[PARTITION_ID_KEY]))
 
     def for_node(self, partition_id: int, num_partitions: int) -> "NodeApp":
         """Return a deep copy of this NodeApp configured for a specific node.
@@ -418,6 +414,7 @@ class NodeApp(App):
         source_node_id: str,
         round_number: int,
         msg: Message | None = None,
+        exchange_id: str | None = None,
     ) -> AggregateRequest:
         """Create an `AggregateRequest` for peer-to-peer communication.
 
@@ -431,6 +428,8 @@ class NodeApp(App):
             The round number.
         msg : Message | None, optional
             The message to include, by default None.
+        exchange_id : str | None, optional
+            The ID of the PUSHPULL exchange, by default None.
 
         Returns
         -------
@@ -442,6 +441,7 @@ class NodeApp(App):
             source_node_id=source_node_id,
             round_number=round_number,
             msg=msg,
+            exchange_id=exchange_id,
         )
 
     @staticmethod
@@ -616,6 +616,7 @@ class NodeApp(App):
             source_node_id=str(data["source_node_id"]),
             round_number=int(data["round_number"]),
             msg=msg,
+            exchange_id=data["exchange_id"],
         )
 
     @staticmethod
@@ -636,6 +637,7 @@ class NodeApp(App):
             "action": msg.action.value,
             "source_node_id": msg.source_node_id,
             "round_number": msg.round_number,
+            "exchange_id": msg.exchange_id,
             "msg": None,
             "msg_root_id": None,
         }
@@ -713,20 +715,17 @@ class NodeApp(App):
         return False
 
     def handle_message(self, message: str, node_id: Optional[str] = None) -> None:
-        """Route incoming message to the registered `train` or `evaluate` callback.
+        """Handle an `AggregateRequest` received from a peer.
 
-        This method first attempts to parse the message as an `AggregateRequest` for peer-to-peer
-        communication. If successful, it validates the request and routes it to the appropriate
-        handler based on the action and protocol. If the message is not an `AggregateRequest`,
-        it falls back to parsing it as a regular event message (e.g., "train" or "evaluate") and
-        invokes the corresponding callback.
+        The request is validated, then dispatched to the handler of its action. Messages
+        that are not valid aggregate requests are ignored.
 
         Parameters
         ----------
         message : str
             The raw message payload received by the NodeApp.
         node_id : Optional[str], optional
-            The ID of the node that sent the message, if available. This is used for legacy callback signatures that require node_id.
+            The ID of the node that sent the message, if available. Unused.
         """
         parsed_aggregate_message: AggregateRequest | None = None
         try:
@@ -817,15 +816,20 @@ class NodeApp(App):
 
     def _expire_pending_replies(self) -> None:
         """Stop waiting for peers that did not reply within `timeout` seconds."""
-        max_steps = max(1, math.ceil(self.timeout / self.elapsed_time))
+        # `elapsed_time` may be 0 (no pause between steps)
+        max_steps = max(1, math.ceil(self.timeout / max(self.elapsed_time, 1)))
         self.waiting_for_reply_from = {
-            peer_id: step
-            for peer_id, step in self.waiting_for_reply_from.items()
+            peer_id: (exchange_id, step)
+            for peer_id, (exchange_id, step) in self.waiting_for_reply_from.items()
             if self.count_steps - step <= max_steps
         }
 
     def _training_round(self, round_num: int) -> None:
-        """Helper to execute logic at the end of each training round."""
+        """Evaluate the previous round, then train unless all rounds are done."""
+        # Without aggregation steps, the app keeps running after the final evaluation
+        if round_num > self.run_config.rounds + 1:
+            return
+
         if round_num > 1:
             round_i = round_num - 1
             if self._evaluate_fn is not None:
@@ -833,21 +837,28 @@ class NodeApp(App):
                     logging.INFO,
                     f"[NodeApp:{self.name}] Starting evaluation for round {round_i}",
                 )
-                ctxt = self.create_context(
-                    run_config=self.eval_config,
-                )
-                msg = self._invoke_callback(
-                    self._evaluate_fn,
-                    message_type=MessageType.EVALUATE,
-                    config=self.eval_config,
-                    context=ctxt,
-                )
+                # An error must not prevent the next training round from running
+                try:
+                    ctxt = self.create_context(
+                        run_config=self.eval_config,
+                    )
+                    msg = self._invoke_callback(
+                        self._evaluate_fn,
+                        message_type=MessageType.EVALUATE,
+                        config=self.eval_config,
+                        context=ctxt,
+                    )
 
-                self.eval_metrics = msg.content.get("metrics", MetricRecord())
-                log(
-                    logging.INFO,
-                    f"[NodeApp:{self.name}] Completed evaluation for round {round_i} with metrics: {self.eval_metrics}",
-                )
+                    self.eval_metrics = msg.content.get("metrics", MetricRecord())
+                    log(
+                        logging.INFO,
+                        f"[NodeApp:{self.name}] Completed evaluation for round {round_i} with metrics: {self.eval_metrics}",
+                    )
+                except Exception as exc:
+                    log(
+                        logging.ERROR,
+                        f"[NodeApp:{self.name}] Error during evaluation of round {round_i}: {exc}",
+                    )
         if round_num > self.run_config.rounds:
             # No further periodic run will expire pending replies
             self.waiting_for_reply_from.clear()
@@ -897,7 +908,7 @@ class NodeApp(App):
             )
             return
         try:
-            if random.random() < self.run_config.communication_probability:
+            if self._rng.random() < self.run_config.communication_probability:
 
                 request = self.create_aggregate_request(
                     action=(
@@ -911,10 +922,13 @@ class NodeApp(App):
                         message_type=MessageType.TRAIN,
                         config=self.train_config,
                     ),
+                    exchange_id=uuid.uuid4().hex,
                 )
 
                 n_nodes_to_share = self.run_config.n_nodes_to_share or 1
-                peers_to_contact = random.sample(view, min(n_nodes_to_share, len(view)))
+                peers_to_contact = self._rng.sample(
+                    view, min(n_nodes_to_share, len(view))
+                )
 
                 log(
                     logging.INFO,
@@ -942,13 +956,19 @@ class NodeApp(App):
         that do not apply in a gossip/push-pull setting).
         """
         averaged: dict[str, Array] = {}
-        for key in set(local.keys()) | set(peer.keys()):
+        # Keep the key order: apps may consume the record as a list of arrays
+        for key in dict.fromkeys([*local.keys(), *peer.keys()]):
             local_arr = local.get(key)
             peer_arr = peer.get(key)
 
             if local_arr is not None and peer_arr is not None:
-                avg_np = (local_arr.numpy() + peer_arr.numpy()) * 0.5
-                averaged[key] = Array(np.asarray(avg_np))
+                local_np = local_arr.numpy()
+                # Halve before adding, as the sum may overflow the storage dtype
+                avg_np = np.asarray(local_np * 0.5 + peer_arr.numpy() * 0.5)
+                # Halving turns integers (e.g., counters) into floats: convert back
+                if np.issubdtype(local_np.dtype, np.integer):
+                    avg_np = np.rint(avg_np).astype(local_np.dtype)
+                averaged[key] = Array(avg_np)
             elif local_arr is not None:
                 averaged[key] = local_arr
             elif peer_arr is not None:
@@ -984,6 +1004,11 @@ class NodeApp(App):
         if returned_arrays is not None:
             self.arrays = returned_arrays
 
+    def _is_expected_reply(self, request: AggregateRequest) -> bool:
+        """Return whether request answers the outstanding exchange with its sender."""
+        pending = self.waiting_for_reply_from.get(request.source_node_id)
+        return pending is not None and pending[0] == request.exchange_id
+
     def _handle_pushpull_request(self, request: AggregateRequest) -> None:
         """Handle incoming PUSHPULL request."""
         if not self.waiting_for_reply_from:
@@ -995,11 +1020,13 @@ class NodeApp(App):
                     message_type=MessageType.TRAIN,
                     config=self.train_config,
                 ),
+                exchange_id=request.exchange_id,
             )
             self._send_request(agg_request, destination=request.source_node_id)
             self._update_own_parameters(request)
             return
 
+        # Both nodes contacted each other: each request serves as the other's reply
         if request.source_node_id in self.waiting_for_reply_from:
             self._update_own_parameters(request)
             del self.waiting_for_reply_from[request.source_node_id]
@@ -1009,18 +1036,20 @@ class NodeApp(App):
             action=Action.CANCEL,
             source_node_id=self.id,
             round_number=self.current_round,
+            exchange_id=request.exchange_id,
         )
         self._send_request(agg_request, destination=request.source_node_id)
 
     def _handle_push_request(self, request: AggregateRequest) -> None:
         """Handle incoming PUSH request."""
-        if request.source_node_id in self.waiting_for_reply_from:
+        if self._is_expected_reply(request):
             self._update_own_parameters(request)
             del self.waiting_for_reply_from[request.source_node_id]
 
     def _handle_cancel_request(self, request: AggregateRequest) -> None:
         """Handle incoming CANCEL request."""
-        self.waiting_for_reply_from.pop(request.source_node_id, None)
+        if self._is_expected_reply(request):
+            del self.waiting_for_reply_from[request.source_node_id]
 
     def _send_request(self, request: AggregateRequest, destination: str) -> None:
         """Helper to send requests to peers."""
@@ -1034,7 +1063,10 @@ class NodeApp(App):
             self.run_config.protocol == Mode.PUSHPULL
             and request.action == Action.PUSHPULL
         ):
-            self.waiting_for_reply_from[destination] = self.count_steps
+            self.waiting_for_reply_from[destination] = (
+                request.exchange_id,
+                self.count_steps,
+            )
 
 
 def load_nodeapp_configs_from_pyproject(

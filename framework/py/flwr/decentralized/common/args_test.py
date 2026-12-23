@@ -463,12 +463,14 @@ class TestLoadNodeConfigYaml:
 
         p = self._write(
             tmp_path,
-            textwrap.dedent("""\
+            textwrap.dedent(
+                """\
             context: cls
             bootnodes:
               - "127.0.0.1:9001"
               - "127.0.0.1:9002"
-        """),
+        """
+            ),
         )
         node = load_node_config_yaml(p)
         assert node.bootnodes == ["127.0.0.1:9001", "127.0.0.1:9002"]
@@ -480,12 +482,14 @@ class TestLoadNodeConfigYaml:
 
         p = self._write(
             tmp_path,
-            textwrap.dedent("""\
+            textwrap.dedent(
+                """\
             context: cls
             network:
               idle_connection_timeout_secs: 30
               enable_mdns: false
-        """),
+        """
+            ),
         )
         node = load_node_config_yaml(p)
         assert isinstance(node.network_settings, NetworkSettings)
@@ -499,7 +503,8 @@ class TestLoadNodeConfigYaml:
 
         p = self._write(
             tmp_path,
-            textwrap.dedent("""\
+            textwrap.dedent(
+                """\
             context: cls
             sampling:
               algorithm: gbps
@@ -512,7 +517,8 @@ class TestLoadNodeConfigYaml:
                 propagation_policy: pushpull
                 delay: 5
                 age: 1
-        """),
+        """
+            ),
         )
         node = load_node_config_yaml(p)
         assert isinstance(node.sampling_conf, Configuration)
@@ -524,7 +530,8 @@ class TestLoadNodeConfigYaml:
 
         p = self._write(
             tmp_path,
-            textwrap.dedent("""\
+            textwrap.dedent(
+                """\
             context: cls
             sampling:
               algorithm: brahams
@@ -534,7 +541,8 @@ class TestLoadNodeConfigYaml:
                 alpha: 0.45
                 beta: 0.45
                 delay: 3
-        """),
+        """
+            ),
         )
         node = load_node_config_yaml(p)
         assert isinstance(node.sampling_conf, Configuration)
@@ -546,7 +554,8 @@ class TestLoadNodeConfigYaml:
 
         p = self._write(
             tmp_path,
-            textwrap.dedent("""\
+            textwrap.dedent(
+                """\
             context: cls
             sampling:
               algorithm: basalt
@@ -554,7 +563,8 @@ class TestLoadNodeConfigYaml:
                 view_size: 6
                 refresh: 3
                 delay: 4
-        """),
+        """
+            ),
         )
         node = load_node_config_yaml(p)
         assert isinstance(node.sampling_conf, Configuration)
@@ -565,14 +575,16 @@ class TestLoadNodeConfigYaml:
 
         p = self._write(
             tmp_path,
-            textwrap.dedent("""\
+            textwrap.dedent(
+                """\
             context: cls
             sampling:
               algorithm: unknown_algo
               params:
                 view_size: 5
                 delay: 1
-        """),
+        """
+            ),
         )
         with pytest.raises(ValueError, match="Unknown sampling algorithm"):
             load_node_config_yaml(p)
@@ -585,13 +597,15 @@ class TestLoadNodeConfigYaml:
         topo.write_text("---")
         p = self._write(
             tmp_path,
-            textwrap.dedent(f"""\
+            textwrap.dedent(
+                f"""\
             context: cls
             topology:
               mode: static
               node_name: node_0
               file: {topo}
-        """),
+        """
+            ),
         )
         node = load_node_config_yaml(p)
         assert node.topology_mode is _STATIC_MODE
@@ -604,7 +618,8 @@ class TestLoadNodeConfigYaml:
         out = tmp_path / "gen_topo.yaml"
         p = self._write(
             tmp_path,
-            textwrap.dedent(f"""\
+            textwrap.dedent(
+                f"""\
             context: cls
             topology:
               mode: static
@@ -613,7 +628,8 @@ class TestLoadNodeConfigYaml:
                 node_count: 4
                 kind: ring
                 output_path: {out}
-        """),
+        """
+            ),
         )
         node = load_node_config_yaml(p)
         assert node.topology_mode is _STATIC_MODE
@@ -622,15 +638,16 @@ class TestLoadNodeConfigYaml:
         @_PATCH_STATIC
         @_PATCH_GENERATE
         def test_static_topology_auto_generate_random_exact(
-                self, _mock_gen, _mock_static, tmp_path
+            self, _mock_gen, _mock_static, tmp_path
         ):
-                from flwr.decentralized.common.graph import RandomExact
-                from flwr.decentralized.common.node_config import load_node_config_yaml
+            from flwr.decentralized.common.graph import RandomExact
+            from flwr.decentralized.common.node_config import load_node_config_yaml
 
-                out = tmp_path / "gen_topo_exact.yaml"
-                p = self._write(
-                        tmp_path,
-                        textwrap.dedent(f"""\
+            out = tmp_path / "gen_topo_exact.yaml"
+            p = self._write(
+                tmp_path,
+                textwrap.dedent(
+                    f"""\
                         context: cls
                         topology:
                             mode: static
@@ -643,27 +660,29 @@ class TestLoadNodeConfigYaml:
                                     mode: exact
                                     send_to: 3
                                     receive_from: 2
-                """),
-                )
+                """
+                ),
+            )
 
-                node = load_node_config_yaml(p)
-                assert node.topology_mode is _STATIC_MODE
-                _mock_gen.assert_called_once()
-                random_input = _mock_gen.call_args.kwargs["random"]
-                assert isinstance(random_input, RandomExact)
+            node = load_node_config_yaml(p)
+            assert node.topology_mode is _STATIC_MODE
+            _mock_gen.assert_called_once()
+            random_input = _mock_gen.call_args.kwargs["random"]
+            assert isinstance(random_input, RandomExact)
 
         @_PATCH_STATIC
         @_PATCH_GENERATE
         def test_static_topology_auto_generate_random_range(
-                self, _mock_gen, _mock_static, tmp_path
+            self, _mock_gen, _mock_static, tmp_path
         ):
-                from flwr.decentralized.common.graph import RandomRange
-                from flwr.decentralized.common.node_config import load_node_config_yaml
+            from flwr.decentralized.common.graph import RandomRange
+            from flwr.decentralized.common.node_config import load_node_config_yaml
 
-                out = tmp_path / "gen_topo_range.yaml"
-                p = self._write(
-                        tmp_path,
-                        textwrap.dedent(f"""\
+            out = tmp_path / "gen_topo_range.yaml"
+            p = self._write(
+                tmp_path,
+                textwrap.dedent(
+                    f"""\
                         context: cls
                         topology:
                             mode: static
@@ -678,14 +697,15 @@ class TestLoadNodeConfigYaml:
                                     max_send_to: 3
                                     min_receive_from: 1
                                     max_receive_from: 4
-                """),
-                )
+                """
+                ),
+            )
 
-                node = load_node_config_yaml(p)
-                assert node.topology_mode is _STATIC_MODE
-                _mock_gen.assert_called_once()
-                random_input = _mock_gen.call_args.kwargs["random"]
-                assert isinstance(random_input, RandomRange)
+            node = load_node_config_yaml(p)
+            assert node.topology_mode is _STATIC_MODE
+            _mock_gen.assert_called_once()
+            random_input = _mock_gen.call_args.kwargs["random"]
+            assert isinstance(random_input, RandomRange)
 
     def test_file_not_found_raises(self):
         from flwr.decentralized.common.node_config import load_node_config_yaml
@@ -707,11 +727,15 @@ class TestLoadNodeConfigToml:
         from flwr.decentralized.common.node_config import load_node_config_toml
 
         p = tmp_path / "node.toml"
-        p.write_text(textwrap.dedent("""\
+        p.write_text(
+            textwrap.dedent(
+                """\
             context = "classification"
             address = "0.0.0.0"
             port = 9100
-        """))
+        """
+            )
+        )
         node = load_node_config_toml(p)
         assert node.context == "classification"
         assert node.port == 9100
@@ -731,12 +755,16 @@ class TestLoadNodeConfigToml:
         from flwr.decentralized.common.network import NetworkSettings
 
         p = tmp_path / "node.toml"
-        p.write_text(textwrap.dedent("""\
+        p.write_text(
+            textwrap.dedent(
+                """\
             context = "cls"
             [network]
             idle_connection_timeout_secs = 120
             enable_kad = false
-        """))
+        """
+            )
+        )
         node = load_node_config_toml(p)
         assert isinstance(node.network_settings, NetworkSettings)
         assert node.network_settings.idle_connection_timeout_secs == 120

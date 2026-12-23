@@ -4,7 +4,7 @@
 # Same as node_dynamic.yaml but in TOML format.
 #
 # Usage:
-#   flwr-super-dnode run --config configs/node_dynamic.toml
+#   flwr-super-dnode --execution-mode deploy --config configs/node_dynamic.toml
 # ---------------------------------------------------------------------------
 
 context = "quickstart"

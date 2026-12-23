@@ -42,7 +42,8 @@ def test_load_nodeapps_from_existing_pyproject_calls_factory(tmp_path: Path) -> 
 
     fake_app = MagicMock(name="app")
     with patch(
-        "flwr.decentralized.superdnode.config.helper." "_create_nodeapps_from_pyproject",
+        "flwr.decentralized.superdnode.config.helper."
+        "_create_nodeapps_from_pyproject",
         return_value={"a": fake_app},
     ) as factory:
         out = _load_nodeapps_from_pyproject(cfg)

@@ -12,9 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Public APIs for Flower decentralized POC integration.
+"""Flower decentralized federated learning runtime.
 
-This package provides transport-agnostic abstractions to run decentralized
-federated learning with Flower. A future nodemanager integration can be added
-by implementing `DecentralizedRuntime`.
+`NodeApp` defines the training, evaluation, and peer-to-peer exchange logic of an app,
+and `DNode` runs apps on a network node. Both build on `nodemanager`, an optional
+dependency installed with `pip install "flwr[decentralized]"`. Apps can be deployed on
+real nodes or run in a discrete-event simulation with `flower-super-dnode`.
 """

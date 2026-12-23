@@ -1,3 +1,9 @@
+---
+tags: [decentralized, simulation]
+dataset: [Synthetic]
+framework: [torch]
+---
+
 # Simulation PyTorch Example
 
 This example runs a **decentralized discrete-event simulation** with `flower-super-dnode`

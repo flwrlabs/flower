@@ -21,8 +21,10 @@ from flwr.decentralized.simulation.args import add_simulation_args
 
 def _parse_args_run() -> argparse.ArgumentParser:
     """Parse command-line arguments for the 'run' subcommand."""
+    # Explicit flags are later detected by their full name, so reject abbreviations
     parser = argparse.ArgumentParser(
-        description="Run a Flower Super DNode for decentralized federated learning."
+        description="Run a Flower Super DNode for decentralized federated learning.",
+        allow_abbrev=False,
     )
 
     _parse_args_nodes(parser)

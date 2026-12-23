@@ -241,7 +241,8 @@ def get_args_nodes(
         load_node_config_yaml,
     )
 
-    parser = argparse.ArgumentParser()
+    # Explicit flags are detected by their full name below, so reject abbreviations
+    parser = argparse.ArgumentParser(allow_abbrev=False)
     _parse_args_nodes(parser)
     args = parser.parse_args(argv)
 

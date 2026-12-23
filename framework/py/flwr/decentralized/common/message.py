@@ -30,18 +30,20 @@ class AggregateRequest:
         Action to be performed by decentralized nodes.
     source_node_id : str
         ID of the source node sending the message.
-    destination_node_id : str
-        ID of the destination node receiving the message.
     round_number : int
         Current round number of the decentralized training process.
-    parameters : NDArrays
-        Model parameters or updates being exchanged between nodes.
+    msg : Message | None
+        Message holding the arrays being exchanged, if any.
+    exchange_id : str | None
+        ID of the PUSHPULL exchange. Replies (PUSH or CANCEL) echo the ID of the request
+        they answer, so that late replies are not matched to a newer exchange.
     """
 
     action: Action
     source_node_id: str
     round_number: int
     msg: Message | None = None
+    exchange_id: str | None = None
 
     def to_kwargs(self) -> dict:
         """Convert message to kwargs for easier handling."""
@@ -50,4 +52,5 @@ class AggregateRequest:
             "source_node_id": self.source_node_id,
             "round_number": self.round_number,
             "msg": self.msg,
+            "exchange_id": self.exchange_id,
         }

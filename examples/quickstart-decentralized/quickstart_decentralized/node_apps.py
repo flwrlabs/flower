@@ -12,7 +12,6 @@ nodeapp2 = "quickstart_decentralized.node_apps:app2"
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import warnings
 from typing import Any
@@ -45,29 +44,33 @@ if not LOGGER.handlers:
 # ---------------------------------------------------------------------------
 _NODE_STATE: dict[str, dict[str, Any]] = {}
 
-N_SAMPLES = 500   # samples per node partition
+N_SAMPLES = 500   # samples per partition
 N_FEATURES = 20   # input features
 N_CLASSES = 2
+DATA_SEED = 42     # shared by all nodes, so that they learn the same task
 
 
-def _get_or_init_state(node_id: str) -> dict[str, Any]:
+def _get_or_init_state(context: Context) -> dict[str, Any]:
     """Return (creating if needed) the model state for this node."""
+    node_id = _get_node_id(context)
     if node_id not in _NODE_STATE:
-        # Derive a deterministic seed from the node_id so each node gets a
-        # unique but reproducible data partition.
-        seed = int(hashlib.md5(node_id.encode()).hexdigest()[:8], 16) % (2**31)
-        rng = np.random.default_rng(seed)
+        partition_id = int(context.node_config[PARTITION_ID_KEY])
+        num_partitions = int(context.node_config[NUM_PARTITIONS_KEY])
+
+        # All nodes generate the same dataset and keep only their own partition.
+        # Averaging models is only meaningful if they are trained on the same task.
         X, y = make_classification(
-            n_samples=N_SAMPLES,
+            n_samples=N_SAMPLES * num_partitions,
             n_features=N_FEATURES,
             n_informative=10,
             n_classes=N_CLASSES,
-            random_state=int(rng.integers(0, 2**31)),
+            random_state=DATA_SEED,
         )
         scaler = StandardScaler()
         X = scaler.fit_transform(X)
+        X, y = X[partition_id::num_partitions], y[partition_id::num_partitions]
         X_train, X_test, y_train, y_test = train_test_split(
-            X, y, test_size=0.2, random_state=seed
+            X, y, test_size=0.2, random_state=DATA_SEED
         )
         model = LogisticRegression(max_iter=1, warm_start=True, solver="lbfgs")
         _NODE_STATE[node_id] = {
@@ -81,11 +84,12 @@ def _get_or_init_state(node_id: str) -> dict[str, Any]:
             "history": [],  # list of (cycle, train_acc, test_acc, loss)
         }
         LOGGER.info(
-            "[state] node_id=%s  partition: %d train / %d test samples, seed=%d",
+            "[state] node_id=%s  partition %d/%d: %d train / %d test samples",
             node_id,
+            partition_id,
+            num_partitions,
             len(X_train),
             len(X_test),
-            seed,
         )
     return _NODE_STATE[node_id]
 
@@ -185,7 +189,7 @@ def train_app1(
     nid = _get_node_id(context)
     run_config = context.run_config
     subject = app1.name
-    state = _get_or_init_state(nid)
+    state = _get_or_init_state(context)
 
     # Load peer-averaged weights from incoming message content when present.
     incoming_arrays = message.content.array_records.get(app1.strategy.arrayrecord_key)
@@ -244,7 +248,7 @@ def evaluate_app1(
     nid = _get_node_id(context)
     run_config = context.run_config
     subject = app1.name
-    state = _get_or_init_state(nid)
+    state = _get_or_init_state(context)
     model: LogisticRegression = state["model"]
 
     # Load peer-averaged weights so evaluation reflects the gossiped model.

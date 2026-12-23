@@ -1,3 +1,9 @@
+---
+tags: [decentralized, deployment]
+dataset: [Synthetic]
+framework: [torch]
+---
+
 # Deploy + Topology Dynamic (PyTorch)
 
 This example runs Flower in **deploy mode** with a **dynamic topology** and a PyTorch NodeApp.
@@ -8,7 +14,7 @@ This example runs Flower in **deploy mode** with a **dynamic topology** and a Py
 
 ## Prerequisites (recommended for first run)
 
-- Python 3.10+ available in your shell
+- Python 3.11+ available in your shell
 - Run from this example directory: `examples/deploy-dynamic-decentralized-pytorch`
 - Use a virtual environment (recommended)
 - Install this example with `pip install -e .` so `flower-super-dnode` is available

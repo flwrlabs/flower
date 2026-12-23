@@ -1,3 +1,9 @@
+---
+tags: [decentralized, deployment]
+dataset: [Synthetic]
+framework: [torch]
+---
+
 # Deploy + Topology Static (PyTorch)
 
 This example shows how to run Flower in **deploy mode** with a **static topology** using a PyTorch NodeApp.
@@ -7,7 +13,7 @@ This example shows how to run Flower in **deploy mode** with a **static topology
 
 ## Prerequisites (recommended for first run)
 
-- Python 3.10+ available in your shell
+- Python 3.11+ available in your shell
 - Run from this example directory: `examples/deploy-static-decentralized-pytorch`
 - Use a virtual environment (recommended)
 - Install this example with `pip install -e .` so `flower-super-dnode` is available

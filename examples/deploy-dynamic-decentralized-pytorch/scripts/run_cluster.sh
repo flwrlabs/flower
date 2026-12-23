@@ -7,8 +7,8 @@
 #   ./scripts/run_cluster.sh 6 9200           # 6 nodes starting at port 9200
 #
 # What this does:
-#   1. Starts node-0 (bootstrap node) on BASE_PORT, no bootnodes.
-#   2. Starts nodes 1..N-1 each on BASE_PORT+i, pointing to node-0 as bootnode.
+#   1. Starts node-0 on BASE_PORT.
+#   2. Starts nodes 1..N-1 each on BASE_PORT+i. Nodes discover each other via mDNS.
 #   All processes run in the background.
 #   Ctrl-C kills the whole cluster.
 
@@ -37,7 +37,7 @@ echo "Starting dynamic cluster: ${N} nodes, base port ${BASE_PORT}"
 echo "Logs will be written to: ${LOG_DIR}"
 echo ""
 
-# ── Node 0: bootstrap node ───────────────────────────────────────────────────
+# ── Node 0 ───────────────────────────────────────────────────────────────────
 NODE0_PORT="${BASE_PORT}"
 NODE0_LOG="${LOG_DIR}/node_0.log"
 
@@ -51,10 +51,10 @@ flower-super-dnode \
 PIDS+=($!)
 echo "  [node_0] port=${NODE0_PORT} pid=${PIDS[-1]}  log=${NODE0_LOG}"
 
-# Give node-0 a moment to bind its port before others try to connect.
+# Give node-0 a moment to bind its port before the others look for peers.
 sleep 1
 
-# ── Nodes 1..N-1: connect to node 0 as bootnode ─────────────────────────────
+# ── Nodes 1..N-1 ─────────────────────────────────────────────────────────────
 for i in $(seq 1 $((N - 1))); do
     PORT=$((BASE_PORT + i))
     NODE_LOG="${LOG_DIR}/node_${i}.log"

@@ -44,6 +44,7 @@ Now you can:
 ```bash
 # Start one node as partition 2 out of 10
 flower-super-dnode \
+  --execution-mode deploy \
   --config configs/node_dynamic.yaml \
   --nodeapps-pyproject pyproject.toml \
   --port 9100 \

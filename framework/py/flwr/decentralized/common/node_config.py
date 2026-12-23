@@ -462,7 +462,10 @@ def _build_runtime_node(
             else data.get(key, default)
         )
 
+    # Nodes only discover peers of the same context, so an empty one is an error
     context: str = _get("context", "")
+    if not context:
+        raise ValueError("`context` is required in the node config file or CLI flags.")
     address: str = _get("address", DEFAULT_IP_ADDRESS)
     port: int = int(_get("port", DEFAULT_PORT))
     tcp: bool = bool(_get("tcp", True))

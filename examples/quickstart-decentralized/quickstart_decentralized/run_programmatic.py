@@ -17,7 +17,6 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from flwr.decentralized.common.node_config import _build_runtime_node
 from flwr.decentralized.common.runtime_node import RuntimeNode
 from flwr.decentralized.common.graph import topology_mode_dynamic
 from flwr.decentralized.common.network import NetworkSettings, MdnsSettings

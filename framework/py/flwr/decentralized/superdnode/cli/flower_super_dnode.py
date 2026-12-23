@@ -38,7 +38,7 @@ def _missing_decentralized_dependency(exc: ModuleNotFoundError) -> None:
     ):
         raise SystemExit(
             "Missing optional dependency 'nodemanager' for SuperDNode. "
-            "Install with: pip install \"flwr[decentralized]\""
+            'Install with: pip install "flwr[decentralized]"'
         ) from exc
     raise exc
 
@@ -246,3 +246,7 @@ def run(argv: Optional[Sequence[str]] = None) -> None:
 def flower_super_dnode() -> None:
     """CLI entrypoint for Flower Super DNode."""
     run()
+
+
+if __name__ == "__main__":
+    flower_super_dnode()

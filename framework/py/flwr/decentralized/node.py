@@ -15,14 +15,16 @@
 """Decentralized node abstraction for app registration and execution."""
 
 from __future__ import annotations
+
 from typing import Optional
+
+from nodemanager.application._application import App
+from nodemanager.node._node import Node
 
 from flwr.common.logger import log
 from flwr.decentralized.common.graph import TopologyMode, topology_mode_dynamic
 from flwr.decentralized.common.network import NetworkSettings
 from flwr.decentralized.common.sampling import Configuration
-from nodemanager.application._application import App
-from nodemanager.node._node import Node
 
 
 class DNode(Node):
@@ -120,7 +122,7 @@ class DNode(Node):
 
         Examples
         --------
-        >>> from declearn.decentralized.graph import topology_mode_dynamic
+        >>> from flwr.decentralized.common.graph import topology_mode_dynamic
         >>> node = DNode(
         ...     context="eval",
         ...     address="0.0.0.0",
@@ -206,10 +208,10 @@ def start_node(
     applications: list[App],
     timeout: int = 500,
 ) -> None:
-    """Helper function to start a decentralized node with a given applications.
+    """Register applications on a started node and run its event loop.
 
-    This function is a simple wrapper around the
-    :meth:`DecentralizedNode.run_node` method for convenience.
+    The node must already be started with :meth:`DNode.create_node`. Applications are
+    unregistered once the event loop ends.
 
     Parameters
     ----------
@@ -227,7 +229,8 @@ def start_node(
     >>> app1 = App(name="app1", ...)
     >>> app2 = App(name="app2", ...)
 
-    >>> run_node(node, applications=[app1, app2], timeout=500)
+    >>> node.create_node()
+    >>> start_node(node, applications=[app1, app2], timeout=500)
     """
 
     for app in applications:

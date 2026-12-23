@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import random
 from pathlib import Path
 from typing import cast
 
@@ -23,18 +24,18 @@ import numpy as np
 import pytest
 
 from flwr.app import Context
-from flwr.app.message_type import MessageType
-from flwr.common import RecordDict
-from flwr.app.message.message import Message
 from flwr.app.message.array import Array
 from flwr.app.message.arrayrecord import ArrayRecord
+from flwr.app.message.message import Message
+from flwr.app.message_type import MessageType
+from flwr.common import RecordDict
+from flwr.decentralized.common.message import AggregateRequest
+from flwr.decentralized.common.typing import Action
 from flwr.decentralized.nodeapp import (
     NodeApp,
     create_nodeapps_from_pyproject,
     load_nodeapp_configs_from_pyproject,
 )
-from flwr.decentralized.common.message import AggregateRequest
-from flwr.decentralized.common.typing import Action
 from flwr.decentralized.nodeapp.node_app import _load_handler, _load_object
 
 TRAIN_CALLS: list[str] = []
@@ -141,6 +142,41 @@ def test_average_array_records_adopts_peer_when_local_is_empty() -> None:
 
     assert "w" in averaged
     np.testing.assert_allclose(averaged["w"].numpy(), np.asarray([3.0]))
+
+
+def test_average_array_records_preserves_key_order() -> None:
+    """Keep local keys in order, then append peer-only keys."""
+    names = [f"layer-{i}" for i in range(10)]
+    local = ArrayRecord({name: Array(np.zeros(1)) for name in names})
+    peer = ArrayRecord({name: Array(np.zeros(1)) for name in ["b", *names[::-1], "a"]})
+
+    averaged = NodeApp._average_array_records(  # pylint: disable=protected-access
+        local, peer
+    )
+
+    assert list(averaged.keys()) == [*names, "b", "a"]
+
+
+@pytest.mark.parametrize(
+    "dtype,local,peer,expected",
+    [
+        ("int8", 100, 100, 100),
+        ("int64", 3, 6, 4),
+        ("float16", 40000, 40000, 40000),
+        ("float32", 1, 2, 1.5),
+    ],
+)
+def test_average_array_records_preserves_dtype_without_overflow(
+    dtype: str, local: float, peer: float, expected: float
+) -> None:
+    """Average within the range of the storage dtype and return the same dtype."""
+    averaged = NodeApp._average_array_records(  # pylint: disable=protected-access
+        ArrayRecord({"w": Array(np.array([local], dtype=dtype))}),
+        ArrayRecord({"w": Array(np.array([peer], dtype=dtype))}),
+    )["w"].numpy()
+
+    assert averaged.dtype == dtype
+    assert averaged.tolist() == [expected]
 
 
 def test_average_array_records_merges_union_of_keys() -> None:
@@ -525,6 +561,7 @@ def _create_pushpull_app(timeout: int = 30) -> tuple[NodeApp, list[tuple[Action,
     """Return a push-pull NodeApp that always communicates, and its sent requests."""
     app = NodeApp(
         subject="trainer",
+        initial_arrays=ArrayRecord({"w": Array(np.array([0.0]))}),
         run_config={
             "rounds": 10,
             "n_aggregation_steps": 4,
@@ -545,9 +582,17 @@ def _create_pushpull_app(timeout: int = 30) -> tuple[NodeApp, list[tuple[Action,
     return app, sent
 
 
-def _receive(app: NodeApp, action: Action, source: str) -> None:
-    """Deliver a request without payload to `app`."""
-    request = app.create_aggregate_request(action, source, round_number=1)
+def _receive(
+    app: NodeApp,
+    action: Action,
+    source: str,
+    exchange_id: str | None = None,
+    msg: Message | None = None,
+) -> None:
+    """Deliver a request to `app`."""
+    request = app.create_aggregate_request(
+        action, source, round_number=1, msg=msg, exchange_id=exchange_id
+    )
     app.handle_message(app.aggregate_request_to_str(request))
 
 
@@ -559,7 +604,8 @@ def test_repeated_cancel_in_same_round_releases_node() -> None:
     for _ in range(2):
         app.periodic_run(view=["peer-a"])
         assert "peer-a" in app.waiting_for_reply_from
-        _receive(app, Action.CANCEL, "peer-a")
+        exchange_id, _ = app.waiting_for_reply_from["peer-a"]
+        _receive(app, Action.CANCEL, "peer-a", exchange_id)
         assert not app.waiting_for_reply_from
 
     _receive(app, Action.PUSHPULL, "peer-b")
@@ -600,10 +646,106 @@ def test_unresponsive_peer_in_view_does_not_block_other_peers() -> None:
     assert sent[-1] == (Action.PUSHPULL, "peer-a")
 
 
+def test_late_replies_do_not_affect_newer_exchange() -> None:
+    """Only replies to the outstanding exchange should be taken into account."""
+    app, _ = _create_pushpull_app(timeout=2)  # 1 step
+    reply = _create_pushpull_app()[0]
+    reply.arrays = ArrayRecord({"w": Array(np.array([2.0]))})
+    msg = reply.create_message("train", reply.train_config)
+
+    app.periodic_run(view=[])  # Training step
+    app.periodic_run(view=["peer-a"])
+    old_id, _ = app.waiting_for_reply_from["peer-a"]
+    while app.waiting_for_reply_from.get("peer-a", (old_id, 0))[0] == old_id:
+        app.periodic_run(view=["peer-a"])
+    new_id, _ = app.waiting_for_reply_from["peer-a"]
+
+    _receive(app, Action.CANCEL, "peer-a", old_id)
+    _receive(app, Action.PUSH, "peer-a", old_id, msg)
+    assert "peer-a" in app.waiting_for_reply_from
+    assert app.arrays["w"].numpy().tolist() == [0.0]
+
+    msg = reply.create_message("train", reply.train_config)
+    _receive(app, Action.PUSH, "peer-a", new_id, msg)
+    assert not app.waiting_for_reply_from
+    assert app.arrays["w"].numpy().tolist() == [1.0]
+
+
+def test_replies_echo_exchange_id() -> None:
+    """PUSH and CANCEL replies should carry the ID of the request they answer."""
+    app, _ = _create_pushpull_app()
+    replies: list[AggregateRequest] = []
+
+    def send_message(message: str, destination: str, timeout: int = 2) -> str:
+        del destination, timeout
+        replies.append(app.aggregate_request_from_str(message))
+        return "message-id"
+
+    app.send_message = send_message
+
+    _receive(app, Action.PUSHPULL, "peer-a", "first")
+    app.waiting_for_reply_from["peer-c"] = ("other", 0)
+    _receive(app, Action.PUSHPULL, "peer-b", "second")
+
+    assert [(reply.action, reply.exchange_id) for reply in replies] == [
+        (Action.PUSH, "first"),
+        (Action.CANCEL, "second"),
+    ]
+
+
+def test_evaluation_error_does_not_stop_training() -> None:
+    """A failing evaluate callback should not block the next rounds."""
+    app = NodeApp(subject="trainer", run_config={"rounds": 3})
+    trained: list[int] = []
+
+    @app.train()
+    def train(message: Message, context: Context) -> Message:
+        del context
+        trained.append(app.current_round)
+        return message
+
+    @app.evaluate()
+    def evaluate(message: Message, context: Context) -> Message:
+        raise ValueError("evaluation failed")
+
+    for _ in range(app.cycles):
+        app.periodic_run(view=[])
+
+    assert trained == [1, 2, 3]
+
+
+def test_final_evaluation_runs_once_without_aggregation_steps() -> None:
+    """An app without aggregation steps has no last cycle but should stop working."""
+    app = NodeApp(
+        subject="trainer",
+        run_config={"rounds": 2, "n_aggregation_steps": 0},
+        elapsed_time=0,
+    )
+    evaluated: list[int] = []
+
+    @app.evaluate()
+    def evaluate(message: Message, context: Context) -> Message:
+        del context
+        evaluated.append(app.current_round - 1)
+        return message
+
+    for _ in range(6):
+        app.periodic_run(view=[])
+
+    assert evaluated == [1, 2]
+
+
+def test_peer_selection_does_not_use_global_rng() -> None:
+    """Creating and configuring an app should leave the global RNG untouched."""
+    state = random.getstate()
+    NodeApp(subject="trainer").for_node(partition_id=1, num_partitions=2)
+    assert random.getstate() == state
+
+
 def test_pending_replies_are_cleared_after_last_round() -> None:
     """A finished node should not keep cancelling requests from its peers."""
     app, sent = _create_pushpull_app()
-    app.waiting_for_reply_from["peer-a"] = 0
+    app.waiting_for_reply_from["peer-a"] = ("exchange", 0)
 
     app._training_round(11)  # pylint: disable=protected-access
     _receive(app, Action.PUSHPULL, "peer-b")

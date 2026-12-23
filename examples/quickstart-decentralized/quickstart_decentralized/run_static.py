@@ -8,7 +8,9 @@ Usage
 -----
 From the ``examples/quickstart-decentralized`` directory:
 
-    python -m quickstart_decentralized.run_static --node-name node_0
+    python -m quickstart_decentralized.run_static \\
+        --config configs/node_static.yaml \\
+        --node-name node_1
 
 Each node in the static topology must be launched with a different
 ``--node-name`` value matching those defined in the topology YAML.

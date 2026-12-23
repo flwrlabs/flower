@@ -99,8 +99,9 @@ def add_simulation_args(parser: argparse.ArgumentParser) -> None:
         choices=["sampling", "csr"],
         default=None,
         help=(
-            "Deprecated: network mode is now inferred from --enable-sampling. "
-            "Kept for backward compatibility."
+            "Network configuration to generate. By default, 'sampling' if "
+            "--enable-sampling is set, else 'csr'. Combine 'csr' with "
+            "--enable-sampling to sample peers from a fixed topology."
         ),
     )
     grp.add_argument(

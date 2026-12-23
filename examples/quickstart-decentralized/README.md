@@ -1,3 +1,9 @@
+---
+tags: [quickstart, decentralized]
+dataset: [Synthetic, CIFAR-10]
+framework: [scikit-learn, torch]
+---
+
 # Quickstart: Flower Decentralized (DNode)
 
 This example shows three ways to launch a Flower decentralized node (`DNode`):
@@ -38,8 +44,9 @@ And user-defined NodeApps in Python:
 ```python
 from flwr.common import Context, Message
 from flwr.common.constant import NUM_PARTITIONS_KEY, PARTITION_ID_KEY
-from flwr.common.record.arrayrecord import ArrayRecord
-from flwr.common.record.configrecord import ConfigRecord
+from flwr.app.message.arrayrecord import ArrayRecord
+from flwr.app.message.configrecord import ConfigRecord
+from flwr.decentralized.nodeapp import NodeApp
 
 DATA_CONFIG = ConfigRecord({
     PARTITION_ID_KEY: 0,
@@ -85,7 +92,7 @@ def evaluate_app2(message: Message, context: Context) -> Message:
 Disable autoload if needed:
 
 ```bash
-flower-super-dnode --config configs/node_dynamic.yaml --disable-nodeapps-autoload
+flower-super-dnode --execution-mode deploy --config configs/node_dynamic.yaml --disable-nodeapps-autoload
 ```
 
 ---
@@ -167,17 +174,19 @@ Terminal 1:
 ```bash
 python -m quickstart_decentralized.run_static \
     --config configs/node_static.yaml \
-    --node-name node_1
+    --node-name node_1 \
+    --port 9100
 ```
 
 Terminal 2:
 ```bash
 python -m quickstart_decentralized.run_static \
     --config configs/node_static.yaml \
-    --node-name node_2
+    --node-name node_2 \
+    --port 9101
 ```
 
-…and so on for `node_2`, `node_3`.
+…and so on for `node_3` and `node_4`, each with its own port.
 
 Use an existing topology YAML instead of auto-generating:
 
