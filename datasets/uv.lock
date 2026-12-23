@@ -689,7 +689,7 @@ dev = [
     { name = "clang-format", marker = "python_full_version >= '3.11.5'", specifier = "==17.0.6" },
     { name = "docstrfmt", marker = "python_full_version >= '3.11.5'", git = "https://github.com/charlesbvll/docstrfmt.git?branch=patch-2" },
     { name = "furo", marker = "python_full_version >= '3.11.5'", specifier = "==2024.8.6" },
-    { name = "gitpython", marker = "python_full_version >= '3.11.5'", specifier = "==3.1.50" },
+    { name = "gitpython", marker = "python_full_version >= '3.11.5'", specifier = "==3.2.1" },
     { name = "isort", marker = "python_full_version >= '3.11.5'", specifier = "==5.13.2" },
     { name = "mdformat", marker = "python_full_version >= '3.11.5'", specifier = "==1.0.0" },
     { name = "mdformat-beautysh", marker = "python_full_version >= '3.11.5'", specifier = "==1.0.0" },
