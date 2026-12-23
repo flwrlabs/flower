@@ -77,6 +77,9 @@ from flwr.supercore.inflatable.inflatable_utils import inflate_object_from_conte
 NodeFn = ClientAppCallable
 LOGGER = logging.getLogger(__name__)
 
+# Arguments passed by keyword to legacy callbacks that declare them
+LEGACY_CALLBACK_ARGS = frozenset({"message", "node_id", "run_config", "subject", "app"})
+
 
 class NodeApp(App):  # type: ignore[misc]
     """Decorator-based decentralized app built on top of nodemanager `App`.
@@ -206,8 +209,9 @@ class NodeApp(App):  # type: ignore[misc]
         # Peers that owe us a PUSHPULL reply, mapped to the exchange ID and the time of
         # the request (see `_now`)
         self.waiting_for_reply_from: dict[str, tuple[str | None, float]] = {}
-        # Time at which each request was first received (see `_now`)
-        self._handled_requests: dict[tuple[str, str, int], float] = {}
+        # Time at which each request was first received or completed (see `_now`), by
+        # source, action, and ID of the request
+        self._handled_requests: dict[tuple[str, Action, str], float] = {}
         self.count_steps: int = 0
         self.current_round: int = 0
 
@@ -432,6 +436,7 @@ class NodeApp(App):  # type: ignore[misc]
         round_number: int,
         msg: Message | None = None,
         exchange_id: str | None = None,
+        completed_exchange_id: str | None = None,
     ) -> AggregateRequest:
         """Create an `AggregateRequest` for peer-to-peer communication.
 
@@ -447,6 +452,9 @@ class NodeApp(App):  # type: ignore[misc]
             The message to include, by default None.
         exchange_id : str | None, optional
             The ID of the PUSHPULL exchange, by default None.
+        completed_exchange_id : str | None, optional
+            The ID of the source node's own exchange that a reply also completes, by
+            default None.
 
         Returns
         -------
@@ -459,11 +467,16 @@ class NodeApp(App):  # type: ignore[misc]
             round_number=round_number,
             msg=msg,
             exchange_id=exchange_id,
+            completed_exchange_id=completed_exchange_id,
         )
 
     @staticmethod
     def _supports_message_context_signature(callback: NodeFn) -> bool:
-        """Return whether `callback` looks like a ClientApp-style function."""
+        """Return whether `callback` looks like a ClientApp-style function.
+
+        Its parameters may have any name. The second one distinguishes it from a legacy
+        callback, which cannot require an argument unknown to the runtime.
+        """
         try:
             signature = inspect.signature(callback)
         except (TypeError, ValueError):
@@ -479,11 +492,11 @@ class NodeApp(App):  # type: ignore[misc]
             )
         ]
 
-        return len(positional_params) >= 2 and positional_params[1].name in {
-            "context",
-            "ctxt",
-            "ctx",
-        }
+        return (
+            len(positional_params) >= 2
+            and positional_params[1].name not in LEGACY_CALLBACK_ARGS
+            and positional_params[1].default is inspect.Parameter.empty
+        )
 
     @staticmethod
     def _build_callback(func: NodeFn, mods: list[Mod]) -> Callable[[NodeApp], NodeFn]:
@@ -629,6 +642,7 @@ class NodeApp(App):  # type: ignore[misc]
             round_number=int(data["round_number"]),
             msg=msg,
             exchange_id=data["exchange_id"],
+            completed_exchange_id=data["completed_exchange_id"],
         )
 
     @staticmethod
@@ -650,6 +664,7 @@ class NodeApp(App):  # type: ignore[misc]
             "source_node_id": msg.source_node_id,
             "round_number": msg.round_number,
             "exchange_id": msg.exchange_id,
+            "completed_exchange_id": msg.completed_exchange_id,
             "msg": None,
             "msg_root_id": None,
         }
@@ -726,12 +741,10 @@ class NodeApp(App):  # type: ignore[misc]
             if current_time - received_at <= max_age
         }
 
+        # Without an exchange ID, identify the request by its round and payload
         msg_key = request.msg.object_id if request.msg is not None else ""
-        request_key = (
-            request.source_node_id,
-            f"{request.action.value}:{msg_key}",
-            request.round_number,
-        )
+        request_id = request.exchange_id or f"{request.round_number}:{msg_key}"
+        request_key = (request.source_node_id, request.action, request_id)
         if request_key in self._handled_requests:
             log(
                 logging.INFO,
@@ -1080,9 +1093,14 @@ class NodeApp(App):  # type: ignore[misc]
         If this node is waiting for the sender itself, both contacted each other and the
         request also stands for the reply to the outstanding exchange. It must still be
         answered: the sender may have cancelled that exchange before starting this one,
-        and would then wait for a reply until it times out. If it did not, it ignores
-        the answer, as it no longer expects one after handling our request.
+        and would then wait for a reply until it times out. If it did not, both our
+        request and our answer reach it, and it only takes the first one into account:
+        after our request, it no longer expects an answer, and the answer tells it to
+        ignore our request (`completed_exchange_id`).
         """
+        own_exchange_id, _ = self.waiting_for_reply_from.get(
+            request.source_node_id, (None, 0.0)
+        )
         if (
             not self.waiting_for_reply_from
             or request.source_node_id in self.waiting_for_reply_from
@@ -1096,6 +1114,7 @@ class NodeApp(App):  # type: ignore[misc]
                     config=self.train_config,
                 ),
                 exchange_id=request.exchange_id,
+                completed_exchange_id=own_exchange_id,
             )
             self._send_request(agg_request, destination=request.source_node_id)
             self._update_own_parameters(request)
@@ -1115,6 +1134,15 @@ class NodeApp(App):  # type: ignore[misc]
         if self._is_expected_reply(request):
             self._update_own_parameters(request)
             del self.waiting_for_reply_from[request.source_node_id]
+            # The peer had also contacted us: ignore its request if it is still on its
+            # way, as merging it too would count the arrays of the peer twice
+            if request.completed_exchange_id is not None:
+                request_key = (
+                    request.source_node_id,
+                    Action.PUSHPULL,
+                    request.completed_exchange_id,
+                )
+                self._handled_requests[request_key] = self._now()
 
     def _handle_cancel_request(self, request: AggregateRequest) -> None:
         """Handle incoming CANCEL request."""

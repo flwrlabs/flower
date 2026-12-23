@@ -47,7 +47,7 @@ logger = logging.getLogger(__name__)
 
 
 def main(argv=None) -> None:
-    """Entry point — parse CLI args and start a DNode with a dummy app."""
+    """Entry point — parse CLI args and run the NodeApps of pyproject.toml on a DNode."""
     # Provide sensible defaults so the example works without extra flags.
     default_argv = [
         "--config", "configs/node_dynamic.yaml",

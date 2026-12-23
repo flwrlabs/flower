@@ -39,6 +39,10 @@ class AggregateRequest:
     exchange_id : str | None
         ID of the PUSHPULL exchange. Replies (PUSH or CANCEL) echo the ID of the request
         they answer, so that late replies are not matched to a newer exchange.
+    completed_exchange_id : str | None
+        ID of the exchange that the sender of a reply had itself started with the
+        receiver, if both contacted each other. The reply completes both exchanges, so
+        the receiver must ignore the request of that one if it arrives later.
     """
 
     action: Action
@@ -46,6 +50,7 @@ class AggregateRequest:
     round_number: int
     msg: Message | None = None
     exchange_id: str | None = None
+    completed_exchange_id: str | None = None
 
     def to_kwargs(self) -> dict[str, Any]:
         """Convert message to kwargs for easier handling."""
@@ -55,4 +60,5 @@ class AggregateRequest:
             "round_number": self.round_number,
             "msg": self.msg,
             "exchange_id": self.exchange_id,
+            "completed_exchange_id": self.completed_exchange_id,
         }

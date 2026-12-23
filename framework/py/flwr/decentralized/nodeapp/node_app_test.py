@@ -113,6 +113,41 @@ def test_legacy_callbacks_receive_runtime_node_id() -> None:
     assert calls == [("train", "me"), ("evaluate", "me")]
 
 
+def test_context_parameter_can_have_any_name() -> None:
+    """ClientApp-style callbacks should not depend on their parameter names."""
+    app = NodeApp(subject="trainer", train_config=ConfigRecord({"lr": 0.1}))
+    calls: list[Any] = []
+
+    @app.train()
+    def train(msg: Message, runtime_context: Context) -> Message:
+        calls.append(runtime_context.run_config)
+        return msg
+
+    @app.evaluate()
+    def evaluate(msg: Message, _: Context) -> Message:
+        calls.append(msg.metadata.message_type)
+        return msg
+
+    for _ in range(app.cycles):
+        app.periodic_run(view=[])
+
+    assert calls == [{"lr": 0.1}, MessageType.EVALUATE]
+
+
+def test_legacy_callback_may_have_extra_optional_parameters() -> None:
+    """Optional parameters unknown to the runtime should keep their default."""
+    app = NodeApp(subject="trainer")
+    calls: list[tuple[str, bool]] = []
+
+    @app.train()  # type: ignore[arg-type]
+    def train(message: str, verbose: bool = False) -> None:
+        calls.append((message, verbose))
+
+    app.periodic_run(view=[])
+
+    assert calls == [("", False)]
+
+
 def test_mods_wrap_legacy_callbacks() -> None:
     """Mods should not change the arguments received by legacy callbacks."""
     calls: list[tuple[str, Any, Any]] = []
@@ -789,6 +824,24 @@ def test_simultaneous_exchanges_merge_once_on_each_side() -> None:
         destination, message = queue.pop(0)
         destination.handle_message(message)
 
+    for app in (app_a, app_b):
+        assert not app.waiting_for_reply_from
+        assert app.arrays["w"].numpy().tolist() == [1.0]
+
+
+def test_reply_overtaking_simultaneous_request_merges_once() -> None:
+    """A request already completed by the reply of its sender should be ignored."""
+    app_a, app_b, queue = _create_pushpull_pair()
+    app_a.periodic_run(view=["b"])
+    app_b.periodic_run(view=["a"])
+    _, request_a = queue.pop(0)
+    _, request_b = queue.pop(0)
+
+    app_a.handle_message(request_b)
+    app_b.handle_message(queue.pop(0)[1])
+    app_b.handle_message(request_a)
+
+    assert not queue
     for app in (app_a, app_b):
         assert not app.waiting_for_reply_from
         assert app.arrays["w"].numpy().tolist() == [1.0]
