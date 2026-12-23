@@ -73,10 +73,10 @@ done
 echo ""
 echo "Cluster running (${N} nodes). Press Ctrl-C to stop."
 
-# Tail all logs to stdout so the cluster output is visible.
+# Tail all logs to stdout so the cluster output is visible. Register the process in
+# PIDS so that cleanup also stops it; otherwise its final `wait` would never return.
 tail -qF "${LOG_DIR}"/node_*.log &
-TAIL_PID=$!
+PIDS+=($!)
 
-# Wait for any child to exit (crash or SIGTERM).
+# Wait for the first node to exit (crash or SIGTERM), then let cleanup stop the rest.
 wait "${PIDS[0]}"
-kill "${TAIL_PID}" 2>/dev/null || true

@@ -351,6 +351,37 @@ def test_aggregate_request_deduplication_in_same_round() -> None:
     assert seen == ["peer-a"]
 
 
+def test_aggregate_request_deduplication_with_slower_peer() -> None:
+    """Drop duplicates from a peer that is several rounds behind this node."""
+    app = NodeApp(subject="trainer", run_config={"rounds": 5, "protocol": "push"})
+    app.current_round = 4
+    app.count_steps = 3 * app.run_config.get_steps_per_round()
+    seen: list[str] = []
+
+    app._update_own_parameters = cast(  # pylint: disable=protected-access
+        object,
+        lambda request: seen.append(request.source_node_id),
+    )
+
+    req = app.create_aggregate_request(
+        action=Action.PUSH,
+        source_node_id="peer-a",
+        round_number=1,
+        msg=app.create_message(message_type="train", config=app.train_config),
+    )
+    encoded = app.aggregate_request_to_str(req)
+
+    app.handle_message(encoded)
+    app.handle_message(encoded)
+    assert seen == ["peer-a"]
+
+    # Old entries are evicted, so the history stays bounded
+    app.count_steps += 2 * app.run_config.get_steps_per_round() + 1
+    _receive(app, Action.PUSH, "peer-b")
+    # pylint: disable-next=protected-access
+    assert [key[0] for key in app._handled_requests] == ["peer-b"]
+
+
 def test_aggregate_request_deduplication_allows_distinct_payloads() -> None:
     """Allow multiple requests when payload message differs within same round."""
     app = NodeApp(subject="trainer", run_config={"rounds": 2, "protocol": "push"})
@@ -549,6 +580,24 @@ def test_lost_reply_expires_after_timeout() -> None:
     app.periodic_run(view=[])
     _receive(app, Action.PUSHPULL, "peer-c")
     assert sent[-1] == (Action.PUSH, "peer-c")
+
+
+def test_unresponsive_peer_in_view_does_not_block_other_peers() -> None:
+    """A silent peer should be left alone while pending, then for one more step."""
+    app, sent = _create_pushpull_app(timeout=4)  # 2 steps
+    app.periodic_run(view=[])  # Training step
+
+    for _ in range(3):
+        app.periodic_run(view=["peer-a"])
+    assert sent == [(Action.PUSHPULL, "peer-a")]
+
+    app.periodic_run(view=["peer-a"])  # Reply expires
+    _receive(app, Action.PUSHPULL, "peer-b")
+    assert sent[1:] == [(Action.PUSH, "peer-b")]
+
+    app.periodic_run(view=["peer-a"])  # Training step
+    app.periodic_run(view=["peer-a"])
+    assert sent[-1] == (Action.PUSHPULL, "peer-a")
 
 
 def test_pending_replies_are_cleared_after_last_round() -> None:
