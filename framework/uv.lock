@@ -1248,7 +1248,7 @@ dev = [
     { name = "pylint", marker = "python_full_version >= '3.11.5'", specifier = "==4.0.9" },
     { name = "pytest", marker = "python_full_version >= '3.11.5'", specifier = "==9.0.3" },
     { name = "rope", marker = "python_full_version >= '3.11.5'", specifier = "==1.13.0" },
-    { name = "semver", marker = "python_full_version >= '3.11.5'", specifier = "==3.0.2" },
+    { name = "semver", marker = "python_full_version >= '3.11.5'", specifier = "==3.1.3" },
     { name = "sphinx", marker = "python_full_version >= '3.11.5'", specifier = "==7.4.7" },
     { name = "sphinx-argparse", marker = "python_full_version >= '3.11.5'", specifier = "==0.4.0" },
     { name = "sphinx-click", marker = "python_full_version >= '3.11.5'", specifier = "==6.0.0" },
@@ -1654,7 +1654,7 @@ dev = [
     { name = "pytest-xdist", specifier = "==3.8.0" },
     { name = "rope", specifier = "==1.13.0" },
     { name = "ruff", specifier = "==0.14.5" },
-    { name = "semver", specifier = "==3.0.2" },
+    { name = "semver", specifier = "==3.1.3" },
     { name = "setuptools", specifier = "==83.0.0" },
     { name = "sphinx", specifier = "==7.4.7" },
     { name = "sphinx-argparse", specifier = "==0.4.0" },
@@ -8653,11 +8653,11 @@ wheels = [
 
 [[package]]
 name = "semver"
-version = "3.0.2"
+version = "3.1.3"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/41/6c/a536cc008f38fd83b3c1b98ce19ead13b746b5588c9a0cb9dd9f6ea434bc/semver-3.0.2.tar.gz", hash = "sha256:6253adb39c70f6e51afed2fa7152bcd414c411286088fb4b9effb133885ab4cc", size = 214988, upload-time = "2023-10-09T11:58:25.975Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/15/53/9a5ad827127982b7d8e4a5b9d95fcc50c9eb5dec06a4990a9455c77236c8/semver-3.1.3.tar.gz", hash = "sha256:87c113ec65f76e40fa471cce41041382cecf8516240d97e0d8b29d866a0557d1", size = 294258, upload-time = "2026-11-26T09:59:26.013Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9a/77/0cc7a8a3bc7e53d07e8f47f147b92b0960e902b8254859f4aee5c4d7866b/semver-3.0.2-py3-none-any.whl", hash = "sha256:b1ea4686fe70b981f85359eda33199d60c53964284e0cfb4977d243e37cf4bf4", size = 17099, upload-time = "2023-10-09T11:58:24.128Z" },
+    { url = "https://files.pythonhosted.org/packages/6c/9b/62a54478970a9a56b08cef0fb95d8fd1ae22f4859565bcb3fea0395ed92d/semver-3.1.3-py3-none-any.whl", hash = "sha256:3d0612c1d1e7fd52371329f466b0de4a84ffb57fc082b546b9d90657ce77b835", size = 19835, upload-time = "2026-11-26T09:59:24.707Z" },
 ]
 
 [[package]]
