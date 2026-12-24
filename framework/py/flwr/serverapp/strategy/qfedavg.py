@@ -181,10 +181,13 @@ class QFedAvg(FedAvg):
         # Compute new global weights and convert to Array type
         # `np.asarray` can convert numpy scalars to 0-dim arrays
         assert sum_delta is not None  # Make mypy happy
-        array_list = [
-            Array(np.asarray(gw - (d / sum_h)))
-            for gw, d in zip(global_weights, sum_delta, strict=True)
-        ]
+        array_list = []
+        for gw, d in zip(global_weights, sum_delta, strict=True):
+            new_gw = gw - (d / sum_h)
+            if not is_float_array(gw):
+                # Keep the dtype, so the array also stays out of the next round's norm
+                new_gw = np.rint(new_gw).astype(gw.dtype)
+            array_list.append(Array(np.asarray(new_gw)))
 
         # Aggregate MetricRecords
         metrics = self.train_metrics_aggr_fn(
@@ -195,6 +198,11 @@ class QFedAvg(FedAvg):
             ArrayRecord(dict(zip(array_keys, array_list, strict=True))),
             metrics,
         )
+
+
+def is_float_array(array: NDArray) -> bool:
+    """Return False for integer and bool arrays."""
+    return not (np.issubdtype(array.dtype, np.integer) or array.dtype == np.bool_)
 
 
 def get_train_loss(msg: Message, loss_key: str) -> float:
@@ -230,12 +238,20 @@ def compute_delta_and_h(
 ) -> tuple[list[NDArray], float]:
     """Compute delta and h used in q-FedAvg aggregation."""
     # Compute gradient_k = L * (w - w_k)
+    grad: list[NDArray] = []
+    float_grad: list[NDArray] = []
     for gw, lw in zip(global_weights, local_weights, strict=True):
+        # Integer and bool arrays (e.g., BatchNorm's `num_batches_tracked`) need a float
+        # copy. Keep them out of the norm: a large counter would shrink every step.
+        if is_float_array(lw):
+            float_grad.append(lw)  # Same array, so it holds the gradient after the loop
+        else:
+            lw = lw.astype(np.float64)
         np.subtract(gw, lw, out=lw)
         lw *= L
-    grad = local_weights  # After in-place operations, local_weights is now grad
+        grad.append(lw)
     # Compute ||w_k - w||^2
-    norm = l2_norm(grad)
+    norm = l2_norm(float_grad)
     # Compute delta_k = loss_k^q * gradient_k
     loss_pow_q: float = np.float_power(loss + 1e-10, q)
     for g in grad:
