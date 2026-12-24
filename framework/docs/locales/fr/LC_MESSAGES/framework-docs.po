@@ -32744,7 +32744,7 @@ msgstr ""
 #: ../../source/how-to-connect-supernodes-to-supergrid.rst:236
 #, fuzzy
 msgid "Add the SuperNode to a deployment space you are a member of:"
-msgstr "Ajouter un SuperNode à une Fédération de Déploiement"
+msgstr ""
 
 #: ../../source/how-to-connect-supernodes-to-supergrid.rst:243
 msgid "Optionally, remove the SuperNode from a space or unregister it:"
@@ -32753,12 +32753,12 @@ msgstr ""
 #: ../../source/how-to-create-and-manage-spaces.rst:-1
 #, fuzzy
 msgid "Create and manage Flower spaces in SuperGrid."
-msgstr "Créez et gérez les fédérations Flower dans SuperGrid."
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:7
 #, fuzzy
 msgid "Create and Manage Spaces on SuperGrid"
-msgstr "Créez et Gérez les Fédérations sur SuperGrid"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:9
 #, fuzzy
@@ -32767,9 +32767,6 @@ msgid ""
 " a workspace for a group of users and the SuperNodes that can take part "
 "in Flower runs."
 msgstr ""
-"Ce guide montre comment créer et gérer des fédérations dans SuperGrid. "
-"Une fédération est un espace de travail pour un groupe d'utilisateurs et "
-"les SuperNodes qui peuvent participer aux runs Flower."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:14
 msgid ""
@@ -32782,7 +32779,7 @@ msgstr ""
 #: ../../source/how-to-create-and-manage-spaces.rst:17
 #, fuzzy
 msgid "SuperGrid supports two space types:"
-msgstr "SuperGrid prend en charge deux types de fédérations :"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:19
 #, fuzzy
@@ -32791,16 +32788,11 @@ msgid ""
 " when you want to test or iterate on an app before connecting real "
 "SuperNodes."
 msgstr ""
-"**Fédérations de simulation** exécutent des applications Flower avec des "
-"SuperNodes simulés. Utilisez cela lorsque vous voulez tester ou itérer "
-"sur une application avant de connecter des SuperNodes réels."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:21
 #, fuzzy
 msgid "**Deployment spaces** run Flower Apps on connected SuperNodes."
 msgstr ""
-"**Fédérations de déploiement** exécutent des applications Flower sur des "
-"SuperNodes connectés."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:25
 #, fuzzy
@@ -32808,8 +32800,6 @@ msgid ""
 "Deployment spaces require deployment access. Contact hello@flower.ai to "
 "request it."
 msgstr ""
-"Les fédérations de déploiement nécessitent un accès au déploiement. "
-"Contactez hello@flower.ai pour le demander."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:27
 #, fuzzy
@@ -32817,14 +32807,11 @@ msgid ""
 "All space members can see runs launched by other members. They can also "
 "launch new runs in the space."
 msgstr ""
-"Tous les membres de la fédération peuvent voir les runs lancés par "
-"d'autres membres. Ils peuvent également lancer de nouveaux runs dans la "
-"fédération."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:35
 #, fuzzy
 msgid "Create a Space"
-msgstr "Créer une nouvelle page"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:37
 #, fuzzy
@@ -32834,10 +32821,6 @@ msgid ""
 "simulation space or a deployment space, then provide the space name and "
 "the required configuration."
 msgstr ""
-"Ouvrez SuperGrid et allez à `the Federations page "
-"<https://flower.ai/federations/>`__. Choisissez si vous voulez créer une "
-"fédération de simulation ou une fédération de déploiement, puis "
-"fournissez le nom de la fédération et la configuration requise."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:41
 msgid ""
@@ -32849,7 +32832,7 @@ msgstr ""
 #: ../../source/how-to-create-and-manage-spaces.rst:46
 #, fuzzy
 msgid "There is no limit on the number of spaces you can create."
-msgstr "Il n'y a pas de limite au nombre de fédérations que vous pouvez créer."
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:48
 #, fuzzy
@@ -32860,12 +32843,6 @@ msgid ""
 "needed. To begin with, start with a small number of SuperNodes, such as 5"
 " or 10, to keep runs fast."
 msgstr ""
-"Pour créer une fédération de simulation, cliquez sur ``New Federation``, "
-"sélectionnez ``Simulation``, choisissez un nom de fédération, définissez "
-"le nombre de SuperNodes simulés et cliquez sur ``Create``. Vous pouvez "
-"modifier le nombre de SuperNodes simulés plus tard si nécessaire. Pour "
-"commencer, commencez avec un petit nombre de SuperNodes, comme 5 ou 10, "
-"pour garder les exécutions rapides."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:53
 #, fuzzy
@@ -32873,9 +32850,6 @@ msgid ""
 "For a deployment space, choose ``Deployment`` instead of ``Simulation`` "
 "when creating the space. Choose a meaningful name and click ``Create``."
 msgstr ""
-"Pour une fédération de déploiement, choisissez ``Deployment`` au lieu de "
-"``Simulation`` lors de la création de la fédération. Choisissez un nom "
-"significatif et cliquez sur ``Create``."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:56
 #, fuzzy
@@ -32884,15 +32858,11 @@ msgid ""
 "label next to its name. The screenshot below shows two spaces, one for "
 "simulation and one for deployment."
 msgstr ""
-"Dans l'interface de dashboard des fédérations, vous pouvez identifier le "
-"type de chaque fédération en regardant l'étiquette à côté de son nom. "
-"L'écran ci-dessous montre deux fédérations, une pour la simulation et une"
-" pour le déploiement."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:60
 #, fuzzy
 msgid "Space list showing the newly created spaces"
-msgstr "Liste des fédérations montrant les fédérations créées récemment"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:65
 #, fuzzy
@@ -32904,19 +32874,11 @@ msgid ""
 "when several members collaborate on runs, each with their own SuperNodes."
 " The next section shows how to invite other users to join."
 msgstr ""
-"Pour les fédérations de déploiement, vous devez également ajouter des "
-"SuperNodes à la fédération. Vous pouvez ajouter vos propres SuperNodes "
-"maintenant en suivant le :doc:`guide on how to connect SuperNodes to "
-"SuperGrid <how-to-connect-supernodes-to-supergrid>`, ou vous pouvez le "
-"faire plus tard. Les fédérations de SuperGrid deviennent les plus utiles "
-"lorsque plusieurs membres collaborent sur des runs, chacun avec leurs "
-"propres SuperNodes. La section suivante montre comment inviter d'autres "
-"utilisateurs à rejoindre."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:73
 #, fuzzy
 msgid "Manage a Space"
-msgstr "Gérez les applications"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:75
 msgid ""
@@ -32933,16 +32895,11 @@ msgid ""
 "invitation. Members can connect their own SuperNodes, inspect runs "
 "launched in the space, and submit their own runs."
 msgstr ""
-"Après avoir créé une fédération, le propriétaire peut inviter d'autres "
-"utilisateurs Flower à collaborer. Les utilisateurs invités deviennent des"
-" membres de la fédération après avoir accepté l'invitation. Les membres "
-"peuvent connecter leurs propres SuperNodes, inspecter les runs lancés "
-"dans la fédération et soumettre leurs propres runs."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:83
 #, fuzzy
 msgid "Space ownership controls administrative actions:"
-msgstr "La propriété de la fédération contrôle les actions administratives :"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:85
 msgid "The owner can invite users."
@@ -32951,19 +32908,17 @@ msgstr "Le propriétaire peut inviter des utilisateurs."
 #: ../../source/how-to-create-and-manage-spaces.rst:86
 #, fuzzy
 msgid "The owner can remove users from the space."
-msgstr "Le propriétaire peut supprimer des utilisateurs de la fédération."
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:87
 #, fuzzy
 msgid "The owner can archive the space when the collaboration is complete."
 msgstr ""
-"Le propriétaire peut archiver la fédération lorsque la collaboration est "
-"terminée."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:88
 #, fuzzy
 msgid "Members can leave the space themselves."
-msgstr "Les membres peuvent quitter la fédération eux-mêmes."
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:91
 msgid "Invite Users"
@@ -32978,12 +32933,6 @@ msgid ""
 "spaces, but only deployment spaces can have real SuperNodes connected to "
 "them."
 msgstr ""
-"Invitez les utilisateurs lorsque vous voulez que plusieurs personnes "
-"collaborent dans la même fédération, inspectent des runs, lancent de "
-"nouveaux runs et contribuent à leurs propres SuperNodes. Vous pouvez "
-"inviter des utilisateurs à la fois pour les simulations et les "
-"déploiements, mais seulement les déploiements peuvent avoir des "
-"SuperNodes réels connectés à eux."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:98
 #, fuzzy
@@ -32991,14 +32940,11 @@ msgid ""
 "Open your space and navigate to the ``Members`` tab. If this is a new "
 "space, you will see only your own account listed as the owner."
 msgstr ""
-"Ouvrez votre fédération et naviguez vers l'onglet ``Members``. Si c'est "
-"une nouvelle fédération, vous verrez uniquement votre propre compte listé"
-" en tant que propriétaire."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:101
 #, fuzzy
 msgid "Members tab showing the space owner"
-msgstr "Onglet Membres montrant le propriétaire de la fédération"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:106
 msgid ""
@@ -33026,7 +32972,7 @@ msgstr ""
 #: ../../source/how-to-create-and-manage-spaces.rst:118
 #, fuzzy
 msgid "Pending invitation in the space members list"
-msgstr "Invitation en attente dans la liste des membres de la fédération"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:123
 #, fuzzy
@@ -33035,15 +32981,11 @@ msgid ""
 "<https://flower.ai/>`__ and open their profile page. The invitation shows"
 " the space ID and the username of the user who sent it."
 msgstr ""
-"L'utilisateur invité verra l'invitation lorsqu'il se connectera à "
-"`flower.ai <https://flower.ai/>`__ et ouvrira sa page de profil. "
-"L'invitation affichera l'ID de la fédération et le nom d'utilisateur du "
-"utilisateur qui l'a envoyée."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:127
 #, fuzzy
 msgid "Pending space invitation on the invited user's profile page"
-msgstr "Invitation en attente sur la page de profil de l'utilisateur invité"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:132
 #, fuzzy
@@ -33053,21 +32995,16 @@ msgid ""
 "inspect runs, launch new runs, and, for deployment spaces, connect their "
 "own SuperNodes. Members can leave the space at any time."
 msgstr ""
-"Après avoir accepté l'invitation, l'utilisateur deviendra membre de la "
-"fédération. À partir de ce moment-là, l'utilisateur pourra voir la "
-"fédération dans son tableau de bord, inspecter des runs, lancer de "
-"nouveaux runs et, pour les déploiements, connecter leurs propres "
-"SuperNodes. Les membres peuvent quitter la fédération à tout moment."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:137
 #, fuzzy
 msgid "Space members list showing an accepted invitation"
-msgstr "Liste des membres de la fédération montrant une invitation acceptée"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:143
 #, fuzzy
 msgid "Archive a Space"
-msgstr "Archiver une Fédération"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:145
 #, fuzzy
@@ -33075,8 +33012,6 @@ msgid ""
 "Archive a space when a project or collaboration has ended. Only the space"
 " owner can archive it."
 msgstr ""
-"Archivez une fédération lorsque un projet ou une collaboration est "
-"terminé. Seul le propriétaire de la fédération peut l'archiver."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:148
 #, fuzzy
@@ -33085,16 +33020,11 @@ msgid ""
 " After confirming, the space is archived and moved to the archived spaces"
 " list. The screenshot below shows the space after it has been archived."
 msgstr ""
-"Pour archiver une fédération, cliquez sur l'icône d'archive affichée dans"
-" le tableau de bord des fédérations. Après confirmation, la fédération "
-"sera archivée et déplacée vers la liste des fédérations archivées. "
-"L'écran ci-dessous montre ``@peter123/another-federation`` après qu'il a "
-"été archivé."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:152
 #, fuzzy
 msgid "Archived space view in SuperGrid"
-msgstr "Vue d'archivage de la fédération dans SuperGrid"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:157
 #, fuzzy
@@ -33105,17 +33035,11 @@ msgid ""
 "runs cannot be launched, and users or SuperNodes can no longer be added "
 "or removed."
 msgstr ""
-"Avant de faire archiver une fédération, assurez-vous que la collaboration"
-" est terminée et que les membres n'ont plus besoin de lancer des "
-"workloads à l'intérieur. Une fois archivée, la fédération sera conservée "
-"comme un enregistrement historique plutôt qu'un espace de travail actif. "
-"Les runs ne peuvent pas être lancés, et les utilisateurs ou SuperNodes ne"
-" peuvent plus être ajoutés ou supprimés."
 
 #: ../../source/how-to-create-and-manage-spaces.rst:175
 #, fuzzy
 msgid "Create spaces:"
-msgstr "Créez des sites Skupper"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:188
 msgid ""
@@ -33144,7 +33068,7 @@ msgstr ""
 #: ../../source/how-to-create-and-manage-spaces.rst:212
 #, fuzzy
 msgid "Manage space invitations:"
-msgstr "Gérez les Invitations de Fédération"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:227
 msgid "Remove an account from a space. This can only be done by the space owner."
@@ -34573,7 +34497,7 @@ msgstr ""
 #: ../../source/how-to-manage-flower-federations.rst:-1
 #, fuzzy
 msgid "Guide to manage Flower spaces using the Deployment Runtime."
-msgstr "Guide pour gérer les fédérations Flower à l'aide du Deployment Runtime."
+msgstr ""
 
 #: ../../source/how-to-manage-flower-federations.rst:11
 msgid "The Flower CLI uses ``space`` for what was previously called a federation."
@@ -34582,7 +34506,7 @@ msgstr ""
 #: ../../source/how-to-manage-flower-federations.rst:15
 #, fuzzy
 msgid "Manage Flower Spaces"
-msgstr "Gérer les fédérations Flower"
+msgstr ""
 
 #: ../../source/how-to-manage-flower-federations.rst:17
 #, fuzzy
@@ -34592,11 +34516,6 @@ msgid ""
 "of a Flower space can execute runs (e.g. to federate the training of an "
 "AI model) across all SuperNodes that are part of it."
 msgstr ""
-"Une fédération Flower est composée d'un ensemble d'utilisateurs et de "
-"certains ou tous les SuperNodes qu'ils possèdent qui sont enregistrés "
-"avec le même SuperLink. Les membres d'une fédération Flower peuvent "
-"exécuter des runs (par exemple, pour fédérer l'entraînement d'un modèle "
-"AI) sur tous les SuperNodes qui en font partie."
 
 #: ../../source/how-to-manage-flower-federations.rst:22
 #, fuzzy
@@ -34606,10 +34525,6 @@ msgid ""
 "the account that created the space, and ``<space-name>`` is the name of "
 "the space."
 msgstr ""
-"Les fédérations peuvent être adressées par leur identifiant unique "
-"(federation ID), qui a la forme ``@<account-name>/<federation-name>``. L"
-"'``<account-name>`` est le nom du compte qui a créé la fédération, et "
-"``<federation-name>`` est le nom de la fédération."
 
 #: ../../source/how-to-manage-flower-federations.rst:26
 #: ../../source/how-to-run-flower-with-deployment-engine.rst:13
@@ -34619,12 +34534,12 @@ msgstr "Dans ce guide pratique, vous allez:"
 #: ../../source/how-to-manage-flower-federations.rst:28
 #, fuzzy
 msgid "Learn how to see the spaces you are part of."
-msgstr "Apprendre à voir les fédérations dont vous faites partie."
+msgstr ""
 
 #: ../../source/how-to-manage-flower-federations.rst:29
 #, fuzzy
 msgid "Learn how to display information about a specific space."
-msgstr "Apprendre à afficher des informations sur une fédération spécifique."
+msgstr ""
 
 #: ../../source/how-to-manage-flower-federations.rst:33
 #, fuzzy
@@ -34633,15 +34548,11 @@ msgid ""
 "self-hosted SuperLink. To create and manage spaces in the SuperGrid "
 "dashboard, see :doc:`how-to-create-and-manage-spaces`."
 msgstr ""
-"Ce guide couvre l'inspection de fédérations via la ligne de commande "
-"Flower lorsqu'on utilise un SuperLink auto-hébergé. Pour créer et gérer "
-"les fédérations dans le tableau de bord SuperGrid, voir :doc:`how-to-"
-"create-and-manage-federations`."
 
 #: ../../source/how-to-manage-flower-federations.rst:39
 #, fuzzy
 msgid "List Spaces"
-msgstr "Lister les exécutations"
+msgstr ""
 
 #: ../../source/how-to-manage-flower-federations.rst:41
 #, fuzzy
@@ -34649,8 +34560,6 @@ msgid ""
 "With the |flower_cli_space_link|_, you can easily inspect the spaces your"
 " Flower account is part of:"
 msgstr ""
-"Avec le |flower_cli_federation_link|_, vous pouvez facilement inspecter "
-"les fédérations dont votre compte Flower fait partie:"
 
 #: ../../source/how-to-manage-flower-federations.rst:48
 #, fuzzy
@@ -34659,15 +34568,11 @@ msgid ""
 "part of. In this case there is one space: ``@none/default``. Its space "
 "name is ``default``, and it belongs to the ``none`` account:"
 msgstr ""
-"Le commande ci-dessus affichera une table avec une ligne pour chaque "
-"fédération dont vous faites partie. Dans ce cas, il y a une fédération: "
-"``@none/default``. Son nom est ``default``, et elle appartient au compte "
-"``none`` :"
 
 #: ../../source/how-to-manage-flower-federations.rst:63
 #, fuzzy
 msgid "Inspect a Space"
-msgstr "Inspecter le processus :"
+msgstr ""
 
 #: ../../source/how-to-manage-flower-federations.rst:65
 msgid ""
@@ -34678,17 +34583,17 @@ msgstr ""
 #: ../../source/how-to-manage-flower-federations.rst:68
 #, fuzzy
 msgid "The members of the space."
-msgstr "Les membres de la fédération."
+msgstr ""
 
 #: ../../source/how-to-manage-flower-federations.rst:69
 #, fuzzy
 msgid "The SuperNodes registered with the space and their status."
-msgstr "Les SuperNodes enregistrés avec la fédération et leur statut."
+msgstr ""
 
 #: ../../source/how-to-manage-flower-federations.rst:70
 #, fuzzy
 msgid "The runs executed via the space."
-msgstr "Les runs exécutés via la fédération."
+msgstr ""
 
 #: ../../source/how-to-manage-flower-federations.rst:76
 #, fuzzy
@@ -34697,9 +34602,6 @@ msgid ""
 " runs have been submitted through the space, a representative output "
 "would be similar to:"
 msgstr ""
-"Ensuite, supposons qu'il y ait deux ``SuperNodes`` connectés et que trois"
-" exécutions aient été soumises via la fédération, un exemple d'sortie "
-"représentatif serait similaire à :"
 
 #: ../../source/how-to-manage-flower-federations.rst:107
 msgid ""
@@ -35118,14 +35020,6 @@ msgid ""
 "manage-spaces`. If you need to register and connect SuperNodes first, see"
 " :doc:`how-to-connect-supernodes-to-supergrid`."
 msgstr ""
-"Pour lancer une application Flower sur SuperGrid, vous avez besoin d'une "
-"fédération. La fédération peut être une fédération de simulation ou une "
-"fédération de déploiement. Pour les fédérations de déploiement, les nœuds"
-" Super doivent également être ajoutés à la fédération. Si vous avez "
-"encore besoin de créer une fédération, voir :doc:`how-to-create-and-"
-"manage-federations`. Si vous avez besoin d'enregistrer et de connecter "
-"des nœuds Super avant cela, voir :doc:`how-to-connect-supernodes-to-"
-"supergrid`."
 
 #: ../../source/how-to-run-flower-apps-on-supergrid.rst:15
 #, fuzzy
@@ -35238,10 +35132,6 @@ msgid ""
 "run the app with ``flwr run`` and use ``--space`` to choose the target "
 "space:"
 msgstr ""
-"Connectez-vous ensuite à SuperGrid avec ``flwr login``. Cela ouvre une "
-"fenêtre de navigateur où vous pouvez vous authentifier avec votre compte "
-"SuperGrid. Finalement, exécutez l'application avec ``flwr run`` et "
-"utilisez ``--federation`` pour choisir la fédération cible :"
 
 #: ../../source/how-to-run-flower-apps-on-supergrid.rst:94
 #, fuzzy
@@ -35249,8 +35139,6 @@ msgid ""
 "Replace ``@<username>/<space-name>`` with your space ID, for example "
 "``@peter123/my-space``."
 msgstr ""
-"Remplacez ``@<username>/<federation-name>`` par votre federation ID, par "
-"exemple ``@peter123/my-federation``."
 
 #: ../../source/how-to-run-flower-apps-on-supergrid.rst:105
 msgid "The run appears on the `All runs <https://flower.ai/runs>`__ page."
@@ -38907,10 +38795,6 @@ msgid ""
 "configuration by default. Use ``flwr space simulation-config --help`` to "
 "see all the options you can set."
 msgstr ""
-"Ensuite, pour chaque exécution ultérieure, le SuperLink utilisera la "
-"configuration ci-dessus par défaut. Utilisez ``flwr federation "
-"simulation-config --help`` pour voir toutes les options que vous pouvez "
-"configurer."
 
 #: ../../source/how-to-run-simulations.rst:203
 msgid "Understanding Simulation Runtime resource assignment"
@@ -42310,7 +42194,7 @@ msgstr "**ID d'exécution** : Identifiant unique pour l'exécution."
 #: ../../flwr list:1
 #, fuzzy
 msgid "**Space:** The space to which the run belongs."
-msgstr "**Fédération** : La fédération à laquelle appartient l'exécution."
+msgstr ""
 
 #: ../../flwr list:1
 msgid "**App:** The App associated with the run (``<APP_ID>==<APP_VERSION>``)."
@@ -42467,7 +42351,7 @@ msgstr ""
 #: ../../flwr run:1
 #, fuzzy
 msgid "Override space configuration values using one of the following formats:"
-msgstr "Configurez les valeurs de run en utilisant l'un des formats suivants :"
+msgstr ""
 
 #: ../../flwr run:1
 #, fuzzy
@@ -42475,8 +42359,6 @@ msgid ""
 "--space-config '<k1>=<v1> <k2>=<v2>' | --space-config '<k1>=<v1>' "
 "--space-config '<k2>=<v2>'"
 msgstr ""
-"--federation-config '<k1>=<v1> <k2>=<v2>' | --federation-config "
-"'<k1>=<v1>' --federation-config '<k2>=<v2>'"
 
 #: ../../flwr run:1
 msgid ""
@@ -42510,12 +42392,12 @@ msgstr ""
 #: ../../flwr space:1
 #, fuzzy
 msgid "Manage Spaces"
-msgstr "Gérez les applications"
+msgstr ""
 
 #: ../../flwr add-supernode:1 space
 #, fuzzy
 msgid "Add a SuperNode to a space."
-msgstr "Ajoutez un SuperNode à une fédération."
+msgstr ""
 
 #: ../../flwr add-supernode:1 space
 msgid "ID of the SuperNode to add."
@@ -42529,27 +42411,27 @@ msgstr ""
 #: ../../flwr archive:1 space
 #, fuzzy
 msgid "Archive an existing space."
-msgstr "Archiviez une fédération existante."
+msgstr ""
 
 #: ../../flwr archive:1 space
 #, fuzzy
 msgid "Space ID to archive."
-msgstr "ID de la fédération à archiver."
+msgstr ""
 
 #: ../../flwr create:1 space
 #, fuzzy
 msgid "Create a new space."
-msgstr "Créer une nouvelle page"
+msgstr ""
 
 #: ../../flwr create:1 space
 #, fuzzy
 msgid "Description of the space."
-msgstr "Description de la fédération."
+msgstr ""
 
 #: ../../flwr create:1 space
 #, fuzzy
 msgid "Create this space for simulation use."
-msgstr "Créez cette fédération pour usage de simulation."
+msgstr ""
 
 #: ../../flwr create:1 space
 msgid "Lowercase space name, optionally prefixed by @namespace/."
@@ -42558,17 +42440,17 @@ msgstr ""
 #: ../../flwr invite:1 space
 #, fuzzy
 msgid "Manage Space Invitations"
-msgstr "Gérez les Invitations de Fédération"
+msgstr ""
 
 #: ../../flwr accept:1 invite space
 #, fuzzy
 msgid "Accept an invitation to join a space."
-msgstr "Acceptez une invitation pour rejoindre une fédération."
+msgstr ""
 
 #: ../../flwr create:1 invite space
 #, fuzzy
 msgid "Create an invitation to join a space."
-msgstr "Créez une invitation pour rejoindre une fédération."
+msgstr ""
 
 #: ../../flwr create:1 invite space
 msgid "Name of the Flower account to invite."
@@ -42589,7 +42471,7 @@ msgstr "Afficher les invitations non pendantes."
 #: ../../flwr invite reject:1 space
 #, fuzzy
 msgid "Reject an invitation to join a space."
-msgstr "Rejeter une invitation pour rejoindre une fédération."
+msgstr ""
 
 #: ../../flwr invite revoke:1 space
 msgid "Revoke a pending invitation."
@@ -42603,40 +42485,36 @@ msgstr "Nom du compte Flower dont l'invitation doit être révoquée."
 #, fuzzy
 msgid "List available spaces or details of a specific space (alias: ls)."
 msgstr ""
-"Lister les fédérations disponibles ou les détails d'une fédération "
-"spécifique (alias : ls)."
 
 #: ../../flwr list:1 space
 #, fuzzy
 msgid "Space ID to display"
-msgstr "ID d'exécution spécifique à afficher"
+msgstr ""
 
 #: ../../flwr list:1 space
 #, fuzzy
 msgid "Show additional details, including archived spaces."
 msgstr ""
-"Afficher des informations supplémentaires, y compris les fédérations "
-"archivées."
 
 #: ../../flwr remove-account:1 space
 #, fuzzy
 msgid "Remove an account from an existing space."
-msgstr "Supprimer un compte d'une fédération existante."
+msgstr ""
 
 #: ../../flwr remove-account:1 space
 #, fuzzy
 msgid "Space ID to remove an account from."
-msgstr "ID de la fédération dont supprimer un compte."
+msgstr ""
 
 #: ../../flwr remove-account:1 space
 #, fuzzy
 msgid "Name of the account to remove from the space."
-msgstr "Nom du compte à supprimer de la fédération."
+msgstr ""
 
 #: ../../flwr remove-supernode:1 space
 #, fuzzy
 msgid "Remove a SuperNode from a space."
-msgstr "Supprimer un SuperNode d'une fédération."
+msgstr ""
 
 #: ../../flwr remove-supernode:1 space supernode unregister:1
 msgid "ID of the SuperNode to remove."
@@ -42645,7 +42523,7 @@ msgstr "ID du SuperNode à supprimer."
 #: ../../flwr simulation-config:1 space
 #, fuzzy
 msgid "Configure a space using the Simulation Runtime."
-msgstr "Configurer une Fédération en utilisant le Simulation Runtime."
+msgstr ""
 
 #: ../../flwr simulation-config:1 space
 msgid "The number of virtual SuperNodes in the simulation"
@@ -42694,7 +42572,7 @@ msgstr ""
 #: ../../flwr simulation-config:1 space
 #, fuzzy
 msgid "Space ID; must be in the format `@<account>/<space-name>`."
-msgstr "ID de la fédération ; doit être sous la forme `@<compte>/<fédération>`."
+msgstr ""
 
 #: ../../flwr stop:1
 msgid "Stop a Flower run."
@@ -42719,7 +42597,7 @@ msgstr "Gérez les SuperNodes"
 #: ../../flwr list:1 supernode
 #, fuzzy
 msgid "List SuperNodes registered under your account (alias: ls)."
-msgstr "Listez les SuperNodes dans la fédération (alias : ls)."
+msgstr ""
 
 #: ../../flwr list:1 supernode
 msgid "Enable verbose output"
@@ -42728,7 +42606,7 @@ msgstr "Activer l'affichage détaillé"
 #: ../../flwr register:1 supernode
 #, fuzzy
 msgid "Register a SuperNode under your account."
-msgstr "Désinscrivez un SuperNode de la fédération."
+msgstr ""
 
 #: ../../flwr register:1 supernode
 msgid ""
@@ -42748,7 +42626,7 @@ msgstr "Chemin vers un fichier clé publique P-384 (ou toute autre courbe NIST E
 #: ../../flwr supernode unregister:1
 #, fuzzy
 msgid "Unregister a SuperNode from the SuperLink, affecting all its spaces."
-msgstr "Désinscrivez un SuperNode de la fédération."
+msgstr ""
 
 #: ../../source/ref-api-cli.rst:21
 msgid "``flower-superlink``"
@@ -66194,12 +66072,6 @@ msgid ""
 "SuperNodes to it. See :doc:`how-to-create-and-manage-spaces` and :doc"
 ":`how-to-connect-supernodes-to-supergrid`."
 msgstr ""
-"Ce tutoriel exécute l'application sur SuperGrid avec des SuperNodes "
-"simulés. Pour exécuter plutôt des applications Flower sur SuperGrid avec "
-"le Deployment Runtime, créez une fédération de déploiement dans le "
-"tableau de bord SuperGrid et connectez-y de vrais SuperNodes. Consultez "
-":doc:`how-to-create-and-manage-federations` et :doc:`how-to-connect-"
-"supernodes-to-supergrid`."
 
 #: ../../source/tutorial-series-write-your-first-flower-app.rst:280
 msgid ""

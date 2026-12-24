@@ -28434,22 +28434,22 @@ msgstr "验证超级节点"
 #: ../../source/how-to-connect-supernodes-to-supergrid.rst:236
 #, fuzzy
 msgid "Add the SuperNode to a deployment space you are a member of:"
-msgstr "flower-superlink"
+msgstr ""
 
 #: ../../source/how-to-connect-supernodes-to-supergrid.rst:243
 #, fuzzy
 msgid "Optionally, remove the SuperNode from a space or unregister it:"
-msgstr "flower-superlink"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:-1
 #, fuzzy
 msgid "Create and manage Flower spaces in SuperGrid."
-msgstr "运行模拟"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:7
 #, fuzzy
 msgid "Create and Manage Spaces on SuperGrid"
-msgstr "创建新页面"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:9
 msgid ""
@@ -28494,7 +28494,7 @@ msgstr ""
 #: ../../source/how-to-create-and-manage-spaces.rst:35
 #, fuzzy
 msgid "Create a Space"
-msgstr "创建新页面"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:37
 msgid ""
@@ -28554,7 +28554,7 @@ msgstr ""
 #: ../../source/how-to-create-and-manage-spaces.rst:73
 #, fuzzy
 msgid "Manage a Space"
-msgstr "验证超级节点"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:75
 msgid ""
@@ -28583,7 +28583,7 @@ msgstr "加入 Flower 社区"
 #: ../../source/how-to-create-and-manage-spaces.rst:86
 #, fuzzy
 msgid "The owner can remove users from the space."
-msgstr "flower-superlink"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:87
 msgid "The owner can archive the space when the collaboration is complete."
@@ -28592,7 +28592,7 @@ msgstr ""
 #: ../../source/how-to-create-and-manage-spaces.rst:88
 #, fuzzy
 msgid "Members can leave the space themselves."
-msgstr "flower-superlink"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:91
 msgid "Invite Users"
@@ -28616,7 +28616,7 @@ msgstr ""
 #: ../../source/how-to-create-and-manage-spaces.rst:101
 #, fuzzy
 msgid "Members tab showing the space owner"
-msgstr "flower-superlink"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:106
 msgid ""
@@ -28639,7 +28639,7 @@ msgstr ""
 #: ../../source/how-to-create-and-manage-spaces.rst:118
 #, fuzzy
 msgid "Pending invitation in the space members list"
-msgstr "flower-superlink"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:123
 msgid ""
@@ -28667,7 +28667,7 @@ msgstr ""
 #: ../../source/how-to-create-and-manage-spaces.rst:143
 #, fuzzy
 msgid "Archive a Space"
-msgstr "使用现有策略"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:145
 msgid ""
@@ -28698,7 +28698,7 @@ msgstr ""
 #: ../../source/how-to-create-and-manage-spaces.rst:175
 #, fuzzy
 msgid "Create spaces:"
-msgstr "server.strategy"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:188
 msgid ""
@@ -28710,7 +28710,7 @@ msgstr ""
 #: ../../source/how-to-create-and-manage-spaces.rst:191
 #, fuzzy
 msgid "List spaces and show space details:"
-msgstr "基础镜像的存储库名称。"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:200
 msgid ""
@@ -28732,7 +28732,7 @@ msgstr ""
 #: ../../source/how-to-create-and-manage-spaces.rst:212
 #, fuzzy
 msgid "Manage space invitations:"
-msgstr "运行模拟"
+msgstr ""
 
 #: ../../source/how-to-create-and-manage-spaces.rst:227
 msgid "Remove an account from a space. This can only be done by the space owner."
@@ -29920,7 +29920,7 @@ msgstr "对于使用虚拟客户端引擎的模拟，`flwr-nightly`应与`simula
 #: ../../source/how-to-manage-flower-federations.rst:-1
 #, fuzzy
 msgid "Guide to manage Flower spaces using the Deployment Runtime."
-msgstr "使用模拟引擎运行花朵应用程序。"
+msgstr ""
 
 #: ../../source/how-to-manage-flower-federations.rst:11
 msgid "The Flower CLI uses ``space`` for what was previously called a federation."
@@ -29929,7 +29929,7 @@ msgstr ""
 #: ../../source/how-to-manage-flower-federations.rst:15
 #, fuzzy
 msgid "Manage Flower Spaces"
-msgstr "运行模拟"
+msgstr ""
 
 #: ../../source/how-to-manage-flower-federations.rst:17
 msgid ""
@@ -29970,7 +29970,7 @@ msgstr ""
 #: ../../source/how-to-manage-flower-federations.rst:39
 #, fuzzy
 msgid "List Spaces"
-msgstr "运行模拟"
+msgstr ""
 
 #: ../../source/how-to-manage-flower-federations.rst:41
 msgid ""
@@ -29988,7 +29988,7 @@ msgstr ""
 #: ../../source/how-to-manage-flower-federations.rst:63
 #, fuzzy
 msgid "Inspect a Space"
-msgstr "运行模拟"
+msgstr ""
 
 #: ../../source/how-to-manage-flower-federations.rst:65
 msgid ""
@@ -29999,17 +29999,17 @@ msgstr ""
 #: ../../source/how-to-manage-flower-federations.rst:68
 #, fuzzy
 msgid "The members of the space."
-msgstr "flower-superlink"
+msgstr ""
 
 #: ../../source/how-to-manage-flower-federations.rst:69
 #, fuzzy
 msgid "The SuperNodes registered with the space and their status."
-msgstr "flower-superlink"
+msgstr ""
 
 #: ../../source/how-to-manage-flower-federations.rst:70
 #, fuzzy
 msgid "The runs executed via the space."
-msgstr "flower-superlink"
+msgstr ""
 
 #: ../../source/how-to-manage-flower-federations.rst:76
 msgid ""
@@ -36046,7 +36046,7 @@ msgstr ""
 #: ../../flwr run:1
 #, fuzzy
 msgid "Override space configuration values using one of the following formats:"
-msgstr "运行以下命令激活 virtualenv："
+msgstr ""
 
 #: ../../flwr run:1
 msgid ""
@@ -36080,12 +36080,12 @@ msgstr ""
 #: ../../flwr space:1
 #, fuzzy
 msgid "Manage Spaces"
-msgstr "验证超级节点"
+msgstr ""
 
 #: ../../flwr add-supernode:1 space
 #, fuzzy
 msgid "Add a SuperNode to a space."
-msgstr "然后，我们启动服务器："
+msgstr ""
 
 #: ../../flwr add-supernode:1 space
 #, fuzzy
@@ -36100,7 +36100,7 @@ msgstr ""
 #: ../../flwr archive:1 space
 #, fuzzy
 msgid "Archive an existing space."
-msgstr "使用现有策略"
+msgstr ""
 
 #: ../../flwr archive:1 space
 msgid "Space ID to archive."
@@ -36109,17 +36109,17 @@ msgstr ""
 #: ../../flwr create:1 space
 #, fuzzy
 msgid "Create a new space."
-msgstr "创建新页面"
+msgstr ""
 
 #: ../../flwr create:1 space
 #, fuzzy
 msgid "Description of the space."
-msgstr "描述"
+msgstr ""
 
 #: ../../flwr create:1 space
 #, fuzzy
 msgid "Create this space for simulation use."
-msgstr "配置值"
+msgstr ""
 
 #: ../../flwr create:1 space
 msgid "Lowercase space name, optionally prefixed by @namespace/."
@@ -36128,17 +36128,17 @@ msgstr ""
 #: ../../flwr invite:1 space
 #, fuzzy
 msgid "Manage Space Invitations"
-msgstr "运行模拟"
+msgstr ""
 
 #: ../../flwr accept:1 invite space
 #, fuzzy
 msgid "Accept an invitation to join a space."
-msgstr "使用现有策略"
+msgstr ""
 
 #: ../../flwr create:1 invite space
 #, fuzzy
 msgid "Create an invitation to join a space."
-msgstr "创建新页面"
+msgstr ""
 
 #: ../../flwr create:1 invite space
 #, fuzzy
@@ -36158,7 +36158,7 @@ msgstr ""
 #: ../../flwr invite reject:1 space
 #, fuzzy
 msgid "Reject an invitation to join a space."
-msgstr "创建新页面"
+msgstr ""
 
 #: ../../flwr invite revoke:1 space
 msgid "Revoke a pending invitation."
@@ -36205,7 +36205,7 @@ msgstr "然后，我们启动服务器："
 #: ../../flwr simulation-config:1 space
 #, fuzzy
 msgid "Configure a space using the Simulation Runtime."
-msgstr "多节点 Flower 模拟"
+msgstr ""
 
 #: ../../flwr simulation-config:1 space
 #, fuzzy
@@ -36292,7 +36292,7 @@ msgstr "项目实例"
 #: ../../flwr register:1 supernode
 #, fuzzy
 msgid "Register a SuperNode under your account."
-msgstr "验证超级节点"
+msgstr ""
 
 #: ../../flwr register:1 supernode
 msgid ""
