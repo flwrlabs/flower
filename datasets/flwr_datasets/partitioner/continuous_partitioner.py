@@ -166,8 +166,9 @@ class ContinuousPartitioner(
                 "Number of partitions must be less than or equal to number of dataset samples."
             )
 
-        # Extract property values
-        property_values = np.array(self.dataset[self._partition_by], dtype=np.float32)
+        # Extract property values. Use float64 as float32 can't distinguish nearby
+        # values of large magnitude (e.g., Unix timestamps).
+        property_values = np.array(self.dataset[self._partition_by], dtype=np.float64)
 
         # Check for missing values (None or NaN)
         if np.any(property_values is None) or np.isnan(property_values).any():
@@ -188,13 +189,13 @@ class ContinuousPartitioner(
                 "or set strictness to 0 to enable IID partitioning."
             )
 
-        standardized_values = (property_values - np.mean(property_values)) / std
-
-        # Blend noise
-        noise = self._rng.normal(loc=0, scale=1, size=len(standardized_values))
-        blended_values = (
-            self._strictness * standardized_values + (1 - self._strictness) * noise
-        )
+        # Blend noise. The property is ignored if strictness is 0, in which case the
+        # std can be 0 and the values must not be standardized.
+        noise = self._rng.normal(loc=0, scale=1, size=len(property_values))
+        blended_values = (1 - self._strictness) * noise
+        if self._strictness > 0:
+            standardized_values = (property_values - np.mean(property_values)) / std
+            blended_values += self._strictness * standardized_values
 
         # Sort and partition
         sorted_indices = np.argsort(blended_values)
