@@ -155,6 +155,35 @@ class TestContinuousPartitionerSuccess(unittest.TestCase):
         total_rows = sum(len(part) for part in partitions)
         self.assertEqual(total_rows, 20)
 
+    def test_zero_stddev_is_random_when_strictness_zero(self) -> None:
+        """Rows of a constant column are assigned randomly when strictness=0."""
+        partitioner = ContinuousPartitioner(
+            num_partitions=4, partition_by="score", strictness=0.0, seed=42
+        )
+        partitioner.dataset = Dataset.from_dict({"score": [1.0] * 100})
+        # The values don't matter when strictness=0
+        _, expected = _dummy_setup(4, strictness=0.0, num_rows=100, seed=42)
+
+        indices = partitioner.partition_id_to_indices
+
+        self.assertNotEqual(sorted(indices[0]), list(range(25)))
+        self.assertEqual(indices, expected.partition_id_to_indices)
+
+    def test_large_values_are_ordered_when_strictness_one(self) -> None:
+        """Nearby values of large magnitude don't overlap across partitions."""
+        # One Unix timestamp per second, in random order
+        timestamps = 1_766_600_000 + np.random.default_rng(42).permutation(600)
+        partitioner = ContinuousPartitioner(
+            num_partitions=5, partition_by="timestamp", strictness=1.0
+        )
+        partitioner.dataset = Dataset.from_dict({"timestamp": timestamps.tolist()})
+
+        values: list[int] = []
+        for pid in range(5):
+            values.extend(sorted(partitioner.load_partition(pid)["timestamp"]))
+
+        self.assertEqual(values, sorted(timestamps.tolist()))
+
 
 class TestContinuousPartitionerFailure(unittest.TestCase):
     """Test ContinuousPartitioner failures by incorrect usage."""
