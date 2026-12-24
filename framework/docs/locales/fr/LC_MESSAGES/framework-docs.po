@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Flower Docs\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-19 00:04+0000\n"
+"POT-Creation-Date: 2026-12-24 00:05+0000\n"
 "PO-Revision-Date: 2026-05-23 06:55+0000\n"
 "Last-Translator: lco <Leandro.COLLIER@student.umons.ac.be>\n"
 "Language: fr\n"
@@ -22039,7 +22039,7 @@ msgstr ""
 #: ../../source/tutorial-series-get-started-with-flower.rst:104
 #: ../../source/tutorial-series-use-a-federated-learning-strategy-pytorch.rst:361
 #: ../../source/tutorial-series-what-is-federated-learning.rst:362
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:603
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:601
 #: ../../source/tutorial-series-write-your-first-flower-app.rst:287
 msgid "Next steps"
 msgstr "Prochaines étapes"
@@ -32404,7 +32404,7 @@ msgid "A machine where the SuperNode process can keep running."
 msgstr "Une machine où le processus SuperNode peut continuer à tourner."
 
 #: ../../source/how-to-connect-supernodes-to-supergrid.rst:28
-#: ../../source/how-to-create-and-manage-federations.rst:31
+#: ../../source/how-to-create-and-manage-spaces.rst:30
 #: ../../source/how-to-run-flower-apps-on-supergrid.rst:21
 msgid ""
 "The sections below show the SuperGrid UI workflow. At the end of this "
@@ -32714,13 +32714,13 @@ msgid "SuperNode added to federation"
 msgstr "SuperNode ajouté à la fédération"
 
 #: ../../source/how-to-connect-supernodes-to-supergrid.rst:211
-#: ../../source/how-to-create-and-manage-federations.rst:162
+#: ../../source/how-to-create-and-manage-spaces.rst:164
 #: ../../source/how-to-run-flower-apps-on-supergrid.rst:142
 msgid "Advanced"
 msgstr ""
 
 #: ../../source/how-to-connect-supernodes-to-supergrid.rst:213
-#: ../../source/how-to-create-and-manage-federations.rst:164
+#: ../../source/how-to-create-and-manage-spaces.rst:166
 #: ../../source/how-to-run-flower-apps-on-supergrid.rst:144
 msgid ""
 "Everything shown above in the SuperGrid UI can also be done with the "
@@ -32728,7 +32728,7 @@ msgid ""
 msgstr ""
 
 #: ../../source/how-to-connect-supernodes-to-supergrid.rst:216
-#: ../../source/how-to-create-and-manage-federations.rst:167
+#: ../../source/how-to-create-and-manage-spaces.rst:169
 #: ../../source/how-to-run-flower-apps-on-supergrid.rst:147
 msgid "Log in to SuperGrid:"
 msgstr ""
@@ -32742,32 +32742,36 @@ msgid "List registered SuperNodes and note the SuperNode ID:"
 msgstr ""
 
 #: ../../source/how-to-connect-supernodes-to-supergrid.rst:236
-msgid "Add the SuperNode to a deployment federation you are a member of:"
-msgstr ""
+#, fuzzy
+msgid "Add the SuperNode to a deployment space you are a member of:"
+msgstr "Ajouter un SuperNode à une Fédération de Déploiement"
 
 #: ../../source/how-to-connect-supernodes-to-supergrid.rst:243
-msgid "Optionally, remove the SuperNode from a federation or unregister it:"
+msgid "Optionally, remove the SuperNode from a space or unregister it:"
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:-1
-msgid "Create and manage Flower federations in SuperGrid."
+#: ../../source/how-to-create-and-manage-spaces.rst:-1
+#, fuzzy
+msgid "Create and manage Flower spaces in SuperGrid."
 msgstr "Créez et gérez les fédérations Flower dans SuperGrid."
 
-#: ../../source/how-to-create-and-manage-federations.rst:7
-msgid "Create and Manage Federations on SuperGrid"
+#: ../../source/how-to-create-and-manage-spaces.rst:7
+#, fuzzy
+msgid "Create and Manage Spaces on SuperGrid"
 msgstr "Créez et Gérez les Fédérations sur SuperGrid"
 
-#: ../../source/how-to-create-and-manage-federations.rst:9
+#: ../../source/how-to-create-and-manage-spaces.rst:9
+#, fuzzy
 msgid ""
-"This guide shows how to create and manage federations in SuperGrid. A "
-"federation is a workspace for a group of users and the SuperNodes that "
-"can take part in Flower runs."
+"This guide shows how to create and manage spaces in SuperGrid. A space is"
+" a workspace for a group of users and the SuperNodes that can take part "
+"in Flower runs."
 msgstr ""
 "Ce guide montre comment créer et gérer des fédérations dans SuperGrid. "
 "Une fédération est un espace de travail pour un groupe d'utilisateurs et "
 "les SuperNodes qui peuvent participer aux runs Flower."
 
-#: ../../source/how-to-create-and-manage-federations.rst:14
+#: ../../source/how-to-create-and-manage-spaces.rst:14
 msgid ""
 "This guide assumes you already have a Flower account on `flower.ai "
 "<https://flower.ai/>`__ and can access SuperGrid."
@@ -32775,77 +32779,86 @@ msgstr ""
 "Ce guide suppose que vous avez déjà un compte Flower sur `flower.ai "
 "<https://flower.ai/>`__ et pouvez accéder à SuperGrid."
 
-#: ../../source/how-to-create-and-manage-federations.rst:17
-msgid "SuperGrid supports two federation types:"
+#: ../../source/how-to-create-and-manage-spaces.rst:17
+#, fuzzy
+msgid "SuperGrid supports two space types:"
 msgstr "SuperGrid prend en charge deux types de fédérations :"
 
-#: ../../source/how-to-create-and-manage-federations.rst:19
+#: ../../source/how-to-create-and-manage-spaces.rst:19
+#, fuzzy
 msgid ""
-"**Simulation federations** run Flower Apps with simulated SuperNodes. Use"
-" this when you want to test or iterate on an app before connecting real "
+"**Simulation spaces** run Flower Apps with simulated SuperNodes. Use this"
+" when you want to test or iterate on an app before connecting real "
 "SuperNodes."
 msgstr ""
 "**Fédérations de simulation** exécutent des applications Flower avec des "
 "SuperNodes simulés. Utilisez cela lorsque vous voulez tester ou itérer "
 "sur une application avant de connecter des SuperNodes réels."
 
-#: ../../source/how-to-create-and-manage-federations.rst:21
-msgid "**Deployment federations** run Flower Apps on connected SuperNodes."
+#: ../../source/how-to-create-and-manage-spaces.rst:21
+#, fuzzy
+msgid "**Deployment spaces** run Flower Apps on connected SuperNodes."
 msgstr ""
 "**Fédérations de déploiement** exécutent des applications Flower sur des "
 "SuperNodes connectés."
 
-#: ../../source/how-to-create-and-manage-federations.rst:25
+#: ../../source/how-to-create-and-manage-spaces.rst:25
+#, fuzzy
 msgid ""
-"Deployment federations require deployment access. Contact hello@flower.ai"
-" to request it."
+"Deployment spaces require deployment access. Contact hello@flower.ai to "
+"request it."
 msgstr ""
 "Les fédérations de déploiement nécessitent un accès au déploiement. "
 "Contactez hello@flower.ai pour le demander."
 
-#: ../../source/how-to-create-and-manage-federations.rst:28
+#: ../../source/how-to-create-and-manage-spaces.rst:27
+#, fuzzy
 msgid ""
-"All federation members can see runs launched by other members. They can "
-"also launch new runs in the federation."
+"All space members can see runs launched by other members. They can also "
+"launch new runs in the space."
 msgstr ""
 "Tous les membres de la fédération peuvent voir les runs lancés par "
 "d'autres membres. Ils peuvent également lancer de nouveaux runs dans la "
 "fédération."
 
-#: ../../source/how-to-create-and-manage-federations.rst:36
-msgid "Create a Federation"
-msgstr "Créer une Fédération"
+#: ../../source/how-to-create-and-manage-spaces.rst:35
+#, fuzzy
+msgid "Create a Space"
+msgstr "Créer une nouvelle page"
 
-#: ../../source/how-to-create-and-manage-federations.rst:38
+#: ../../source/how-to-create-and-manage-spaces.rst:37
+#, fuzzy
 msgid ""
-"Open SuperGrid and go to `the Federations page "
+"Open SuperGrid and go to `the Spaces page "
 "<https://flower.ai/federations/>`__. Choose whether you want to create a "
-"simulation federation or a deployment federation, then provide the "
-"federation name and the required configuration."
+"simulation space or a deployment space, then provide the space name and "
+"the required configuration."
 msgstr ""
 "Ouvrez SuperGrid et allez à `the Federations page "
 "<https://flower.ai/federations/>`__. Choisissez si vous voulez créer une "
 "fédération de simulation ou une fédération de déploiement, puis "
 "fournissez le nom de la fédération et la configuration requise."
 
-#: ../../source/how-to-create-and-manage-federations.rst:42
+#: ../../source/how-to-create-and-manage-spaces.rst:41
 msgid ""
-"Use a name of 1 to 32 characters. Start with an ASCII letter (``A-Z`` or "
-"``a-z``). The remaining characters can be ASCII letters, digits "
-"(``0-9``), or hyphens (``-``)."
+"Use 1 to 40 characters for the space name. You can use lowercase ASCII "
+"letters, digits (``0-9``), hyphens (``-``), underscores (``_``), and plus"
+" signs (``+``)."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:47
-msgid "There is no limit on the number of federations you can create."
+#: ../../source/how-to-create-and-manage-spaces.rst:46
+#, fuzzy
+msgid "There is no limit on the number of spaces you can create."
 msgstr "Il n'y a pas de limite au nombre de fédérations que vous pouvez créer."
 
-#: ../../source/how-to-create-and-manage-federations.rst:49
+#: ../../source/how-to-create-and-manage-spaces.rst:48
+#, fuzzy
 msgid ""
-"To create a simulation federation, click ``New Federation``, select "
-"``Simulation``, choose a federation name, set the number of simulated "
-"SuperNodes, and click ``Create``. You can change the number of simulated "
-"SuperNodes later if needed. To begin with, start with a small number of "
-"SuperNodes, such as 5 or 10, to keep runs fast."
+"To create a simulation space, click ``New Space``, select ``Simulation``,"
+" choose a space name, set the number of simulated SuperNodes, and click "
+"``Create``. You can change the number of simulated SuperNodes later if "
+"needed. To begin with, start with a small number of SuperNodes, such as 5"
+" or 10, to keep runs fast."
 msgstr ""
 "Pour créer une fédération de simulation, cliquez sur ``New Federation``, "
 "sélectionnez ``Simulation``, choisissez un nom de fédération, définissez "
@@ -32854,40 +32867,42 @@ msgstr ""
 "commencer, commencez avec un petit nombre de SuperNodes, comme 5 ou 10, "
 "pour garder les exécutions rapides."
 
-#: ../../source/how-to-create-and-manage-federations.rst:54
+#: ../../source/how-to-create-and-manage-spaces.rst:53
+#, fuzzy
 msgid ""
-"For a deployment federation, choose ``Deployment`` instead of "
-"``Simulation`` when creating the federation. Choose a meaningful name and"
-" click ``Create``."
+"For a deployment space, choose ``Deployment`` instead of ``Simulation`` "
+"when creating the space. Choose a meaningful name and click ``Create``."
 msgstr ""
 "Pour une fédération de déploiement, choisissez ``Deployment`` au lieu de "
 "``Simulation`` lors de la création de la fédération. Choisissez un nom "
 "significatif et cliquez sur ``Create``."
 
-#: ../../source/how-to-create-and-manage-federations.rst:57
+#: ../../source/how-to-create-and-manage-spaces.rst:56
+#, fuzzy
 msgid ""
-"In the federations dashboard, you can identify the type of each "
-"federation by the label next to its name. The screenshot below shows two "
-"federations, one for simulation and one for deployment."
+"In the spaces dashboard, you can identify the type of each space by the "
+"label next to its name. The screenshot below shows two spaces, one for "
+"simulation and one for deployment."
 msgstr ""
 "Dans l'interface de dashboard des fédérations, vous pouvez identifier le "
 "type de chaque fédération en regardant l'étiquette à côté de son nom. "
 "L'écran ci-dessous montre deux fédérations, une pour la simulation et une"
 " pour le déploiement."
 
-#: ../../source/how-to-create-and-manage-federations.rst:61
-msgid "Federation list showing the newly created federations"
+#: ../../source/how-to-create-and-manage-spaces.rst:60
+#, fuzzy
+msgid "Space list showing the newly created spaces"
 msgstr "Liste des fédérations montrant les fédérations créées récemment"
 
-#: ../../source/how-to-create-and-manage-federations.rst:66
+#: ../../source/how-to-create-and-manage-spaces.rst:65
+#, fuzzy
 msgid ""
-"For deployment federations, you also need to add SuperNodes to the "
-"federation. You can add your own SuperNodes now by following the "
-":doc:`guide on how to connect SuperNodes to SuperGrid <how-to-connect-"
-"supernodes-to-supergrid>`, or you can do it later. SuperGrid federations "
-"become most useful when several members collaborate on runs, each with "
-"their own SuperNodes. The next section shows how to invite other users to"
-" join."
+"For deployment spaces, you also need to add SuperNodes to the space. You "
+"can add your own SuperNodes now by following the :doc:`guide on how to "
+"connect SuperNodes to SuperGrid <how-to-connect-supernodes-to-"
+"supergrid>`, or you can do it later. SuperGrid spaces become most useful "
+"when several members collaborate on runs, each with their own SuperNodes."
+" The next section shows how to invite other users to join."
 msgstr ""
 "Pour les fédérations de déploiement, vous devez également ajouter des "
 "SuperNodes à la fédération. Vous pouvez ajouter vos propres SuperNodes "
@@ -32898,16 +32913,25 @@ msgstr ""
 "propres SuperNodes. La section suivante montre comment inviter d'autres "
 "utilisateurs à rejoindre."
 
-#: ../../source/how-to-create-and-manage-federations.rst:74
-msgid "Manage a Federation"
-msgstr "Gérer une Fédération"
+#: ../../source/how-to-create-and-manage-spaces.rst:73
+#, fuzzy
+msgid "Manage a Space"
+msgstr "Gérez les applications"
 
-#: ../../source/how-to-create-and-manage-federations.rst:76
+#: ../../source/how-to-create-and-manage-spaces.rst:75
 msgid ""
-"After creating a federation, the owner can invite other Flower users to "
-"collaborate. Invited users become federation members after accepting the "
+"The membership instructions below apply to spaces created under your own "
+"account. Organization-owned spaces inherit membership from the "
+"organization, so you add or remove members at the organization level."
+msgstr ""
+
+#: ../../source/how-to-create-and-manage-spaces.rst:79
+#, fuzzy
+msgid ""
+"After creating a space, the owner can invite other Flower users to "
+"collaborate. Invited users become space members after accepting the "
 "invitation. Members can connect their own SuperNodes, inspect runs "
-"launched in the federation, and submit their own runs."
+"launched in the space, and submit their own runs."
 msgstr ""
 "Après avoir créé une fédération, le propriétaire peut inviter d'autres "
 "utilisateurs Flower à collaborer. Les utilisateurs invités deviennent des"
@@ -32915,39 +32939,44 @@ msgstr ""
 "peuvent connecter leurs propres SuperNodes, inspecter les runs lancés "
 "dans la fédération et soumettre leurs propres runs."
 
-#: ../../source/how-to-create-and-manage-federations.rst:81
-msgid "Federation ownership controls administrative actions:"
+#: ../../source/how-to-create-and-manage-spaces.rst:83
+#, fuzzy
+msgid "Space ownership controls administrative actions:"
 msgstr "La propriété de la fédération contrôle les actions administratives :"
 
-#: ../../source/how-to-create-and-manage-federations.rst:83
+#: ../../source/how-to-create-and-manage-spaces.rst:85
 msgid "The owner can invite users."
 msgstr "Le propriétaire peut inviter des utilisateurs."
 
-#: ../../source/how-to-create-and-manage-federations.rst:84
-msgid "The owner can remove users from the federation."
+#: ../../source/how-to-create-and-manage-spaces.rst:86
+#, fuzzy
+msgid "The owner can remove users from the space."
 msgstr "Le propriétaire peut supprimer des utilisateurs de la fédération."
 
-#: ../../source/how-to-create-and-manage-federations.rst:85
-msgid "The owner can archive the federation when the collaboration is complete."
+#: ../../source/how-to-create-and-manage-spaces.rst:87
+#, fuzzy
+msgid "The owner can archive the space when the collaboration is complete."
 msgstr ""
 "Le propriétaire peut archiver la fédération lorsque la collaboration est "
 "terminée."
 
-#: ../../source/how-to-create-and-manage-federations.rst:86
-msgid "Members can leave the federation themselves."
+#: ../../source/how-to-create-and-manage-spaces.rst:88
+#, fuzzy
+msgid "Members can leave the space themselves."
 msgstr "Les membres peuvent quitter la fédération eux-mêmes."
 
-#: ../../source/how-to-create-and-manage-federations.rst:89
+#: ../../source/how-to-create-and-manage-spaces.rst:91
 msgid "Invite Users"
 msgstr "Inviter des Utilisateurs"
 
-#: ../../source/how-to-create-and-manage-federations.rst:91
+#: ../../source/how-to-create-and-manage-spaces.rst:93
+#, fuzzy
 msgid ""
 "Invite users when you want multiple people to collaborate in the same "
-"federation, inspect runs, launch new runs, and contribute their own "
+"space, inspect runs, launch new runs, and contribute their own "
 "SuperNodes. You can invite users to both simulation and deployment "
-"federations, but only deployment federations can have real SuperNodes "
-"connected to them."
+"spaces, but only deployment spaces can have real SuperNodes connected to "
+"them."
 msgstr ""
 "Invitez les utilisateurs lorsque vous voulez que plusieurs personnes "
 "collaborent dans la même fédération, inspectent des runs, lancent de "
@@ -32956,20 +32985,22 @@ msgstr ""
 "déploiements, mais seulement les déploiements peuvent avoir des "
 "SuperNodes réels connectés à eux."
 
-#: ../../source/how-to-create-and-manage-federations.rst:96
+#: ../../source/how-to-create-and-manage-spaces.rst:98
+#, fuzzy
 msgid ""
-"Open your federation and navigate to the ``Members`` tab. If this is a "
-"new federation, you will see only your own account listed as the owner."
+"Open your space and navigate to the ``Members`` tab. If this is a new "
+"space, you will see only your own account listed as the owner."
 msgstr ""
 "Ouvrez votre fédération et naviguez vers l'onglet ``Members``. Si c'est "
 "une nouvelle fédération, vous verrez uniquement votre propre compte listé"
 " en tant que propriétaire."
 
-#: ../../source/how-to-create-and-manage-federations.rst:99
-msgid "Members tab showing the federation owner"
+#: ../../source/how-to-create-and-manage-spaces.rst:101
+#, fuzzy
+msgid "Members tab showing the space owner"
 msgstr "Onglet Membres montrant le propriétaire de la fédération"
 
-#: ../../source/how-to-create-and-manage-federations.rst:104
+#: ../../source/how-to-create-and-manage-spaces.rst:106
 msgid ""
 "Click ``Invite User``, enter the username of the Flower account you want "
 "to invite, and click ``Send Invitation``."
@@ -32977,11 +33008,11 @@ msgstr ""
 "Cliquez sur ``Invite User``, entrez le nom d'utilisateur du compte Flower"
 " que vous souhaitez inviter et cliquez sur ``Send Invitation``."
 
-#: ../../source/how-to-create-and-manage-federations.rst:107
+#: ../../source/how-to-create-and-manage-spaces.rst:109
 msgid "Invite user dialog in SuperGrid"
 msgstr "Dialogue d'invitation dans SuperGrid"
 
-#: ../../source/how-to-create-and-manage-federations.rst:112
+#: ../../source/how-to-create-and-manage-spaces.rst:114
 msgid ""
 "The invitation appears in the member list with status ``Pending`` until "
 "the invited user accepts it. While it is pending, the owner can revoke "
@@ -32992,33 +33023,35 @@ msgstr ""
 "est en attente, le propriétaire peut révoquer l'invitation en cliquant "
 "sur l'icône de suppression."
 
-#: ../../source/how-to-create-and-manage-federations.rst:116
-msgid "Pending invitation in the federation members list"
+#: ../../source/how-to-create-and-manage-spaces.rst:118
+#, fuzzy
+msgid "Pending invitation in the space members list"
 msgstr "Invitation en attente dans la liste des membres de la fédération"
 
-#: ../../source/how-to-create-and-manage-federations.rst:121
+#: ../../source/how-to-create-and-manage-spaces.rst:123
 #, fuzzy
 msgid ""
 "The invited user will see the invitation when they sign in to `flower.ai "
 "<https://flower.ai/>`__ and open their profile page. The invitation shows"
-" the federation ID and the username of the user who sent it."
+" the space ID and the username of the user who sent it."
 msgstr ""
 "L'utilisateur invité verra l'invitation lorsqu'il se connectera à "
 "`flower.ai <https://flower.ai/>`__ et ouvrira sa page de profil. "
 "L'invitation affichera l'ID de la fédération et le nom d'utilisateur du "
 "utilisateur qui l'a envoyée."
 
-#: ../../source/how-to-create-and-manage-federations.rst:125
-msgid "Pending federation invitation on the invited user's profile page"
+#: ../../source/how-to-create-and-manage-spaces.rst:127
+#, fuzzy
+msgid "Pending space invitation on the invited user's profile page"
 msgstr "Invitation en attente sur la page de profil de l'utilisateur invité"
 
-#: ../../source/how-to-create-and-manage-federations.rst:130
+#: ../../source/how-to-create-and-manage-spaces.rst:132
+#, fuzzy
 msgid ""
-"After accepting the invitation, the user becomes a member of the "
-"federation. From that point on, the user can see the federation in their "
-"dashboard, inspect runs, launch new runs, and, for deployment "
-"federations, connect their own SuperNodes. Members can leave the "
-"federation at any time."
+"After accepting the invitation, the user becomes a member of the space. "
+"From that point on, the user can see the space in their dashboard, "
+"inspect runs, launch new runs, and, for deployment spaces, connect their "
+"own SuperNodes. Members can leave the space at any time."
 msgstr ""
 "Après avoir accepté l'invitation, l'utilisateur deviendra membre de la "
 "fédération. À partir de ce moment-là, l'utilisateur pourra voir la "
@@ -33026,28 +33059,31 @@ msgstr ""
 "nouveaux runs et, pour les déploiements, connecter leurs propres "
 "SuperNodes. Les membres peuvent quitter la fédération à tout moment."
 
-#: ../../source/how-to-create-and-manage-federations.rst:135
-msgid "Federation members list showing an accepted invitation"
+#: ../../source/how-to-create-and-manage-spaces.rst:137
+#, fuzzy
+msgid "Space members list showing an accepted invitation"
 msgstr "Liste des membres de la fédération montrant une invitation acceptée"
 
-#: ../../source/how-to-create-and-manage-federations.rst:141
-msgid "Archive a Federation"
+#: ../../source/how-to-create-and-manage-spaces.rst:143
+#, fuzzy
+msgid "Archive a Space"
 msgstr "Archiver une Fédération"
 
-#: ../../source/how-to-create-and-manage-federations.rst:143
+#: ../../source/how-to-create-and-manage-spaces.rst:145
+#, fuzzy
 msgid ""
-"Archive a federation when a project or collaboration has ended. Only the "
-"federation owner can archive it."
+"Archive a space when a project or collaboration has ended. Only the space"
+" owner can archive it."
 msgstr ""
 "Archivez une fédération lorsque un projet ou une collaboration est "
 "terminé. Seul le propriétaire de la fédération peut l'archiver."
 
-#: ../../source/how-to-create-and-manage-federations.rst:146
+#: ../../source/how-to-create-and-manage-spaces.rst:148
+#, fuzzy
 msgid ""
-"To archive a federation, click the archive icon shown in the federations "
-"dashboard. After confirming, the federation is archived and moved to the "
-"archived federations list. The screenshot below shows ``@peter123"
-"/another-federation`` after it has been archived."
+"To archive a space, click the archive icon shown in the spaces dashboard."
+" After confirming, the space is archived and moved to the archived spaces"
+" list. The screenshot below shows the space after it has been archived."
 msgstr ""
 "Pour archiver une fédération, cliquez sur l'icône d'archive affichée dans"
 " le tableau de bord des fédérations. Après confirmation, la fédération "
@@ -33055,17 +33091,19 @@ msgstr ""
 "L'écran ci-dessous montre ``@peter123/another-federation`` après qu'il a "
 "été archivé."
 
-#: ../../source/how-to-create-and-manage-federations.rst:150
-msgid "Archived federation view in SuperGrid"
+#: ../../source/how-to-create-and-manage-spaces.rst:152
+#, fuzzy
+msgid "Archived space view in SuperGrid"
 msgstr "Vue d'archivage de la fédération dans SuperGrid"
 
-#: ../../source/how-to-create-and-manage-federations.rst:155
+#: ../../source/how-to-create-and-manage-spaces.rst:157
+#, fuzzy
 msgid ""
-"Before archiving a federation, make sure the collaboration is complete "
-"and members no longer need to launch workloads in it. Once archived, the "
-"federation is kept as a historical record instead of an active workspace."
-" New runs cannot be launched, and users or SuperNodes can no longer be "
-"added or removed."
+"Before archiving a space, make sure the collaboration is complete and "
+"members no longer need to launch workloads in it. Once archived, the "
+"space is kept as a historical record instead of an active workspace. New "
+"runs cannot be launched, and users or SuperNodes can no longer be added "
+"or removed."
 msgstr ""
 "Avant de faire archiver une fédération, assurez-vous que la collaboration"
 " est terminée et que les membres n'ont plus besoin de lancer des "
@@ -33074,48 +33112,46 @@ msgstr ""
 "Les runs ne peuvent pas être lancés, et les utilisateurs ou SuperNodes ne"
 " peuvent plus être ajoutés ou supprimés."
 
-#: ../../source/how-to-create-and-manage-federations.rst:173
-msgid "Create federations:"
-msgstr ""
+#: ../../source/how-to-create-and-manage-spaces.rst:175
+#, fuzzy
+msgid "Create spaces:"
+msgstr "Créez des sites Skupper"
 
-#: ../../source/how-to-create-and-manage-federations.rst:186
+#: ../../source/how-to-create-and-manage-spaces.rst:188
 msgid ""
-"With a federation name alone, the SuperLink uses your personal namespace."
-" To select a namespace explicitly, use ``flwr federation create "
-"@<namespace>/<federation-name> supergrid``."
+"With a space name alone, the SuperLink uses your personal namespace. To "
+"select a namespace explicitly, use ``flwr space create @<namespace"
+">/<space-name> supergrid``."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:190
-msgid "List federations and show federation details:"
+#: ../../source/how-to-create-and-manage-spaces.rst:191
+msgid "List spaces and show space details:"
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:199
+#: ../../source/how-to-create-and-manage-spaces.rst:200
 msgid ""
-"Configure a simulation federation. For example, change the number of "
-"simulated SuperNodes:"
+"Configure a simulation space. For example, change the number of simulated"
+" SuperNodes:"
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:209
+#: ../../source/how-to-create-and-manage-spaces.rst:209
 msgid ""
 "For more Simulation Runtime options, see the ``Customize the Simulation "
 "Runtime`` section in the :doc:`Simulation Runtime documentation <how-to-"
 "run-simulations>`."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:212
-msgid "Manage federation invitations:"
+#: ../../source/how-to-create-and-manage-spaces.rst:212
+#, fuzzy
+msgid "Manage space invitations:"
+msgstr "Gérez les Invitations de Fédération"
+
+#: ../../source/how-to-create-and-manage-spaces.rst:227
+msgid "Remove an account from a space. This can only be done by the space owner."
 msgstr ""
 
-#: ../../source/how-to-create-and-manage-federations.rst:227
-msgid ""
-"Remove an account from a federation. This can only be done by the "
-"federation owner."
-msgstr ""
-
-#: ../../source/how-to-create-and-manage-federations.rst:234
-msgid ""
-"Archive a federation. This action can only be done by the federation "
-"owner and cannot be undone."
+#: ../../source/how-to-create-and-manage-spaces.rst:234
+msgid "Only the space owner can archive a space. Archiving is permanent."
 msgstr ""
 
 #: ../../source/how-to-deploy-supernode-using-slurm.rst:-1
@@ -34535,32 +34571,26 @@ msgstr ""
 "nightly`` devrait être installé avec l'extra ``simulation`` :"
 
 #: ../../source/how-to-manage-flower-federations.rst:-1
-msgid "Guide to manage Flower federations using the Deployment Runtime."
+#, fuzzy
+msgid "Guide to manage Flower spaces using the Deployment Runtime."
 msgstr "Guide pour gérer les fédérations Flower à l'aide du Deployment Runtime."
 
 #: ../../source/how-to-manage-flower-federations.rst:11
-msgid ""
-"Flower Federation management is a new feature introduced in Flower "
-"1.24.0. It gains new functionality in subsequent releases. Changes to the"
-" functionality described in this guide are also expected as the features "
-"provided via the ``flwr federation`` commands mature."
+msgid "The Flower CLI uses ``space`` for what was previously called a federation."
 msgstr ""
-"Flower Gestion de la fédération est une nouvelle fonctionnalité "
-"introduite dans Flower 1.24.0. Elle gagne de nouvelles fonctionnalités "
-"dans les versions ultérieures. Les modifications à la fonctionnalité "
-"décrite dans ce guide sont également attendues, car les fonctionnalités "
-"fournies via les commandes ``flwr federation`` mûrissent."
 
-#: ../../source/how-to-manage-flower-federations.rst:18
-msgid "Manage Flower Federations"
+#: ../../source/how-to-manage-flower-federations.rst:15
+#, fuzzy
+msgid "Manage Flower Spaces"
 msgstr "Gérer les fédérations Flower"
 
-#: ../../source/how-to-manage-flower-federations.rst:20
+#: ../../source/how-to-manage-flower-federations.rst:17
+#, fuzzy
 msgid ""
-"A Flower federation is comprised of a set of users and some or all the "
+"A Flower space is comprised of a set of users and some or all the "
 "SuperNodes they own that are registered with the same SuperLink. Members "
-"of a Flower federation can execute runs (e.g. to federate the training of"
-" an AI model) across all SuperNodes that are part of it."
+"of a Flower space can execute runs (e.g. to federate the training of an "
+"AI model) across all SuperNodes that are part of it."
 msgstr ""
 "Une fédération Flower est composée d'un ensemble d'utilisateurs et de "
 "certains ou tous les SuperNodes qu'ils possèdent qui sont enregistrés "
@@ -34568,116 +34598,110 @@ msgstr ""
 "exécuter des runs (par exemple, pour fédérer l'entraînement d'un modèle "
 "AI) sur tous les SuperNodes qui en font partie."
 
-#: ../../source/how-to-manage-flower-federations.rst:25
+#: ../../source/how-to-manage-flower-federations.rst:22
 #, fuzzy
 msgid ""
-"Federations can be addressed by their federation ID, which has the form "
-"``@<account-name>/<federation-name>``. The ``<account-name>`` is the name"
-" of the account that created the federation, and ``<federation-name>`` is"
-" the name of the federation."
+"Spaces can be addressed by their space ID, which has the form "
+"``@<account-name>/<space-name>``. The ``<account-name>`` is the name of "
+"the account that created the space, and ``<space-name>`` is the name of "
+"the space."
 msgstr ""
 "Les fédérations peuvent être adressées par leur identifiant unique "
 "(federation ID), qui a la forme ``@<account-name>/<federation-name>``. L"
 "'``<account-name>`` est le nom du compte qui a créé la fédération, et "
 "``<federation-name>`` est le nom de la fédération."
 
-#: ../../source/how-to-manage-flower-federations.rst:29
+#: ../../source/how-to-manage-flower-federations.rst:26
 #: ../../source/how-to-run-flower-with-deployment-engine.rst:13
 msgid "In this how-to guide, you will:"
 msgstr "Dans ce guide pratique, vous allez:"
 
-#: ../../source/how-to-manage-flower-federations.rst:31
-msgid "Learn how to see the federations you are part of."
+#: ../../source/how-to-manage-flower-federations.rst:28
+#, fuzzy
+msgid "Learn how to see the spaces you are part of."
 msgstr "Apprendre à voir les fédérations dont vous faites partie."
 
-#: ../../source/how-to-manage-flower-federations.rst:32
-msgid "Learn how to display information about a specific federation."
+#: ../../source/how-to-manage-flower-federations.rst:29
+#, fuzzy
+msgid "Learn how to display information about a specific space."
 msgstr "Apprendre à afficher des informations sur une fédération spécifique."
 
-#: ../../source/how-to-manage-flower-federations.rst:36
+#: ../../source/how-to-manage-flower-federations.rst:33
+#, fuzzy
 msgid ""
-"This guide covers inspecting federations through the Flower CLI when "
-"using a self-hosted SuperLink. To create and manage federations in the "
-"SuperGrid dashboard, see :doc:`how-to-create-and-manage-federations`."
+"This guide covers inspecting spaces through the Flower CLI when using a "
+"self-hosted SuperLink. To create and manage spaces in the SuperGrid "
+"dashboard, see :doc:`how-to-create-and-manage-spaces`."
 msgstr ""
 "Ce guide couvre l'inspection de fédérations via la ligne de commande "
 "Flower lorsqu'on utilise un SuperLink auto-hébergé. Pour créer et gérer "
 "les fédérations dans le tableau de bord SuperGrid, voir :doc:`how-to-"
 "create-and-manage-federations`."
 
-#: ../../source/how-to-manage-flower-federations.rst:42
-msgid "List Federations"
-msgstr "Lister les Fédérations"
+#: ../../source/how-to-manage-flower-federations.rst:39
+#, fuzzy
+msgid "List Spaces"
+msgstr "Lister les exécutations"
 
-#: ../../source/how-to-manage-flower-federations.rst:44
+#: ../../source/how-to-manage-flower-federations.rst:41
+#, fuzzy
 msgid ""
-"With the |flower_cli_federation_link|_, you can easily inspect the "
-"federations your Flower account is part of:"
+"With the |flower_cli_space_link|_, you can easily inspect the spaces your"
+" Flower account is part of:"
 msgstr ""
 "Avec le |flower_cli_federation_link|_, vous pouvez facilement inspecter "
 "les fédérations dont votre compte Flower fait partie:"
 
-#: ../../source/how-to-manage-flower-federations.rst:51
+#: ../../source/how-to-manage-flower-federations.rst:48
 #, fuzzy
 msgid ""
-"The above command will display a table with a row for each federation you"
-" are part of. In this case there is one federation: ``@none/default``. "
-"Its federation name is ``default``, and it belongs to the ``none`` "
-"account:"
+"The above command will display a table with a row for each space you are "
+"part of. In this case there is one space: ``@none/default``. Its space "
+"name is ``default``, and it belongs to the ``none`` account:"
 msgstr ""
 "Le commande ci-dessus affichera une table avec une ligne pour chaque "
 "fédération dont vous faites partie. Dans ce cas, il y a une fédération: "
 "``@none/default``. Son nom est ``default``, et elle appartient au compte "
 "``none`` :"
 
-#: ../../source/how-to-manage-flower-federations.rst:66
-msgid "Inspect a Federation"
-msgstr "Inspecter une Fédération"
+#: ../../source/how-to-manage-flower-federations.rst:63
+#, fuzzy
+msgid "Inspect a Space"
+msgstr "Inspecter le processus :"
+
+#: ../../source/how-to-manage-flower-federations.rst:65
+msgid ""
+"Use ``flwr space list --space <space-id>`` to see the following "
+"information about a space:"
+msgstr ""
 
 #: ../../source/how-to-manage-flower-federations.rst:68
 #, fuzzy
-msgid ""
-"You can inspect a specific federation by passing its federation ID to "
-"``flwr federation list``. With this command, you will be able to see the "
-"following information about a federation:"
-msgstr ""
-"Vous pouvez inspecter une fédération spécifique en fournissant le "
-"federation ID à la commande ``flwr federation list``. Avec cette "
-"commande, vous pourrez voir les informations suivantes sur une fédération"
-" :"
-
-#: ../../source/how-to-manage-flower-federations.rst:72
-msgid "The members of the federation."
+msgid "The members of the space."
 msgstr "Les membres de la fédération."
 
-#: ../../source/how-to-manage-flower-federations.rst:73
-msgid "The SuperNodes registered with the federation and their status."
+#: ../../source/how-to-manage-flower-federations.rst:69
+#, fuzzy
+msgid "The SuperNodes registered with the space and their status."
 msgstr "Les SuperNodes enregistrés avec la fédération et leur statut."
 
-#: ../../source/how-to-manage-flower-federations.rst:74
-msgid "The runs executed via the federation."
+#: ../../source/how-to-manage-flower-federations.rst:70
+#, fuzzy
+msgid "The runs executed via the space."
 msgstr "Les runs exécutés via la fédération."
 
 #: ../../source/how-to-manage-flower-federations.rst:76
 #, fuzzy
 msgid ""
-"The ``flwr federation list --federation <federation-id>`` command expects"
-" the federation ID as an argument:"
-msgstr ""
-"La commande ``flwr federation list --federation <federation-id>`` "
-"nécessite l'identifiant de la fédération à inspecter comme argument :"
-
-#: ../../source/how-to-manage-flower-federations.rst:83
-msgid ""
 "Then, assuming that there are two ``SuperNodes`` connected and that three"
-" runs have been submitted through the federation, a representative output"
-" would be similar to:"
+" runs have been submitted through the space, a representative output "
+"would be similar to:"
 msgstr ""
 "Ensuite, supposons qu'il y ait deux ``SuperNodes`` connectés et que trois"
 " exécutions aient été soumises via la fédération, un exemple d'sortie "
 "représentatif serait similaire à :"
 
-#: ../../source/how-to-manage-flower-federations.rst:114
+#: ../../source/how-to-manage-flower-federations.rst:107
 msgid ""
 "Note how the ``SuperNodes`` table shows a subset of the information "
 "available via the command ``flwr supernode list`` (Learn more about this "
@@ -35085,13 +35109,14 @@ msgid "Run Flower Apps on SuperGrid"
 msgstr "Lancer des applications Flower"
 
 #: ../../source/how-to-run-flower-apps-on-supergrid.rst:9
+#, fuzzy
 msgid ""
 "To run a Flower App on SuperGrid, you need a federation. The federation "
 "can be a Simulation federation or a Deployment federation. For Deployment"
 " federations, connected SuperNodes must also be added to the federation. "
 "If you still need to create a federation, see :doc:`how-to-create-and-"
-"manage-federations`. If you need to register and connect SuperNodes "
-"first, see :doc:`how-to-connect-supernodes-to-supergrid`."
+"manage-spaces`. If you need to register and connect SuperNodes first, see"
+" :doc:`how-to-connect-supernodes-to-supergrid`."
 msgstr ""
 "Pour lancer une application Flower sur SuperGrid, vous avez besoin d'une "
 "fédération. La fédération peut être une fédération de simulation ou une "
@@ -35210,8 +35235,8 @@ msgstr "Tirez l'application localement avec ``flwr new`` :"
 msgid ""
 "Then, log in to SuperGrid with ``flwr login``. This opens a browser "
 "window where you can authenticate with your SuperGrid account. Finally, "
-"run the app with ``flwr run`` and use ``--federation`` to choose the "
-"target federation:"
+"run the app with ``flwr run`` and use ``--space`` to choose the target "
+"space:"
 msgstr ""
 "Connectez-vous ensuite à SuperGrid avec ``flwr login``. Cela ouvre une "
 "fenêtre de navigateur où vous pouvez vous authentifier avec votre compte "
@@ -35221,8 +35246,8 @@ msgstr ""
 #: ../../source/how-to-run-flower-apps-on-supergrid.rst:94
 #, fuzzy
 msgid ""
-"Replace ``@<username>/<federation-name>`` with your federation ID, for "
-"example ``@peter123/my-federation``."
+"Replace ``@<username>/<space-name>`` with your space ID, for example "
+"``@peter123/my-space``."
 msgstr ""
 "Remplacez ``@<username>/<federation-name>`` par votre federation ID, par "
 "exemple ``@peter123/my-federation``."
@@ -38876,55 +38901,22 @@ msgstr ""
 "25% d'un GPU, vous feriez :"
 
 #: ../../source/how-to-run-simulations.rst:199
+#, fuzzy
 msgid ""
 "Then, for every subsequent runs, the SuperLink will use the above "
-"configuration by default. Use ``flwr federation simulation-config "
-"--help`` to see all the options you can set."
+"configuration by default. Use ``flwr space simulation-config --help`` to "
+"see all the options you can set."
 msgstr ""
 "Ensuite, pour chaque exécution ultérieure, le SuperLink utilisera la "
 "configuration ci-dessus par défaut. Utilisez ``flwr federation "
 "simulation-config --help`` pour voir toutes les options que vous pouvez "
 "configurer."
 
-#: ../../source/how-to-run-simulations.rst:204
-msgid "Per-run override of Simulation Runtime configuration"
-msgstr "Surcharge de la configuration du Simulation Runtime par exécution"
-
-#: ../../source/how-to-run-simulations.rst:206
-msgid ""
-"Sometimes, you might want to override the default simulation "
-"configuration for a specific run. You can do so by passing the same "
-"options as above to |flwr_run_link|_ but using the `--federation-config` "
-"flag, and expressed as a single string. For example, let's say you want "
-"to run a single simulation with 256 ``SuperNodes`` instead of the now "
-"default 100, reduce the number of CPUs per ``ClientApp`` to 1 and leave "
-"the GPU allocation unchanged. You would run:"
-msgstr ""
-"Parfois, vous pourriez vouloir surcharger la configuration de simulation "
-"par défaut pour une exécution spécifique. Vous pouvez le faire en passant"
-" les mêmes options que ci-dessus à |flwr_run_link|_ mais en utilisant la "
-"balise `--federation-config` et exprimés sous forme de chaîne unique. Par"
-" exemple, supposons que vous voulez exécuter une seule simulation avec "
-"256 ``SuperNodes`` au lieu des 100 par défaut, réduire le nombre de "
-"processeurs par ``ClientApp`` à 1 et laisser inchangée l'allocation GPU. "
-"Vous feriez :"
-
-#: ../../source/how-to-run-simulations.rst:219
-msgid ""
-"The `--federation-config` flag accepts any of the options that can be set"
-" with ``flwr federation simulation-config`` using the same syntax but "
-"expressed as a single string and without the ``--`` prefix."
-msgstr ""
-"La balise `--federation-config` accepte n'importe quelle option qui peut "
-"être configurée avec ``flwr federation simulation-config`` en utilisant "
-"la même syntaxe mais exprimée sous forme de chaîne unique et sans le "
-"préfixe ``--``."
-
-#: ../../source/how-to-run-simulations.rst:224
+#: ../../source/how-to-run-simulations.rst:203
 msgid "Understanding Simulation Runtime resource assignment"
 msgstr "Compréhension de l'affectation de ressources de Simulation Runtime"
 
-#: ../../source/how-to-run-simulations.rst:226
+#: ../../source/how-to-run-simulations.rst:205
 #, python-format
 msgid ""
 "Let's see how the above configuration, i.e. 1x CPU and 25% of a GPU per "
@@ -38937,7 +38929,7 @@ msgstr ""
 "``ClientApps`` exécutés en parallèle selon les ressources disponibles "
 "dans votre système. Si votre système possède :"
 
-#: ../../source/how-to-run-simulations.rst:230
+#: ../../source/how-to-run-simulations.rst:209
 #, python-format
 msgid ""
 "10x CPUs and 1x GPU: at most 4 ``ClientApps`` will run in parallel since "
@@ -38947,7 +38939,7 @@ msgstr ""
 "s'exécuter en parallèle car chacun nécessite 25% de la mémoire VRAM "
 "disponible."
 
-#: ../../source/how-to-run-simulations.rst:232
+#: ../../source/how-to-run-simulations.rst:211
 msgid ""
 "10x CPUs and 2x GPUs: at most 8 ``ClientApps`` will run in parallel "
 "(VRAM-limited)."
@@ -38955,7 +38947,7 @@ msgstr ""
 "10x processeurs et 2x GPUs : au maximum, 8 ``ClientApps`` peuvent "
 "s'exécuter en parallèle (limité par la mémoire VRAM)."
 
-#: ../../source/how-to-run-simulations.rst:233
+#: ../../source/how-to-run-simulations.rst:212
 msgid ""
 "6x CPUs and 4x GPUs: at most 6 ``ClientApps`` will run in parallel (CPU-"
 "limited)."
@@ -38963,7 +38955,7 @@ msgstr ""
 "6x processeurs et 4x GPUs : au maximum, 6 ``ClientApps`` peuvent "
 "s'exécuter en parallèle (limités par les processeurs)."
 
-#: ../../source/how-to-run-simulations.rst:234
+#: ../../source/how-to-run-simulations.rst:213
 msgid ""
 "10x CPUs but 0x GPUs: you won't be able to run the simulation since not "
 "even the resources for a single ``ClientApp`` can be met."
@@ -38972,7 +38964,7 @@ msgstr ""
 " car même les ressources nécessaires pour une seule ``ClientApp`` ne "
 "peuvent être satisfaits."
 
-#: ../../source/how-to-run-simulations.rst:237
+#: ../../source/how-to-run-simulations.rst:216
 msgid ""
 "A generalization of this is given by the following equation. It gives the"
 " maximum number of ``ClientApps`` that can be executed in parallel on "
@@ -38983,7 +38975,7 @@ msgstr ""
 "parallèle sur les cœurs CPU disponibles (SYS_CPUS) et la mémoire VRAM "
 "(SYS_GPUS)."
 
-#: ../../source/how-to-run-simulations.rst:241
+#: ../../source/how-to-run-simulations.rst:220
 msgid ""
 "N = \\min\\left(\\left\\lfloor \\frac{\\text{SYS_CPUS}}{\\text{num_cpus}}"
 " \\right\\rfloor, \\left\\lfloor "
@@ -38993,7 +38985,7 @@ msgstr ""
 " \\right\\rfloor, \\left\\lfloor "
 "\\frac{\\text{SYS_GPUS}}{\\text{num_gpus}} \\right\\rfloor\\right)"
 
-#: ../../source/how-to-run-simulations.rst:245
+#: ../../source/how-to-run-simulations.rst:224
 msgid ""
 "Both ``num_cpus`` (an integer higher than 1) and ``num_gpus`` (a non-"
 "negative real number) should be set on a per ``ClientApp`` basis. If, for"
@@ -39008,7 +39000,7 @@ msgstr ""
 "une ``ClientApp`` nécessite accès à deux GPUs entières, vous feriez mieux"
 " de fixer ``num_gpus=2``."
 
-#: ../../source/how-to-run-simulations.rst:250
+#: ../../source/how-to-run-simulations.rst:229
 #, python-brace-format
 msgid ""
 "While the ``client-resources-{num-cpus,num-gpus}`` can be used to control"
@@ -39030,11 +39022,11 @@ msgstr ""
 "planifiera 100 ``ClientApps`` pour s'exécuter et les exécutera ensuite de"
 " manière consciente des ressources en lots de 8."
 
-#: ../../source/how-to-run-simulations.rst:260
+#: ../../source/how-to-run-simulations.rst:239
 msgid "Simulation Runtime resources"
 msgstr "Ressources de Simulation Runtime"
 
-#: ../../source/how-to-run-simulations.rst:262
+#: ../../source/how-to-run-simulations.rst:241
 msgid ""
 "By default, the ``Simulation Runtime`` has **access to all system "
 "resources** (i.e., all CPUs, all GPUs). However, in some settings, you "
@@ -39049,7 +39041,7 @@ msgstr ""
 "pouvez le faire en passant une valeur à l'attribut ``init-args`` des "
 "flags :doc:`Flower Configuration <ref-flower-configuration>`."
 
-#: ../../source/how-to-run-simulations.rst:271
+#: ../../source/how-to-run-simulations.rst:250
 msgid ""
 "With the above setup, the Backend will be initialized with a single CPU "
 "and no GPUs. Therefore, even if more CPUs and GPUs are available in your "
@@ -39062,7 +39054,7 @@ msgstr ""
 "pour la simulation. L'exemple ci-dessus donne lieu à une seule instance "
 "``ClientApp`` s'exécutant en tout point."
 
-#: ../../source/how-to-run-simulations.rst:276
+#: ../../source/how-to-run-simulations.rst:255
 msgid ""
 "For a complete list of settings you can configure, check the `ray.init "
 "<https://docs.ray.io/en/latest/ray-core/api/doc/ray.init.html#ray-init>`_"
@@ -39072,18 +39064,18 @@ msgstr ""
 "consultez la documentation du `ray.init <https://docs.ray.io/en/latest"
 "/ray-core/api/doc/ray.init.html#ray-init>`_."
 
-#: ../../source/how-to-run-simulations.rst:279
+#: ../../source/how-to-run-simulations.rst:258
 #, python-brace-format
 msgid "For the highest performance, do not set ``--init-args-{...}`` flags."
 msgstr ""
 "Pour obtenir le meilleur rendement, n'installez pas les flags ``--init-"
 "args-{...}``."
 
-#: ../../source/how-to-run-simulations.rst:285
+#: ../../source/how-to-run-simulations.rst:264
 msgid "Multi-node Flower simulations"
 msgstr "Simulations multi-nœuds Flower"
 
-#: ../../source/how-to-run-simulations.rst:287
+#: ../../source/how-to-run-simulations.rst:266
 msgid ""
 "Flower's ``Simulation Runtime`` allows you to run FL simulations across "
 "multiple compute nodes so that you're not restricted to running "
@@ -39095,15 +39087,15 @@ msgstr ""
 "limités à exécuter les simulations sur une seule machine. Avant de "
 "démarrer votre simulation multi-nœud, assurez-vous que :"
 
-#: ../../source/how-to-run-simulations.rst:291
+#: ../../source/how-to-run-simulations.rst:270
 msgid "Have the same Python environment on all nodes."
 msgstr "Vous avez le même environnement Python sur tous les nœuds."
 
-#: ../../source/how-to-run-simulations.rst:292
+#: ../../source/how-to-run-simulations.rst:271
 msgid "Have a copy of your code on all nodes."
 msgstr "Vous avez une copie de votre code sur tous les nœuds."
 
-#: ../../source/how-to-run-simulations.rst:293
+#: ../../source/how-to-run-simulations.rst:272
 msgid ""
 "Have a copy of your dataset on all nodes. If you are using partitions "
 "from `Flower Datasets <https://flower.ai/docs/datasets>`_, ensure the "
@@ -39116,7 +39108,7 @@ msgstr ""
 "partitionnement et sa paramétrisation sont identiques. L'attente est que "
 "la ième partition de jeu de données soit identique sur tous les nœuds."
 
-#: ../../source/how-to-run-simulations.rst:297
+#: ../../source/how-to-run-simulations.rst:276
 msgid ""
 "Start Ray on your head node: on the terminal, type ``ray start --head``. "
 "This command will print a few lines, one of which indicates how to attach"
@@ -39126,7 +39118,7 @@ msgstr ""
 "--head``. Cette commande affichera quelques lignes, dont une indiquera "
 "comment attacher d'autres nœuds à la tête du nœud."
 
-#: ../../source/how-to-run-simulations.rst:300
+#: ../../source/how-to-run-simulations.rst:279
 msgid ""
 "Attach other nodes to the head node: copy the command shown after "
 "starting the head and execute it on the terminal of a new node (before "
@@ -39141,7 +39133,7 @@ msgstr ""
 "pouvoir attacher des nœuds au nœud principal, ils doivent être "
 "découvrables les uns par les autres."
 
-#: ../../source/how-to-run-simulations.rst:305
+#: ../../source/how-to-run-simulations.rst:284
 msgid ""
 "With all the above done, you can run your code from the head node as you "
 "would if the simulation were running on a single node. In other words:"
@@ -39150,7 +39142,7 @@ msgstr ""
 "votre code depuis le nœud principal comme si la simulation était en cours"
 " sur une seule machine. En d'autres termes :"
 
-#: ../../source/how-to-run-simulations.rst:313
+#: ../../source/how-to-run-simulations.rst:292
 msgid ""
 "Once your simulation is finished, if you'd like to dismantle your "
 "cluster, you simply need to run the command ``ray stop`` in each node's "
@@ -39160,7 +39152,7 @@ msgstr ""
 "votre cluster, il suffit de lancer la commande ``ray stop`` dans l'invite"
 " de commandes de chaque nœud (y compris le nœud principal)."
 
-#: ../../source/how-to-run-simulations.rst:318
+#: ../../source/how-to-run-simulations.rst:297
 msgid ""
 "When attaching a new node to the head, all its resources (i.e., all CPUs,"
 " all GPUs) will be visible by the head node. This means that the "
@@ -39181,7 +39173,7 @@ msgstr ""
 "gpus=<NUM_GPUS_FROM_NODE>`` à tout commande ``ray start`` (y compris lors"
 " du démarrage de la tête)."
 
-#: ../../source/how-to-run-simulations.rst:328
+#: ../../source/how-to-run-simulations.rst:307
 msgid "FAQ for Simulations"
 msgstr "FAQ pour les simulations"
 
@@ -39189,7 +39181,7 @@ msgstr "FAQ pour les simulations"
 msgid "Can I make my ``ClientApp`` instances stateful?"
 msgstr "Puis-je rendre mes instances ``ClientApp`` étatiques ?"
 
-#: ../../source/how-to-run-simulations.rst:332
+#: ../../source/how-to-run-simulations.rst:311
 msgid ""
 "Yes. Use the ``state`` attribute of the |context_link|_ object that is "
 "passed to the ``ClientApp`` to save variables, parameters, or results to "
@@ -39206,7 +39198,7 @@ msgstr ""
 msgid "Can I run multiple simulations on the same machine?"
 msgstr "Puis-je exécuter plusieurs simulations sur la même machine ?"
 
-#: ../../source/how-to-run-simulations.rst:336
+#: ../../source/how-to-run-simulations.rst:315
 msgid ""
 "Yes, but bear in mind that each simulation isn't aware of the resource "
 "usage of the other. If your simulations make use of GPUs, consider "
@@ -39229,7 +39221,7 @@ msgstr ""
 "Les ressources CPU/GPU définies pour chaque ``ClientApp`` limitent-elles "
 "l'utilisation de calcul/mémoire par ces dernières ?"
 
-#: ../../source/how-to-run-simulations.rst:340
+#: ../../source/how-to-run-simulations.rst:319
 msgid ""
 "No. These resources are exclusively used by the simulation backend to "
 "control how many workers can be created on startup. Let's say N backend "
@@ -39252,7 +39244,7 @@ msgstr ""
 "Mon ``ClientApp`` déclenche une erreur OOM sur mon GPU. Qu'est-ce que je "
 "dois faire ?"
 
-#: ../../source/how-to-run-simulations.rst:344
+#: ../../source/how-to-run-simulations.rst:323
 msgid ""
 "It is likely that your `num_gpus` setting, which controls the number of "
 "``ClientApp`` instances that can share a GPU, is too low (meaning too "
@@ -39263,7 +39255,7 @@ msgstr ""
 "signifie que trop d'instances ``ClientApps`` partagent le même GPU). "
 "Essayez les choses suivantes :"
 
-#: ../../source/how-to-run-simulations.rst:346
+#: ../../source/how-to-run-simulations.rst:325
 msgid ""
 "Set your ``num_gpus=1``. This will make a single ``ClientApp`` run on a "
 "GPU."
@@ -39271,13 +39263,13 @@ msgstr ""
 "Fixez votre ``num_gpus=1``. Cela fera s'exécuter une seule instance "
 "``ClientApp`` sur un GPU."
 
-#: ../../source/how-to-run-simulations.rst:347
+#: ../../source/how-to-run-simulations.rst:326
 msgid "Inspect how much VRAM is being used (use ``nvidia-smi`` for this)."
 msgstr ""
 "Inspectez combien de mémoire VRAM est utilisée (utilisez ``nvidia-smi`` "
 "pour cela)."
 
-#: ../../source/how-to-run-simulations.rst:348
+#: ../../source/how-to-run-simulations.rst:327
 msgid ""
 "Based on the VRAM you see your single ``ClientApp`` using, calculate how "
 "many more would fit within the remaining VRAM. One divided by the total "
@@ -39289,11 +39281,11 @@ msgstr ""
 "divisé par le nombre total d'instances ``ClientApps`` est la valeur "
 "``num_gpus`` que vous devriez configurer."
 
-#: ../../source/how-to-run-simulations.rst:350
+#: ../../source/how-to-run-simulations.rst:329
 msgid "Refer to :ref:`clientappresources` for more details."
 msgstr "Référez-vous à :ref:`clientappresources` pour plus de détails."
 
-#: ../../source/how-to-run-simulations.rst:352
+#: ../../source/how-to-run-simulations.rst:331
 msgid ""
 "If your ``ClientApp`` is using TensorFlow, make sure you are exporting "
 "``TF_FORCE_GPU_ALLOW_GROWTH=\"1\"`` before starting your simulation. For "
@@ -39311,7 +39303,7 @@ msgstr ""
 "Comment puis-je savoir quel est le bon ``num_cpus`` et ``num_gpus`` pour "
 "mon ``ClientApp`` ?"
 
-#: ../../source/how-to-run-simulations.rst:356
+#: ../../source/how-to-run-simulations.rst:335
 msgid ""
 "A good practice is to start by running the simulation for a few rounds "
 "with higher ``num_cpus`` and ``num_gpus`` than what is really needed "
@@ -39333,7 +39325,7 @@ msgstr ""
 " parallèle) jusqu'à ce que vous voyiez une utilisation satisfaisante des "
 "ressources système."
 
-#: ../../source/how-to-run-simulations.rst:358
+#: ../../source/how-to-run-simulations.rst:337
 msgid ""
 "Note that if the workload on your ``ClientApp`` instances is not "
 "homogeneous (i.e., some come with a larger compute or memory footprint), "
@@ -39352,7 +39344,7 @@ msgstr ""
 "Puis-je affecter des ressources différentes à chaque instance "
 "``ClientApp`` ?"
 
-#: ../../source/how-to-run-simulations.rst:362
+#: ../../source/how-to-run-simulations.rst:341
 msgid ""
 "No. All ``ClientApp`` objects are assumed to make use of the same "
 "``num_cpus`` and ``num_gpus``. When setting these values (refer to "
@@ -39375,7 +39367,7 @@ msgstr ""
 "Puis-je exécuter une simulation unique sur plusieurs nœuds de calcul (par"
 " exemple, serveurs GPU) ?"
 
-#: ../../source/how-to-run-simulations.rst:366
+#: ../../source/how-to-run-simulations.rst:345
 msgid ""
 "Yes. If you are using the ``RayBackend`` (the *default* backend) you can "
 "first interconnect your nodes through Ray's cli and then launch the "
@@ -39398,7 +39390,7 @@ msgstr ""
 "cette utilisation de GPU est prise en compte par le backend ``Simulation "
 "Runtime`` ?"
 
-#: ../../source/how-to-run-simulations.rst:370
+#: ../../source/how-to-run-simulations.rst:349
 msgid ""
 "No. The ``Simulation Runtime`` only manages ``ClientApps`` and therefore "
 "is only aware of the system resources they require. If your ``ServerApp``"
@@ -39420,7 +39412,7 @@ msgstr ""
 "``ClientApp`` devrait s'exécuter ? Puis-je faire la mise en place des "
 "ressources ?"
 
-#: ../../source/how-to-run-simulations.rst:374
+#: ../../source/how-to-run-simulations.rst:353
 msgid ""
 "Currently, the placement of ``ClientApp`` instances is managed by the "
 "``RayBackend`` (the only backend available as of ``flwr==1.13.0``) and "
@@ -42164,10 +42156,10 @@ msgstr ""
 msgid "Arguments"
 msgstr ""
 
-#: ../../flwr accept:1 add-supernode:1 app archive:1 create:1 federation
-#: install:1 invite list:1 log:1 login:1 new:1 publish:1 pull:1 register:1
-#: reject:1 remove-account:1 remove-supernode:1 revoke:1 run:1
-#: simulation-config:1 stop:1 supernode unregister:1
+#: ../../flwr accept:1 add-supernode:1 app archive:1 create:1 install:1 invite
+#: list:1 log:1 login:1 new:1 publish:1 pull:1 register:1 reject:1
+#: remove-account:1 remove-supernode:1 revoke:1 run:1 simulation-config:1 space
+#: stop:1 supernode unregister:1
 msgid "Optional argument"
 msgstr ""
 
@@ -42183,9 +42175,9 @@ msgstr ""
 "Téléchargez un FAB pour <APP-ID>, décompressez-le pour examen manuel et, "
 "après confirmation, signez & soumettez la revue à Flower Hub."
 
-#: ../../flwr accept:1 add-supernode:1 app archive:1 create:1 federation invite
-#: log:1 pull:1 register:1 reject:1 remove-account:1 remove-supernode:1
-#: review:1 revoke:1 stop:1 supernode unregister:1
+#: ../../flwr accept:1 add-supernode:1 app archive:1 create:1 invite log:1
+#: pull:1 register:1 reject:1 remove-account:1 remove-supernode:1 review:1
+#: revoke:1 space stop:1 supernode unregister:1
 msgid "Required argument"
 msgstr ""
 
@@ -42243,222 +42235,35 @@ msgstr "Gérez les Configurations"
 msgid "List all SuperLink connections (alias: ls)."
 msgstr "Affichez toutes les connexions SuperLink (alias : ls)."
 
-#: ../../flwr accept:1 add-supernode:1 archive:1 config create:1 federation
-#: invite list:1 register:1 reject:1 remove-account:1 remove-supernode:1
-#: revoke:1 run:1 simulation-config:1 stop:1 supernode unregister:1
+#: ../../flwr accept:1 add-supernode:1 archive:1 config create:1 invite list:1
+#: register:1 reject:1 remove-account:1 remove-supernode:1 revoke:1 run:1
+#: simulation-config:1 space stop:1 supernode unregister:1
 msgid "Format output using 'default' view or 'json'"
 msgstr "Formatez la sortie en utilisant la vue 'par défaut' ou 'json'"
 
-#: ../../flwr accept add-supernode archive config create federation invite list
-#: log register reject remove-account remove-supernode revoke run
-#: simulation-config stop supernode unregister
+#: ../../flwr accept add-supernode archive config create invite list log
+#: register reject remove-account remove-supernode revoke run simulation-config
+#: space stop supernode unregister
 msgid "default"
 msgstr ""
 
-#: ../../flwr accept:1 add-supernode:1 archive:1 config create:1 federation
-#: invite list:1 register:1 reject:1 remove-account:1 remove-supernode:1
-#: revoke:1 run:1 simulation-config:1 stop:1 supernode unregister:1
+#: ../../flwr accept:1 add-supernode:1 archive:1 config create:1 invite list:1
+#: register:1 reject:1 remove-account:1 remove-supernode:1 revoke:1 run:1
+#: simulation-config:1 space stop:1 supernode unregister:1
 msgid "``'default'``"
 msgstr ""
 
-#: ../../flwr accept add-supernode archive config create federation invite list
-#: register reject remove-account remove-supernode revoke run simulation-config
+#: ../../flwr accept add-supernode archive config create invite list register
+#: reject remove-account remove-supernode revoke run simulation-config space
 #: stop supernode unregister
 msgid "options"
 msgstr ""
 
-#: ../../flwr accept:1 add-supernode:1 archive:1 config create:1 federation
-#: invite list:1 register:1 reject:1 remove-account:1 remove-supernode:1
-#: revoke:1 run:1 simulation-config:1 stop:1 supernode unregister:1
+#: ../../flwr accept:1 add-supernode:1 archive:1 config create:1 invite list:1
+#: register:1 reject:1 remove-account:1 remove-supernode:1 revoke:1 run:1
+#: simulation-config:1 space stop:1 supernode unregister:1
 msgid "default | json"
 msgstr "par défaut | json"
-
-#: ../../flwr federation:1
-msgid "Manage Federations"
-msgstr "Gérez les Fédérations"
-
-#: ../../flwr add-supernode:1 federation
-msgid "Add a SuperNode to a federation."
-msgstr "Ajoutez un SuperNode à une fédération."
-
-#: ../../flwr add-supernode:1 federation
-msgid "ID of the SuperNode to add."
-msgstr "ID du SuperNode à ajouter."
-
-#: ../../flwr accept:1 add-supernode:1 create:1 federation invite reject:1
-#: remove-supernode:1 revoke:1
-#, fuzzy
-msgid "Federation ID."
-msgstr "Identifiant de la fédération (federation ID)."
-
-#: ../../flwr accept:1 add-supernode:1 archive:1 create:1 federation invite
-#: list:1 log:1 login:1 pull:1 register:1 reject:1 remove-account:1
-#: remove-supernode:1 revoke:1 run:1 simulation-config:1 stop:1 supernode
-#: unregister:1
-msgid "Name of the SuperLink connection."
-msgstr "Nom de la connexion SuperLink."
-
-#: ../../flwr archive:1 federation
-msgid "Archive an existing federation."
-msgstr "Archiviez une fédération existante."
-
-#: ../../flwr archive:1 federation
-#, fuzzy
-msgid "Federation ID to archive."
-msgstr "ID de la fédération à archiver."
-
-#: ../../flwr create:1 federation
-msgid "Create a new federation."
-msgstr "Créez une nouvelle fédération."
-
-#: ../../flwr create:1 federation
-msgid "Description of the federation."
-msgstr "Description de la fédération."
-
-#: ../../flwr create:1 federation
-msgid "Create this federation for simulation use."
-msgstr "Créez cette fédération pour usage de simulation."
-
-#: ../../flwr create:1 federation invite list:1 run:1 supernode
-msgid "``False``"
-msgstr ""
-
-#: ../../flwr create:1 federation
-msgid "Lowercase federation name, optionally prefixed by @namespace/."
-msgstr ""
-
-#: ../../flwr federation invite:1
-msgid "Manage Federation Invitations"
-msgstr "Gérez les Invitations de Fédération"
-
-#: ../../flwr accept:1 federation invite
-msgid "Accept an invitation to join a federation."
-msgstr "Acceptez une invitation pour rejoindre une fédération."
-
-#: ../../flwr create:1 federation invite
-msgid "Create an invitation to join a federation."
-msgstr "Créez une invitation pour rejoindre une fédération."
-
-#: ../../flwr create:1 federation invite
-msgid "Name of the Flower account to invite."
-msgstr "Nom du compte Flower à inviter."
-
-#: ../../flwr federation invite list:1
-msgid ""
-"List invitations addressed to you and invitations created by you (alias: "
-"ls)."
-msgstr ""
-"Affichez les invitations adressées à vous et les invitations créées par "
-"vous (alias : ls)."
-
-#: ../../flwr federation invite list:1
-msgid "Show non-pending invitations."
-msgstr "Afficher les invitations non pendantes."
-
-#: ../../flwr federation invite reject:1
-msgid "Reject an invitation to join a federation."
-msgstr "Rejeter une invitation pour rejoindre une fédération."
-
-#: ../../flwr federation invite revoke:1
-msgid "Revoke a pending invitation."
-msgstr "Révoquer une invitation en attente."
-
-#: ../../flwr federation invite revoke:1
-msgid "Name of the Flower account whose invitation should be revoked."
-msgstr "Nom du compte Flower dont l'invitation doit être révoquée."
-
-#: ../../flwr federation list:1
-msgid ""
-"List available federations or details of a specific federation (alias: "
-"ls)."
-msgstr ""
-"Lister les fédérations disponibles ou les détails d'une fédération "
-"spécifique (alias : ls)."
-
-#: ../../flwr federation list:1
-#, fuzzy
-msgid "Federation ID to display"
-msgstr "ID de la fédération à afficher"
-
-#: ../../flwr federation list:1
-msgid "Show additional details, including archived federations."
-msgstr ""
-"Afficher des informations supplémentaires, y compris les fédérations "
-"archivées."
-
-#: ../../flwr federation remove-account:1
-msgid "Remove an account from an existing federation."
-msgstr "Supprimer un compte d'une fédération existante."
-
-#: ../../flwr federation remove-account:1
-#, fuzzy
-msgid "Federation ID to remove an account from."
-msgstr "ID de la fédération dont supprimer un compte."
-
-#: ../../flwr federation remove-account:1
-msgid "Name of the account to remove from the federation."
-msgstr "Nom du compte à supprimer de la fédération."
-
-#: ../../flwr federation remove-supernode:1
-msgid "Remove a SuperNode from a federation."
-msgstr "Supprimer un SuperNode d'une fédération."
-
-#: ../../flwr federation remove-supernode:1 supernode unregister:1
-msgid "ID of the SuperNode to remove."
-msgstr "ID du SuperNode à supprimer."
-
-#: ../../flwr federation simulation-config:1
-msgid "Configure a Federation using the Simulation Runtime."
-msgstr "Configurer une Fédération en utilisant le Simulation Runtime."
-
-#: ../../flwr federation simulation-config:1
-msgid "The number of virtual SuperNodes in the simulation"
-msgstr "Nombre de SuperNodes virtuels dans la simulation"
-
-#: ../../flwr federation simulation-config:1
-msgid "CPUs assigned to the execution of each ClientApp"
-msgstr "CPUs attribuées à l'exécution de chaque ClientApp"
-
-#: ../../flwr federation simulation-config:1
-msgid "Ratio of a GPU VRAM assigned to the execution of each ClientApp"
-msgstr "Ratio de VRAM GPU attribué à l'exécution de chaque ClientApp"
-
-#: ../../flwr federation simulation-config:1
-msgid "Run the Simulation Runtime with verbose logs"
-msgstr "Exécuter le Simulation Runtime avec des journaux détaillés."
-
-#: ../../flwr federation simulation-config:1
-msgid "Choice of backend name (Currently, only 'ray' is supported)."
-msgstr "Choix du nom de backend (Actuellement, seul 'ray' est pris en charge)."
-
-#: ../../flwr federation simulation-config:1
-msgid "ray"
-msgstr ""
-
-#: ../../flwr federation simulation-config:1
-msgid "Number of CPUs to make available to the Simulation Runtime."
-msgstr "Nombre de CPUs à rendre disponibles au Simulation Runtime."
-
-#: ../../flwr federation simulation-config:1
-msgid "Number of GPUs to make available to the Simulation Runtime"
-msgstr "Nombre de GPU à rendre disponibles au Simulation Runtime"
-
-#: ../../flwr federation simulation-config:1
-msgid "Control logging level in Simulation Runtime."
-msgstr "Contrôler le niveau de journalisation dans le Simulation Runtime."
-
-#: ../../flwr federation simulation-config:1
-msgid "Whether to propagate logs from Simulation Runtime upwards."
-msgstr "Propager les journaux du Simulation Runtime vers le haut."
-
-#: ../../flwr federation simulation-config:1
-msgid "true | false"
-msgstr ""
-
-#: ../../flwr federation simulation-config:1
-#, fuzzy
-msgid "Federation ID; must be in the format `@<account>/<federation-name>`."
-msgstr "ID de la fédération ; doit être sous la forme `@<compte>/<fédération>`."
 
 #: ../../flwr install:1
 msgid "Install a Flower App Bundle."
@@ -42503,7 +42308,8 @@ msgid "**Run ID:** Unique identifier for the run."
 msgstr "**ID d'exécution** : Identifiant unique pour l'exécution."
 
 #: ../../flwr list:1
-msgid "**Federation:** The federation to which the run belongs."
+#, fuzzy
+msgid "**Space:** The space to which the run belongs."
 msgstr "**Fédération** : La fédération à laquelle appartient l'exécution."
 
 #: ../../flwr list:1
@@ -42547,6 +42353,12 @@ msgstr "ID d'exécution spécifique à afficher"
 #: ../../flwr list:1
 msgid "Maximum number of runs to display"
 msgstr "Nombre maximum de runs à afficher"
+
+#: ../../flwr accept:1 add-supernode:1 archive:1 create:1 invite list:1 log:1
+#: login:1 pull:1 register:1 reject:1 remove-account:1 remove-supernode:1
+#: revoke:1 run:1 simulation-config:1 space stop:1 supernode unregister:1
+msgid "Name of the SuperLink connection."
+msgstr "Nom de la connexion SuperLink."
 
 #: ../../flwr log:1
 msgid "Get logs from a run."
@@ -42621,13 +42433,8 @@ msgid "Run Flower App."
 msgstr ""
 
 #: ../../flwr run:1
-#, fuzzy
-msgid ""
-"The federation ID to submit the run to; must be in the format `@<account"
-">/<federation-name>`."
+msgid "Space ID to submit the run to, such as `@account/my-space`."
 msgstr ""
-"L'ID de la fédération où soumettre le run; doit être dans la forme "
-"`@<account>/<federation-name>`."
 
 #: ../../flwr run:1
 msgid "Override run configuration values using one of the following formats:"
@@ -42658,15 +42465,15 @@ msgstr ""
 "clé-valeur de surcharge."
 
 #: ../../flwr run:1
-msgid ""
-"Override federation configuration values using one of the following "
-"formats:"
-msgstr ""
+#, fuzzy
+msgid "Override space configuration values using one of the following formats:"
+msgstr "Configurez les valeurs de run en utilisant l'un des formats suivants :"
 
 #: ../../flwr run:1
+#, fuzzy
 msgid ""
-"--federation-config '<k1>=<v1> <k2>=<v2>' | --federation-config "
-"'<k1>=<v1>' --federation-config '<k2>=<v2>'"
+"--space-config '<k1>=<v1> <k2>=<v2>' | --space-config '<k1>=<v1>' "
+"--space-config '<k2>=<v2>'"
 msgstr ""
 "--federation-config '<k1>=<v1> <k2>=<v2>' | --federation-config "
 "'<k1>=<v1>' --federation-config '<k2>=<v2>'"
@@ -42688,6 +42495,10 @@ msgstr ""
 "Utilisez `--stream` avec `flwr run` pour afficher les journaux ; les "
 "journaux ne sont pas affichés par défaut."
 
+#: ../../flwr create:1 invite list:1 run:1 space supernode
+msgid "``False``"
+msgstr ""
+
 #: ../../flwr run:1
 msgid ""
 "Path of the Flower App to run, or a remote app spec like "
@@ -42695,6 +42506,195 @@ msgid ""
 msgstr ""
 "Chemin de l'application Flower à exécuter, ou une spécification d'app "
 "distant comme '@account_name/app_name'."
+
+#: ../../flwr space:1
+#, fuzzy
+msgid "Manage Spaces"
+msgstr "Gérez les applications"
+
+#: ../../flwr add-supernode:1 space
+#, fuzzy
+msgid "Add a SuperNode to a space."
+msgstr "Ajoutez un SuperNode à une fédération."
+
+#: ../../flwr add-supernode:1 space
+msgid "ID of the SuperNode to add."
+msgstr "ID du SuperNode à ajouter."
+
+#: ../../flwr accept:1 add-supernode:1 create:1 invite reject:1
+#: remove-supernode:1 revoke:1 space
+msgid "Space ID."
+msgstr ""
+
+#: ../../flwr archive:1 space
+#, fuzzy
+msgid "Archive an existing space."
+msgstr "Archiviez une fédération existante."
+
+#: ../../flwr archive:1 space
+#, fuzzy
+msgid "Space ID to archive."
+msgstr "ID de la fédération à archiver."
+
+#: ../../flwr create:1 space
+#, fuzzy
+msgid "Create a new space."
+msgstr "Créer une nouvelle page"
+
+#: ../../flwr create:1 space
+#, fuzzy
+msgid "Description of the space."
+msgstr "Description de la fédération."
+
+#: ../../flwr create:1 space
+#, fuzzy
+msgid "Create this space for simulation use."
+msgstr "Créez cette fédération pour usage de simulation."
+
+#: ../../flwr create:1 space
+msgid "Lowercase space name, optionally prefixed by @namespace/."
+msgstr ""
+
+#: ../../flwr invite:1 space
+#, fuzzy
+msgid "Manage Space Invitations"
+msgstr "Gérez les Invitations de Fédération"
+
+#: ../../flwr accept:1 invite space
+#, fuzzy
+msgid "Accept an invitation to join a space."
+msgstr "Acceptez une invitation pour rejoindre une fédération."
+
+#: ../../flwr create:1 invite space
+#, fuzzy
+msgid "Create an invitation to join a space."
+msgstr "Créez une invitation pour rejoindre une fédération."
+
+#: ../../flwr create:1 invite space
+msgid "Name of the Flower account to invite."
+msgstr "Nom du compte Flower à inviter."
+
+#: ../../flwr invite list:1 space
+msgid ""
+"List invitations addressed to you and invitations created by you (alias: "
+"ls)."
+msgstr ""
+"Affichez les invitations adressées à vous et les invitations créées par "
+"vous (alias : ls)."
+
+#: ../../flwr invite list:1 space
+msgid "Show non-pending invitations."
+msgstr "Afficher les invitations non pendantes."
+
+#: ../../flwr invite reject:1 space
+#, fuzzy
+msgid "Reject an invitation to join a space."
+msgstr "Rejeter une invitation pour rejoindre une fédération."
+
+#: ../../flwr invite revoke:1 space
+msgid "Revoke a pending invitation."
+msgstr "Révoquer une invitation en attente."
+
+#: ../../flwr invite revoke:1 space
+msgid "Name of the Flower account whose invitation should be revoked."
+msgstr "Nom du compte Flower dont l'invitation doit être révoquée."
+
+#: ../../flwr list:1 space
+#, fuzzy
+msgid "List available spaces or details of a specific space (alias: ls)."
+msgstr ""
+"Lister les fédérations disponibles ou les détails d'une fédération "
+"spécifique (alias : ls)."
+
+#: ../../flwr list:1 space
+#, fuzzy
+msgid "Space ID to display"
+msgstr "ID d'exécution spécifique à afficher"
+
+#: ../../flwr list:1 space
+#, fuzzy
+msgid "Show additional details, including archived spaces."
+msgstr ""
+"Afficher des informations supplémentaires, y compris les fédérations "
+"archivées."
+
+#: ../../flwr remove-account:1 space
+#, fuzzy
+msgid "Remove an account from an existing space."
+msgstr "Supprimer un compte d'une fédération existante."
+
+#: ../../flwr remove-account:1 space
+#, fuzzy
+msgid "Space ID to remove an account from."
+msgstr "ID de la fédération dont supprimer un compte."
+
+#: ../../flwr remove-account:1 space
+#, fuzzy
+msgid "Name of the account to remove from the space."
+msgstr "Nom du compte à supprimer de la fédération."
+
+#: ../../flwr remove-supernode:1 space
+#, fuzzy
+msgid "Remove a SuperNode from a space."
+msgstr "Supprimer un SuperNode d'une fédération."
+
+#: ../../flwr remove-supernode:1 space supernode unregister:1
+msgid "ID of the SuperNode to remove."
+msgstr "ID du SuperNode à supprimer."
+
+#: ../../flwr simulation-config:1 space
+#, fuzzy
+msgid "Configure a space using the Simulation Runtime."
+msgstr "Configurer une Fédération en utilisant le Simulation Runtime."
+
+#: ../../flwr simulation-config:1 space
+msgid "The number of virtual SuperNodes in the simulation"
+msgstr "Nombre de SuperNodes virtuels dans la simulation"
+
+#: ../../flwr simulation-config:1 space
+msgid "CPUs assigned to the execution of each ClientApp"
+msgstr "CPUs attribuées à l'exécution de chaque ClientApp"
+
+#: ../../flwr simulation-config:1 space
+msgid "Ratio of a GPU VRAM assigned to the execution of each ClientApp"
+msgstr "Ratio de VRAM GPU attribué à l'exécution de chaque ClientApp"
+
+#: ../../flwr simulation-config:1 space
+msgid "Run the Simulation Runtime with verbose logs"
+msgstr "Exécuter le Simulation Runtime avec des journaux détaillés."
+
+#: ../../flwr simulation-config:1 space
+msgid "Choice of backend name (Currently, only 'ray' is supported)."
+msgstr "Choix du nom de backend (Actuellement, seul 'ray' est pris en charge)."
+
+#: ../../flwr simulation-config:1 space
+msgid "ray"
+msgstr ""
+
+#: ../../flwr simulation-config:1 space
+msgid "Number of CPUs to make available to the Simulation Runtime."
+msgstr "Nombre de CPUs à rendre disponibles au Simulation Runtime."
+
+#: ../../flwr simulation-config:1 space
+msgid "Number of GPUs to make available to the Simulation Runtime"
+msgstr "Nombre de GPU à rendre disponibles au Simulation Runtime"
+
+#: ../../flwr simulation-config:1 space
+msgid "Control logging level in Simulation Runtime."
+msgstr "Contrôler le niveau de journalisation dans le Simulation Runtime."
+
+#: ../../flwr simulation-config:1 space
+msgid "Whether to propagate logs from Simulation Runtime upwards."
+msgstr "Propager les journaux du Simulation Runtime vers le haut."
+
+#: ../../flwr simulation-config:1 space
+msgid "true | false"
+msgstr ""
+
+#: ../../flwr simulation-config:1 space
+#, fuzzy
+msgid "Space ID; must be in the format `@<account>/<space-name>`."
+msgstr "ID de la fédération ; doit être sous la forme `@<compte>/<fédération>`."
 
 #: ../../flwr stop:1
 msgid "Stop a Flower run."
@@ -42717,7 +42717,8 @@ msgid "Manage SuperNodes"
 msgstr "Gérez les SuperNodes"
 
 #: ../../flwr list:1 supernode
-msgid "List SuperNodes in the federation (alias: ls)."
+#, fuzzy
+msgid "List SuperNodes registered under your account (alias: ls)."
 msgstr "Listez les SuperNodes dans la fédération (alias : ls)."
 
 #: ../../flwr list:1 supernode
@@ -42725,8 +42726,9 @@ msgid "Enable verbose output"
 msgstr "Activer l'affichage détaillé"
 
 #: ../../flwr register:1 supernode
-msgid "Add a SuperNode to the federation."
-msgstr "Ajoutez un SuperNode à la fédération."
+#, fuzzy
+msgid "Register a SuperNode under your account."
+msgstr "Désinscrivez un SuperNode de la fédération."
 
 #: ../../flwr register:1 supernode
 msgid ""
@@ -42744,7 +42746,8 @@ msgid "Path to a P-384 (or any other NIST EC curve) public key file."
 msgstr "Chemin vers un fichier clé publique P-384 (ou toute autre courbe NIST EC)"
 
 #: ../../flwr supernode unregister:1
-msgid "Unregister a SuperNode from the federation."
+#, fuzzy
+msgid "Unregister a SuperNode from the SuperLink, affecting all its spaces."
 msgstr "Désinscrivez un SuperNode de la fédération."
 
 #: ../../source/ref-api-cli.rst:21
@@ -62967,7 +62970,7 @@ msgstr ""
 
 #: ../../source/tutorial-quickstart-mlx.rst:387
 #: ../../source/tutorial-quickstart-xgboost.rst:359
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:483
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:481
 msgid ""
 "To construct a |serverapp_link|_, we define its ``@app.main()`` method. "
 "This method receives as input arguments:"
@@ -64136,7 +64139,7 @@ msgstr ""
 #: ../../source/tutorial-series-get-started-with-flower.rst:106
 #: ../../source/tutorial-series-use-a-federated-learning-strategy-pytorch.rst:363
 #: ../../source/tutorial-series-what-is-federated-learning.rst:364
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:605
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:603
 #: ../../source/tutorial-series-write-your-first-flower-app.rst:289
 msgid ""
 "Before you continue, make sure to join the Flower community on Flower "
@@ -64152,7 +64155,7 @@ msgstr ""
 #: ../../source/tutorial-series-get-started-with-flower.rst:110
 #: ../../source/tutorial-series-use-a-federated-learning-strategy-pytorch.rst:367
 #: ../../source/tutorial-series-what-is-federated-learning.rst:368
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:609
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:607
 #: ../../source/tutorial-series-write-your-first-flower-app.rst:293
 msgid ""
 "There's a dedicated ``#questions`` Slack channel if you need help, but "
@@ -64646,7 +64649,7 @@ msgid ""
 msgstr ""
 
 #: ../../source/tutorial-series-get-started-with-flower.rst:82
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:591
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:589
 msgid "Final remarks"
 msgstr "Remarques finales"
 
@@ -66183,12 +66186,13 @@ msgstr ""
 "collaborative au sein d'une fédération de SuperNodes."
 
 #: ../../source/tutorial-series-write-your-first-flower-app.rst:274
+#, fuzzy
 msgid ""
 "This tutorial runs the app on SuperGrid with simulated SuperNodes. To run"
 " Flower Apps on SuperGrid with the Deployment Runtime instead, create a "
 "deployment federation in the SuperGrid dashboard and connect real "
-"SuperNodes to it. See :doc:`how-to-create-and-manage-federations` and "
-":doc:`how-to-connect-supernodes-to-supergrid`."
+"SuperNodes to it. See :doc:`how-to-create-and-manage-spaces` and :doc"
+":`how-to-connect-supernodes-to-supergrid`."
 msgstr ""
 "Ce tutoriel exécute l'application sur SuperGrid avec des SuperNodes "
 "simulés. Pour exécuter plutôt des applications Flower sur SuperGrid avec "
@@ -66424,17 +66428,17 @@ msgstr ""
 
 #: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:182
 msgid ""
-"In SuperGrid, use the ``--federation`` flag with the federation ID to run"
-" your app. If you omit it, Flower uses ``@<your-account>/workspace``. "
-"Learn more in :doc:`Create and Manage Federations on SuperGrid <how-to-"
-"create-and-manage-federations>`."
+"In SuperGrid, use the ``--space`` flag with the space ID to run your app."
+" If you omit it, Flower uses ``@<your-account>/workspace``. Learn more in"
+" :doc:`Create and Manage Spaces on SuperGrid <how-to-create-and-manage-"
+"spaces>`."
 msgstr ""
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:189
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:188
 msgid "Run the App Locally"
 msgstr "Exécutez l'App Localement"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:191
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:190
 msgid ""
 "Running on SuperGrid is the recommended way to run collaborative AI "
 "workflows with Flower. However, it is also useful to run the same app "
@@ -66445,7 +66449,7 @@ msgstr ""
 "Cependant, il est également utile d'exécuter la même application "
 "localement pendant que vous développez ou déboguez."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:195
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:194
 msgid ""
 "Navigate to the directory where the app was downloaded, then run the app "
 "locally with the command below. Flower will start a managed local "
@@ -66456,22 +66460,17 @@ msgid ""
 "local run in your terminal."
 msgstr ""
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:207
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:206
 msgid "The streamed output should include logs similar to this:"
 msgstr "Le flux de sortie doit inclure des journaux similaires à ceux-ci :"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:229
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:228
 msgid ""
-"In the above ``flwr run`` command you are not specifying a federation, "
-"this is because for local prototyping there is only one federation "
-"available. Because of this, the ``--federation`` flag is not required."
+"For local prototyping, the SuperLink has one space, so you can omit the "
+"``--space`` flag."
 msgstr ""
-"Dans la commande ci-dessus ``flwr run``, vous n'êtes pas spécifique d'une"
-" fédération, c'est parce que pour la prototypage local il n'y a qu'une "
-"seule fédération disponible. En raison de cela, le drapeau "
-"``--federation`` n'est pas requis."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:235
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:233
 msgid ""
 "If you're on Windows and see unexpected terminal output, for example ``� "
 "□[32m□[1m``, check :ref:`this FAQ entry <faq-windows-unexpected-output>`."
@@ -66480,7 +66479,7 @@ msgstr ""
 "par exemple ``� □[32m□[1m``, consultez :ref:`cette entrée de FAQ <faq-"
 "windows-unexpected-output>`."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:238
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:236
 msgid ""
 "For more details on using the Flower CLI against a locally running "
 "SuperLink, including how to list your runs and view their logs, see "
@@ -66493,11 +66492,11 @@ msgstr ""
 "journaux, consultez :doc:`Run Flower Locally with a Managed SuperLink "
 "<how-to-run-flower-locally>`."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:244
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:242
 msgid "A Deeper Dive into the App"
 msgstr "Une Plongée Plus Profonde dans l'Application"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:246
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:244
 msgid ""
 "The ``@flwrlabs/quickstart-pytorch`` app demonstrates a simple federated "
 "learning workflow. In federated learning, the server sends global model "
@@ -66517,11 +66516,11 @@ msgstr ""
 "modèle vers le serveur (ou, de manière alternative, il envoie uniquement "
 "les gradients vers le serveur, pas les paramètres du modèle complet)."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:254
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:252
 msgid "Define the Flower ClientApp"
 msgstr "Définissez l'Application Client Flower"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:256
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:254
 msgid ""
 "Federated learning systems consist of a server and multiple clients "
 "(SuperNodes). In Flower, we create a |serverapp_link|_ and a "
@@ -66533,7 +66532,7 @@ msgstr ""
 "une |clientapp_link|_ pour exécuter le code côté serveur et client, "
 "respectivement."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:260
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:258
 msgid ""
 "The core functionality of the ``ClientApp`` is to perform some action "
 "with the local data that the SuperNode it runs on (e.g. an edge device, a"
@@ -66548,11 +66547,11 @@ msgstr ""
 "consiste à entraîner et évaluer le petit modèle CNN défini plus tôt en "
 "utilisant les données d'entraînement et de validation locales."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:266
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:264
 msgid "Loading the data"
 msgstr "Chargement des données"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:268
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:266
 msgid ""
 "This app trains a small convolutional neural network on CIFAR-10. Since "
 "the tutorial uses the Simulation Runtime, all data starts from one "
@@ -66564,7 +66563,7 @@ msgstr ""
 "données proviennent d'abord d'un jeu de données centralisé, ensuite "
 "découpé en partitions, une pour chaque SuperNode simulé."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:272
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:270
 msgid ""
 "The ``load_data()`` function in ``task.py`` uses `Flower Datasets "
 "<https://flower.ai/docs/datasets/>`_ to load one partition, split it into"
@@ -66576,7 +66575,7 @@ msgstr ""
 "diviser en données d'entraînement et de validation, appliquer les "
 "transformations PyTorch, et retourner deux objets ``DataLoader``:"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:307
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:305
 msgid ""
 "This partitioning is only needed for simulation. In deployment, each "
 "SuperNode would usually load its own local data directly, for example "
@@ -66587,11 +66586,11 @@ msgstr ""
 " locales directement, par exemple à partir d'un chemin fourni via "
 "``--node-config``"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:312
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:310
 msgid "Training"
 msgstr "Entraînement"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:314
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:312
 msgid ""
 "We can define how the ``ClientApp`` performs training by wrapping a "
 "function with the ``@app.train()`` decorator. In this case we name this "
@@ -66604,7 +66603,7 @@ msgstr ""
 "pour entraîner le modèle sur les données locales. La fonction attend "
 "toujours deux arguments :"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:318
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:316
 msgid ""
 "A |message_link|_: The message received from the server. It contains the "
 "model parameters and any other configuration information sent by the "
@@ -66614,7 +66613,7 @@ msgstr ""
 "paramètres du modèle et toute autre information de configuration envoyée "
 "par le serveur."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:320
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:318
 msgid ""
 "A |context_link|_: The context object that contains information about the"
 " SuperNode executing the ``ClientApp`` and about the current run."
@@ -66623,7 +66622,7 @@ msgstr ""
 "l'exécution du SuperNode et du ``ClientApp``, ainsi que sur la dernière "
 "exécution."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:323
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:321
 msgid ""
 "Through the context you can retrieve the config settings defined in the "
 "``pyproject.toml`` of your app. The context can be used to persist the "
@@ -66639,7 +66638,7 @@ msgstr ""
 "éphémères sont des objets qui se créent pour l'exécution d'un ``Message``"
 " et sont détruits lorsque la réponse est communiquée vers le serveur."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:329
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:327
 msgid ""
 "Let's see an implementation of ``ClientApp`` that uses the previously "
 "defined PyTorch CNN model, applies the parameters received from the "
@@ -66655,7 +66654,7 @@ msgstr ""
 "``Message`` contenant les paramètres mis à jour du modèle ainsi que "
 "certaines métriques d'intérêt."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:380
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:378
 msgid ""
 "The ``partition-id`` and ``num-partitions`` values shown above are "
 "provided by the :doc:`Simulation Runtime <how-to-run-simulations>`. In a "
@@ -66673,7 +66672,7 @@ msgstr ""
 "SuperNode avec ``--node-config \"data-path=/path/to/data\"`` et puis "
 "appeler ``load_data`` avec ``context.node_config[\"data-path\"]``."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:387
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:385
 msgid ""
 "Note that the ``train_fn`` is simply an alias name pointing to the train "
 "function defined earlier in this tutorial (where we defined the PyTorch "
@@ -66700,7 +66699,7 @@ msgstr ""
 "configuration de run via le ``Context`` est également parfaitement "
 "valide."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:397
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:395
 msgid ""
 "Once training is completed, the ``ClientApp`` constructs a reply "
 "``Message``. This reply typically includes a ``RecordDict`` with two "
@@ -66710,11 +66709,11 @@ msgstr ""
 "``Message``. Cette réponse comprend généralement un ``RecordDict`` avec "
 "deux enregistrements :"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:400
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:398
 msgid "An ``ArrayRecord`` containing the updated model parameters"
 msgstr "Un ``ArrayRecord`` contenant les paramètres de modèle mis à jour"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:401
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:399
 msgid ""
 "A ``MetricRecord`` with relevant metrics (in this case, the training loss"
 " and the number of examples used for training)"
@@ -66722,7 +66721,7 @@ msgstr ""
 "Un ``MetricRecord`` avec des métriques pertinentes (dans ce cas, la perte"
 " d'entraînement et le nombre d'exemples utilisés pour l'entraînement)"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:406
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:404
 msgid ""
 "Returning the number of examples under the ``\"num-examples\"`` key is "
 "**required**, because strategies such as |fedavg_link|_ used by the "
@@ -66737,7 +66736,7 @@ msgstr ""
 "``weighted_by_key`` (par exemple : ``FedAvg(weighted_by_key=\"my-"
 "different-key\")``)."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:412
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:410
 msgid ""
 "After constructing the reply ``Message``, the ``ClientApp`` returns it. "
 "Flower then handles sending the reply back to the server automatically."
@@ -66746,11 +66745,11 @@ msgstr ""
 "retourne. Flower gère ensuite l'envoi de la réponse vers le serveur "
 "automatiquement."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:416
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:414
 msgid "Evaluation"
 msgstr ""
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:418
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:416
 msgid ""
 "In a typical federated learning setup, the ``ClientApp`` would also "
 "implement an ``@app.evaluate()`` function to evaluate the model received "
@@ -66777,7 +66776,7 @@ msgstr ""
 " pas mis à jour pendant l'évaluation). Voici comment la fonction "
 "``evaluate`` ressemble :"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:466
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:464
 msgid ""
 "As you can see the ``evaluate`` implementation is near identical to the "
 "``train`` implementation, except that it calls the ``test_fn`` function "
@@ -66796,11 +66795,11 @@ msgstr ""
 "métriques afin que le serveur puisse agréger correctement les métriques "
 "d'évaluation."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:474
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:472
 msgid "Define the Flower ServerApp"
 msgstr "Définir l'application Flower ServerApp"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:476
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:474
 msgid ""
 "On the server side, we need to configure a strategy which encapsulates "
 "the federated learning approach/algorithm, for example, *Federated "
@@ -66821,7 +66820,7 @@ msgstr ""
 "spécifiant la fraction de SuperNodes connectés à impliquer dans une ronde"
 " d'entraînement."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:486
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:484
 msgid ""
 "a ``Grid`` object that will be used to interface with the SuperNodes "
 "running the ``ClientApp`` to involve them in a round of "
@@ -66831,11 +66830,11 @@ msgstr ""
 "exécutant le ``ClientApp`` afin de les impliquer dans une ronde "
 "d'entraînement/évaluation/requête ou autre"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:488
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:486
 msgid "a |context_link|_ object that provides access to the run configuration."
 msgstr "un objet |context_link|_ qui fournit accès à la configuration de run."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:490
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:488
 msgid ""
 "Before launching the strategy via the |strategy_start_link|_ method, we "
 "want to initialize the global model. This will be the model that gets "
@@ -66854,7 +66853,7 @@ msgstr ""
 " avec eux. Nous pouvons ensuite le rendre disponible à la stratégie via "
 "l'argument ``initial_arrays`` de la méthode ``start()``. "
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:497
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:495
 msgid ""
 "We can also optionally pass to the ``start()`` method a ``ConfigRecord`` "
 "containing settings that we would like to communicate to the clients. "
@@ -66866,7 +66865,7 @@ msgstr ""
 "communiquer aux clients. Ces derniers seront envoyés en tant que partie "
 "du ``Message`` qui transporte également les paramètres du modèle."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:536
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:534
 msgid ""
 "Most of the execution of the ``ServerApp`` happens inside the "
 "``strategy.start()`` method. After the specified number of rounds "
@@ -66883,17 +66882,17 @@ msgstr ""
 "ensuite sauvegarder le modèle final sur disque pour une utilisation "
 "ultérieure."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:543
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:541
 msgid "Behind the scenes"
 msgstr "Dans les coulisses"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:545
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:543
 msgid "So how does this work? How does Flower execute this simulation?"
 msgstr ""
 "Alors, comment cela fonctionne-t-il ? Comment Flower exécute-t-il cette "
 "simulation ?"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:547
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:545
 msgid ""
 "When we execute ``flwr run`` against the default local connection "
 "configuration, Flower submits the run to the managed local SuperLink. By "
@@ -66902,7 +66901,7 @@ msgid ""
 "defined earlier."
 msgstr ""
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:552
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:550
 msgid ""
 "The local SuperLink then starts the ``ServerApp`` and asks it to issue "
 "instructions to those SuperNodes using the ``FedAvg`` strategy. In this "
@@ -66913,12 +66912,12 @@ msgstr ""
 "en utilisant la stratégie ``FedAvg``. Dans cet exemple, ``FedAvg`` est "
 "configuré avec deux paramètres clés :"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:556
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:554
 #, python-format
 msgid "``fraction-train=1.0`` → select 100% of the available clients for training"
 msgstr ""
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:557
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:555
 #, python-format
 msgid ""
 "``fraction-evaluate=1.0`` → select 100% of the available clients for "
@@ -66927,30 +66926,30 @@ msgstr ""
 "``fraction-evaluate=1.0`` → sélectionner 100% des clients disponibles "
 "pour l'évaluation"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:559
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:557
 msgid ""
 "This means in our example, all clients (SuperNodes) will be sampled for "
 "both a round of training and evaluation."
 msgstr ""
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:562
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:560
 msgid "A typical round looks like this:"
 msgstr "Une ronde typique ressemble à ceci :"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:564
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:562
 msgid "**Training**"
 msgstr "**Entraînement**"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:566
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:577
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:564
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:575
 msgid "``FedAvg`` selects all clients (2 out of 2)."
 msgstr ""
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:567
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:565
 msgid "Flower sends a ``TRAIN`` message to each selected ``ClientApp``."
 msgstr ""
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:568
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:566
 msgid ""
 "Each ``ClientApp`` calls the function decorated with ``@app.train()``, "
 "then returns a ``Message`` containing an ``ArrayRecord`` (the updated "
@@ -66962,12 +66961,12 @@ msgstr ""
 " du modèle mis à jour) et un ``MetricRecord`` (la perte d'entraînement et"
 " le nombre d'exemples)."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:571
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:582
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:569
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:580
 msgid "The ``ServerApp`` receives all replies."
 msgstr "La connexion locale ``ServerApp`` reçoit toutes les réponses."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:572
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:570
 msgid ""
 "``FedAvg`` aggregates all ``ArrayRecord`` into a new ``ArrayRecord`` "
 "representing the new global model and combines all ``MetricRecord``."
@@ -66976,15 +66975,15 @@ msgstr ""
 "``ArrayRecord`` représentant le modèle global et combine toutes les "
 "métriques ``MetricRecord``. "
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:575
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:573
 msgid "**Evaluation**"
 msgstr "**Évaluation**"
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:578
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:576
 msgid "Flower sends an ``EVALUATE`` message to each ``ClientApp``."
 msgstr ""
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:579
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:577
 msgid ""
 "Each ``ClientApp`` calls the function decorated with ``@app.evaluate()`` "
 "and returns a ``Message`` containing a ``MetricRecord`` (the evaluation "
@@ -66994,11 +66993,11 @@ msgstr ""
 " et retourne un ``Message`` contenant un ``MetricRecord`` (la perte "
 "d'évaluation, l'exactitude et le nombre d'exemples)."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:583
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:581
 msgid "``FedAvg`` aggregates all ``MetricRecord``."
 msgstr ""
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:585
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:583
 msgid ""
 "Once both training and evaluation are done, the next round begins: "
 "another training step, then another evaluation step, and so on, until the"
@@ -67009,7 +67008,7 @@ msgstr ""
 " d'évaluation supplémentaire, et ainsi de suite, jusqu'à ce que le nombre"
 " configuré de tours soit atteint."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:593
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:591
 msgid ""
 "You have now run a PyTorch Flower App on SuperGrid and locally. Compared "
 "with the NumPy demo, this app uses a real model, a real dataset, and real"
@@ -67022,7 +67021,7 @@ msgstr ""
 "la structure est la même : ``ServerApp``, ``ClientApp``, stratégie et "
 "``pyproject.toml``. "
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:598
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:596
 msgid ""
 "In the next tutorial, you will customize the federated learning strategy "
 "to change how the server coordinates training and evaluation."
@@ -67031,7 +67030,7 @@ msgstr ""
 "d'apprentissage fédéré pour changer la façon dont le serveur coordonne "
 "l'entraînement et l'évaluation."
 
-#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:612
+#: ../../source/tutorial-series-write-your-first-flower-app-pytorch.rst:610
 msgid ""
 "The :doc:`Flower Collaborative AI Tutorial - Part 4: Use a federated "
 "learning strategy <tutorial-series-use-a-federated-learning-strategy-"
@@ -68605,4 +68604,217 @@ msgstr ""
 #~ "connection; pass those names unchanged "
 #~ "to ``call``."
 #~ msgstr ""
+
+#~ msgid "Add the SuperNode to a deployment federation you are a member of:"
+#~ msgstr ""
+
+#~ msgid "Optionally, remove the SuperNode from a federation or unregister it:"
+#~ msgstr ""
+
+#~ msgid "Create a Federation"
+#~ msgstr "Créer une Fédération"
+
+#~ msgid ""
+#~ "Use a name of 1 to 32 "
+#~ "characters. Start with an ASCII letter"
+#~ " (``A-Z`` or ``a-z``). The remaining "
+#~ "characters can be ASCII letters, digits"
+#~ " (``0-9``), or hyphens (``-``)."
+#~ msgstr ""
+
+#~ msgid "Manage a Federation"
+#~ msgstr "Gérer une Fédération"
+
+#~ msgid "Create federations:"
+#~ msgstr ""
+
+#~ msgid ""
+#~ "With a federation name alone, the "
+#~ "SuperLink uses your personal namespace. "
+#~ "To select a namespace explicitly, use"
+#~ " ``flwr federation create @<namespace"
+#~ ">/<federation-name> supergrid``."
+#~ msgstr ""
+
+#~ msgid "List federations and show federation details:"
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Configure a simulation federation. For "
+#~ "example, change the number of simulated"
+#~ " SuperNodes:"
+#~ msgstr ""
+
+#~ msgid "Manage federation invitations:"
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Remove an account from a federation. "
+#~ "This can only be done by the "
+#~ "federation owner."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Archive a federation. This action can"
+#~ " only be done by the federation "
+#~ "owner and cannot be undone."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Flower Federation management is a new"
+#~ " feature introduced in Flower 1.24.0. "
+#~ "It gains new functionality in subsequent"
+#~ " releases. Changes to the functionality "
+#~ "described in this guide are also "
+#~ "expected as the features provided via"
+#~ " the ``flwr federation`` commands mature."
+#~ msgstr ""
+#~ "Flower Gestion de la fédération est "
+#~ "une nouvelle fonctionnalité introduite dans"
+#~ " Flower 1.24.0. Elle gagne de "
+#~ "nouvelles fonctionnalités dans les versions"
+#~ " ultérieures. Les modifications à la "
+#~ "fonctionnalité décrite dans ce guide "
+#~ "sont également attendues, car les "
+#~ "fonctionnalités fournies via les commandes "
+#~ "``flwr federation`` mûrissent."
+
+#~ msgid "List Federations"
+#~ msgstr "Lister les Fédérations"
+
+#~ msgid "Inspect a Federation"
+#~ msgstr "Inspecter une Fédération"
+
+#~ msgid ""
+#~ "You can inspect a specific federation"
+#~ " by passing its federation ID to "
+#~ "``flwr federation list``. With this "
+#~ "command, you will be able to see"
+#~ " the following information about a "
+#~ "federation:"
+#~ msgstr ""
+#~ "Vous pouvez inspecter une fédération "
+#~ "spécifique en fournissant le federation "
+#~ "ID à la commande ``flwr federation "
+#~ "list``. Avec cette commande, vous "
+#~ "pourrez voir les informations suivantes "
+#~ "sur une fédération :"
+
+#~ msgid ""
+#~ "The ``flwr federation list --federation "
+#~ "<federation-id>`` command expects the "
+#~ "federation ID as an argument:"
+#~ msgstr ""
+#~ "La commande ``flwr federation list "
+#~ "--federation <federation-id>`` nécessite "
+#~ "l'identifiant de la fédération à "
+#~ "inspecter comme argument :"
+
+#~ msgid "Per-run override of Simulation Runtime configuration"
+#~ msgstr "Surcharge de la configuration du Simulation Runtime par exécution"
+
+#~ msgid ""
+#~ "Sometimes, you might want to override"
+#~ " the default simulation configuration for"
+#~ " a specific run. You can do so"
+#~ " by passing the same options as "
+#~ "above to |flwr_run_link|_ but using the"
+#~ " `--federation-config` flag, and expressed"
+#~ " as a single string. For example, "
+#~ "let's say you want to run a "
+#~ "single simulation with 256 ``SuperNodes`` "
+#~ "instead of the now default 100, "
+#~ "reduce the number of CPUs per "
+#~ "``ClientApp`` to 1 and leave the "
+#~ "GPU allocation unchanged. You would run:"
+#~ msgstr ""
+#~ "Parfois, vous pourriez vouloir surcharger "
+#~ "la configuration de simulation par "
+#~ "défaut pour une exécution spécifique. "
+#~ "Vous pouvez le faire en passant "
+#~ "les mêmes options que ci-dessus à"
+#~ " |flwr_run_link|_ mais en utilisant la "
+#~ "balise `--federation-config` et exprimés "
+#~ "sous forme de chaîne unique. Par "
+#~ "exemple, supposons que vous voulez "
+#~ "exécuter une seule simulation avec 256"
+#~ " ``SuperNodes`` au lieu des 100 par"
+#~ " défaut, réduire le nombre de "
+#~ "processeurs par ``ClientApp`` à 1 et "
+#~ "laisser inchangée l'allocation GPU. Vous "
+#~ "feriez :"
+
+#~ msgid ""
+#~ "The `--federation-config` flag accepts "
+#~ "any of the options that can be "
+#~ "set with ``flwr federation simulation-"
+#~ "config`` using the same syntax but "
+#~ "expressed as a single string and "
+#~ "without the ``--`` prefix."
+#~ msgstr ""
+#~ "La balise `--federation-config` accepte "
+#~ "n'importe quelle option qui peut être"
+#~ " configurée avec ``flwr federation "
+#~ "simulation-config`` en utilisant la même"
+#~ " syntaxe mais exprimée sous forme de"
+#~ " chaîne unique et sans le préfixe "
+#~ "``--``."
+
+#~ msgid "Manage Federations"
+#~ msgstr "Gérez les Fédérations"
+
+#~ msgid "Federation ID."
+#~ msgstr "Identifiant de la fédération (federation ID)."
+
+#~ msgid "Create a new federation."
+#~ msgstr "Créez une nouvelle fédération."
+
+#~ msgid "Lowercase federation name, optionally prefixed by @namespace/."
+#~ msgstr ""
+
+#~ msgid "Federation ID to display"
+#~ msgstr "ID de la fédération à afficher"
+
+#~ msgid ""
+#~ "The federation ID to submit the "
+#~ "run to; must be in the format "
+#~ "`@<account>/<federation-name>`."
+#~ msgstr ""
+#~ "L'ID de la fédération où soumettre "
+#~ "le run; doit être dans la forme"
+#~ " `@<account>/<federation-name>`."
+
+#~ msgid ""
+#~ "Override federation configuration values using"
+#~ " one of the following formats:"
+#~ msgstr ""
+
+#~ msgid "Add a SuperNode to the federation."
+#~ msgstr "Ajoutez un SuperNode à la fédération."
+
+#~ msgid ""
+#~ "In SuperGrid, use the ``--federation`` "
+#~ "flag with the federation ID to run"
+#~ " your app. If you omit it, "
+#~ "Flower uses ``@<your-account>/workspace``. "
+#~ "Learn more in :doc:`Create and Manage"
+#~ " Federations on SuperGrid <how-to-"
+#~ "create-and-manage-federations>`."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "In the above ``flwr run`` command "
+#~ "you are not specifying a federation, "
+#~ "this is because for local prototyping"
+#~ " there is only one federation "
+#~ "available. Because of this, the "
+#~ "``--federation`` flag is not required."
+#~ msgstr ""
+#~ "Dans la commande ci-dessus ``flwr "
+#~ "run``, vous n'êtes pas spécifique d'une"
+#~ " fédération, c'est parce que pour la"
+#~ " prototypage local il n'y a qu'une"
+#~ " seule fédération disponible. En raison "
+#~ "de cela, le drapeau ``--federation`` "
+#~ "n'est pas requis."
 
