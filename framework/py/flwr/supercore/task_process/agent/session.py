@@ -29,35 +29,32 @@ from typing import cast
 from uuid import uuid4
 
 from google.protobuf.json_format import ParseDict
-from httpx import HTTPStatusError
 
-from flwr.agentapp import AgentConnectors, AgentEvents, AgentGrid, AgentSession
-from flwr.app import Message
+from flwr.agentapp import (
+    AgentConnectors,
+    AgentEvents,
+    AgentFiles,
+    AgentGrid,
+    AgentSession,
+    AgentSpace,
+)
 from flwr.common.logger import log
-from flwr.common.serde import message_from_proto, message_to_proto
 
 # pylint: disable=E0611
-from flwr.proto.control_pb2 import StartAutomationRequest, StartRunRequest
+from flwr.proto.control_pb2 import Agent, StartAutomationRequest, StartRunRequest
 from flwr.proto.runseries_pb2 import CompactedContext
 from flwr.proto.runtime_pb2 import (
-    CreateTaskRequest,
     GetCompactedContextsRequest,
     GetRunSeriesEventsRequest,
-    PullTaskMessageRequest,
     PushTaskEventsRequest,
-    PushTaskMessageRequest,
     PutCompactedContextRequest,
 )
 from flwr.proto.task_pb2 import TaskEvent
 
 # pylint: enable=E0611
-from flwr.supercore.constant import TaskType
 from flwr.supercore.error import ApiErrorCode, FlowerError
-from flwr.supercore.json_message.connector_message import (
-    ConnectorRequest,
-    ConnectorResponse,
-)
 from flwr.supercore.runtime import RuntimeHttpClient
+from flwr.supercore.task_process.call_connector import call_connector
 from flwr.supercore.task_process.connector.automation import START_AUTOMATION_TOOL_NAME
 from flwr.supercore.task_process.connector.registry import (
     get_connector_discovery_tool,
@@ -68,8 +65,6 @@ from flwr.supercore.task_process.connector.registry import (
 from flwr.supercore.typing import JSONObject, JSONValue
 from flwr.supercore.utils import strict_json_dumps, strict_json_loads
 
-_DEFAULT_TASK_REPLY_TIMEOUT = 300.0
-_DEFAULT_TASK_REPLY_POLL_INTERVAL = 0.25
 _EVENT_PUBLISH_BATCH_SIZE = 16
 _EVENT_PUBLISH_QUEUE_SIZE = 256
 _EVENT_PUBLISH_BATCH_WAIT = 0.05
@@ -125,7 +120,7 @@ class RuntimeAgentEvents(AgentEvents):
     def get_compacted_contexts(
         self, *, limit: int = 1, before_context_id: int | None = None
     ) -> list[JSONObject]:
-        """Get summaries from the current run series."""
+        """Get summaries for the agent."""
         response = self._stub.GetCompactedContexts(
             GetCompactedContextsRequest(
                 limit=limit, before_context_id=before_context_id
@@ -134,7 +129,7 @@ class RuntimeAgentEvents(AgentEvents):
         return [
             {
                 "id": context.id,
-                "series_id": context.series_id,
+                "agent_id": context.agent_id,
                 "through_event_id": context.through_event_id,
                 "text": context.text,
                 "created_at": context.created_at,
@@ -146,7 +141,7 @@ class RuntimeAgentEvents(AgentEvents):
     def put_compacted_context(
         self, *, through_event_id: int, text: str, token_count: int
     ) -> None:
-        """Store a summary in the current run series."""
+        """Store a summary for the agent."""
         self._stub.PutCompactedContext(
             PutCompactedContextRequest(
                 context=CompactedContext(
@@ -230,17 +225,29 @@ class RuntimeAgentEvents(AgentEvents):
 class RuntimeAgentSession(AgentSession):
     """AgentSession bound to one AgentApp task."""
 
-    def __init__(
+    def __init__(  # pylint: disable=too-many-arguments
         self,
         prompt: str,
         connectors: AgentConnectors,
         events: AgentEvents,
         grid: AgentGrid,
+        *,
+        files: AgentFiles,
+        space: AgentSpace | None = None,
+        identity: Agent | None = None,
     ) -> None:
         self._prompt = prompt
         self._connectors = connectors
         self._events = events
         self._grid = grid
+        self._files = files
+        self._space = space
+        self._identity = identity
+
+    @property
+    def identity(self) -> Agent | None:
+        """Return the stored identity of this agent, when available."""
+        return self._identity
 
     @property
     def prompt(self) -> str:
@@ -262,6 +269,16 @@ class RuntimeAgentSession(AgentSession):
         """Model-facing federation Grid API."""
         return self._grid
 
+    @property
+    def files(self) -> AgentFiles:
+        """Return the agent's persistent file API."""
+        return self._files
+
+    @property
+    def space(self) -> AgentSpace | None:
+        """Space messaging API, or None when unavailable for this session."""
+        return self._space
+
 
 class RuntimeAgentConnectors(AgentConnectors):
     """AgentConnectors implementation for model tools."""
@@ -269,7 +286,7 @@ class RuntimeAgentConnectors(AgentConnectors):
     def __init__(self, agent_runtime: AgentRuntime) -> None:
         self._agent_runtime = agent_runtime
 
-    def tools(self, names: Sequence[str], *, refresh: bool = False) -> list[JSONObject]:
+    def tools(self, names: Sequence[str], refresh: bool = False) -> list[JSONObject]:
         """Return schemas, optionally refreshing the runtime discovery cache."""
         return [
             tool
@@ -309,7 +326,7 @@ class AgentRuntime:
         stub: RuntimeHttpClient,
         run_id: int,
         task_id: int,
-        start_run_request: StartRunRequest,
+        start_run_request: StartRunRequest | None = None,
         events: AgentEvents,
     ) -> None:
         self._stub = stub
@@ -317,12 +334,14 @@ class AgentRuntime:
         self._task_id = task_id
         self._start_run_request = start_run_request
         self._events = events
-        self._discovered_tools: dict[str, list[JSONObject]] = {}
-        self._discovery_locks: defaultdict[str, Lock] = defaultdict(Lock)
+        self._discovered_tools: dict[tuple[str, int | None], list[JSONObject]] = {}
+        self._discovery_locks: defaultdict[tuple[str, int | None], Lock] = defaultdict(
+            Lock
+        )
         self._discovery_lock = Lock()
 
     def get_connector_tools(
-        self, connector_ref: str, *, refresh: bool = False
+        self, connector_ref: str, refresh: bool = False, connector_id: int | None = None
     ) -> list[JSONObject]:
         """Return static tools plus a copied, run-scoped dynamic catalog."""
         tools = get_connector_tools(connector_ref)
@@ -330,15 +349,13 @@ class AgentRuntime:
             return tools
         try:
             discovered = deepcopy(
-                self._discover_connector_tools(connector_ref, refresh=refresh)
+                self._discover_connector_tools(
+                    connector_ref, refresh=refresh, connector_id=connector_id
+                )
             )
-        except HTTPStatusError as exc:
-            error = FlowerError.from_json(exc.response.text)
-            if (
-                exc.response.status_code == 403
-                and error is not None
-                and error.code == ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE
-            ):
+        except FlowerError as error:
+            # Only an explicit connector-access rejection makes discovery optional.
+            if error.code == ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE:
                 log(
                     ERROR,
                     "Skipping tool discovery for unavailable connector %s "
@@ -355,23 +372,27 @@ class AgentRuntime:
         return tools + discovered
 
     def _discover_connector_tools(
-        self, connector_ref: str, *, refresh: bool = False
+        self, connector_ref: str, refresh: bool = False, connector_id: int | None = None
     ) -> list[JSONObject]:
         """Cache tool metadata and serialize discovery only within each connector."""
+        key = (connector_ref, connector_id)
         with self._discovery_lock:
-            lock = self._discovery_locks[connector_ref]
+            lock = self._discovery_locks[key]
         with lock:
             if refresh:
-                self._discovered_tools.pop(connector_ref, None)
-            if connector_ref in self._discovered_tools:
-                return self._discovered_tools[connector_ref]
+                self._discovered_tools.pop(key, None)
+            if key in self._discovered_tools:
+                return self._discovered_tools[key]
             operation = get_connector_discovery_tool(connector_ref)
             if operation is None:
                 raise ValueError(
                     f"Connector '{connector_ref}' has no discovery source."
                 )
             result = self.create_connector_response(
-                name=operation, call_id=uuid4().hex, arguments={}
+                name=operation,
+                call_id=uuid4().hex,
+                arguments={},
+                connector_id=connector_id,
             )
             if not isinstance(result, list) or not all(
                 isinstance(tool, dict) for tool in result
@@ -398,17 +419,23 @@ class AgentRuntime:
                         f"Connector '{connector_ref}' returned invalid tool names."
                     )
                 names.add(name.lower())
-            self._discovered_tools[connector_ref] = tools
+            self._discovered_tools[key] = tools
             return tools
 
     def create_connector_response(
-        self, *, name: str, call_id: str, arguments: JSONObject
+        self,
+        name: str,
+        call_id: str,
+        arguments: JSONObject,
+        connector_id: int | None = None,
     ) -> JSONValue:
-        """Create one connector response."""
+        """Resolve the tool's canonical name before calling the connector."""
         name = name.strip().lower()
         connector_ref = get_connector_ref(name)
         if is_dynamic_connector_tool(name):
-            catalog = self._discover_connector_tools(connector_ref)
+            catalog = self._discover_connector_tools(
+                connector_ref, connector_id=connector_id
+            )
             tool = next(
                 (tool for tool in catalog if cast(str, tool["name"]).lower() == name),
                 None,
@@ -416,40 +443,29 @@ class AgentRuntime:
             if tool is None:
                 raise ValueError(f"Unsupported discovered tool '{name}'.")
             name = cast(str, tool["name"])
-        create_res = self._stub.CreateTask(
-            CreateTaskRequest(type=TaskType.CONNECTOR, connector_ref=connector_ref)
-        )
-        if not create_res.HasField("task_id"):
-            raise RuntimeError("Connector task could not be created.")
-
-        connector_task_id = create_res.task_id
-        message = ConnectorRequest(
-            dst_task_id=connector_task_id,
+        return call_connector(
+            self._stub,
+            connector_ref=connector_ref,
             name=name,
             call_id=call_id,
             arguments=arguments,
+            connector_id=connector_id,
         )
-        response_message = self._send_and_receive(message)
-        response = ConnectorResponse.from_message(response_message)
-        response_payload = response.payload
 
-        error = response_payload.get("error")
-        if error is not None:
-            if isinstance(error, dict) and isinstance(error.get("message"), str):
-                raise RuntimeError(f"Connector '{name}' failed: {error['message']}")
-            raise RuntimeError(f"Connector '{name}' failed.")
-
-        return response_payload["output"]
-
-    def call_connector_with_events(
-        self, *, name: str, call_id: str, arguments: JSONObject
+    def call_connector_with_events(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+        self,
+        name: str,
+        call_id: str,
+        arguments: JSONObject,
+        connector_id: int | None = None,
+        event_name: str | None = None,
     ) -> JSONObject:
         """Call a connector and emit/persist its activity events."""
         name = name.strip().lower()
         function_call: JSONObject = {
             "type": "function_call",
             "call_id": call_id,
-            "name": name,
+            "name": event_name or name,
             "arguments": strict_json_dumps(arguments, compact=True),
         }
         self.push_run_events([function_call])
@@ -459,24 +475,41 @@ class AgentRuntime:
                 name=name,
                 call_id=call_id,
                 arguments=arguments,
+                connector_id=connector_id,
             )
-        except Exception:  # pylint: disable=broad-exception-caught
-            error_output: JSONObject = {
-                "error": {
-                    "code": "connector_error",
-                    "message": "Connector execution failed.",
-                }
-            }
-            self.push_run_events(
-                [
-                    {
-                        "type": "function_call_output",
-                        "call_id": call_id,
-                        "output": strict_json_dumps(error_output, compact=True),
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            # Return permission denials to the model so it can continue the run.
+            # Pylint misses the isinstance guard on the caught exception.
+            # pylint: disable=no-member
+            if (
+                isinstance(exc, FlowerError)
+                and exc.code == ApiErrorCode.RUNTIME_CONNECTOR_TOOL_NOT_ALLOWED
+            ):
+                output = {
+                    "error": {
+                        "code": "connector_tool_not_allowed",
+                        "message": exc.public_details
+                        or f"Tool {name!r} is not allowed on this connection.",
                     }
-                ]
-            )
-            raise
+                }
+            # pylint: enable=no-member
+            else:
+                error_output: JSONObject = {
+                    "error": {
+                        "code": "connector_error",
+                        "message": "Connector execution failed.",
+                    }
+                }
+                self.push_run_events(
+                    [
+                        {
+                            "type": "function_call_output",
+                            "call_id": call_id,
+                            "output": strict_json_dumps(error_output, compact=True),
+                        }
+                    ]
+                )
+                raise
 
         output_item: JSONObject = {
             "type": "function_call_output",
@@ -519,23 +552,39 @@ class AgentRuntime:
                 "series_id": response.series_id,
                 "next_run_at": response.next_run_at,
             }
-        except Exception:  # pylint: disable=broad-exception-caught
-            error_output: JSONObject = {
-                "error": {
-                    "code": "automation_error",
-                    "message": "Automation execution failed.",
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            # Return confirmed validation rejections so the model can repair its call.
+            # Pylint misses the isinstance guard on the caught exception.
+            # pylint: disable=no-member
+            if (
+                isinstance(exc, FlowerError)
+                and exc.code == ApiErrorCode.INVALID_AUTOMATION_REQUEST
+            ):
+                output = {
+                    "error": {
+                        "code": "invalid_automation_request",
+                        "message": exc.public_details or "Invalid automation request.",
+                    },
+                    "automation_created": False,
                 }
-            }
-            self.push_run_events(
-                [
-                    {
-                        "type": "function_call_output",
-                        "call_id": call_id,
-                        "output": strict_json_dumps(error_output, compact=True),
+            # pylint: enable=no-member
+            else:
+                error_output: JSONObject = {
+                    "error": {
+                        "code": "automation_error",
+                        "message": "Automation execution failed.",
                     }
-                ]
-            )
-            raise
+                }
+                self.push_run_events(
+                    [
+                        {
+                            "type": "function_call_output",
+                            "call_id": call_id,
+                            "output": strict_json_dumps(error_output, compact=True),
+                        }
+                    ]
+                )
+                raise
 
         output_item: JSONObject = {
             "type": "function_call_output",
@@ -549,48 +598,3 @@ class AgentRuntime:
         """Queue structured run events for `StreamRunEvents` clients."""
         for event in events:
             self._events.emit(event)
-
-    def _push_task_message(self, message: Message) -> None:
-        """Push one task message and return its message ID."""
-        message.metadata.__dict__["_message_id"] = message.object_id
-        self._stub.PushTaskMessage(
-            PushTaskMessageRequest(message=message_to_proto(message))
-        )
-
-    def _pull_task_messages(self, src_task_id: int) -> list[Message]:
-        """Pull pending task messages from one child task."""
-        res = self._stub.PullTaskMessage(
-            PullTaskMessageRequest(limit=1, src_task_id=src_task_id)
-        )
-        return [message_from_proto(msg) for msg in res.messages]
-
-    def _send_and_receive(self, message: Message) -> Message:
-        """Send one message and wait for its destination child task's direct reply.
-
-        For now, `flwr-agentapp` expects a strict one-request-one-reply exchange with
-        child tasks, so any non-matching pulled message is treated as an error.
-        """
-        child_task_id = message.metadata.dst_task_id
-        if child_task_id is None:
-            raise ValueError("Task message requires a destination task ID.")
-
-        # Push the message to the child task
-        self._push_task_message(message)
-        message_id = message.metadata.message_id
-
-        # Pull until a message arrives that replies to the pushed message, or timeout
-        deadline = time.monotonic() + _DEFAULT_TASK_REPLY_TIMEOUT
-        while True:
-            # The request destination becomes the source of its reply.
-            for pulled_msg in self._pull_task_messages(src_task_id=child_task_id):
-                if pulled_msg.metadata.reply_to_message_id != message_id:
-                    raise RuntimeError(
-                        "Received a message that does not reply to the request."
-                    )
-                return pulled_msg
-
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise TimeoutError("Timed out waiting for child task response.")
-
-            time.sleep(min(_DEFAULT_TASK_REPLY_POLL_INTERVAL, remaining))

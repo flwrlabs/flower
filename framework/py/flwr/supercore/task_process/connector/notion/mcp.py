@@ -26,7 +26,12 @@ import httpx
 
 from flwr.supercore.typing import JSONObject
 
-from ..definition import ActionAccess, ActionDefinition, ConnectorExecutionContext
+from ..definition import (
+    ActionAccess,
+    ActionDefinition,
+    ConnectorContext,
+    ConnectorExecutionContext,
+)
 from ..http import ConnectorApiError
 
 if TYPE_CHECKING:
@@ -43,7 +48,7 @@ class NotionApiError(ConnectorApiError):
 
 
 @asynccontextmanager
-async def _session(context: ConnectorExecutionContext) -> AsyncIterator[ClientSession]:
+async def _session(context: ConnectorContext) -> AsyncIterator[ClientSession]:
     """Try Streamable HTTP, falling back to SSE before handing out the session."""
     token = context.credentials.get("access_token")
     if not isinstance(token, str) or not token:
@@ -86,14 +91,9 @@ async def _initialized_session(
 ) -> AsyncIterator[ClientSession]:
     """Open one transport and clean up if its connection or initialization fails."""
     # pylint: disable=import-outside-toplevel
-    try:
-        from mcp import ClientSession
-        from mcp.client.sse import sse_client
-        from mcp.client.streamable_http import streamable_http_client
-    except ModuleNotFoundError:
-        raise ImportError(
-            "Notion MCP requires the optional 'flwr[agent]' dependencies."
-        ) from None
+    from mcp import ClientSession
+    from mcp.client.sse import sse_client
+    from mcp.client.streamable_http import streamable_http_client
 
     headers = {"Authorization": f"Bearer {token}"}
     async with AsyncExitStack() as stack:
@@ -115,12 +115,12 @@ async def _initialized_session(
         yield session
 
 
-def discover_tools(context: ConnectorExecutionContext) -> list[ActionDefinition]:
+def discover_tools(context: ConnectorContext) -> list[ActionDefinition]:
     """Discover account-specific tools from Notion's MCP server."""
     return asyncio.run(_discover_tools(context))
 
 
-async def _discover_tools(context: ConnectorExecutionContext) -> list[ActionDefinition]:
+async def _discover_tools(context: ConnectorContext) -> list[ActionDefinition]:
     """Follow tools/list cursors and preserve Notion's remote schemas and names."""
     actions: list[ActionDefinition] = []
     cursor: str | None = None

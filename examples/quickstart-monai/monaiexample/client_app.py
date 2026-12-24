@@ -26,9 +26,9 @@ def train(msg: Message, context: Context):
     trainloader, _ = load_data(num_partitions, partition_id, batch_size)
     train_loss = train_func(model, trainloader, epoch_num=1, device=device)
 
-    # Construct and return the reply Message
+    # FedAvg weights replies by examples, including any partial final batch.
     model_record = ArrayRecord(model.state_dict())
-    metrics = {"train_loss": train_loss, "num-examples": len(trainloader)}
+    metrics = {"train_loss": train_loss, "num-examples": len(trainloader.dataset)}
     metric_record = MetricRecord(metrics)
     content = RecordDict({"arrays": model_record, "metrics": metric_record})
     return Message(content=content, reply_to=msg)
@@ -56,11 +56,11 @@ def evaluate(msg: Message, context: Context):
         device,
     )
 
-    # Construct and return reply Message
+    # Weight validation metrics by the number of examples evaluated.
     metrics = {
         "eval_loss": eval_loss,
         "eval_acc": eval_acc,
-        "num-examples": len(valloader),
+        "num-examples": len(valloader.dataset),
     }
     metric_record = MetricRecord(metrics)
     content = RecordDict({"metrics": metric_record})

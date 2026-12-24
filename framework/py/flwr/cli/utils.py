@@ -357,13 +357,7 @@ def init_http_client_from_connection(
         """Refresh and return the account credentials."""
         if http_client is None:
             raise RuntimeError("HTTP client is not initialized")
-        response = http_client.RefreshAuthTokens(
-            RefreshAuthTokensRequest(refresh_token=refresh_token)
-        )
-        return AccountAuthCredentials(
-            access_token=response.access_token,
-            refresh_token=response.refresh_token,
-        )
+        return refresh_account_auth_tokens(http_client, refresh_token)
 
     # Keep version compatibility and account authentication consistent for every
     # Control API request made through this client.
@@ -378,6 +372,19 @@ def init_http_client_from_connection(
         ],
     )
     return http_client
+
+
+def refresh_account_auth_tokens(
+    control_client: ControlHttpClient, refresh_token: str
+) -> AccountAuthCredentials:
+    """Exchange a refresh token for a new account credential pair."""
+    response = control_client.RefreshAuthTokens(
+        RefreshAuthTokensRequest(refresh_token=refresh_token)
+    )
+    return AccountAuthCredentials(
+        access_token=response.access_token,
+        refresh_token=response.refresh_token,
+    )
 
 
 @contextmanager  # docsig: disable=SIG503
@@ -421,7 +428,7 @@ def flwr_cli_exc_handler(
     Parameters
     ----------
     custom_handler : Callable[[Exception], None] | None
-        Optional handler called with the caught transport error before applying the
+        Optional handler called with the caught error before applying the
         default Flower CLI error handling.
 
     Yields
@@ -436,18 +443,18 @@ def flwr_cli_exc_handler(
     """
     try:
         yield
-    except httpx.HTTPError as err:
+    except (FlowerError, httpx.HTTPError) as err:
         if custom_handler is not None:
             custom_handler(err)
+
+        if isinstance(err, FlowerError):
+            raise click.ClickException(_format_flower_error(err)) from None
 
         if isinstance(err, httpx.RequestError):
             raise click.ClickException(SUPERLINK_UNAVAILABLE_MESSAGE) from None
 
         if isinstance(err, httpx.HTTPStatusError):
-            response = err.response
-            if flower_error := FlowerError.from_json(response.text):
-                raise click.ClickException(_format_flower_error(flower_error)) from None
-
+            response = err.response  # pylint: disable=no-member
             if response.status_code == httpx.codes.UNAUTHORIZED:
                 raise click.ClickException(AUTHENTICATION_FAILED_MESSAGE) from None
 
@@ -601,22 +608,3 @@ def filter_paths_for_publish(
             raise AppPathDepthError(rel_pth, MAX_DIR_DEPTH)
         ret_files[rel_pth] = files[rel_pth]
     return ret_files
-
-
-def validate_federation_name(name: str) -> tuple[bool, str]:
-    """Validate a federation name based on specific security and formatting rules.
-
-    The same validation rules as project names are applied.
-
-    Parameters
-    ----------
-    name : str
-        The federation name to validate.
-
-    Returns
-    -------
-        tuple: (bool, str)
-               - A boolean indicating if the name is valid (True/False).
-               - A string containing a success message or a detailed error message.
-    """
-    return is_valid_name(name)

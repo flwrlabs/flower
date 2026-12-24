@@ -63,6 +63,21 @@ def test_http_error_translator_mapped_flower_error() -> None:
     assert b"internal diagnostic message" not in response.body
 
 
+def test_runtime_automation_rejection_names_space_agentapps() -> None:
+    """Expose the current automation eligibility rule to API callers."""
+    error_code = ApiErrorCode.RUNTIME_AUTOMATION_CREATION_NOT_ALLOWED
+    response = _run_translator(FlowerError(error_code, "internal diagnostic message"))
+
+    _assert_json_response(
+        response,
+        status.HTTP_403_FORBIDDEN,
+        {
+            "detail": "Only Space AgentApps can create automations.",
+            "code": error_code.value,
+        },
+    )
+
+
 def test_http_error_translator_includes_public_details() -> None:
     """Expose public details separately from the catalog message."""
     error_code = ApiErrorCode.INVALID_FEDERATION_NAME

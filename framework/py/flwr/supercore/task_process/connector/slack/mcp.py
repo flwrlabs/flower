@@ -26,7 +26,12 @@ import httpx
 
 from flwr.supercore.typing import JSONObject
 
-from ..definition import ActionAccess, ActionDefinition, ConnectorExecutionContext
+from ..definition import (
+    ActionAccess,
+    ActionDefinition,
+    ConnectorContext,
+    ConnectorExecutionContext,
+)
 from ..http import ConnectorApiError
 
 if TYPE_CHECKING:
@@ -42,16 +47,11 @@ class SlackApiError(ConnectorApiError):
 
 
 @asynccontextmanager
-async def _session(context: ConnectorExecutionContext) -> AsyncIterator[ClientSession]:
-    """Open an authenticated MCP session using this task's bound credentials."""
+async def _session(context: ConnectorContext) -> AsyncIterator[ClientSession]:
+    """Open an authenticated MCP session using the connection's credentials."""
     # pylint: disable=import-outside-toplevel
-    try:
-        from mcp import ClientSession
-        from mcp.client.streamable_http import streamable_http_client
-    except ModuleNotFoundError:
-        raise ImportError(
-            "Slack MCP requires the optional 'flwr[agent]' dependencies."
-        ) from None
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
 
     token = context.credentials.get("access_token")
     if not isinstance(token, str) or not token:
@@ -90,12 +90,12 @@ async def _session(context: ConnectorExecutionContext) -> AsyncIterator[ClientSe
     raise error from None
 
 
-def discover_tools(context: ConnectorExecutionContext) -> list[ActionDefinition]:
+def discover_tools(context: ConnectorContext) -> list[ActionDefinition]:
     """Discover account-specific tools from Slack's MCP server."""
     return asyncio.run(_discover_tools(context))
 
 
-async def _discover_tools(context: ConnectorExecutionContext) -> list[ActionDefinition]:
+async def _discover_tools(context: ConnectorContext) -> list[ActionDefinition]:
     """Follow tools/list cursors and normalize Slack's tool-name prefix."""
     actions: list[ActionDefinition] = []
     cursor: str | None = None

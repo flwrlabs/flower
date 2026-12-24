@@ -41,6 +41,8 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     GetCompactedContextsResponse,
     GetConnectorRequest,
     GetConnectorResponse,
+    GetConnectorToolPermissionsRequest,
+    GetConnectorToolPermissionsResponse,
     GetFileRequest,
     GetFileResponse,
     GetNodesRequest,
@@ -49,6 +51,8 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     GetRunSeriesEventsResponse,
     GetSpaceEventsRequest,
     GetSpaceEventsResponse,
+    ListAgentConnectorsRequest,
+    ListAgentConnectorsResponse,
     ListFilesRequest,
     ListFilesResponse,
     PullAppMessagesRequest,
@@ -74,6 +78,13 @@ from flwr.proto.runtime_pb2 import (  # pylint: disable=E0611
     SendTaskHeartbeatRequest,
     SendTaskHeartbeatResponse,
 )
+from flwr.proto.space_pb2 import (  # pylint: disable=E0611
+    GetSpaceItemsRequest,
+    GetSpaceItemsResponse,
+    SendSpaceItemRequest,
+    SendSpaceItemResponse,
+)
+from flwr.supercore.interceptors import FlowerErrorHttpInterceptor
 from flwr.supercore.protobuf.client import ProtobufClient
 
 
@@ -81,6 +92,9 @@ from flwr.supercore.protobuf.client import ProtobufClient
 # pylint: disable=invalid-name
 class RuntimeHttpClient(ProtobufClient):  # pylint: disable=too-many-public-methods
     """Protobuf-over-HTTP client for the Runtime API."""
+
+    # Let version checks handle the response before translating Flower errors.
+    _default_interceptors = (FlowerErrorHttpInterceptor(),)
 
     def AcquireTask(self, request: AcquireTaskRequest) -> AcquireTaskResponse:
         """Acquire the oldest eligible pending task."""
@@ -245,6 +259,24 @@ class RuntimeHttpClient(ProtobufClient):  # pylint: disable=too-many-public-meth
             response_type=GetSpaceEventsResponse,
         )
 
+    def GetSpaceItems(self, request: GetSpaceItemsRequest) -> GetSpaceItemsResponse:
+        """Read items from the authenticated task's Space."""
+        return self._unary_unary(
+            path="/v1/runtime/get-space-items",
+            rpc_method="/flwr.proto.Runtime/GetSpaceItems",
+            request=request,
+            response_type=GetSpaceItemsResponse,
+        )
+
+    def SendSpaceItem(self, request: SendSpaceItemRequest) -> SendSpaceItemResponse:
+        """Publish a message item as the task's agent participant."""
+        return self._unary_unary(
+            path="/v1/runtime/send-space-item",
+            rpc_method="/flwr.proto.Runtime/SendSpaceItem",
+            request=request,
+            response_type=SendSpaceItemResponse,
+        )
+
     def GetCompactedContexts(
         self, request: GetCompactedContextsRequest
     ) -> GetCompactedContextsResponse:
@@ -287,6 +319,28 @@ class RuntimeHttpClient(ProtobufClient):  # pylint: disable=too-many-public-meth
             rpc_method="/flwr.proto.Runtime/RecordTaskUsage",
             request=request,
             response_type=RecordTaskUsageResponse,
+        )
+
+    def ListAgentConnectors(
+        self, request: ListAgentConnectorsRequest
+    ) -> ListAgentConnectorsResponse:
+        """List connections owned by the authenticated task's agent."""
+        return self._unary_unary(
+            path="/v1/runtime/list-agent-connectors",
+            rpc_method="/flwr.proto.Runtime/ListAgentConnectors",
+            request=request,
+            response_type=ListAgentConnectorsResponse,
+        )
+
+    def GetConnectorToolPermissions(
+        self, request: GetConnectorToolPermissionsRequest
+    ) -> GetConnectorToolPermissionsResponse:
+        """Read current tool permissions for multiple connectors."""
+        return self._unary_unary(
+            path="/v1/runtime/get-connector-tool-permissions",
+            rpc_method="/flwr.proto.Runtime/GetConnectorToolPermissions",
+            request=request,
+            response_type=GetConnectorToolPermissionsResponse,
         )
 
     def GetConnector(self, request: GetConnectorRequest) -> GetConnectorResponse:

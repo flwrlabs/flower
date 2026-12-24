@@ -17,12 +17,16 @@
 
 from abc import abstractmethod
 
+from flwr.proto.task_pb2 import Task  # pylint: disable=E0611
 from flwr.supercore.corestate import CoreState
 from flwr.supercore.run import Run
 
 
 class NodeState(CoreState):
     """Abstract base class for node state."""
+
+    def _store_task_lifecycle_event(self, event_type: str, task: Task) -> None:
+        """Only SuperLink maintains the Space membership and user event feeds."""
 
     @abstractmethod
     def set_node_id(self, node_id: int) -> None:
@@ -36,21 +40,6 @@ class NodeState(CoreState):
         ----------
         run : Run
             The `Run` instance to store.
-        """
-
-    @abstractmethod
-    def get_run(self, run_id: int) -> Run | None:
-        """Retrieve a run by its ID.
-
-        Parameters
-        ----------
-        run_id : int
-            The ID of the run to retrieve.
-
-        Returns
-        -------
-        Optional[Run]
-            The `Run` instance if found, otherwise None.
         """
 
     @abstractmethod

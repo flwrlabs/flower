@@ -154,7 +154,7 @@ jobs:
         uses: ./.github/actions/bootstrap
 
       - name: Install changelog updater dependency
-        run: python -m pip install GitPython==3.1.50
+        run: python -m pip install GitPython==3.2.1
 
       - name: Prepare Framework changelog inputs
         env:

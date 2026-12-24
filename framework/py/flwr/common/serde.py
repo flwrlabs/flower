@@ -647,7 +647,8 @@ def run_to_proto(run: Run) -> ProtoRun:
         finished_at=run.finished_at,
         status=run_status_to_proto(run.status),
         flwr_aid=run.flwr_aid,
-        federation=run.federation_id,
+        # Older clients still read the federation field.
+        federation=run.space_id,
         bytes_sent=run.bytes_sent,
         bytes_recv=run.bytes_recv,
         clientapp_runtime=run.clientapp_runtime,
@@ -657,10 +658,12 @@ def run_to_proto(run: Run) -> ProtoRun:
     )
     if run.primary_task_id is not None:
         proto.primary_task_id = run.primary_task_id
-    if run.space_id is not None:
-        proto.space_id = str(run.space_id)
+    if run.space_id:
+        proto.space_id = run.space_id
     if run.agent_id is not None:
-        proto.agent_id = run.agent_id
+        proto.agent_id = str(run.agent_id)
+    if run.trigger_item_id is not None:
+        proto.trigger_item_id = run.trigger_item_id
     return proto
 
 
@@ -678,7 +681,7 @@ def run_from_proto(run_proto: ProtoRun) -> Run:
         finished_at=run_proto.finished_at,
         status=run_status_from_proto(run_proto.status),
         flwr_aid=run_proto.flwr_aid,
-        federation_id=run_proto.federation,
+        space_id=run_proto.space_id,
         primary_task_id=(
             run_proto.primary_task_id if run_proto.HasField("primary_task_id") else None
         ),
@@ -688,8 +691,10 @@ def run_from_proto(run_proto: ProtoRun) -> Run:
         primary_task_type=run_proto.primary_task_type,
         series_id=run_proto.series_id,
         account_name=run_proto.account_name,
-        space_id=(UUID(run_proto.space_id) if run_proto.HasField("space_id") else None),
-        agent_id=(run_proto.agent_id if run_proto.HasField("agent_id") else None),
+        agent_id=(UUID(run_proto.agent_id) if run_proto.HasField("agent_id") else None),
+        trigger_item_id=(
+            run_proto.trigger_item_id if run_proto.HasField("trigger_item_id") else None
+        ),
     )
     return run
 

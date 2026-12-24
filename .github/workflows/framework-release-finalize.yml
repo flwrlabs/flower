@@ -2,8 +2,9 @@
 name: Finalize Framework Release
 
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -11,11 +12,14 @@ permissions:
 
 jobs:
   finalize-framework-release:
+    # Manual recovery uses main's release metadata; automatic releases require a merged release PR.
     if: >-
-      github.event.pull_request.merged == true &&
-      github.event.pull_request.base.ref == 'main' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.event.pull_request.head.ref, 'automation/release/framework-')
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.merged == true &&
+       github.event.pull_request.base.ref == 'main' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.event.pull_request.head.ref, 'automation/release/framework-'))
     name: Finalize Framework release
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -25,7 +29,8 @@ jobs:
       - name: Checkout merged release bookkeeping
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          # Pin bookkeeping to the PR merge or the main commit selected at dispatch.
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
           persist-credentials: false
 
       - name: Bootstrap

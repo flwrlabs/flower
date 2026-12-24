@@ -30,6 +30,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ArchiveFederationResponse,
     BeginConnectorOAuthRequest,
     BeginConnectorOAuthResponse,
+    BootstrapRequest,
+    BootstrapResponse,
     CompleteConnectorOAuthRequest,
     CompleteConnectorOAuthResponse,
     ConfigureSimulationFederationRequest,
@@ -40,12 +42,16 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     CreateFederationResponse,
     CreateInvitationRequest,
     CreateInvitationResponse,
+    DeleteAgentRequest,
+    DeleteAgentResponse,
     DisconnectConnectorRequest,
     DisconnectConnectorResponse,
     GetAuthTokensRequest,
     GetAuthTokensResponse,
     GetLoginDetailsRequest,
     GetLoginDetailsResponse,
+    GetNotificationPreferencesRequest,
+    GetNotificationPreferencesResponse,
     GetRunSeriesRequest,
     GetRunSeriesResponse,
     ListAgentsRequest,
@@ -58,6 +64,8 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     ListAutomationsResponse,
     ListConnectorsRequest,
     ListConnectorsResponse,
+    ListConnectorToolsRequest,
+    ListConnectorToolsResponse,
     ListFederationsRequest,
     ListFederationsResponse,
     ListInvitationsRequest,
@@ -86,39 +94,45 @@ from flwr.proto.control_pb2 import (  # pylint: disable=E0611
     RemoveNodeFromFederationResponse,
     RevokeInvitationRequest,
     RevokeInvitationResponse,
+    SetConnectorToolGrantRequest,
+    SetConnectorToolGrantResponse,
     SetFederationIconRequest,
     SetFederationIconResponse,
+    SetNotificationPreferencesRequest,
+    SetNotificationPreferencesResponse,
+    SetNotificationStateRequest,
+    SetNotificationStateResponse,
     ShowFederationRequest,
     ShowFederationResponse,
-    StartAutomationRequest,
-    StartAutomationResponse,
     StartRunRequest,
     StartRunResponse,
     StopAutomationRequest,
     StopAutomationResponse,
     StopRunRequest,
     StopRunResponse,
+    StreamEventsRequest,
+    StreamEventsResponse,
     StreamLogsRequest,
     StreamLogsResponse,
     StreamRunEventsRequest,
     StreamRunEventsResponse,
     UnregisterNodeRequest,
     UnregisterNodeResponse,
+    UpdateAgentRequest,
+    UpdateAgentResponse,
     UpdateRunSeriesDescriptionRequest,
     UpdateRunSeriesDescriptionResponse,
 )
 from flwr.proto.space_pb2 import (  # pylint: disable=E0611
-    CreateSpaceRequest,
-    CreateSpaceResponse,
-    GetSpaceMessagesRequest,
-    GetSpaceMessagesResponse,
+    GetSpaceItemsRequest,
+    GetSpaceItemsResponse,
     ListSpacesRequest,
     ListSpacesResponse,
-    SendSpaceMessageRequest,
-    SendSpaceMessageResponse,
+    SendSpaceItemRequest,
+    SendSpaceItemResponse,
 )
 from flwr.server.superlink.linkstate import LinkState
-from flwr.supercore.auth.typing import AccountInfo
+from flwr.supercore.auth.typing import AuthenticatedUser
 from flwr.supercore.dependencies.version import VersionDependency
 from flwr.supercore.protobuf.routing import ProtobufRoute
 from flwr.supercore.protobuf.streaming import (
@@ -152,7 +166,7 @@ router = APIRouter(
 )
 
 LinkStateDependency = Annotated[LinkState, Depends(get_linkstate)]
-AccountDependency = Annotated[AccountInfo, Depends(get_account)]
+AccountDependency = Annotated[AuthenticatedUser, Depends(get_account)]
 AuthnPluginDependency = Annotated[ControlAuthnPlugin, Depends(get_authn_plugin)]
 ProtobufStreamContextDependency = Annotated[
     ProtobufStreamContext, Depends(get_protobuf_stream_context)
@@ -160,6 +174,63 @@ ProtobufStreamContextDependency = Annotated[
 ArtifactProviderDependency = Annotated[
     ArtifactProvider | None, Depends(get_artifact_provider)
 ]
+
+
+@router.post("/bootstrap")
+def bootstrap(
+    _request: Annotated[BootstrapRequest, Depends(get_protobuf_request)],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+) -> BootstrapResponse:
+    """Read the caller's feed cursor followed by its Agents and Spaces."""
+    return control_handlers.bootstrap(account, linkstate)
+
+
+@router.post("/set-notification-state")
+def set_notification_state(
+    request: Annotated[SetNotificationStateRequest, Depends(get_protobuf_request)],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+) -> SetNotificationStateResponse:
+    """Set read and archive state for the caller's notification."""
+    return control_handlers.set_notification_state(request, account, linkstate)
+
+
+@router.post("/get-notification-preferences")
+def get_notification_preferences(
+    _request: Annotated[
+        GetNotificationPreferencesRequest, Depends(get_protobuf_request)
+    ],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+) -> GetNotificationPreferencesResponse:
+    """Get activity and channel preferences for the authenticated account."""
+    return control_handlers.get_notification_preferences(account, linkstate)
+
+
+@router.post("/set-notification-preferences")
+def set_notification_preferences(
+    request: Annotated[
+        SetNotificationPreferencesRequest, Depends(get_protobuf_request)
+    ],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+) -> SetNotificationPreferencesResponse:
+    """Update a batch of activity/channel settings for the authenticated account."""
+    return control_handlers.set_notification_preferences(request, account, linkstate)
+
+
+@router.post("/stream-events")
+def stream_events(
+    request: Annotated[StreamEventsRequest, Depends(get_protobuf_request)],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+    stream_context: ProtobufStreamContextDependency,
+) -> Iterator[StreamEventsResponse]:
+    """Replay and stream application events for the authenticated account."""
+    return control_handlers.stream_events(
+        request, account, linkstate, stream_context.is_active
+    )
 
 
 @router.post("/create-agent")
@@ -170,6 +241,26 @@ def create_agent(
 ) -> CreateAgentResponse:
     """Create an agent and a Space containing the agent and its creator."""
     return control_handlers.create_agent(request, account, linkstate)
+
+
+@router.post("/update-agent")
+def update_agent(
+    request: Annotated[UpdateAgentRequest, Depends(get_protobuf_request)],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+) -> UpdateAgentResponse:
+    """Replace an owned agent's configuration using its current version."""
+    return control_handlers.update_agent(request, account, linkstate)
+
+
+@router.post("/delete-agent")
+def delete_agent(
+    request: Annotated[DeleteAgentRequest, Depends(get_protobuf_request)],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+) -> DeleteAgentResponse:
+    """Delete an agent owned by the authenticated account."""
+    return control_handlers.delete_agent(request, account, linkstate)
 
 
 @router.post("/list-agents")
@@ -208,16 +299,6 @@ def list_runs(
     return control_handlers.list_runs(request, account, linkstate)
 
 
-@router.post("/create-space")
-def create_space(
-    request: Annotated[CreateSpaceRequest, Depends(get_protobuf_request)],
-    linkstate: LinkStateDependency,
-    account: AccountDependency,
-) -> CreateSpaceResponse:
-    """Create space."""
-    return control_handlers.create_space(request, account, linkstate)
-
-
 @router.post("/list-spaces")
 def list_spaces(
     request: Annotated[ListSpacesRequest, Depends(get_protobuf_request)],
@@ -228,24 +309,24 @@ def list_spaces(
     return control_handlers.list_spaces(request, account, linkstate)
 
 
-@router.post("/get-space-messages")
-def get_space_messages(
-    request: Annotated[GetSpaceMessagesRequest, Depends(get_protobuf_request)],
+@router.post("/get-space-items")
+def get_space_items(
+    request: Annotated[GetSpaceItemsRequest, Depends(get_protobuf_request)],
     linkstate: LinkStateDependency,
     account: AccountDependency,
-) -> GetSpaceMessagesResponse:
-    """Get space messages."""
-    return control_handlers.get_space_messages(request, account, linkstate)
+) -> GetSpaceItemsResponse:
+    """Get space items."""
+    return control_handlers.get_space_items(request, account, linkstate)
 
 
-@router.post("/send-space-message")
-def send_space_message(
-    request: Annotated[SendSpaceMessageRequest, Depends(get_protobuf_request)],
+@router.post("/send-space-item")
+def send_space_item(
+    request: Annotated[SendSpaceItemRequest, Depends(get_protobuf_request)],
     linkstate: LinkStateDependency,
     account: AccountDependency,
-) -> SendSpaceMessageResponse:
-    """Send space message."""
-    return control_handlers.send_space_message(request, account, linkstate)
+) -> SendSpaceItemResponse:
+    """Send a message item."""
+    return control_handlers.send_space_item(request, account, linkstate)
 
 
 @router.post("/list-run-series")
@@ -348,16 +429,6 @@ def pull_artifacts(
     )
 
 
-@router.post("/start-automation")
-def start_automation(
-    request: Annotated[StartAutomationRequest, Depends(get_protobuf_request)],
-    linkstate: LinkStateDependency,
-    account: AccountDependency,
-) -> StartAutomationResponse:
-    """Start an automation."""
-    return control_handlers.start_automation(request, account, linkstate)
-
-
 @router.post("/list-automations")
 def list_automations(
     request: Annotated[ListAutomationsRequest, Depends(get_protobuf_request)],
@@ -413,6 +484,26 @@ def list_connectors(
 ) -> ListConnectorsResponse:
     """List OAuth connectors available to the authenticated account."""
     return control_handlers.list_connectors(request, account, linkstate)
+
+
+@router.post("/list-connector-tools")
+def list_connector_tools(
+    request: Annotated[ListConnectorToolsRequest, Depends(get_protobuf_request)],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+) -> ListConnectorToolsResponse:
+    """List tools available through an authenticated connection."""
+    return control_handlers.list_connector_tools(request, account, linkstate)
+
+
+@router.post("/set-connector-tool-grant")
+def set_connector_tool_grant(
+    request: Annotated[SetConnectorToolGrantRequest, Depends(get_protobuf_request)],
+    linkstate: LinkStateDependency,
+    account: AccountDependency,
+) -> SetConnectorToolGrantResponse:
+    """Set tool grants on an authenticated connection."""
+    return control_handlers.set_connector_tool_grant(request, account, linkstate)
 
 
 @router.post("/disconnect-connector")

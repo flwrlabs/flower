@@ -317,6 +317,12 @@ def _setup(
 
     state.share_num = cast(int, sec_agg_param_dict[Key.SHARE_NUMBER])
     state.threshold = cast(int, sec_agg_param_dict[Key.THRESHOLD])
+    # With a threshold below 2, a single share would reveal the secret it was
+    # split from, so refuse such a setup.
+    if state.threshold < 2:
+        raise ValueError(
+            f"Reconstruction threshold must be at least 2, got {state.threshold}"
+        )
     state.clipping_range = cast(float, sec_agg_param_dict[Key.CLIPPING_RANGE])
     state.target_range = cast(int, sec_agg_param_dict[Key.TARGET_RANGE])
     state.mod_range = cast(int, sec_agg_param_dict[Key.MOD_RANGE])
@@ -504,9 +510,16 @@ def _unmask(
     if len(active_nids) < state.threshold:
         raise ValueError("Available neighbours number smaller than threshold")
 
-    all_nids, shares = [], []
+    # Release at most one share per node. A node listed as both active and dead
+    # would get both its rd_seed share and its sk1 share released, which lets
+    # the server remove all of its masks and recover its individual update.
     all_nids = active_nids + dead_nids
-    shares += [state.rd_seed_share_dict[nid] for nid in active_nids]
+    if len(set(all_nids)) != len(all_nids):
+        raise ValueError(
+            "Active and dead node ID lists must be disjoint and contain no duplicates"
+        )
+
+    shares = [state.rd_seed_share_dict[nid] for nid in active_nids]
     shares += [state.sk1_share_dict[nid] for nid in dead_nids]
 
     log(DEBUG, "Node %d: stage 3 completes. uploading key shares...", state.nid)

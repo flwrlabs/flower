@@ -44,19 +44,23 @@ def train_func(model, train_loader, epoch_num, device):
     """Train a model using the supplied dataloader."""
     model.to(device)
     loss_function = torch.nn.CrossEntropyLoss()
+    # Each training call starts with fresh Adam moments.
     optimizer = torch.optim.Adam(model.parameters(), 1e-5)
     running_loss = 0.0
+    num_examples = 0
     for _ in range(epoch_num):
         model.train()
         for batch in train_loader:
             images, labels = batch["img"], batch["label"]
+            # Update the supplied model in place.
             optimizer.zero_grad()
             loss = loss_function(model(images.to(device)), labels.to(device))
             loss.backward()
             optimizer.step()
-            running_loss += loss.item()
-    avg_trainloss = running_loss / len(train_loader)
-    return avg_trainloss
+            # Undo batch averaging and count each example once per epoch.
+            running_loss += loss.item() * len(labels)
+            num_examples += len(labels)
+    return running_loss / num_examples
 
 
 def test_func(model, test_loader, device):
@@ -72,7 +76,8 @@ def test_func(model, test_loader, device):
             images, labels = batch["img"], batch["label"]
             out = model(images.to(device))
             labels = labels.to(device)
-            loss += loss_function(out, labels).item()
+            # Weight a short final batch by its actual size.
+            loss += loss_function(out, labels).item() * len(labels)
             pred = out.argmax(dim=1)
             for i in range(len(pred)):
                 y_true.append(labels[i].item())
@@ -80,7 +85,8 @@ def test_func(model, test_loader, device):
     accuracy = sum([1 if t == p else 0 for t, p in zip(y_true, y_pred)]) / len(
         test_loader.dataset
     )
-    return loss, accuracy
+    # Report mean cross-entropy over all evaluated examples.
+    return loss / len(y_true), accuracy
 
 
 def _get_transforms():
@@ -168,10 +174,11 @@ def _download_data():
     class_names = sorted(
         [x for x in os.listdir(data_dir) if os.path.isdir(os.path.join(data_dir, x))]
     )
+    # Clients must assign the same index to each file before partitioning.
     image_files = [
         [
             os.path.join(data_dir, class_name, x)
-            for x in os.listdir(os.path.join(data_dir, class_name))
+            for x in sorted(os.listdir(os.path.join(data_dir, class_name)))
         ]
         for class_name in class_names
     ]

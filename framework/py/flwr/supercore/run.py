@@ -46,7 +46,8 @@ class Run:  # pylint: disable=too-many-instance-attributes
     finished_at: str
     status: RunStatus
     flwr_aid: str
-    federation_id: str
+    # All Run resources and access checks share this Space.
+    space_id: str
     primary_task_id: int | None
     bytes_sent: int
     bytes_recv: int
@@ -54,8 +55,8 @@ class Run:  # pylint: disable=too-many-instance-attributes
     primary_task_type: str = ""
     series_id: int = 0
     account_name: str = ""
-    space_id: UUID | None = None
-    agent_id: int | None = None
+    agent_id: UUID | None = None
+    trigger_item_id: int | None = None
 
     @classmethod
     def create_empty(cls, run_id: int) -> "Run":
@@ -72,7 +73,7 @@ class Run:  # pylint: disable=too-many-instance-attributes
             finished_at="",
             status=RunStatus(status="", sub_status="", details=""),
             flwr_aid="",
-            federation_id="",
+            space_id="",
             primary_task_id=None,
             bytes_sent=0,
             bytes_recv=0,

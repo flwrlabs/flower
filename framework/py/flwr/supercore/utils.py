@@ -387,29 +387,8 @@ def humanize_bytes(num_bytes: int) -> str:
     raise RuntimeError("Unreachable code")  # Make mypy happy
 
 
-def check_federation_format(federation_id: str) -> None:
-    """Check if the federation ID string is valid.
-
-    Parameters
-    ----------
-    federation_id : str
-        The federation ID string to check.
-
-    Raises
-    ------
-    ValueError
-        If the federation ID string is not valid. The expected
-        format is '@<account-name>/<federation-name>'.
-    """
-    if not re.match(r"^@[a-zA-Z0-9\-_]+/[a-zA-Z0-9\-_]+$", federation_id):
-        raise ValueError(
-            f"Invalid federation ID format: {federation_id}. "
-            f"Expected format: '@<account-name>/<federation-name>'."
-        )
-
-
 def is_valid_name(name: str) -> tuple[bool, str]:
-    """Check if the given string is a valid name for an app or federation.
+    """Check if the given string is a valid name for an app.
 
     A valid name must start with a letter and can only contain letters, digits, and
     hyphens. It must be less than or equal to MAX_NAME_LENGTH characters.

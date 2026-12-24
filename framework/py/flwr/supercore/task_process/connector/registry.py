@@ -22,7 +22,12 @@ from flwr.supercore.typing import JSONObject, JSONValue
 
 from . import browser_use, filesystem, web_fetch, web_search
 from .automation import START_AUTOMATION_TOOL_NAME, make_start_automation_tool
-from .definition import ConnectorDefinition, ConnectorExecutionContext
+from .definition import (
+    ActionDefinition,
+    ConnectorContext,
+    ConnectorDefinition,
+    ConnectorExecutionContext,
+)
 from .loader import load_oauth_connectors
 from .oauth import OAuthFlow
 
@@ -73,10 +78,10 @@ def invoke_connector(
                 action.tool(connector.ref)
                 for action in connector.tool_source.discover(context)
             ]
-        return connector.tool_source.execute(
-            arguments,
-            replace(context, action_name=tool_name[len(connector.ref) + 1 :]),
-        )
+        if action := get_connector_action_name(tool_name, connector.ref):
+            return connector.tool_source.execute(
+                arguments, replace(context, action_name=action)
+            )
     raise ValueError(f"Unsupported connector '{tool_name}'.")
 
 
@@ -92,6 +97,14 @@ def get_connector_ref(tool_name: str) -> str:
     return connector.ref if connector is not None else tool_name
 
 
+def get_connector_action_name(tool_name: str, connector_ref: str) -> str | None:
+    """Return the exact provider action used for both grant lookup and execution."""
+    prefix = f"{connector_ref}_"
+    if tool_name.startswith(prefix):
+        return tool_name[len(prefix) :] or None
+    return None
+
+
 def get_connector_tools(connector_ref: str) -> list[JSONObject]:
     """Return model-facing tools for a connector or agent-handled automation."""
     if connector_ref == START_AUTOMATION_TOOL_NAME:
@@ -100,6 +113,24 @@ def get_connector_tools(connector_ref: str) -> list[JSONObject]:
     if connector is None:
         raise ValueError(f"Unsupported connector '{connector_ref}'.")
     return list(deepcopy(connector.tools))
+
+
+def discover_connector_actions(
+    connector_ref: str, credentials: JSONObject, config: JSONObject
+) -> list[ActionDefinition]:
+    """Discover normalized actions without launching a connector task."""
+    connector = _CONNECTORS_BY_REF.get(connector_ref)
+    if (
+        connector is None
+        or not connector.requires_credentials
+        or not connector.tool_source
+    ):
+        raise ValueError(f"Unsupported dynamic connector '{connector_ref}'.")
+    context = ConnectorContext(
+        credentials=credentials,
+        config=config,
+    )
+    return list(connector.tool_source.discover(context))
 
 
 def get_connector_discovery_tool(connector_ref: str) -> str | None:

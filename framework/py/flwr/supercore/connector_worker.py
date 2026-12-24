@@ -91,7 +91,7 @@ def _parse_args() -> argparse.ArgumentParser:
     modes.add_parser("serve")
     dispatch = modes.add_parser("dispatch")
     dispatch.add_argument("--runtime-api-address", required=True)
-    add_args_flwr_app_common(dispatch, include_token_stdin=True)
+    add_args_flwr_app_common(dispatch)
     return parser
 
 

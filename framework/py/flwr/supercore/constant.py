@@ -91,6 +91,23 @@ SUPERGRID_ADDRESS = os.getenv("FLWR_SUPERGRID_ADDRESS", "api.flower.ai")
 OAUTH_SESSION_TTL = timedelta(minutes=10)
 RUN_SERIES_DESCRIPTION_MAX_LENGTH = 80
 
+
+class ConnectorToolGrantMode(StrEnum):
+    """Grant levels for an action on a configured connector."""
+
+    DISABLED = "disabled"
+    ALLOW_ALWAYS = "allow_always"
+
+
+# Space API constants
+# Bare slugs and full IDs share the same rule, including the database CHECK.
+SPACE_SLUG_PATTERN = r"[a-z0-9_+-]{1,40}"
+SPACE_ID_PATTERN = rf"\A@[A-Za-z0-9_-]+/{SPACE_SLUG_PATTERN}\Z"
+SPACE_SLUG_REQUIREMENTS = (
+    "1–40 lowercase ASCII letters, digits, hyphens, underscores, or plus signs"
+)
+MAX_SPACE_PAGE_SIZE = 100
+
 # Specification for app publishing
 APP_PUBLISH_ALLOWED_LICENSE_FILES = ("LICENSE", "LICENSE.md")
 APP_PUBLISH_INCLUDE_PATTERNS = (
@@ -121,11 +138,12 @@ MIME_MAP = {
     ".md": "text/markdown; charset=utf-8",
     ".toml": "application/toml; charset=utf-8",
 }
-MAX_NAME_LENGTH = 32  # max length for app names; also used for federation names
+MAX_NAME_LENGTH = 32  # Maximum length for app names.
+MAX_AGENT_NAME_LENGTH = 20  # Maximum length for agent names.
 
 # Constants for federations
 NOOP_FEDERATION_ID = f"@{NOOP_ACCOUNT_NAME}/default"
-NOOP_FEDERATION_DESCRIPTION = "A federation for testing and development purposes."
+NOOP_FEDERATION_DESCRIPTION = "A space for testing and development purposes."
 DEFAULT_SIMULATION_CONFIG = SimulationConfig(
     num_supernodes=2,
     client_resources_num_cpus=2,
@@ -206,6 +224,15 @@ class NodeStatus:
         raise TypeError(f"{cls.__name__} cannot be instantiated.")
 
 
+class DeviceAuthorizationError(StrEnum):
+    """OAuth device authorization errors reported while polling for tokens."""
+
+    AUTHORIZATION_PENDING = "authorization_pending"
+    SLOW_DOWN = "slow_down"
+    ACCESS_DENIED = "access_denied"
+    EXPIRED_TOKEN = "expired_token"
+
+
 class InvitationStatus(StrEnum):
     """Status of a federation invitation."""
 
@@ -216,6 +243,7 @@ class InvitationStatus(StrEnum):
     EXPIRED = "expired"
 
 
+AGENT_RUN_BATCH_LIMIT = 10
 AUTOMATION_BATCH_LIMIT = 1
 
 FLOWER_AGENT_APP_ID = "@flwrlabs/flwr-agent"
@@ -228,8 +256,26 @@ class EventType(StrEnum):
     """Application events delivered through user feeds."""
 
     AGENT_CREATED = "agent.created"
+    AGENT_UPDATED = "agent.updated"
+    AGENT_DELETED = "agent.deleted"
+    AUTOMATION_CREATED = "automation.created"
+    AUTOMATION_UPDATED = "automation.updated"
+    AUTOMATION_DELETED = "automation.deleted"
     SPACE_CREATED = "space.created"
-    MESSAGE_CREATED = "message.created"
+    ITEM_CREATED = "item.created"
+    RUN_CREATED = "run.created"
+    TASK_CREATED = "task.created"
+    TASK_UPDATED = "task.updated"
+    # Notification snapshots are recipient-only; cleared timestamps are absent.
+    NOTIFICATION_CREATED = "notification.created"
+    NOTIFICATION_UPDATED = "notification.updated"
+
+
+class SpaceItemType(StrEnum):
+    """Types of items in a Space's ordered stream."""
+
+    MESSAGE = "message"
+    AUTOMATION = "automation"
 
 
 class AutomationStatus(StrEnum):

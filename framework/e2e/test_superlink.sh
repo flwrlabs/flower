@@ -9,11 +9,15 @@ case "$1" in
                 --ssl-keyfile certificates/server.key'
     client_arg="--root-certificates certificates/ca.crt"
     server_dir="./"
+    health_scheme="https"
+    health_args=(--cacert certificates/ca.crt)
     ;;
   *)
     server_arg="--insecure"
     client_arg="--insecure"
     server_dir="./"
+    health_scheme="http"
+    health_args=()
     ;;
 esac
 
@@ -87,12 +91,32 @@ cleanup() {
 }
 trap cleanup EXIT
 
+check_process() {
+  local pid=$1
+  local name=$2
+  if ! kill -0 "$pid" 2>/dev/null; then
+    echo "$name exited before training completed."
+    return 1
+  fi
+}
+
+# Leave room for slower CI runners and proceed as soon as the processes are ready.
+startup_timeout=15
 flower-superlink \
   $server_arg $db_arg $server_auth \
   $runtime_dependency_install_arg &
 sl_pid=$!
 background_pids+=("$sl_pid")
-sleep 3
+startup_deadline=$((SECONDS + startup_timeout))
+until curl --fail --silent --max-time 1 "${health_args[@]}" \
+  "${health_scheme}://${server_address}/health" >/dev/null; do
+  check_process "$sl_pid" "SuperLink"
+  if [ "$SECONDS" -ge "$startup_deadline" ]; then
+    echo "SuperLink did not become ready within ${startup_timeout} seconds."
+    exit 1
+  fi
+  sleep 0.2
+done
 
 # Trigger migration
 flwr ls "." e2e || true
@@ -109,7 +133,6 @@ flower-supernode $client_arg \
   --max-retries 0 &
 cl1_pid=$!
 background_pids+=("$cl1_pid")
-sleep 3
 
 flower-supernode $client_arg \
   --superlink $server_address $client_auth_2 \
@@ -117,22 +140,13 @@ flower-supernode $client_arg \
   --max-retries 0 &
 cl2_pid=$!
 background_pids+=("$cl2_pid")
-sleep 3
 
+# The training workflow waits for both SuperNodes to connect.
 timeout 1m flwr run "." e2e
 
 training_timeout=240
 deadline=$((SECONDS + training_timeout))
 status_query_timeout=10
-
-check_process() {
-  local pid=$1
-  local name=$2
-  if ! kill -0 "$pid" 2>/dev/null; then
-    echo "$name exited before training completed."
-    return 1
-  fi
-}
 
 while [ "$SECONDS" -lt "$deadline" ]; do
     check_process "$sl_pid" "SuperLink"

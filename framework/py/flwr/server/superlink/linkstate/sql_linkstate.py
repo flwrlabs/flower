@@ -23,7 +23,7 @@ from logging import ERROR
 from typing import Any, Literal, cast
 from uuid import UUID
 
-from sqlalchemy import MetaData, bindparam, case, insert, or_, select, update
+from sqlalchemy import MetaData, Select, bindparam, case, insert, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
@@ -38,18 +38,27 @@ from flwr.common.constant import (
     Status,
     SubStatus,
 )
+from flwr.common.serde import run_to_proto
+from flwr.proto.control_pb2 import Agent  # pylint: disable=E0611
 from flwr.proto.federation_config_pb2 import SimulationConfig  # pylint: disable=E0611
 from flwr.proto.message_pb2 import ObjectTree  # pylint: disable=E0611
 from flwr.proto.node_pb2 import NodeInfo  # pylint: disable=E0611
 from flwr.proto.task_pb2 import Task, TaskEvent  # pylint: disable=E0611
 from flwr.supercore import log
-from flwr.supercore.constant import NodeStatus, TaskType
-from flwr.supercore.corestate.sql_corestate import SqlCoreState
+from flwr.supercore.constant import EventType, NodeStatus, TaskType
+from flwr.supercore.corestate.sql_corestate import (
+    SqlCoreState,
+    _agent_from_model,
+    task_from_model,
+)
 from flwr.supercore.corestate.utils import timestamp_to_iso, validate_task_event_data
 from flwr.supercore.date import now
 from flwr.supercore.object_store.object_store import ObjectStore
 from flwr.supercore.run import Run, RunStatus
+from flwr.supercore.state.schema.corestate_models import Agent as AgentModel
+from flwr.supercore.state.schema.corestate_models import AgentConfig as AgentConfigModel
 from flwr.supercore.state.schema.corestate_models import Message as MessageModel
+from flwr.supercore.state.schema.corestate_models import SpaceItem as SpaceItemModel
 from flwr.supercore.state.schema.corestate_models import SpaceParticipantTable
 from flwr.supercore.state.schema.corestate_models import Task as TaskModel
 from flwr.supercore.state.schema.corestate_models import TaskEvent as TaskEventModel
@@ -57,14 +66,18 @@ from flwr.supercore.state.schema.corestate_tables import create_corestate_metada
 from flwr.supercore.state.schema.linkstate_models import Node as NodeModel
 from flwr.supercore.state.schema.linkstate_models import Run as RunModel
 from flwr.supercore.state.schema.linkstate_tables import create_linkstate_metadata
-from flwr.supercore.utils import simulation_config_from_json, simulation_config_to_json
+from flwr.supercore.utils import (
+    parse_app_spec,
+    simulation_config_from_json,
+    simulation_config_to_json,
+)
 from flwr.superlink.federation import FederationManager
 
 from .linkstate import LinkState
 from .utils import (
     create_user_prompt_message,
     generate_rand_int_from_bytes,
-    validate_run_scope,
+    log_node_heartbeat_timeout,
 )
 
 
@@ -81,7 +94,7 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
         federation_manager.linkstate = self
         self._federation_manager = federation_manager
 
-    def _get_run_ids_for_space(self, space_id: UUID) -> Sequence[int]:
+    def _get_run_ids_for_space(self, space_id: str) -> Sequence[int]:
         """Return IDs of runs associated with the given space."""
         with self.session() as session:
             return [
@@ -131,7 +144,7 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
     def stop_run(self, run_id: int) -> bool:
         """Stop a run and clean up run-scoped messages and objects."""
         # Check if the run exists
-        runs = self.get_run_info(run_ids=[run_id])
+        runs = self.get_run(run_ids=[run_id])
         if not runs:
             return False
 
@@ -280,10 +293,10 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
         """
         with self.session() as session:
             # Validate run ID
-            federation_id = session.scalar(
-                select(RunModel.federation_id).where(RunModel.run_id == run_id)
+            space_id = session.scalar(
+                select(RunModel.space_id).where(RunModel.run_id == run_id)
             )
-            if federation_id is None:
+            if space_id is None:
                 return set()
 
             # Retrieve all online nodes
@@ -291,13 +304,15 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
                 node.node_id
                 for node in self.get_node_info(statuses=[NodeStatus.ONLINE])
             }
-        # Filter node IDs by federation
-        return self.federation_manager.filter_nodes(node_ids, federation_id)
+        # Filter node IDs by the owning Space
+        return self.federation_manager.filter_nodes(node_ids, space_id)
 
     def _check_and_tag_offline_nodes(self, node_ids: list[int] | None = None) -> None:
         """Check and tag offline nodes."""
         current_time = now().timestamp()
-        stmt = select(NodeModel.node_id, NodeModel.online_until).where(
+        stmt = select(
+            NodeModel.node_id, NodeModel.online_until, NodeModel.heartbeat_interval
+        ).where(
             NodeModel.online_until <= current_time,
             NodeModel.status == NodeStatus.ONLINE,
         )
@@ -336,9 +351,15 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
                         cast(float, online_until), tz=UTC
                     ).isoformat(),
                 }
-                for node_id, online_until in rows
+                for node_id, online_until, _ in rows
             ]
             session.execute(update_stmt, update_params)
+
+        # Report the expired deadlines observed before the guarded batch update.
+        for node_id, online_until, heartbeat_interval in rows:
+            log_node_heartbeat_timeout(
+                node_id, cast(float, online_until), heartbeat_interval
+            )
 
     def get_node_info(  # pylint: disable=too-many-locals
         self,
@@ -380,13 +401,13 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
         with self.session() as session:
             return session.scalar(stmt)
 
-    def create_run(  # pylint: disable=R0913, R0914, R0917
+    def create_run(  # pylint: disable=R0912, R0913, R0914, R0917
         self,
         fab_id: str | None,
         fab_version: str | None,
         fab_hash: str | None,
         override_config: UserConfig,
-        federation_id: str | None,
+        space_id: str,
         federation_config: SimulationConfig | None,
         flwr_aid: str | None,
         primary_task_type: str,
@@ -395,20 +416,10 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
         connector_ids: Sequence[int] = (),
         initial_task_event: TaskEvent | None = None,
         user_prompt: str | None = None,
-        space_id: UUID | None = None,
-        agent_id: int | None = None,
+        agent_id: UUID | None = None,
+        trigger_item_id: int | None = None,
     ) -> int:
         """Create a new run."""
-        validate_run_scope(
-            federation_id=federation_id,
-            space_id=space_id,
-            series_id=series_id,
-            federation_config=federation_config,
-            series_description=series_description,
-            connector_ids=connector_ids,
-            primary_task_type=primary_task_type,
-            agent_id=agent_id,
-        )
         if initial_task_event is not None:
             try:
                 validate_task_event_data(initial_task_event.data)
@@ -425,33 +436,64 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
 
         with self.session() as session:
             if agent_id is not None:
-                participant = session.scalar(
-                    select(SpaceParticipantTable.c.agent_id).where(
-                        SpaceParticipantTable.c.space_id == space_id,
-                        SpaceParticipantTable.c.agent_id == agent_id,
+                # Serialize admission with deletion before checking for an open Run.
+                session.execute(
+                    update(AgentModel)
+                    .where(
+                        AgentModel.agent_id == agent_id,
+                        AgentModel.deleted_at.is_(None),
                     )
+                    .values(updated_at=AgentModel.updated_at)
                 )
-                if participant is None:
+                open_run = (
+                    select(RunModel.run_id)
+                    .join(TaskModel, TaskModel.task_id == RunModel.primary_task_id)
+                    .where(
+                        RunModel.space_id == space_id,
+                        RunModel.agent_id == agent_id,
+                        TaskModel.finished_at.is_(None),
+                    )
+                    .exists()
+                )
+                agent = session.scalar(
+                    select(AgentModel)
+                    .join(
+                        SpaceParticipantTable,
+                        SpaceParticipantTable.c.agent_id == AgentModel.agent_id,
+                    )
+                    .where(
+                        SpaceParticipantTable.c.space_id == space_id,
+                        AgentModel.agent_id == agent_id,
+                        AgentModel.deleted_at.is_(None),
+                        ~open_run,
+                    )
+                    .execution_options(populate_existing=True)
+                )
+                if agent is None:
                     return 0
+                app_id, version = parse_app_spec(agent.app_spec)
+                if app_id != f"@{fab_id}" or (version and version != fab_version):
+                    return 0
+                if not fab_hash or self.get_fab(fab_hash) is None:
+                    raise ValueError("The resolved AgentApp FAB must be stored first.")
+                flwr_aid = agent.flwr_aid
             existing_run_id = session.scalar(
                 select(RunModel.run_id).where(RunModel.run_id == run_id)
             )
             if existing_run_id is None:
                 current = now()
-                resolved_series_id = None
-                if space_id is None:
-                    assert federation_id is not None
-                    resolved_series_id = self.store_run_in_series(
-                        run_id=run_id,
-                        federation_id=federation_id,
-                        is_agent=primary_task_type == TaskType.AGENT_APP,
-                        series_id=series_id,
-                        description=series_description,
-                    )
-                    if resolved_series_id is None:
-                        log(ERROR, "Unexpected run series membership failure.")
-                        return 0
-                    self._refresh_run_series_context(run_id, resolved_series_id)
+                # Keep chat continuity within the owning Space.
+                resolved_series_id = self.store_run_in_series(
+                    run_id=run_id,
+                    federation_id=space_id,
+                    is_agent=primary_task_type == TaskType.AGENT_APP,
+                    series_id=series_id,
+                    description=series_description,
+                )
+                if resolved_series_id is None:
+                    log(ERROR, "Unexpected run series membership failure.")
+                    return 0
+                self._refresh_run_series_context(run_id, resolved_series_id)
                 session.execute(
                     insert(RunModel).values(
                         run_id=run_id,
@@ -459,13 +501,13 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
                         fab_version=fab_version or "",
                         fab_hash=fab_hash or "",
                         override_config=override_config_json,
-                        federation_id=federation_id,
                         primary_task_id=task_id,
                         federation_config=fed_config_json,
                         usage_reported_at="",
                         series_id=resolved_series_id,
                         space_id=space_id,
                         agent_id=agent_id,
+                        trigger_item_id=trigger_item_id,
                         flwr_aid=flwr_aid or "",
                         bytes_sent=0,
                         bytes_recv=0,
@@ -477,6 +519,7 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
                         task_id=task_id,
                         type=primary_task_type,
                         run_id=run_id,
+                        space_id=space_id,
                         fab_hash=fab_hash,
                         model_ref=None,
                         connector_ref=None,
@@ -510,18 +553,53 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
                     run_id=run_id,
                     connector_ids=connector_ids,
                 )
+                # Publish both creations in the same Space as subsequent task events.
+                self.store_event(
+                    EventType.RUN_CREATED,
+                    run_to_proto(self.get_run(run_ids=[run_id])[0]),
+                    space_id=space_id,
+                )
+                task = session.get(TaskModel, task_id)
+                assert task is not None
+                self.store_event(
+                    EventType.TASK_CREATED,
+                    task_from_model(task),
+                    space_id=space_id,
+                )
                 return run_id
 
         log(ERROR, "Unexpected run creation failure.")
         return 0
 
-    def get_run_info(  # pylint: disable=too-many-arguments, too-many-branches
+    def get_agent_run_candidates(
+        self, *, limit: int | None = None
+    ) -> Sequence[tuple[str, Agent, str, int]]:
+        """Find participating agents with unread items and no open Run."""
+        if limit is not None and limit <= 0:
+            return []
+        self._cleanup_expired_task_tokens()
+        with self.session() as session:
+            # Admission checks need the same account that will own the Run.
+            return [
+                (
+                    space_id,
+                    _agent_from_model(agent, config),
+                    agent.flwr_aid,
+                    trigger_item_id,
+                )
+                for space_id, agent, config, trigger_item_id in session.execute(
+                    _agent_run_candidates_query().limit(limit)
+                )
+            ]
+
+    def get_run(  # pylint: disable=too-many-arguments, too-many-branches
         self,
         *,
         run_ids: Sequence[int] | None = None,
+        space_ids: Sequence[str] | None = None,
+        agent_ids: Sequence[UUID] | None = None,
         statuses: Sequence[str] | None = None,
         flwr_aids: Sequence[str] | None = None,
-        federation_ids: Sequence[str | None] | None = None,
         order_by: Literal["pending_at"] | None = None,
         ascending: bool = True,
         limit: int | None = None,
@@ -540,6 +618,12 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
             if not run_ids:
                 return []
             stmt = stmt.where(RunModel.run_id.in_(run_ids))
+
+        if space_ids is not None:
+            stmt = stmt.where(RunModel.space_id.in_(space_ids))
+
+        if agent_ids is not None:
+            stmt = stmt.where(RunModel.agent_id.in_(agent_ids))
 
         # Filter by statuses
         if statuses is not None:
@@ -565,20 +649,13 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
                 return []
             stmt = stmt.where(RunModel.flwr_aid.in_(flwr_aids))
 
-        # Filter by federation IDs
-        if federation_ids is not None:
-            if not federation_ids:
-                return []
-            federation_conditions = [RunModel.federation_id.in_(federation_ids)]
-            # SQL IN does not match NULL; include Space runs explicitly.
-            if None in federation_ids:
-                federation_conditions.append(RunModel.federation_id.is_(None))
-            stmt = stmt.where(or_(*federation_conditions))
-
         if order_by is not None:
-            order_column = TaskModel.pending_at
             stmt = stmt.order_by(
-                order_column.asc() if ascending else order_column.desc(),
+                (
+                    TaskModel.pending_at.asc()
+                    if ascending
+                    else TaskModel.pending_at.desc()
+                ),
                 RunModel.run_id.asc() if ascending else RunModel.run_id.desc(),
             )
         if skip:
@@ -587,10 +664,9 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
             stmt = stmt.limit(limit)
 
         with self.session() as session:
-            rows = session.execute(stmt).all()
             return [
                 _run_from_models(run_model, task_model)
-                for run_model, task_model in rows
+                for run_model, task_model in session.execute(stmt)
             ]
 
     def get_run_status(self, run_ids: set[int]) -> dict[int, RunStatus]:
@@ -664,7 +740,12 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
             )
         )
         with self.session() as session:
-            session.execute(stmt)
+            tasks = session.scalars(stmt.returning(TaskModel)).all()
+            for task in tasks:
+                finished_task = task_from_model(task)
+                self._store_task_lifecycle_event(EventType.TASK_UPDATED, finished_task)
+                # Cascaded run shutdowns also produce terminal task transitions.
+                self._notifier.on_task_finished(finished_task)
 
     def finish_task(self, task_id: int, sub_status: str, details: str) -> bool:
         """Move an unfinished task to finished."""
@@ -672,13 +753,10 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
         if result:
             # Check whether this task is referenced as a run's primary task
             with self.session() as session:
-                run = session.execute(
-                    select(RunModel.run_id, RunModel.space_id).where(
-                        RunModel.primary_task_id == task_id
-                    )
-                ).first()
-            if run is not None:
-                run_id, space_id = run
+                run_id = session.scalar(
+                    select(RunModel.run_id).where(RunModel.primary_task_id == task_id)
+                )
+            if run_id is not None:
                 # Stop all tasks of the run when the run is stopped
                 if sub_status == SubStatus.STOPPED:
                     finish_sub_status = SubStatus.STOPPED
@@ -692,8 +770,8 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
                     sub_status=finish_sub_status,
                     details=finish_details,
                 )
-                if space_id is None:
-                    self.federation_manager.report_run_usage()
+                # Report every primary task, including agent activity.
+                self.federation_manager.report_run_usage()
         return result
 
     def _on_task_tokens_expired(self, tasks: list[Task]) -> None:
@@ -710,26 +788,22 @@ class SqlLinkState(LinkState, SqlCoreState):  # pylint: disable=R0904
         task_ids = [task.task_id for task in tasks]
         with self.session() as session:
             rows = session.execute(
-                select(
-                    RunModel.run_id, RunModel.primary_task_id, RunModel.space_id
-                ).where(RunModel.primary_task_id.in_(task_ids))
+                select(RunModel.run_id, RunModel.primary_task_id).where(
+                    RunModel.primary_task_id.in_(task_ids)
+                )
             ).all()
         if not rows:
             return
 
         # Fail any remaining tasks for expired runs
         self._finish_run_tasks(
-            [
-                (cast(int, run_id), primary_task_id)
-                for run_id, primary_task_id, _ in rows
-            ],
+            [(cast(int, run_id), primary_task_id) for run_id, primary_task_id in rows],
             sub_status=SubStatus.FAILED,
             details="Task failed because the run expired",
         )
 
         # Report usage for the run
-        if any(space_id is None for _, _, space_id in rows):
-            self.federation_manager.report_run_usage()
+        self.federation_manager.report_run_usage()
 
     def acknowledge_node_heartbeat(
         self, node_id: int, heartbeat_interval: float
@@ -863,6 +937,9 @@ def _node_info_from_model(model: NodeModel) -> NodeInfo:
 
 def _run_from_models(run: RunModel, task: TaskModel) -> Run:
     """Convert a run and its primary task models to a Run object."""
+    # Reject incomplete backfills before building a Run for access checks.
+    if not run.space_id:
+        raise ValueError(f"Run {run.run_id} has no Space")
     return Run(
         run_id=cast(int, run.run_id),
         fab_id=cast(str, run.fab_id),
@@ -875,7 +952,6 @@ def _run_from_models(run: RunModel, task: TaskModel) -> Run:
         finished_at=timestamp_to_iso(task.finished_at),
         status=_run_status_from_task_model(task),
         flwr_aid=cast(str, run.flwr_aid),
-        federation_id=run.federation_id or "",
         primary_task_id=run.primary_task_id,
         bytes_sent=cast(int, run.bytes_sent),
         bytes_recv=cast(int, run.bytes_recv),
@@ -884,4 +960,62 @@ def _run_from_models(run: RunModel, task: TaskModel) -> Run:
         series_id=run.series_id or 0,
         space_id=run.space_id,
         agent_id=run.agent_id,
+        trigger_item_id=run.trigger_item_id,
+    )
+
+
+def _agent_run_candidates_query() -> (
+    Select[tuple[str, AgentModel, AgentConfigModel, int]]
+):
+    """Select participating agents with unread items and no open primary Task."""
+    trigger_item_id = (
+        select(SpaceItemModel.id)
+        .where(
+            SpaceItemModel.space_id == SpaceParticipantTable.c.space_id,
+            SpaceItemModel.id > SpaceParticipantTable.c.read_through_item_id,
+            or_(
+                SpaceItemModel.agent_id.is_(None),
+                SpaceItemModel.agent_id != SpaceParticipantTable.c.agent_id,
+            ),
+        )
+        .order_by(SpaceItemModel.id)
+        .limit(1)
+        .scalar_subquery()
+    )
+    open_run = (
+        select(RunModel.run_id)
+        .join(
+            TaskModel,
+            TaskModel.task_id == RunModel.primary_task_id,
+        )
+        .where(
+            RunModel.space_id == SpaceParticipantTable.c.space_id,
+            RunModel.agent_id == AgentModel.agent_id,
+            TaskModel.finished_at.is_(None),
+        )
+        .correlate(SpaceParticipantTable, AgentModel)
+        .exists()
+    )
+    return (
+        select(
+            SpaceParticipantTable.c.space_id,
+            AgentModel,
+            AgentConfigModel,
+            trigger_item_id,
+        )
+        .join(
+            AgentModel,
+            AgentModel.agent_id == SpaceParticipantTable.c.agent_id,
+        )
+        .join(
+            AgentConfigModel,
+            (AgentConfigModel.agent_id == AgentModel.agent_id)
+            & (AgentConfigModel.version == AgentModel.config_version),
+        )
+        .where(trigger_item_id.is_not(None), ~open_run, AgentModel.deleted_at.is_(None))
+        .order_by(
+            SpaceParticipantTable.c.space_id,
+            AgentModel.agent_id,
+        )
+        .execution_options(populate_existing=True)
     )

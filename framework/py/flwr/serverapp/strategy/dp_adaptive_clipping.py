@@ -106,8 +106,11 @@ class DifferentialPrivacyAdaptiveBase(Strategy, ABC):
         return float(np.random.normal(count, self.clipped_count_stddev)) / float(total)
 
     def _geometric_update(self, clipped_fraction: float) -> None:
+        # KEY_NORM_BIT is 1 for clipped updates (opposite of Andrew et al.'s
+        # unclipped indicator), so a positive exponent grows the norm toward
+        # target_clipped_quantile.
         self.clipping_norm *= math.exp(
-            -self.clip_norm_lr * (clipped_fraction - self.target_clipped_quantile)
+            self.clip_norm_lr * (clipped_fraction - self.target_clipped_quantile)
         )
 
     def configure_evaluate(
@@ -210,17 +213,19 @@ class DifferentialPrivacyServerSideAdaptiveClipping(DifferentialPrivacyAdaptiveB
                 self.clipping_norm,
             )
 
-        clipped_fraction = self._noisy_fraction(
-            clipped_indicator_count, len(replies_list)
-        )
-        self._geometric_update(clipped_fraction)
-
         aggregated_arrays, aggregated_metrics = self.strategy.aggregate_train(
             server_round, replies_list
         )
 
         if aggregated_arrays:
             aggregated_arrays = self._add_noise_to_aggregated_arrays(aggregated_arrays)
+
+        # Adapt clipping_norm only after noising so this round's Gaussian noise
+        # uses the pre-update sensitivity bound that clipped these replies.
+        clipped_fraction = self._noisy_fraction(
+            clipped_indicator_count, len(replies_list)
+        )
+        self._geometric_update(clipped_fraction)
 
         return aggregated_arrays, aggregated_metrics
 
@@ -316,10 +321,12 @@ class DifferentialPrivacyClientSideAdaptiveClipping(DifferentialPrivacyAdaptiveB
             server_round, replies_list
         )
 
-        self._update_clip_norm_from_replies(replies_list)
-
         if aggregated_arrays:
             aggregated_arrays = self._add_noise_to_aggregated_arrays(aggregated_arrays)
+
+        # Adapt clipping_norm only after noising so this round's Gaussian noise
+        # uses the pre-update sensitivity bound that clipped these replies.
+        self._update_clip_norm_from_replies(replies_list)
 
         return aggregated_arrays, aggregated_metrics
 
