@@ -58,7 +58,8 @@ class Krum(FedAvg):
     min_available_clients : int, optional
         Minimum number of total clients in the system. Defaults to 2.
     num_malicious_clients : int, optional
-        Number of malicious clients in the system. Defaults to 0.
+        Assumed upper bound on the number of malicious clients contributing to
+        this aggregation step. Defaults to 0.
     num_clients_to_keep : int, optional
         Number of clients to keep before averaging (MultiKrum). Defaults to 0, in
         that case classical Krum is applied.
@@ -72,6 +73,12 @@ class Krum(FedAvg):
         Whether or not accept rounds containing failures. Defaults to True.
     initial_parameters : Parameters, optional
         Initial global model parameters.
+
+    Notes
+    -----
+    In a hierarchy, applying Krum at every tier does not guarantee robustness
+    across the whole system. Assess the bound on malicious updates separately
+    at each aggregation step. See :class:`flwr.serverapp.strategy.MultiKrum`.
     """
 
     # pylint: disable=too-many-arguments,too-many-instance-attributes
