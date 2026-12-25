@@ -204,7 +204,10 @@ class InnerDirichletPartitioner(Partitioner):  # pylint: disable=R0902
         targets = np.asarray(self.dataset[self._partition_by])
         # List representing indices of each class
         assert self._num_unique_classes is not None
-        idx_list = [np.where(targets == i)[0] for i in range(self._num_unique_classes)]
+        # Look up the samples by the actual label values, which need not be the
+        # integers 0, ..., num_unique_classes - 1 (e.g., strings or 1-based labels)
+        assert self._unique_classes is not None
+        idx_list = [np.where(targets == k)[0] for k in self._unique_classes]
         class_sizes = [len(idx_list[i]) for i in range(self._num_unique_classes)]
 
         client_indices = [
@@ -293,7 +296,9 @@ class InnerDirichletPartitioner(Partitioner):  # pylint: disable=R0902
             raise ValueError("The number of partitions needs to be greater than zero.")
 
     def _determine_num_unique_classes_if_needed(self) -> None:
-        self._unique_classes = self.dataset.unique(self._partition_by)
+        # Sort the labels so that the i-th alpha value corresponds to the i-th smallest
+        # label, independently of the order in which labels appear in the dataset
+        self._unique_classes = sorted(self.dataset.unique(self._partition_by))
         assert self._unique_classes is not None
         self._num_unique_classes = len(self._unique_classes)
 
