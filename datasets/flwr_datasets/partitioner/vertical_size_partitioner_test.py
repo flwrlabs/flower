@@ -161,6 +161,17 @@ class TestVerticalSizePartitioner(unittest.TestCase):
         with self.assertRaises(ValueError):
             partitioner.load_partition(0)
 
+    def test_partitioning_with_nonexistent_drop_column(self) -> None:
+        """Check ValueError if a drop column does not exist in the dataset."""
+        columns = ["f1", "f2", "f3"]
+        dataset = _create_dummy_dataset(columns)
+        partitioner = VerticalSizePartitioner(
+            partition_sizes=[1, 1], drop_columns=["nonexistent"], shuffle=False
+        )
+        partitioner.dataset = dataset
+        with self.assertRaises(ValueError):
+            partitioner.load_partition(0)
+
     def test_partitioning_with_nonexistent_active_party_column(self) -> None:
         """Check ValueError if active party column does not exist."""
         columns = ["f1", "f2"]

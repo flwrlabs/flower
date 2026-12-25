@@ -137,7 +137,10 @@ class VerticalSizePartitioner(Partitioner):
 
         all_columns = list(self.dataset.column_names)
         self._validate_parameters_while_partitioning(
-            all_columns, self._shared_columns, self._active_party_columns
+            all_columns,
+            self._drop_columns,
+            self._shared_columns,
+            self._active_party_columns,
         )
         columns = [column for column in all_columns if column not in self._drop_columns]
         columns = [column for column in columns if column not in self._shared_columns]
@@ -258,9 +261,15 @@ class VerticalSizePartitioner(Partitioner):
     def _validate_parameters_while_partitioning(
         self,
         all_columns: list[str],
+        drop_columns: list[str],
         shared_columns: list[str],
         active_party_columns: list[str],
     ) -> None:
+        # Drop columns existence check; a missing name must not be counted as a
+        # dropped column when calculating the number of core division columns.
+        for column in drop_columns:
+            if column not in all_columns:
+                raise ValueError(f"Drop column '{column}' not found in the dataset.")
         # Shared columns existence check
         for column in shared_columns:
             if column not in all_columns:
