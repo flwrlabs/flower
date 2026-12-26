@@ -25,10 +25,10 @@ def train(msg: Message, context: Context):
     # Perform training
     trainer(net, train_loader)
 
-    # Construct and return reply Message
+    # FedAvg weights client updates by the number of training examples.
     model_record = ArrayRecord(net.state_dict())
     metrics = {
-        "num-examples": len(train_loader),
+        "num-examples": len(train_loader.dataset),
     }
     metric_record = MetricRecord(metrics)
     content = RecordDict({"arrays": model_record, "metrics": metric_record})
@@ -51,11 +51,11 @@ def evaluate(msg: Message, context: Context):
     # Perform evaluation
     loss, accuracy = evaluator(net, test_loader)
 
-    # Construct and return reply Message
+    # Weight the local means by the size of the test set.
     metrics = {
         "loss": loss,
         "accuracy": accuracy,
-        "num-examples": len(test_loader),
+        "num-examples": len(test_loader.dataset),
     }
     metric_record = MetricRecord(metrics)
     content = RecordDict({"metrics": metric_record})
