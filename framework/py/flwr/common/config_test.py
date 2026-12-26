@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+import click
 import pytest
 
 from flwr.app.user_config import UserConfig
@@ -297,6 +298,16 @@ def test_parse_config_args_overrides() -> None:
         "key5": True,
         "key6": "value6",
     }
+
+
+@pytest.mark.parametrize(
+    "config_line",
+    ["key1 = 1", "key1 1", "key1=1 key2 = 2", "key1=1 key2", "key1='a'b"],
+)
+def test_parse_config_args_rejects_unparsed_text(config_line: str) -> None:
+    """Test that no part of an override string is silently dropped."""
+    with pytest.raises(click.ClickException):
+        parse_config_args([config_line])
 
 
 def test_parse_config_args_from_toml_file() -> None:
