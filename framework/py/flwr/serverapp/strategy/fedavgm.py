@@ -152,17 +152,21 @@ class FedAvgM(FedAvg):
                     "No initial parameters set for FedAvgM. "
                     "Ensure that `configure_train` has been called before aggregation."
                 )
+
+            # Check the client keys against the server model before updating momentum.
+            if aggregated_arrays.keys() != self.current_arrays.keys():
+                raise AggregationError(
+                    "Aggregated array keys do not match the current model keys."
+                )
+
+            # Keep the server's order so momentum stays aligned across rounds.
+            array_keys = list(self.current_arrays.keys())
             ndarrays = self.current_arrays.to_numpy_ndarrays()
-            aggregated_ndarrays = aggregated_arrays.to_numpy_ndarrays()
 
-            # Preserve keys for arrays in ArrayRecord
-            array_keys = list(aggregated_arrays.keys())
-            aggregated_arrays.clear()
-
-            # Remember that updates are the opposite of gradients
+            # Compute pseudo-gradients by key and release each aggregated array.
             pseudo_gradient = [
-                old - new
-                for new, old in zip(aggregated_ndarrays, ndarrays, strict=True)
+                old - aggregated_arrays.pop(key).numpy()
+                for key, old in zip(array_keys, ndarrays, strict=True)
             ]
             if self.server_momentum > 0.0:
                 if self.momentum_vector is None:

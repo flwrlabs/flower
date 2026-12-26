@@ -16,10 +16,12 @@
 
 
 import numpy as np
+import pytest
 
-from flwr.app import ArrayRecord, Message
+from flwr.app import Array, ArrayRecord, Message
 from flwr.common import NDArrays
 
+from ..exception import AggregationError
 from .fedavgm import FedAvgM
 from .strategy_utils_test import create_mock_reply
 
@@ -107,3 +109,41 @@ def test_aggregate_fit_with_scalar_weights() -> None:
     scalar_weight = actual.to_numpy_ndarrays()[0]
     assert scalar_weight.shape == ()
     np.testing.assert_allclose(scalar_weight, np.array(7.0 / 3.0), rtol=1e-6)
+
+
+@pytest.mark.parametrize(
+    ("momentum", "expected_weight", "expected_bias"),
+    [(0.0, 3.5, 9.0), (0.5, 4.0, 8.0)],
+)
+def test_aggregate_train_with_reordered_arrays(
+    momentum: float, expected_weight: float, expected_bias: float
+) -> None:
+    """Keep updates aligned when the first reply changes between rounds."""
+    strategy = FedAvgM(server_learning_rate=0.5, server_momentum=momentum)
+    strategy.current_arrays = ArrayRecord(
+        {"weight": Array(np.array([2.0])), "bias": Array(np.array([12.0]))}
+    )
+    weight, bias = Array(np.array([4.0])), Array(np.array([8.0]))
+    replies = [
+        create_mock_reply(ArrayRecord({"weight": weight, "bias": bias}), 1),
+        create_mock_reply(ArrayRecord({"bias": bias, "weight": weight}), 1),
+    ]
+
+    first, _ = strategy.aggregate_train(1, replies)
+    second, _ = strategy.aggregate_train(2, reversed(replies))
+
+    assert first is not None and second is not None
+    np.testing.assert_allclose(first["weight"].numpy(), [3.0])
+    np.testing.assert_allclose(first["bias"].numpy(), [10.0])
+    np.testing.assert_allclose(second["weight"].numpy(), [expected_weight])
+    np.testing.assert_allclose(second["bias"].numpy(), [expected_bias])
+
+
+def test_aggregate_train_with_mismatched_keys() -> None:
+    """Reject updates for different parameters even when their counts match."""
+    strategy = FedAvgM(server_momentum=0.5)
+    strategy.current_arrays = ArrayRecord({"weight": Array(np.array([2.0]))})
+    reply = create_mock_reply(ArrayRecord({"bias": Array(np.array([4.0]))}), 1)
+
+    with pytest.raises(AggregationError, match="keys"):
+        strategy.aggregate_train(1, [reply])
