@@ -17,10 +17,10 @@
 
 import numpy as np
 
-from flwr.app import ArrayRecord
+from flwr.app import Array, ArrayRecord
 
 from .krum import Krum
-from .multikrum import MultiKrum
+from .multikrum import MultiKrum, compute_distances
 from .strategy_utils_test import create_mock_reply
 
 
@@ -68,3 +68,17 @@ def test_aggregate_train_multikrum() -> None:
     actual, _ = strategy.aggregate_train(server_round=1, replies=replies)
     assert actual
     assert actual.object_id == expected.object_id
+
+
+def test_compute_distances_aligns_arrays_by_key() -> None:
+    """Identical parameters inserted in different key orders have distance 0."""
+    record_a = ArrayRecord(
+        {"weight": Array(np.array([0.0])), "bias": Array(np.array([100.0]))}
+    )
+    record_b = ArrayRecord(
+        {"bias": Array(np.array([100.0])), "weight": Array(np.array([0.0]))}
+    )
+
+    distances = compute_distances([record_a, record_b])
+
+    np.testing.assert_allclose(distances, np.zeros((2, 2)))
