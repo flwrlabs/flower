@@ -20,7 +20,7 @@ from pathlib import Path
 
 from flwr.cli.constant import SuperLinkConnectionTomlKey
 from flwr.supercore.constant import DEFAULT_SIMULATION_CONFIG
-from flwr.supercore.utils import check_federation_format
+from flwr.supercore.corestate.utils import canonical_space_id, validate_space_id
 
 _ERROR_MSG_FMT = "SuperLinkConnection.%s is None"
 
@@ -185,8 +185,8 @@ class SuperLinkConnection:
                     + f"expected str, but got {type(self.federation).__name__}."
                 )
 
-            # Check if the federation ID is valid
-            check_federation_format(self.federation)
+            # Saved connections can still reference a mixed-case slug.
+            validate_space_id(canonical_space_id(self.federation))
 
         # The connection needs to have either an address or options (or both).
         if self.address is None and self.options is None:

@@ -51,6 +51,7 @@ from flwr.supercore.constant import (
     TASK_TOKEN_HEADER,
     TaskType,
 )
+from flwr.supercore.corestate.utils_test import create_task_message
 from flwr.supercore.dependencies.runtime import get_runtime_state
 from flwr.supercore.error import ApiErrorCode, http_error_translator
 from flwr.supercore.fab import Fab
@@ -65,11 +66,13 @@ from flwr.superlink.servicer.runtime import runtime_handlers
 @pytest.fixture(name="state")
 def fixture_state() -> LinkState:
     """Create an in-memory LinkState."""
-    return LinkStateFactory(
+    state = LinkStateFactory(
         FLWR_IN_MEMORY_DB_NAME,
         NoOpFederationManager(),
         ObjectStoreFactory(),
     ).state()
+    state.create_space(space_id=NOOP_FEDERATION_ID, participants=[])
+    return state
 
 
 @pytest.fixture(name="client")
@@ -131,11 +134,10 @@ def _create_running_task(
         "1.0",
         state.store_fab(Fab("", b"fab", {})),
         {},
-        NOOP_FEDERATION_ID if space_id is None else None,
+        space_id or NOOP_FEDERATION_ID,
         None,
         "",
         primary_task_type,
-        space_id=space_id,
         agent_id=agent_id,
     )
     assert run_id
@@ -153,6 +155,13 @@ def test_get_nodes_denied_without_metadata_token(client: TestClient) -> None:
 
     assert response.status_code == 401
     assert response.json()["code"] == ApiErrorCode.RUNTIME_AUTHENTICATION_FAILED
+
+
+def _queue_connector_request(state: LinkState, run_id: int, task_id: int) -> None:
+    """Queue the primary task's message before claiming its connector."""
+    caller = state.get_run(run_ids=[run_id])[0].primary_task_id
+    assert caller is not None
+    assert state.store_task_message(create_task_message(caller, task_id, run_id))
 
 
 def test_get_connector_requires_and_uses_connector_task_token(
@@ -187,6 +196,7 @@ def test_get_connector_requires_and_uses_connector_task_token(
         connector_id=connector_id,
     )
     assert task_id is not None
+    _queue_connector_request(state, run_id, task_id)
     token = state.claim_task(task_id)
     assert token is not None
     assert state.activate_task(task_id)
@@ -233,11 +243,10 @@ def test_get_space_events_reads_only_authenticated_space(
             "",
             "",
             {},
-            None,
+            current_space_id,
             None,
             "account",
-            TaskType.AGENT_APP,
-            space_id=current_space_id,
+            TaskType.SERVER_APP,
             initial_task_event=TaskEvent(event="message", data='{"type":"message"}'),
         )
         for current_space_id in (space_id, other_space_id)
@@ -350,7 +359,9 @@ def test_agent_connector_discovery_and_credentials(
     )
     assert created.status_code == 200
     child_id = CreateTaskResponse.FromString(created.content).task_id
-    assert state.get_tasks(task_ids=[child_id])[0].space_id == space_id
+    child = state.get_tasks(task_ids=[child_id])[0]
+    assert child.space_id == space_id
+    _queue_connector_request(state, child.run_id, child_id)
     child_token = state.claim_task(child_id)
     assert child_token is not None and state.activate_task(child_id)
     response = _post(client, "get-connector", GetConnectorRequest(), child_token)

@@ -23,6 +23,11 @@ from flwr.app import Context, Message
 from flwr.app.metadata import Metadata
 from flwr.common import serde
 from flwr.proto.message_pb2 import Context as ProtoContext  # pylint: disable=E0611
+from flwr.supercore.constant import (
+    SPACE_ID_PATTERN,
+    SPACE_SLUG_PATTERN,
+    SPACE_SLUG_REQUIREMENTS,
+)
 from flwr.supercore.date import now
 from flwr.supercore.utils import strict_json_loads
 
@@ -30,10 +35,29 @@ from flwr.supercore.utils import strict_json_loads
 _MIN_VALID_MESSAGE_CREATED_AT = 1740700800.0
 
 
+def canonical_space_id(space_id: str) -> str:
+    """Lowercase only the ASCII slug and preserve the namespace as supplied."""
+    namespace, separator, slug = space_id.partition("/")
+    # Unicode lowercasing can turn invalid input such as K into an ASCII ID.
+    if not slug.isascii():
+        return space_id
+    return f"{namespace}{separator}{slug.lower()}"
+
+
+def validate_space_slug(slug: str) -> None:
+    """Validate a standalone Space slug before the namespace is known."""
+    if not re.fullmatch(SPACE_SLUG_PATTERN, slug):
+        raise ValueError(f"A Space slug must contain {SPACE_SLUG_REQUIREMENTS}.")
+
+
 def validate_space_id(space_id: str) -> None:
     """Check caller-supplied Space IDs before storing them."""
-    if not re.fullmatch(r"@[^/\s@]+/[^/\s@]+", space_id):
-        raise ValueError("Expected a Space ID in @owner/slug format.")
+    if not re.fullmatch(SPACE_ID_PATTERN, space_id):
+        raise ValueError(
+            "Expected @owner/slug. The namespace may contain only ASCII letters, "
+            "digits, hyphens, or underscores. "
+            f"The slug must contain {SPACE_SLUG_REQUIREMENTS}."
+        )
 
 
 def validate_event_cursor(after_seq: int, head: int, limit: int) -> None:

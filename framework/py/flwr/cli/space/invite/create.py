@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Flower command line interface `federation invite accept` command."""
+"""Flower command line interface `space invite create` command."""
 
 
 from typing import Annotated, Literal
@@ -26,16 +26,20 @@ from flwr.cli.utils import (
 )
 from flwr.common.constant import CliOutputFormat
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
-    AcceptInvitationRequest,
-    AcceptInvitationResponse,
+    CreateInvitationRequest,
+    CreateInvitationResponse,
 )
 from flwr.supercore.control import ControlHttpClient
 
 
-def accept(
-    federation: Annotated[
+def create(
+    account: Annotated[
         str,
-        typer.Argument(help="Federation ID."),
+        typer.Argument(help="Name of the Flower account to invite."),
+    ],
+    space: Annotated[
+        str,
+        typer.Argument(help="Space ID."),
     ],
     superlink: Annotated[
         str | None,
@@ -50,22 +54,28 @@ def accept(
         ),
     ] = CliOutputFormat.DEFAULT,
 ) -> None:
-    """Accept an invitation to join a federation."""
+    """Create an invitation to join a space."""
     with cli_output_control_client(superlink, output_format) as (stub, is_json):
-        request = AcceptInvitationRequest(federation_name=federation)
-        _accept_invitation(stub=stub, request=request, is_json=is_json)
+        request = CreateInvitationRequest(
+            invitee_account_name=account,
+            federation_name=space,
+        )
+        _create_invitation(stub=stub, request=request, is_json=is_json)
 
 
-def _accept_invitation(
+def _create_invitation(
     stub: ControlHttpClient,
-    request: AcceptInvitationRequest,
+    request: CreateInvitationRequest,
     is_json: bool,
 ) -> None:
-    """Send an accept invitation request."""
+    """Send a create invitation request."""
     with flwr_cli_exc_handler():
-        _: AcceptInvitationResponse = stub.AcceptInvitation(request)
+        _: CreateInvitationResponse = stub.CreateInvitation(request)
 
     if is_json:
         print_json_to_stdout({"success": True})
     else:
-        typer.secho(f"✅ Accepted invitation to join '{request.federation_name}'.")
+        typer.secho(
+            f"✅ Created invitation for '{request.invitee_account_name}' to join "
+            f"'{request.federation_name}'."
+        )

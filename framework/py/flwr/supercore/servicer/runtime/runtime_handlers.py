@@ -17,8 +17,10 @@
 # pylint: disable=unused-argument
 
 from logging import DEBUG, ERROR
+from typing import cast
 from uuid import UUID
 
+from flwr.app import Message
 from flwr.common.constant import INT64_MAX_VALUE, Status
 from flwr.common.serde import message_from_proto, message_to_proto
 from flwr.proto.log_pb2 import (  # pylint: disable=E0611
@@ -74,11 +76,13 @@ from flwr.supercore.constant import (
     TASK_TYPES_ALLOWED_TO_CREATE_TASKS,
     TASK_TYPES_REQUIRING_CONNECTOR_REF,
     TASK_TYPES_REQUIRING_FAB_HASH,
+    ConnectorToolGrantMode,
     SpaceItemType,
     TaskType,
 )
 from flwr.supercore.corestate import CoreState
 from flwr.supercore.error import ApiErrorCode, FlowerError
+from flwr.supercore.json_message.connector_message import ConnectorRequest
 from flwr.supercore.run import Run
 from flwr.supercore.task_process.connector import registry as connector_registry
 
@@ -113,12 +117,8 @@ def get_space_events(
     task: Task,
 ) -> GetSpaceEventsResponse:
     """Get locally stored events for a Space."""
+    # Always scope the query to the authenticated task's Run.
     space_id = get_task_run(state, task).space_id
-    if space_id is None:
-        raise FlowerError(
-            ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE,
-            "This endpoint is only available to Space tasks.",
-        )
     log(DEBUG, "Runtime.GetSpaceEvents")
     events = state.get_task_events(
         space_id=space_id,
@@ -139,10 +139,10 @@ def authenticate_space_agent(
 ) -> tuple[str, SpaceParticipant]:
     """Require the primary AgentApp task of a Run bound to a Space and agent."""
     run = get_task_run(state, task)
-    if run.space_id is None or run.agent_id is None:
+    if run.agent_id is None:
         raise FlowerError(
             ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE,
-            "This endpoint requires a Run bound to a Space and an agent.",
+            "This endpoint requires a Run bound to an agent.",
         )
     if task.type != TaskType.AGENT_APP or task.task_id != run.primary_task_id:
         raise FlowerError(
@@ -280,7 +280,11 @@ def acquire_task(request: AcquireTaskRequest, state: CoreState) -> AcquireTaskRe
         return AcquireTaskResponse()
 
     tasks = state.get_tasks(
-        statuses=[Status.PENDING], order_by="pending_at", ascending=True
+        statuses=[Status.PENDING],
+        # Skip empty connectors in one query before attempting individual claims.
+        exclude_empty_connectors=TaskType.CONNECTOR in supported_types,
+        order_by="pending_at",
+        ascending=True,
     )
     for task in tasks:
         eligible = task.type in supported_types or task.fab_hash in agentapp_fab_hashes
@@ -347,14 +351,49 @@ def push_task_message(
 
     message = message_from_proto(request.message)
 
-    stored = state.store_task_message(message)
-    if not stored:
+    # Resolve the connection from the destination task in the authenticated run.
+    destinations = state.get_tasks(
+        task_ids=[request.message.metadata.dst_task_id], run_ids=[task.run_id]
+    )
+    if destinations and destinations[0].type == TaskType.CONNECTOR:
+        _check_connector_tool(state, destinations[0], message)
+
+    if not destinations or not state.store_task_message(message):
         raise FlowerError(
             ApiErrorCode.RUNTIME_INVALID_TASK_MESSAGE,
             "Task message could not be stored.",
         )
 
     return PushTaskMessageResponse(message_id=message.metadata.message_id)
+
+
+def _check_connector_tool(
+    state: CoreState, destination: Task, message: Message
+) -> None:
+    """Authorize the same request the connector worker will execute."""
+    try:
+        name = cast(str, ConnectorRequest.from_message(message).payload["name"])
+    except ValueError as err:
+        raise FlowerError(ApiErrorCode.RUNTIME_INVALID_TASK_MESSAGE, str(err)) from err
+
+    # The AgentApp supplies the name. Runtime bound the connector at task creation.
+    ref = destination.connector_ref
+    if connector_registry.get_connector_ref(name) == ref:
+        # Only account actions need grants. Built-ins and discovery have none.
+        discovery = connector_registry.get_connector_discovery_tool(ref)
+        if connector_registry.has_builtin_connector(ref) or name == discovery:
+            return
+
+        # Look up the grant for the exact provider action the worker would execute.
+        if action := connector_registry.get_connector_action_name(name, ref):
+            grants = state.get_connector_tool_permissions([destination.connector_id])
+            mode = grants.get(destination.connector_id, {}).get(action)
+            if mode == ConnectorToolGrantMode.ALLOW_ALWAYS:
+                return
+    detail = f"Tool {name!r} is not allowed on this connection."
+    raise FlowerError(
+        ApiErrorCode.RUNTIME_CONNECTOR_TOOL_NOT_ALLOWED, detail, public_details=detail
+    )
 
 
 def push_task_events(
@@ -565,7 +604,7 @@ def _resolve_connector(
     if connector_id is None and connector_registry.has_builtin_connector(connector_ref):
         return connector_ref, None
 
-    # Read live agent connections or the legacy run's explicit grants.
+    # Read live agent connections or the Run's explicit connector grants.
     if run.agent_id is not None:
         connectors = state.get_agent_connectors(run.agent_id)
     else:

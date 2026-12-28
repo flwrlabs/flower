@@ -94,7 +94,6 @@ class CoreState(ABC):  # pylint: disable=R0904
         agent_ids: Sequence[UUID] | None = None,
         statuses: Sequence[str] | None = None,
         flwr_aids: Sequence[str] | None = None,
-        federation_ids: Sequence[str | None] | None = None,
         order_by: Literal["pending_at"] | None = None,
         ascending: bool = True,
         limit: int | None = None,
@@ -119,9 +118,6 @@ class CoreState(ABC):  # pylint: disable=R0904
             Sequence of run status values to filter by.
         flwr_aids : Optional[Sequence[str]] (default: None)
             Sequence of Flower Account IDs to filter by.
-        federation_ids : Optional[Sequence[Optional[str]]] (default: None)
-            Sequence of federation IDs to filter by. A ``None`` entry selects
-            Space runs without a federation; a ``None`` filter is unrestricted.
         order_by : Optional[Literal["pending_at"]] (default: None)
             Field used to order the result.
         ascending : bool (default: True)
@@ -1389,7 +1385,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         run_id : int
             The run ID this task belongs to.
         space_id : Optional[str]
-            The run's Space ID, or None for a federation run.
+            The owning Run's Space ID.
         fab_hash : Optional[str] (default: None)
             FAB hash associated with the task, if applicable.
         model_ref : Optional[str] (default: None)
@@ -1422,6 +1418,7 @@ class CoreState(ABC):  # pylint: disable=R0904
         task_ids: Sequence[int] | None = None,
         run_ids: Sequence[int] | None = None,
         statuses: Sequence[str] | None = None,
+        exclude_empty_connectors: bool = False,
         order_by: Literal["pending_at"] | None = None,
         ascending: bool = True,
         limit: int | None = None,
@@ -1440,6 +1437,8 @@ class CoreState(ABC):  # pylint: disable=R0904
             Sequence of run IDs to filter by.
         statuses : Optional[Sequence[str]] (default: None)
             Sequence of task status values to filter by.
+        exclude_empty_connectors : bool (default: False)
+            Omit connector tasks with no unexpired queued message.
         order_by : Optional[Literal["pending_at"]] (default: None)
             Field used to order the result.
         ascending : bool (default: True)
@@ -1501,7 +1500,8 @@ class CoreState(ABC):  # pylint: disable=R0904
         """Atomically claim a pending task.
 
         Claiming a task creates a task token, initializes heartbeat state, and
-        moves the task from pending to starting.
+        moves the task from pending to starting. A connector task requires an
+        unexpired message queued for that task before it can be claimed.
 
         Parameters
         ----------

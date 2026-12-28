@@ -73,6 +73,33 @@ def make_simple_http_retry_invoker() -> RetryInvoker:
             DEBUG, "Connection attempt failed with exception: %s", retry_state.exception
         )
 
+        # The backoff callback has both the failure and the actual retry delay.
+        reason = ""
+        exc = retry_state.exception
+        if (
+            isinstance(exc, httpx.HTTPStatusError)
+            and exc.response.status_code in _RETRYABLE_STATUS_CODES
+        ):
+            response = exc.response
+            reason = f" (HTTP {response.status_code} {response.reason_phrase})"
+            # Use the public Flower error payload when it is available.
+            try:
+                error = FlowerError.from_json(response.text)
+            except (httpx.ResponseNotRead, ValueError, RecursionError):
+                error = None
+            if error is not None:
+                details = " ".join(
+                    f"{error.message} {error.public_details or ''}".split()
+                )
+                if details:
+                    reason += f" due to {details}"
+        log(
+            WARNING,
+            "Connection attempt failed%s, retrying in %.2f seconds",
+            reason,
+            retry_state.actual_wait,
+        )
+
     def _on_giveup(retry_state: RetryState) -> None:
         system_healthy.clear()
         if retry_state.tries > 1:
@@ -115,11 +142,6 @@ def make_simple_http_retry_invoker() -> RetryInvoker:
 
     def _wait(wait_time: float) -> None:
         with lock:
-            log(
-                WARNING,
-                "Connection attempt failed, retrying in %.2f seconds",
-                wait_time,
-            )
             start = time.monotonic()
             system_healthy.wait(wait_time)
 

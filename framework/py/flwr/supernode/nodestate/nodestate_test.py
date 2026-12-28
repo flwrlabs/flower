@@ -128,10 +128,8 @@ class StateTest(CoreStateTest):  # pylint: disable=R0904
             ({"statuses": []}, []),
             ({"flwr_aids": ["alice"]}, [1, 3]),
             ({"flwr_aids": []}, []),
-            ({"federation_ids": ["@alice/fed"]}, [1, 2]),
-            ({"federation_ids": [None]}, [3]),
-            ({"federation_ids": ["@alice/fed", None]}, [1, 2, 3]),
-            ({"federation_ids": []}, []),
+            ({"space_ids": ["@alice/fed"]}, [1, 2]),
+            ({"space_ids": ["@alice/fed", _FILTER_SPACE_ID]}, [1, 2, 3]),
             ({"statuses": [Status.RUNNING], "flwr_aids": ["alice"]}, [3]),
             ({"ascending": False, "skip": 1, "limit": 1}, [2]),
             ({"skip": 1}, [2, 3]),
@@ -142,16 +140,15 @@ class StateTest(CoreStateTest):  # pylint: disable=R0904
         self, filters: dict[str, Any], expected: list[int]
     ) -> None:
         """Apply the shared run filters and pagination to locally stored runs."""
-        for run_id, owner, federation, status in (
+        for run_id, owner, space_id, status in (
             (1, "alice", "@alice/fed", Status.PENDING),
             (2, "bob", "@alice/fed", Status.RUNNING),
-            (3, "alice", "", Status.RUNNING),
+            (3, "alice", _FILTER_SPACE_ID, Status.RUNNING),
         ):
             run = Run.create_empty(run_id)
             run.flwr_aid = owner
-            run.federation_id = federation
-            run.space_id = None if federation else _FILTER_SPACE_ID
-            run.agent_id = _FILTER_AGENT_ID if not federation else None
+            run.space_id = space_id
+            run.agent_id = _FILTER_AGENT_ID if run_id == 3 else None
             run.status.status = status
             run.pending_at = f"2026-01-01T00:00:0{run_id}+00:00"
             self.state.store_run(run)
@@ -166,7 +163,7 @@ class StateTest(CoreStateTest):  # pylint: disable=R0904
             (1, space_id),
             (2, other_space_id),
             (3, space_id),
-            (4, None),
+            (4, "@carol/space"),
         ):
             run = Run.create_empty(run_id)
             run.space_id = assigned_space_id

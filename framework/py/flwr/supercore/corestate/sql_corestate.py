@@ -25,6 +25,7 @@ from typing import Any, Literal, cast
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    ColumnElement,
     MetaData,
     and_,
     case,
@@ -100,6 +101,7 @@ from flwr.supercore.constant import (
     ConnectorToolGrantMode,
     EventType,
     SpaceItemType,
+    TaskType,
 )
 from flwr.supercore.date import now
 from flwr.supercore.error import ApiErrorCode, FlowerError
@@ -759,9 +761,9 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         with self.session() as session:
             # Insert the Space first so the agent can reference it as its default.
             agent_id = uuid4()
-            space_model = SpaceModel(
-                id=f"@{handle}/{agent_id}", title="", created_at=created_at
-            )
+            space_id = f"@{handle}/{agent_id}"
+            validate_space_id(space_id)
+            space_model = SpaceModel(id=space_id, title="", created_at=created_at)
             session.add(space_model)
             session.flush()
             model = AgentModel(
@@ -982,13 +984,13 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             automations=self.list_automations(
                 agent_ids=[UUID(agent.id) for agent in agents], order_by="created_at"
             ),
+            # Match the Run creation events delivered to Space participants.
             active_runs=[
                 run_to_proto(run)
                 for run in self.get_run(
                     space_ids=[space.id for space in spaces],
                     statuses=[Status.PENDING, Status.STARTING, Status.RUNNING],
                 )
-                if run.agent_id is not None
             ],
             # Capture recipient notifications after the cursor so changes can replay.
             notifications=self._notifier.list_notifications(flwr_aid),
@@ -1658,11 +1660,15 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                     )
                     if active_ids != agent_ids:
                         raise ValueError("Agent participant does not exist")
+                # The primary key reserves the ID even after the Space is archived.
                 model = session.scalars(
-                    insert(SpaceModel)
+                    self.dialect_insert(SpaceModel)
                     .values(id=space_id, title="", created_at=now())
+                    .on_conflict_do_nothing()
                     .returning(SpaceModel)
-                ).one()
+                ).one_or_none()
+                if model is None:
+                    raise ValueError("Space ID already exists")
                 if members:
                     session.execute(
                         insert(SpaceParticipantTable),
@@ -2474,6 +2480,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
         task_ids: Sequence[int] | None = None,
         run_ids: Sequence[int] | None = None,
         statuses: Sequence[str] | None = None,
+        exclude_empty_connectors: bool = False,
         order_by: Literal["pending_at"] | None = None,
         ascending: bool = True,
         limit: int | None = None,
@@ -2489,6 +2496,8 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
             raise ValueError("`statuses` must be a sequence of strings")
 
         query = select(TaskModel)
+        if exclude_empty_connectors:
+            query = query.where(_connector_has_request(now().timestamp()))
 
         if task_ids is not None:
             if not task_ids:
@@ -2597,6 +2606,7 @@ class SqlCoreState(CoreState, SqlMixin):  # pylint: disable=R0904
                         TaskModel.task_id == task_id,
                         TaskModel.token.is_(None),
                         _task_status_filter(Status.PENDING),
+                        _connector_has_request(claimed_at.timestamp()),
                     )
                     .values(
                         token=token,
@@ -3134,6 +3144,17 @@ def _determine_task_model_status(model: TaskModel) -> TaskStatus:
             return TaskStatus(status=Status.STARTING, sub_status="", details="")
         return TaskStatus(status=Status.PENDING, sub_status="", details="")
     raise ValueError(f"The task {model.task_id} does not have a valid status.")
+
+
+def _connector_has_request(current: float) -> ColumnElement[bool]:
+    """Require a live queued message only for connector candidates and claims."""
+    return or_(
+        TaskModel.type != TaskType.CONNECTOR,
+        exists().where(
+            TaskMessageModel.dst_task_id == TaskModel.task_id,
+            TaskMessageModel.created_at + TaskMessageModel.ttl > current,
+        ),
+    )
 
 
 def _task_status_filter(status: str) -> Any:

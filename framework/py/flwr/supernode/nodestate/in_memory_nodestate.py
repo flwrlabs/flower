@@ -97,7 +97,6 @@ class InMemoryNodeState(
         agent_ids: Sequence[UUID] | None = None,
         statuses: Sequence[str] | None = None,
         flwr_aids: Sequence[str] | None = None,
-        federation_ids: Sequence[str | None] | None = None,
         order_by: Literal["pending_at"] | None = None,
         ascending: bool = True,
         limit: int | None = None,
@@ -121,13 +120,6 @@ class InMemoryNodeState(
                 runs = [run for run in runs if run.status.status in statuses]
             if flwr_aids is not None:
                 runs = [run for run in runs if run.flwr_aid in flwr_aids]
-            if federation_ids is not None:
-                runs = [
-                    run
-                    for run in runs
-                    if run.federation_id in federation_ids
-                    or (None in federation_ids and run.space_id is not None)
-                ]
             if order_by is not None:
                 runs.sort(
                     key=lambda run: (run.pending_at, uint64_to_int64(run.run_id)),

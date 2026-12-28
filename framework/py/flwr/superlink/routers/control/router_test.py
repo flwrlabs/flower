@@ -363,7 +363,7 @@ def test_agent_routes_create_update_list_and_delete_owned_agents(database: str) 
         database, NoOpFederationManager(), ObjectStoreFactory()
     ).state()
     config = AgentConfig(
-        name="Research Agent",
+        name="Research Agent Alpha",
         app_spec="@flower/research==1.2.3",
         avatar="robot",
         color="sky",
@@ -398,7 +398,7 @@ def test_agent_routes_create_update_list_and_delete_owned_agents(database: str) 
     assert SpaceParticipant(flwr_aid=_ACCOUNT.user_id) in spaces[0].participants
     assert SpaceParticipant(agent_id=agent.id) in spaces[0].participants
 
-    updated_config = AgentConfig(name="Updated Agent", app_spec=config.app_spec)
+    updated_config = AgentConfig(name="🌻" * 20, app_spec=config.app_spec)
     response = client.post(
         "/v1/control/update-agent",
         content=UpdateAgentRequest(
@@ -469,6 +469,24 @@ def test_agent_update_translates_state_errors(
             "/v1/control/update-agent", content=request.SerializeToString()
         )
     assert response.status_code == status_code
+
+
+def test_agent_routes_reject_long_names(
+    space_client: tuple[TestClient, LinkState],
+) -> None:
+    """Reject names longer than 20 characters on creation and update."""
+    client, _ = space_client
+    config = AgentConfig(name="🌻" * 21, app_spec="@flower/research")
+    for path, request in (
+        ("create-agent", CreateAgentRequest(config=config)),
+        ("update-agent", UpdateAgentRequest(agent_id=str(uuid4()), config=config)),
+    ):
+        response = client.post(
+            f"/v1/control/{path}", content=request.SerializeToString()
+        )
+        assert response.status_code == 400
+        assert response.json()["code"] == ApiErrorCode.INVALID_AGENT_REQUEST.value
+        assert response.json()["extra"] == "Agent name must be at most 20 characters."
 
 
 @pytest.mark.parametrize(
@@ -1186,7 +1204,7 @@ def test_list_runs_returns_runs_from_linkstate(
     assert linkstate.get_run.call_args_list == [
         call(
             flwr_aids=[_ACCOUNT.user_id],
-            federation_ids=[NOOP_FEDERATION_ID, None],
+            space_ids=[NOOP_FEDERATION_ID],
             order_by="pending_at",
             ascending=False,
             limit=expected_limit,
@@ -1392,12 +1410,14 @@ def test_stream_logs_returns_missing_run_error_before_streaming() -> None:
     }
 
 
-def test_pull_artifacts_returns_provider_url() -> None:
-    """Return the configured provider's URL for a finished owned run."""
+@pytest.mark.parametrize("member", [True, False])
+def test_pull_artifacts_requires_current_membership(member: bool) -> None:
+    """Only return a finished Run's URL while its owner is still a member."""
     linkstate = Mock(spec=LinkState)
-    linkstate.federation_manager = NoOpFederationManager()
+    linkstate.federation_manager = Mock(spec=NoOpFederationManager)
+    linkstate.federation_manager.has_member.return_value = member
     run = Run.create_empty(7)
-    run.federation_id = NOOP_FEDERATION_ID
+    run.space_id = NOOP_FEDERATION_ID
     run.flwr_aid = _ACCOUNT.user_id
     run.status = RunStatus(Status.FINISHED, SubStatus.COMPLETED, "")
     linkstate.get_run.return_value = [run]
@@ -1416,6 +1436,13 @@ def test_pull_artifacts_returns_provider_url() -> None:
         },
     )
 
+    linkstate.federation_manager.has_member.assert_called_once_with(
+        _ACCOUNT.user_id, NOOP_FEDERATION_ID
+    )
+    if not member:
+        assert response.json()["code"] == ApiErrorCode.FEDERATION_NOT_FOUND.value
+        artifact_provider.get_url.assert_not_called()
+        return
     assert response.status_code == 200
     assert response.headers["content-type"] == PROTOBUF_MEDIA_TYPE
     assert PullArtifactsResponse.FromString(response.content) == PullArtifactsResponse(

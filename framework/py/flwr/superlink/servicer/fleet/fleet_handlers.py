@@ -465,14 +465,11 @@ def _validate_node_in_federation(
     node_id: int,
     run_id: int,
 ) -> Run:
-    """Raise if the requesting SuperNode is not part of the federation the run belongs
-    to."""
+    """Require the requesting SuperNode to belong to the Run's Space."""
     if not (runs := state.get_run(run_ids=[run_id])):
         raise ValueError(f"Run ID not found: {run_id}")
 
     run = runs[0]
-    if not state.federation_manager.has_node(node_id, run.federation_id):
-        raise ValueError(
-            f"SuperNode is not part of the federation '{run.federation_id}'."
-        )
+    if not state.federation_manager.has_node(node_id, run.space_id):
+        raise ValueError(f"SuperNode is not part of the federation '{run.space_id}'.")
     return run

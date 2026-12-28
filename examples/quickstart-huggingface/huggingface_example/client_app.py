@@ -41,9 +41,9 @@ def train(msg: Message, context: Context) -> Message:
     # Train the model on local data
     train_fn(model, trainloader, epochs=1, device=device)
 
-    # Construct and return reply Message
+    # FedAvg weights each model update by the number of training examples.
     model_record = ArrayRecord(model.state_dict())
-    metrics = MetricRecord({"num-examples": len(trainloader)})
+    metrics = MetricRecord({"num-examples": len(trainloader.dataset)})
     # Construct RecordDict and add ArrayRecord and MetricRecord
     content = RecordDict({"arrays": model_record, "metrics": metrics})
     return Message(content=content, reply_to=msg)
@@ -71,11 +71,11 @@ def evaluate(msg: Message, context: Context) -> Message:
     # Evaluate the model on local data
     loss, accuracy = test_fn(model, testloader, device=device)
 
-    # Construct and return reply Message
+    # Weight the local loss and accuracy by the number of test examples.
     model_record = ArrayRecord(model.state_dict())
     metrics = MetricRecord(
         {
-            "num-examples": len(testloader),
+            "num-examples": len(testloader.dataset),
             "loss": float(loss),
             "accuracy": float(accuracy),
         }

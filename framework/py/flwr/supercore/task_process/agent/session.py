@@ -477,23 +477,39 @@ class AgentRuntime:
                 arguments=arguments,
                 connector_id=connector_id,
             )
-        except Exception:  # pylint: disable=broad-exception-caught
-            error_output: JSONObject = {
-                "error": {
-                    "code": "connector_error",
-                    "message": "Connector execution failed.",
-                }
-            }
-            self.push_run_events(
-                [
-                    {
-                        "type": "function_call_output",
-                        "call_id": call_id,
-                        "output": strict_json_dumps(error_output, compact=True),
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            # Return permission denials to the model so it can continue the run.
+            # Pylint misses the isinstance guard on the caught exception.
+            # pylint: disable=no-member
+            if (
+                isinstance(exc, FlowerError)
+                and exc.code == ApiErrorCode.RUNTIME_CONNECTOR_TOOL_NOT_ALLOWED
+            ):
+                output = {
+                    "error": {
+                        "code": "connector_tool_not_allowed",
+                        "message": exc.public_details
+                        or f"Tool {name!r} is not allowed on this connection.",
                     }
-                ]
-            )
-            raise
+                }
+            # pylint: enable=no-member
+            else:
+                error_output: JSONObject = {
+                    "error": {
+                        "code": "connector_error",
+                        "message": "Connector execution failed.",
+                    }
+                }
+                self.push_run_events(
+                    [
+                        {
+                            "type": "function_call_output",
+                            "call_id": call_id,
+                            "output": strict_json_dumps(error_output, compact=True),
+                        }
+                    ]
+                )
+                raise
 
         output_item: JSONObject = {
             "type": "function_call_output",

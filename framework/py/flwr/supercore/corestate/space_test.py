@@ -44,10 +44,24 @@ def space_state(request: pytest.FixtureRequest) -> CoreState:
     return state
 
 
-def test_create_space_requires_namespaced_id(state: CoreState) -> None:
-    """Reject a caller-supplied ID without a namespace before inserting a Space."""
+@pytest.mark.parametrize(
+    "space_id",
+    [
+        "missing-owner",
+        "@/abc",
+        "@bad.name/abc",
+        "@bad+name/abc",
+        "@ns/",
+        "@ns/a.b",
+        "@Team/My_Project",
+        "@ns/a/b",
+        "@ns/" + "x" * 41,
+    ],
+)
+def test_create_space_rejects_invalid_id(state: CoreState, space_id: str) -> None:
+    """Reject malformed IDs and uppercase slugs at creation."""
     with pytest.raises(ValueError, match="@owner/slug"):
-        state.create_space(space_id="missing-owner", participants=[])
+        state.create_space(space_id=space_id, participants=[])
 
 
 def test_create_and_list_spaces(state: CoreState) -> None:
@@ -65,7 +79,7 @@ def test_create_and_list_spaces(state: CoreState) -> None:
     first = state.create_space(
         space_id="@alice/shared", participants=[bob, agent_participant, alice, bob]
     )
-    second = state.create_space(space_id="@alice/private", participants=[alice])
+    second = state.create_space(space_id="@Team/c++", participants=[alice])
     empty = state.create_space(space_id="@alice/empty", participants=[])
     assert not empty.participants
     assert first.title == ""

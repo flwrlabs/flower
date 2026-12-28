@@ -629,10 +629,40 @@ def test_space_discovery_failure_does_not_hide_healthy_connections(
         side_effect=[RuntimeError("credential-secret"), [{"name": "github_search"}]],
     ) as discover:
         tools = agent.connectors.tools(["github"])
-    assert [tool["name"] for tool in tools] == ["github_search__2"]
+    assert [tool["name"] for tool in tools] == ["github__search__2"]
     assert [item.kwargs["connector_id"] for item in discover.call_args_list] == [1, 2]
     assert "github connection 1" in caplog.text
     assert "credential-secret" not in caplog.text
+
+
+def test_space_connector_tool_alias_routes_to_provider_action() -> None:
+    """Preserve underscores in both names and route the alias to its connection."""
+    stub = Mock()
+    stub.ListAgentConnectors.return_value.connectors = [
+        Mock(connector_id=42, connector_ref="google_drive", display_name="Work")
+    ]
+    agent = create_space_session(
+        Mock(_runtime_client=stub), Mock(), PullTaskInputResponse()
+    )
+    with (
+        patch.object(
+            AgentRuntime,
+            "get_connector_tools",
+            return_value=[{"name": "google_drive_search_files"}],
+        ),
+        patch.object(AgentRuntime, "call_connector_with_events") as execute,
+    ):
+        (tool,) = agent.connectors.tools(["google_drive"])
+        assert tool["name"] == "google_drive__search_files__42"
+        agent.connectors.call({"name": tool["name"], "call_id": "c1", "arguments": {}})
+
+    execute.assert_called_once_with(
+        name="google_drive_search_files",
+        call_id="c1",
+        arguments={},
+        connector_id=42,
+        event_name="google_drive__search_files__42",
+    )
 
 
 def test_space_session_reads_current_tool_permissions() -> None:
@@ -849,6 +879,41 @@ def test_connector_call_emits_standard_items() -> None:
         ),
         call([output]),
     ]
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        ApiErrorCode.RUNTIME_CONNECTOR_TOOL_NOT_ALLOWED,
+        ApiErrorCode.RUNTIME_CONNECTOR_NOT_AVAILABLE,
+    ],
+)
+def test_connector_call_only_recovers_tool_denials(code: ApiErrorCode) -> None:
+    """Only a tool permission denial becomes a model-visible result."""
+    events = Mock()
+    runtime = AgentRuntime(stub=Mock(), run_id=123, task_id=789, events=events)
+    connectors = RuntimeAgentConnectors(runtime)
+    tool_call: JSONObject = {"name": "notion_search", "call_id": "c1", "arguments": {}}
+    detail = "Tool 'notion_search' is not allowed on this connection."
+    error = FlowerError(code, "Internal diagnostic.", public_details=detail)
+    with patch.object(runtime, "create_connector_response", side_effect=error):
+        if code == ApiErrorCode.RUNTIME_CONNECTOR_TOOL_NOT_ALLOWED:
+            output = connectors.call(tool_call)
+            assert output == events.emit.call_args.args[0]
+            expected = {"code": "connector_tool_not_allowed", "message": detail}
+        else:
+            with pytest.raises(FlowerError) as caught:
+                connectors.call(tool_call)
+            assert caught.value is error
+            expected = {
+                "code": "connector_error",
+                "message": "Connector execution failed.",
+            }
+    assert events.emit.call_count == 2
+    event = events.emit.call_args.args[0]
+    assert event["type"] == "function_call_output"
+    assert event["call_id"] == "c1"
+    assert strict_json_loads(event["output"]) == {"error": expected}
 
 
 def test_create_connector_response_resolves_canonical_name() -> None:

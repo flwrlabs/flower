@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Flower command line interface `federation list` command."""
+"""Flower command line interface `space list` command."""
 
 
 from typing import Annotated, Any, Literal
@@ -62,23 +62,24 @@ def ls(  # pylint: disable=R0914, R0913, R0917, R0912
             help="Format output using 'default' view or 'json'",
         ),
     ] = CliOutputFormat.DEFAULT,
-    federation: Annotated[
+    space: Annotated[
         str | None,
         typer.Option(
+            "--space",
             "--federation",
             case_sensitive=False,
-            help="Federation ID to display",
+            help="Space ID to display",
         ),
     ] = None,
     verbose: Annotated[
         bool,
         typer.Option(
             "--verbose",
-            help="Show additional details, including archived federations.",
+            help="Show additional details, including archived spaces.",
         ),
     ] = False,
 ) -> None:
-    """List available federations or details of a specific federation (alias: ls)."""
+    """List available spaces or details of a specific space (alias: ls)."""
     with cli_output_handler(output_format=output_format) as is_json:
         # Migrate legacy usage if any
         migrate(superlink, args=ctx.args)
@@ -90,17 +91,16 @@ def ls(  # pylint: disable=R0914, R0913, R0917, R0912
         try:
             control_client = init_http_client_from_connection(superlink_connection)
 
-            if federation:
-                # Show specific federation details
+            if space:
+                # Show details for the requested space.
                 members, nodes, runs, archived, simulation, config = _show_federation(
-                    control_client, federation
+                    control_client, space
                 )
                 archived_str = (
                     "[bold yellow]ARCHIVED[/bold yellow] " if archived else ""
                 )
                 Console().print(
-                    f"📄 Showing {archived_str}federation "
-                    f"[bold]'{federation}'[/bold]...\n",
+                    f"📄 Showing {archived_str}space [bold]'{space}'[/bold]...\n",
                     highlight=False,
                 )
                 if is_json:
@@ -123,8 +123,8 @@ def ls(  # pylint: disable=R0914, R0913, R0917, R0912
                         Console().print(_to_nodes_table(nodes, archived))
                     Console().print(_to_runs_table(runs))
             else:
-                # List federations
-                typer.echo("📄 Listing federations...")
+                # List spaces
+                typer.echo("📄 Listing spaces...")
                 federations = _list_federations(control_client)
 
                 active = [f for f in federations if not f.archived]
@@ -133,7 +133,7 @@ def ls(  # pylint: disable=R0914, R0913, R0917, R0912
                 if is_json:
                     print_json_to_stdout(_to_json(federations=federations))
                 else:
-                    # If verbose, show archived federations after active ones
+                    # If verbose, show archived spaces after active ones
                     shown = active + archived_feds if verbose else active
                     Console().print(_to_table(shown))
         finally:
@@ -155,7 +155,7 @@ def _to_table(federations: list[Federation]) -> Table:
 
     # Add columns
     table.add_column(
-        Text("Federation", justify="center"), style="bright_black", no_wrap=True
+        Text("Space", justify="center"), style="bright_black", no_wrap=True
     )
     table.add_column(
         Text("Description", justify="center"), style="bright_black", no_wrap=True
@@ -260,7 +260,7 @@ def _show_federation(
     stub : ControlHttpClient
         The HTTP client for Control API communication.
     federation : str
-        Federation ID to show.
+        Space ID to show.
 
     Returns
     -------
@@ -287,7 +287,7 @@ def _show_federation(
 
 
 def _to_members_table(members: list[Member]) -> Table:
-    """Format the provided list of federation members as a rich Table.
+    """Format the provided list of space members as a rich Table.
 
     Parameters
     ----------
@@ -299,7 +299,7 @@ def _to_members_table(members: list[Member]) -> Table:
     Table
         Rich Table object with formatted member information.
     """
-    table = Table(title="Federation Members", header_style="bold cyan", show_lines=True)
+    table = Table(title="Space Members", header_style="bold cyan", show_lines=True)
 
     table.add_column(Text("Account Name", justify="center"), no_wrap=True)
     table.add_column(Text("Role", justify="center"), no_wrap=True)
@@ -311,7 +311,7 @@ def _to_members_table(members: list[Member]) -> Table:
 
 
 def _to_nodes_table(nodes: list[NodeInfo], archived: bool) -> Table:
-    """Format the provided list of federation nodes as a rich Table.
+    """Format the provided list of space nodes as a rich Table.
 
     Parameters
     ----------
@@ -333,7 +333,7 @@ def _to_nodes_table(nodes: list[NodeInfo], archived: bool) -> Table:
         If an unexpected node status is encountered.
     """
     table = Table(
-        title="SuperNodes in the Federation", header_style="bold cyan", show_lines=True
+        title="SuperNodes in the Space", header_style="bold cyan", show_lines=True
     )
 
     # Add columns
@@ -404,7 +404,7 @@ def _to_simulation_config_table(config: SimulationConfig) -> Table:
 
 
 def _to_runs_table(run_list: list[RunRow]) -> Table:
-    """Format the provided list of federation runs as a rich Table.
+    """Format the provided list of space runs as a rich Table.
 
     Parameters
     ----------
@@ -416,9 +416,7 @@ def _to_runs_table(run_list: list[RunRow]) -> Table:
     Table
         Rich Table object with formatted run information.
     """
-    table = Table(
-        title="Runs in the Federation", header_style="bold cyan", show_lines=True
-    )
+    table = Table(title="Runs in the Space", header_style="bold cyan", show_lines=True)
 
     # Add columns
     table.add_column(Text("Run ID", justify="center"), no_wrap=True)

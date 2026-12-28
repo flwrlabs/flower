@@ -273,8 +273,9 @@ def _main_loop(
 ) -> SimulationRunResult:
     """Start ServerApp on a separate thread, then launch Simulation Runtime."""
     # Initialize StateFactory
+    manager = NoOpFederationManager()
     state_factory = LinkStateFactory(
-        FLWR_IN_MEMORY_DB_NAME, NoOpFederationManager(), ObjectStoreFactory()
+        FLWR_IN_MEMORY_DB_NAME, manager, ObjectStoreFactory()
     )
 
     f_stop = threading.Event()
@@ -296,11 +297,14 @@ def _main_loop(
         # Use InMemoryLinkState to pre-register the run with its primary task
         log(DEBUG, "Pre-registering run with id %s", run.run_id)
         state = cast(InMemoryLinkState, state_factory.state())
+        # The local SuperLink also publishes task events in its default Space.
+        manager.ensure_default_space()
         state.run_ids[run.run_id] = RunRecord(run=run)
         primary_task_id = cast(int, run.primary_task_id)
         state.task_store[primary_task_id] = Task(
             task_id=primary_task_id,
             run_id=run.run_id,
+            space_id=run.space_id,
             status=TaskStatus(status=Status.RUNNING),
         )
 
@@ -458,7 +462,8 @@ def _run_simulation(
         task_id = generate_rand_int_from_bytes(TASK_ID_NUM_BYTES)
         run = Run.create_empty(run_id=run_id)
         run.primary_task_id = task_id
-        run.federation_id = NOOP_FEDERATION_ID
+        # Local simulations share the default Space with their virtual nodes.
+        run.space_id = NOOP_FEDERATION_ID
         # Use a dummy task identity for this legacy Python API.
         TaskIdentity.task_id = 1
         TaskIdentity.run_id = run_id

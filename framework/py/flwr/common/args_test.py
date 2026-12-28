@@ -116,14 +116,19 @@ def test_flwr_app_common_args_reject_token_and_token_file() -> None:
 
 
 def test_flwr_app_common_args_accepts_only_one_token_source() -> None:
-    """The private stdin mode should be opt-in and mutually exclusive."""
+    """All task CLIs should accept stdin as an exclusive token source."""
     parser = argparse.ArgumentParser()
-    add_args_flwr_app_common(parser, include_token_stdin=True)
+    add_args_flwr_app_common(parser)
 
-    assert parser.parse_args(["--token-stdin"]).token_stdin is True
+    assert parser.parse_args(["--token-stdin"]).token_stdin == "warm"
+    assert parser.parse_args(["--token-stdin=local"]).token_stdin == "local"
 
     with pytest.raises(SystemExit):
         parser.parse_args(["--token", "test-token", "--token-stdin"])
+    with pytest.raises(SystemExit):
+        parser.parse_args(["--token-file", "file", "--token-stdin=local"])
+    with pytest.raises(SystemExit):
+        parser.parse_args(["--token-stdin=unknown"])
 
 
 def test_flwr_app_common_args_reject_run_once() -> None:
@@ -182,7 +187,7 @@ def test_try_obtain_flwr_app_token_accumulates_split_stdin_token(
     ]
     monkeypatch.setattr(sys, "stdin", token_stdin)
 
-    token = try_obtain_flwr_app_token(argparse.Namespace(token_stdin=True))
+    token = try_obtain_flwr_app_token(argparse.Namespace(token_stdin="warm"))
 
     assert token == _VALID_TASK_TOKEN
     assert token_stdin.buffer.read1.call_count == 2
@@ -206,7 +211,17 @@ def test_try_obtain_flwr_app_token_rejects_invalid_stdin_without_disclosure(
     monkeypatch.setattr(sys, "stdin", token_stdin)
 
     with pytest.raises(SystemExit) as exc_info:
-        try_obtain_flwr_app_token(argparse.Namespace(token_stdin=True))
+        try_obtain_flwr_app_token(argparse.Namespace(token_stdin="warm"))
 
     assert token_stdin.closed
     assert not token_input or token_input not in str(exc_info.value)
+
+
+def test_local_token_rejects_trailing_input(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A local pipe must contain only the token, even across separate reads."""
+    token_stdin = Mock()
+    token_stdin.buffer.read1.side_effect = [f"{_VALID_TASK_TOKEN}\n".encode(), b"x"]
+    monkeypatch.setattr(sys, "stdin", token_stdin)
+
+    with pytest.raises(SystemExit, match="exactly one valid task token"):
+        try_obtain_flwr_app_token(argparse.Namespace(token_stdin="local"))

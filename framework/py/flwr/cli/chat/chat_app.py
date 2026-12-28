@@ -67,13 +67,14 @@ from flwr.cli.constant import (
     CHAT_EXIT_HINT,
     CHAT_EXPERIMENTAL_WARNING,
     CHAT_FAILURE_EVENTS,
-    CHAT_FEDERATION_COMMAND,
     CHAT_FLOWER_LOGO,
     CHAT_HELP_COMMAND,
     CHAT_HISTORY_COMMAND,
     CHAT_LOAD_COMMAND,
     CHAT_NEW_COMMAND,
     CHAT_REASONING_DELTA_EVENT,
+    CHAT_SPACE_COMMAND,
+    CHAT_SPACE_COMMANDS,
     CHAT_SPINNER_FRAMES,
     CHAT_TERMINAL_EVENTS,
     CHAT_TEXT_DELTA_EVENT,
@@ -198,9 +199,9 @@ class _ChatCompleter(Completer):
         if document.text_after_cursor:
             return
 
-        federation_prefix = f"{CHAT_FEDERATION_COMMAND} "
-        if text.lower().startswith(federation_prefix):
-            query = text[len(federation_prefix) :]
+        # Offer the same space completions for both spellings of the command.
+        command, separator, query = text.partition(" ")
+        if separator and command.lower() in CHAT_SPACE_COMMANDS:
             if any(char.isspace() for char in query):
                 return
             yield from complete_federations(query, self.federations)
@@ -275,7 +276,7 @@ class ChatApplication:  # pylint: disable=too-many-instance-attributes
     ) -> None:
         self.stub = stub
         if not federations:
-            raise click.ClickException("The SuperLink has no available federations.")
+            raise click.ClickException("The SuperLink has no available spaces.")
         federation_names = [federation.name for federation in federations]
         self.federation = (
             preferred_federation
@@ -534,10 +535,10 @@ class ChatApplication:  # pylint: disable=too-many-instance-attributes
             self.history_loading = True
             event.app.create_background_task(self._show_history())
             return True
-        if command == CHAT_FEDERATION_COMMAND or command.startswith(
-            f"{CHAT_FEDERATION_COMMAND} "
-        ):
-            return self._handle_federation_command(event, prompt)
+        # Match both command names without changing the case of the space ID.
+        command_name, _, argument = prompt.partition(" ")
+        if command_name.lower() in CHAT_SPACE_COMMANDS:
+            return self._handle_space_command(event, argument.strip())
         if command == CHAT_CONNECTOR_COMMAND or command.startswith(
             f"{CHAT_CONNECTOR_COMMAND} "
         ):
@@ -556,7 +557,7 @@ class ChatApplication:  # pylint: disable=too-many-instance-attributes
         if not self.federation.endswith(f"/{CHAT_DEFAULT_FEDERATION_NAME}"):
             self._append_transcript(
                 "class:notice",
-                "Connectors are only available in the personal federation.\n\n",
+                "Connectors are only available in the personal space.\n\n",
             )
             return True
 
@@ -651,17 +652,17 @@ class ChatApplication:  # pylint: disable=too-many-instance-attributes
             self.application.layout.focus(self.input_buffer)
             self.application.invalidate()
 
-    def _handle_federation_command(self, event: KeyPressEvent, prompt: str) -> bool:
-        """Show the federation selector or apply its selection."""
-        if prompt.lower() == CHAT_FEDERATION_COMMAND:
-            self.input_buffer.text = f"{CHAT_FEDERATION_COMMAND} "
+    def _handle_space_command(self, event: KeyPressEvent, space_id: str) -> bool:
+        """Show the space selector or apply its selection."""
+        if not space_id:
+            self.input_buffer.text = f"{CHAT_SPACE_COMMAND} "
             self.input_buffer.cursor_position = len(self.input_buffer.text)
             self.input_buffer.start_completion(select_first=False)
             event.app.invalidate()
             return True
 
         try:
-            federation_name = select_federation(prompt, self.federations)
+            federation_name = select_federation(space_id, self.federations)
         except click.ClickException as exc:
             self._append_transcript("class:error", f"{exc.format_message()}\n\n")
             return True

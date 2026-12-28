@@ -18,6 +18,7 @@ import asyncio
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+import pytest
 from prompt_toolkit.completion import CompleteEvent
 from prompt_toolkit.document import Document
 
@@ -74,15 +75,16 @@ def test_chat_uses_available_federation_and_lists_agents() -> None:
     )
 
 
-def test_chat_selects_federation_from_dropdown() -> None:
-    """The federation command should offer and apply federation selections."""
+@pytest.mark.parametrize("command", ["/space", "/federation"])
+def test_chat_selects_space_from_dropdown(command: str) -> None:
+    """Both command names should offer and apply space selections."""
     federations = [
         Federation(name=_CHAT_FED_ID, description="Default"),
         Federation(name="@flower/other", description="Other"),
     ]
     completer = _ChatCompleter(Mock(), federations[0].name, federations)
     completions = list(
-        completer.get_completions(Document("/federation @flower/o"), CompleteEvent())
+        completer.get_completions(Document(f"{command} @flower/o"), CompleteEvent())
     )
     assert [completion.text for completion in completions] == ["@flower/other"]
 
@@ -93,10 +95,8 @@ def test_chat_selects_federation_from_dropdown() -> None:
     chat.input_buffer = Mock()
     event = Mock(app=application)
 
-    assert chat._handle_command(  # pylint: disable=protected-access
-        event, "/federation"
-    )
-    assert chat.input_buffer.text == "/federation "
+    assert chat._handle_command(event, command)  # pylint: disable=protected-access
+    assert chat.input_buffer.text == "/space "
     chat.input_buffer.start_completion.assert_called_once_with(select_first=False)
 
     chat.transcript = [("", "Previous conversation\n\n")]
@@ -105,7 +105,7 @@ def test_chat_selects_federation_from_dropdown() -> None:
     chat.agent_fab_hash = "fab-hash"
     chat.agent_name = "Custom Agent"
     assert chat._handle_command(  # pylint: disable=protected-access
-        event, "/federation @flower/other"
+        event, f"{command} @flower/other"
     )
     assert chat.federation == "@flower/other"
     assert chat.completer.federation == "@flower/other"
@@ -120,7 +120,7 @@ def test_chat_selects_federation_from_dropdown() -> None:
     chat.series_id = 456
     application.reset_mock()
     assert chat._handle_command(  # pylint: disable=protected-access
-        event, "/federation @flower/other"
+        event, f"{command} @flower/other"
     )
     assert chat.series_id == 456
     assert chat.transcript == transcript
@@ -311,8 +311,8 @@ def test_chat_connector_command_directs_to_webui_when_empty() -> None:
     chat.input_buffer.start_completion.assert_called_once_with(select_first=False)
 
 
-def test_chat_rejects_connector_selection_outside_personal_federation() -> None:
-    """Connectors should only be selectable in the personal federation."""
+def test_chat_rejects_connector_selection_outside_personal_space() -> None:
+    """Connectors should only be selectable in the personal space."""
     application = Mock()
     federations = [
         Federation(name=_CHAT_FED_ID),
@@ -323,7 +323,7 @@ def test_chat_rejects_connector_selection_outside_personal_federation() -> None:
     chat.connector_refs = ["github"]
 
     assert chat._handle_command(  # pylint: disable=protected-access
-        Mock(app=application), "/federation @flower/other"
+        Mock(app=application), "/space @flower/other"
     )
     assert not chat.connector_refs
 
@@ -332,7 +332,7 @@ def test_chat_rejects_connector_selection_outside_personal_federation() -> None:
     )
     assert chat.transcript[-1] == (
         "class:notice",
-        "Connectors are only available in the personal federation.\n\n",
+        "Connectors are only available in the personal space.\n\n",
     )
 
 

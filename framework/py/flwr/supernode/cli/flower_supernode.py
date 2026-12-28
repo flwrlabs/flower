@@ -266,10 +266,9 @@ def _parse_args_run_supernode() -> argparse.ArgumentParser:
             ISOLATION_MODE_SUBPROCESS,
             ISOLATION_MODE_PROCESS,
         ],
-        help="Isolation mode when running a `ClientApp` (`subprocess` by default, "
-        "possible values: `subprocess`, `process`). Use `subprocess` to configure "
-        "SuperNode to run a `ClientApp` in a subprocess. Use `process` to indicate "
-        "that a separate independent process gets created outside of SuperNode.",
+        help="With `subprocess` (default), SuperNode starts SuperExec and "
+        "ClientApps run without interactive input. Use `process` to manage "
+        "SuperExec separately.",
     )
     parser.add_argument(
         "--clientappio-api-address",

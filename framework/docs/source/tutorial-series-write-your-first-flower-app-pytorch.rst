@@ -179,10 +179,9 @@ You can override values from ``pyproject.toml`` at run time. For example:
 
 .. tip::
 
-    In SuperGrid, use the ``--federation`` flag with the federation ID to run your app.
-    If you omit it, Flower uses ``@<your-account>/workspace``. Learn more in
-    :doc:`Create and Manage Federations on SuperGrid
-    <how-to-create-and-manage-federations>`.
+    In SuperGrid, use the ``--space`` flag with the space ID to run your app. If you
+    omit it, Flower uses ``@<your-account>/workspace``. Learn more in :doc:`Create and
+    Manage Spaces on SuperGrid <how-to-create-and-manage-spaces>`.
 
 *********************
  Run the App Locally
@@ -226,9 +225,8 @@ The streamed output should include logs similar to this:
 
 .. note::
 
-    In the above ``flwr run`` command you are not specifying a federation, this is
-    because for local prototyping there is only one federation available. Because of
-    this, the ``--federation`` flag is not required.
+    For local prototyping, the SuperLink has one space, so you can omit the ``--space``
+    flag.
 
 .. note::
 
