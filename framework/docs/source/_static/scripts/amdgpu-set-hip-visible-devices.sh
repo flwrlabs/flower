@@ -76,6 +76,19 @@ _amdgpu_rocr_device_count() {
         return
     fi
 
+    # `read` (used below) reads only a single line, so an embedded newline
+    # would silently hide every entry after the first from parsing while
+    # the full, unparsed value is still what gets inspected in warnings and
+    # exported downstream.
+    if [[ "$ROCR_VISIBLE_DEVICES" == *$'\n'* ]]; then
+        echo "WARNING: ROCR_VISIBLE_DEVICES contains an embedded newline --" \
+             "only the text up to the first newline would be parsed," \
+             "silently hiding any entries after it, so the number of" \
+             "devices it exposes cannot be safely derived from it. Fix" \
+             "ROCR_VISIBLE_DEVICES itself and re-run this snippet." >&2
+        return
+    fi
+
     local ids id norm=() bad_id=0 has_numeric=0 has_uuid=0 trimmed_id
     IFS=',' read -ra ids <<<"$ROCR_VISIBLE_DEVICES"
     for id in "${ids[@]}"; do
@@ -224,6 +237,14 @@ _amdgpu_validate_hip_visible_devices() {
     # from splitting the raw string itself, so check the raw string before
     # trusting the parsed array's field count.
     if [[ "$HIP_VISIBLE_DEVICES" == *, ]]; then
+        bad_syntax=1
+    fi
+
+    # `read` (used below) reads only a single line, so an embedded newline
+    # would silently hide every entry after the first from validation while
+    # the full, unparsed value -- newline and all -- is what Ray actually
+    # splits and what gets exported below if validation otherwise passes.
+    if [[ "$HIP_VISIBLE_DEVICES" == *$'\n'* ]]; then
         bad_syntax=1
     fi
 
