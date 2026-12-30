@@ -18,7 +18,10 @@
 import numpy as np
 import pytest
 
-from .bulyan import aggregate_n_closest_weights
+from flwr.app import Array, ArrayRecord, Message
+
+from .bulyan import Bulyan, aggregate_n_closest_weights
+from .strategy_utils_test import create_mock_reply
 
 
 def test_single_layer_single_value() -> None:
@@ -91,3 +94,29 @@ def test_identical_weights() -> None:
     weights = [[np.array([5.0, 5.0])], [np.array([5.0, 5.0])], [np.array([5.0, 5.0])]]
     result = aggregate_n_closest_weights(ref, weights, beta=2)
     np.testing.assert_allclose(result[0], np.array([5.0, 5.0]))
+
+
+def test_aggregate_train_aligns_arrays_by_key() -> None:
+    """Identical parameters in different key orders aggregate to themselves."""
+
+    def reply(order: list[str]) -> Message:
+        arrays = {
+            "weight": Array(np.array([0.0])),
+            "bias": Array(np.array([100.0])),
+        }
+        return create_mock_reply(
+            ArrayRecord({key: arrays[key] for key in order}), num_examples=5
+        )
+
+    strategy = Bulyan(num_malicious_nodes=0)
+    replies = [
+        reply(["weight", "bias"]),
+        reply(["bias", "weight"]),
+        reply(["bias", "weight"]),
+    ]
+
+    actual, _ = strategy.aggregate_train(server_round=1, replies=replies)
+
+    assert actual is not None
+    np.testing.assert_allclose(actual["weight"].numpy(), np.array([0.0]))
+    np.testing.assert_allclose(actual["bias"].numpy(), np.array([100.0]))

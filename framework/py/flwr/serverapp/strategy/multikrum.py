@@ -174,9 +174,17 @@ def compute_distances(records: list[ArrayRecord]) -> NDArray:
         between input ArrayRecords
     """
     # Formula: ||x - y||^2 = ||x||^2 + ||y||^2 - 2 * x.y
-    # Flatten records and stack them into a matrix
+    # Align arrays by key (using the first record's key order) before
+    # flattening: clients may insert the same arrays in different orders,
+    # and positional flattening would compare e.g. weight against bias.
+    array_keys = list(records[0].keys())
     flat_w = np.stack(
-        [np.concatenate(rec.to_numpy_ndarrays(), axis=None).ravel() for rec in records],
+        [
+            np.concatenate(
+                [rec[key].numpy() for key in array_keys], axis=None
+            ).ravel()
+            for rec in records
+        ],
         axis=0,
     )  # shape: (n, d) with n number of records and d the dimension of model
 

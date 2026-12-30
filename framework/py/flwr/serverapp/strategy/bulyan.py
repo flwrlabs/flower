@@ -159,11 +159,17 @@ class Bulyan(FedAvg):
             reply_contents, self.num_malicious_nodes, theta
         )
 
-        # Convert each ArrayRecord to a list of NDArray for easier computation
+        # Convert each ArrayRecord to a list of NDArray for easier computation.
+        # Pop arrays in the first record's key order so every client's list is
+        # aligned by key: clients may insert the same arrays in different
+        # orders, and positional lists would mix e.g. weight into bias.
         key = list(selected_contents[0].array_records.keys())[0]
         array_keys = list(selected_contents[0][key].keys())
         selected_ndarrays = [
-            cast(ArrayRecord, ctnt[key]).to_numpy_ndarrays(keep_input=False)
+            [
+                cast(ArrayRecord, ctnt[key]).pop(array_key).numpy()
+                for array_key in array_keys
+            ]
             for ctnt in selected_contents
         ]
 
