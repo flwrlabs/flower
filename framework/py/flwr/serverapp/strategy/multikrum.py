@@ -57,7 +57,8 @@ class MultiKrum(FedAvg):
     min_available_nodes : int (default: 2)
         Minimum number of total nodes in the system.
     num_malicious_nodes : int (default: 0)
-        Number of malicious nodes in the system. Defaults to 0.
+        Assumed upper bound on the number of malicious nodes contributing to
+        this aggregation step. Defaults to 0.
     num_nodes_to_select : int (default: 1)
         Number of nodes to select before averaging.
     weighted_by_key : str (default: "num-examples")
@@ -82,6 +83,16 @@ class MultiKrum(FedAvg):
     -----
     MultiKrum is a generalization of Krum. If `num_nodes_to_select` is set to 1,
     MultiKrum will reduce to classical Krum.
+
+    Applying Krum or MultiKrum at every tier of a hierarchy does not guarantee
+    robustness across the whole system. If each group sends one aggregate, the
+    parent scores only those aggregates. It cannot infer how many malicious
+    nodes contributed to each one.
+
+    Assess the bound on malicious updates separately at each aggregation step.
+    For example, two malicious nodes in the same group exceed a local bound of
+    one even if all other groups are honest. Randomly assigning nodes to groups
+    can reduce the risk of such concentrations, but cannot rule them out.
     """
 
     # pylint: disable=too-many-arguments,too-many-positional-arguments
