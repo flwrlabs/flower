@@ -93,7 +93,8 @@ def trainer(model, train_loader, num_epochs=1):
 
 def evaluator(model, test_loader):
     model.eval()
-    criterion = nn.BCELoss()
+    # Sum over examples so a short final batch contributes its share of the loss.
+    criterion = nn.BCELoss(reduction="sum")
     loss = 0.0
     correct = 0
     total = 0
@@ -106,5 +107,5 @@ def evaluator(model, test_loader):
             total += y_batch.size(0)
             correct += (predicted == y_batch).sum().item()
     accuracy = correct / total
-    loss = loss / len(test_loader)
+    loss = loss / total
     return loss, accuracy
