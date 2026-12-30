@@ -217,6 +217,13 @@ def parse_config_args(config: list[str] | None, flatten: bool = True) -> dict[st
     pattern = re.compile(r"(\S+?)=(\'[^\']*\'|\"[^\"]*\"|\S+)")
 
     flat_overrides = {}
+    format_error = (
+        "The provided configuration string is in an invalid format. "
+        "The correct format should be, e.g., 'key1=123 key2=false "
+        'key3="string"\', where values must be of type bool, int, '
+        "string, or float. Ensure proper formatting with "
+        "space-separated key-value pairs."
+    )
     for config_line in config:
         if config_line:
             # .toml files aren't allowed alongside other configs
@@ -225,19 +232,17 @@ def parse_config_args(config: list[str] | None, flatten: bool = True) -> dict[st
                     "TOML files cannot be passed alongside key-value pairs."
                 )
 
+            # Text outside the matched pairs (e.g. `key = 1`) must not be dropped
+            if pattern.sub("", config_line).strip():
+                raise click.ClickException(format_error)
+
             matches = pattern.findall(config_line)
             toml_str = "\n".join(f"{k} = {v}" for k, v in matches)
             try:
                 overrides.update(tomli.loads(toml_str))
                 flat_overrides = flatten_dict(overrides) if flatten else overrides
             except tomli.TOMLDecodeError as err:
-                raise click.ClickException(
-                    "The provided configuration string is in an invalid format. "
-                    "The correct format should be, e.g., 'key1=123 key2=false "
-                    'key3="string"\', where values must be of type bool, int, '
-                    "string, or float. Ensure proper formatting with "
-                    "space-separated key-value pairs."
-                ) from err
+                raise click.ClickException(format_error) from err
 
     return flat_overrides
 
