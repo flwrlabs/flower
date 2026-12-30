@@ -58,7 +58,11 @@ def dequantize(
     quantizer = (2 * clipping_range) / target_range
     shift = -clipping_range
     for arr in quantized_parameters:
-        recon_arr = arr.view(np.ndarray).astype(float)
-        recon_arr = recon_arr * quantizer + shift
+        # Keep 0-d inputs as arrays and update them in place: callers such as
+        # SecAgg+ post-process the returned arrays in place, which has no effect
+        # on the immutable NumPy scalar that `recon_arr * quantizer` would return
+        recon_arr = np.array(arr, dtype=float)
+        recon_arr *= quantizer
+        recon_arr += shift
         reverse_quantized_list.append(recon_arr)
     return reverse_quantized_list
