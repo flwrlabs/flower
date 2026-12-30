@@ -120,7 +120,7 @@ With the `SuperLink` up and running, we can now launch a `SuperNode` on each emb
 When using `--node-config`, note that we set a key named `dataset-path`. This key is required by the `ClientApp` defined in [client_app.py](embeddedexample/client_app.py). The configuration file will be automatically delivered to the `SuperNode`, ensuring it can execute the `ClientApp` logic correctly.
 
 > [!NOTE]
-> You don't need to clone this example to your embedded devices running as Flower `SuperNodes`. The code they will execute (in [embeddedexamples/client_app.py](embeddedexamples/client_app.py)) will automatically be delivered.
+> You don't need to clone this example to your embedded devices running as Flower `SuperNodes`. The code they will execute (in [embeddedexample/client_app.py](embeddedexample/client_app.py)) will automatically be delivered.
 
 Ensure the Python environment you created earlier when setting up your device has all dependencies installed. For this example you'll need the following:
 
