@@ -128,8 +128,8 @@ def load_data(partition_id, num_partitions, batch_size):
         )
     partition = fds.load_partition(partition_id)
 
-    # Divide data on each node: 80% train, 20% test
-    partition = partition.train_test_split(test_size=0.2)
+    # Keep the 80/20 split identical across separate train and evaluate calls.
+    partition = partition.train_test_split(test_size=0.2, seed=42)
 
     partition["train"].set_format("jax")
     partition["test"].set_format("jax")
