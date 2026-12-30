@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Flower command line interface `federation remove-supernode` command."""
+"""Flower command line interface `space archive` command."""
 
 from typing import Annotated, Literal
 
@@ -22,8 +22,8 @@ from flwr.cli.config_migration import migrate
 from flwr.cli.flower_config import read_superlink_connection
 from flwr.common.constant import CliOutputFormat
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
-    RemoveNodeFromFederationRequest,
-    RemoveNodeFromFederationResponse,
+    ArchiveFederationRequest,
+    ArchiveFederationResponse,
 )
 from flwr.supercore.control import ControlHttpClient
 
@@ -35,15 +35,11 @@ from ..utils import (
 )
 
 
-def remove_supernode(
+def archive(
     ctx: typer.Context,
-    node_id: Annotated[
-        int,
-        typer.Argument(help="ID of the SuperNode to remove."),
-    ],
-    federation: Annotated[
+    space: Annotated[
         str,
-        typer.Argument(help="Federation ID."),
+        typer.Argument(help="Space ID to archive."),
     ],
     superlink: Annotated[
         str | None,
@@ -58,7 +54,7 @@ def remove_supernode(
         ),
     ] = CliOutputFormat.DEFAULT,
 ) -> None:
-    """Remove a SuperNode from a federation."""
+    """Archive an existing space."""
     with cli_output_handler(output_format=output_format) as is_json:
         # Migrate legacy usage if any
         migrate(superlink, args=ctx.args)
@@ -70,27 +66,32 @@ def remove_supernode(
         try:
             control_client = init_http_client_from_connection(superlink_connection)
 
-            request = RemoveNodeFromFederationRequest(
-                federation_name=federation,
-                node_id=node_id,
+            request = ArchiveFederationRequest(
+                federation_name=space,
             )
-            _remove_supernode(stub=control_client, request=request, is_json=is_json)
+            _archive_federation(
+                stub=control_client,
+                request=request,
+                is_json=is_json,
+            )
 
         finally:
             if control_client:
                 control_client.close()
 
 
-def _remove_supernode(  # pylint: disable=W0613
+def _archive_federation(  # pylint: disable=W0613
     stub: ControlHttpClient,
-    request: RemoveNodeFromFederationRequest,
+    request: ArchiveFederationRequest,
     is_json: bool,
 ) -> None:
-    """Remove a SuperNode from a federation."""
+    """Archive a space."""
     with flwr_cli_exc_handler():
-        _: RemoveNodeFromFederationResponse = stub.RemoveNodeFromFederation(request)
+        _: ArchiveFederationResponse = stub.ArchiveFederation(request)
 
     if is_json:
-        print_json_to_stdout({"success": True})
+        print_json_to_stdout(
+            {"success": True, "federation-id": request.federation_name}
+        )
     else:
-        typer.secho("✅ SuperNode removed from federation.")
+        typer.secho(f"✅ Space '{request.federation_name}' archived successfully.")

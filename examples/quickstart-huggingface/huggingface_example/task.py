@@ -85,7 +85,8 @@ def test_fn(net, testloader, device) -> tuple[Any | float, Any]:
         with torch.no_grad():
             outputs = net(**batch)
         logits = outputs.logits
-        loss += outputs.loss.item()
+        # Scale each batch mean by its actual size to account for a short final batch.
+        loss += outputs.loss.item() * batch["labels"].size(0)
         predictions = torch.argmax(logits, dim=-1)
         metric.add_batch(predictions=predictions, references=batch["labels"])
     loss /= len(testloader.dataset)

@@ -18,6 +18,7 @@ from collections.abc import Sequence
 from uuid import UUID
 
 from flwr.proto.control_pb2 import (  # pylint: disable=E0611
+    GetNotificationPreferencesResponse,
     Notification,
     NotificationPreferences,
 )
@@ -33,18 +34,15 @@ class NoOpNotifier(Notifier):
     def on_task_finished(self, task: Task) -> None:
         """Leave task completion notifications disabled."""
 
-    def create_notification(self, notification: Notification) -> None:
-        """Leave producer notifications unpersisted."""
-
     def list_notifications(self, flwr_aid: str) -> list[Notification]:
         """Return an empty inbox."""
         return []
 
     def get_notification_preferences(
         self, flwr_aid: str
-    ) -> list[NotificationPreferences]:
+    ) -> GetNotificationPreferencesResponse:
         """Expose no configurable activities when notifications are disabled."""
-        return []
+        return GetNotificationPreferencesResponse()
 
     def set_notification_preferences(
         self, flwr_aid: str, preferences: Sequence[NotificationPreferences]

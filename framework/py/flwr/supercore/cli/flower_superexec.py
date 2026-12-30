@@ -174,8 +174,8 @@ def _parse_args() -> argparse.ArgumentParser:
         type=ExecutorType,
         choices=tuple(ExecutorType),
         default=ExecutorType.SUBPROCESS,
-        help="The executor used to run task processes, for example as local "
-        "subprocesses.",
+        help="Choose how to launch tasks. The subprocess executor uses stdin for "
+        "the task token, so Apps cannot read interactive input from the terminal.",
     )
     parser.add_argument(
         "--executor-config",

@@ -24,6 +24,7 @@ from .base import AgentFiles as AgentFiles
 from .base import AgentGrid as AgentGrid
 from .base import AgentSession as AgentSession
 from .base import AgentSpace as AgentSpace
+from .base import format_connection_tool_name as format_connection_tool_name
 
 __all__ = [
     "AgentApp",
@@ -35,4 +36,5 @@ __all__ = [
     "AgentSpace",
     "LoadAgentAppError",
     "RUN_SUMMARY_EVENT_TYPES",
+    "format_connection_tool_name",
 ]

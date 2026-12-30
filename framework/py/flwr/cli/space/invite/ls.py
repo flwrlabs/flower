@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Flower command line interface `federation invite list` command."""
+"""Flower command line interface `space invite list` command."""
 
 
 from collections.abc import Sequence
@@ -142,7 +142,7 @@ def _to_invitations_table(
         header_style="bold cyan",
         show_lines=True,
     )
-    table.add_column(Text("Federation", justify="center"), no_wrap=True)
+    table.add_column(Text("Space", justify="center"), no_wrap=True)
     table.add_column(Text(actor_column, justify="center"), no_wrap=True)
     table.add_column(Text("Status", justify="center"), no_wrap=True)
     if verbose:

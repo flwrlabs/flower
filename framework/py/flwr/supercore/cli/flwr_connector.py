@@ -31,7 +31,8 @@ def flwr_connector() -> None:
     args = _parse_args_run_flwr_connector().parse_args()
     token = try_obtain_flwr_app_token(args)
 
-    if bool(getattr(args, "token_stdin", False)):
+    # Only warm dispatch waits for confirmation that the token was read.
+    if args.token_stdin == "warm":
         print(FLWR_TASK_TOKEN_STDIN_ACKNOWLEDGEMENT, flush=True)
 
     log(INFO, "Start `flwr-connector` process")
@@ -66,5 +67,5 @@ def _parse_args_run_flwr_connector() -> argparse.ArgumentParser:
         help="Address of SuperLink's Runtime API (IPv4, IPv6, or a domain name)."
         f"By default, it is set to {SUPERLINK_DEFAULT_CLIENT_ADDRESS}.",
     )
-    add_args_flwr_app_common(parser=parser, include_token_stdin=True)
+    add_args_flwr_app_common(parser=parser)
     return parser

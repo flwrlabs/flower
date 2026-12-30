@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
 
@@ -38,6 +39,35 @@ RUN_SUMMARY_EVENT_TYPES: tuple[str, ...] = (
 )
 
 
+def format_connection_tool_name(
+    connector_ref: str, action_name: str, connector_id: int
+) -> str:
+    """Format the name a Space session advertises for a connection's action.
+
+    Parameters
+    ----------
+    connector_ref : str
+        Connector reference, such as ``google_drive``.
+    action_name : str
+        Provider action, such as ``search_files``, without the connector prefix.
+    connector_id : int
+        ID of the agent-owned connection.
+
+    Returns
+    -------
+    str
+        Model-facing name with a lowercase action, such as
+        ``google_drive__search_files__42``. Names longer than 64 characters
+        are shortened with a hash and retain the full connection ID.
+    """
+    name = f"{connector_ref}__{action_name.lower()}"
+    suffix = f"__{connector_id}"
+    # Keep the connection ID intact and distinguish names shortened to 64 characters.
+    if len(name) + len(suffix) > 64:
+        suffix = f"_{hashlib.sha256(name.encode()).hexdigest()[:12]}{suffix}"
+    return f"{name[:64 - len(suffix)]}{suffix}"
+
+
 class AgentConnectors(ABC):
     """Abstract base class for AgentApp connector execution."""
 
@@ -49,6 +79,31 @@ class AgentConnectors(ABC):
         list[JSONObject]
             Connection metadata with connector_id, connector_ref, display_name,
             and description.
+
+        Raises
+        ------
+        NotImplementedError
+            If the session does not support agent-owned connections.
+        """
+        raise NotImplementedError("Agent-owned connections require a Space session.")
+
+    def get_tool_permissions(
+        self, connector_ids: Sequence[int]
+    ) -> dict[int, dict[str, str]]:
+        """Read current tool permissions for the given connections.
+
+        The mapping contains explicit permission values. Tool names without
+        stored grants are absent, as are unavailable connections.
+
+        Parameters
+        ----------
+        connector_ids : Sequence[int]
+            IDs of the connections whose permissions should be read.
+
+        Returns
+        -------
+        dict[int, dict[str, str]]
+            Current explicit grants keyed by connection ID and tool name.
 
         Raises
         ------
@@ -77,8 +132,9 @@ class AgentConnectors(ABC):
         Notes
         -----
         Space sessions include only agent-owned connections and built-ins. Their
-        credential-backed tool names identify a connection; pass those names
-        unchanged to ``call``.
+        credential-backed tool names follow
+        :func:`flwr.agentapp.format_connection_tool_name`. Pass the advertised
+        name to ``call``.
         """
 
     @abstractmethod

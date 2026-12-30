@@ -42,6 +42,8 @@ from .registry import (
     requires_connector_credentials,
 )
 
+_INITIAL_REQUEST_TIMEOUT = 60.0
+
 
 def handle_task(
     client: RuntimeHttpClient,
@@ -118,15 +120,17 @@ def handle_task(
 
 
 def _pull_connector_request(client: RuntimeHttpClient) -> ConnectorRequest:
-    """Pull one connector request, waiting until it becomes available."""
-    # Keep polling until flwr-agentapp produces a request. If it exits, cleanup
-    # forces flwr-connector to stop, with auth handling revoked tokens.
-    while True:
-        pull_response = client.PullTaskMessage(PullTaskMessageRequest(limit=1))
-        messages = [message_from_proto(message) for message in pull_response.messages]
-        if messages:
-            return ConnectorRequest.from_message(messages[0])
-        time.sleep(1)  # Wait for 1 second before trying again.
+    """Wait for the first request while the connector holds a worker slot."""
+    # The queued request can expire between the task claim and the worker's first pull.
+    deadline = time.monotonic() + _INITIAL_REQUEST_TIMEOUT
+    while time.monotonic() < deadline:
+        response = client.PullTaskMessage(PullTaskMessageRequest(limit=1))
+        if response.messages:
+            return ConnectorRequest.from_message(
+                message_from_proto(response.messages[0])
+            )
+        time.sleep(1)
+    raise TimeoutError("Timed out waiting for the initial connector request.")
 
 
 def _parse_connector_json(value: str) -> JSONObject:

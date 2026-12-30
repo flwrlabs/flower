@@ -168,6 +168,11 @@ running the SuperLink/SuperNode and SuperExec in separate Docker containers with
 different dependency sets, or running them on different servers within the same network.
 See the :doc:`docker/index` guide for a deeper understanding of how to use both modes.
 
+By default, SuperExec launches each local task as a subprocess and sends its task token
+through standard input. When the App starts, standard input is at end-of-file, so the
+App cannot read interactive input from the terminal. Use the same Flower installation
+for SuperExec and the task commands it launches.
+
 When using the ``process`` isolation mode, additional network connections are necessary
 to allow the external process running the SuperExec, ``ServerApp``, or ``ClientApp`` to
 communicate with the SuperLink or SuperNode:

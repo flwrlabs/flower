@@ -118,7 +118,7 @@ message RecordTaskUsageResponse {}
 message ListAgentConnectorsRequest {}
 message ListAgentConnectorsResponse { repeated Connector connectors = 1; }
 
-// Read explicit grants for connections; absent tools are disabled.
+// Read explicit grants for connections.
 message GetConnectorToolPermissionsRequest {
   repeated uint64 connector_ids = 1;
 }
@@ -127,6 +127,7 @@ message ConnectorToolPermissions {
   map<string, string> permissions = 2;
 }
 message GetConnectorToolPermissionsResponse {
+  // Requested connections unavailable to this agent have no entry.
   repeated ConnectorToolPermissions connector_permissions = 1;
 }
 

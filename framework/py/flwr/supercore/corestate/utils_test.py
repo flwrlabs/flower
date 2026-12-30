@@ -22,7 +22,11 @@ from flwr.app.message import make_message
 from flwr.common.constant import SUPERLINK_NODE_ID
 from flwr.supercore.date import now
 
-from .utils import generate_rand_int_from_bytes, validate_task_message
+from .utils import (
+    canonical_space_id,
+    generate_rand_int_from_bytes,
+    validate_task_message,
+)
 
 
 def create_task_message(  # pylint: disable=too-many-arguments
@@ -71,6 +75,13 @@ def _assert_has_error(errors: list[str], expected: str) -> None:
 
 class UtilsTest(unittest.TestCase):
     """Test CoreState utils code."""
+
+    def test_canonical_space_id(self) -> None:
+        """Preserve namespace case and leave non-ASCII slugs for validation."""
+        self.assertEqual(canonical_space_id("@Team/MyProject"), "@Team/myproject")
+        self.assertEqual(canonical_space_id("@Team/c++"), "@Team/c++")
+        self.assertEqual(canonical_space_id("@Team/\u212a"), "@Team/\u212a")
+        self.assertEqual(canonical_space_id(""), "")
 
     def test_generate_rand_int_from_bytes_unsigned_int(self) -> None:
         """Test that the generated integer is unsigned (non-negative)."""

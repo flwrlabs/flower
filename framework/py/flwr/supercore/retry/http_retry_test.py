@@ -16,6 +16,7 @@
 
 import os
 import signal
+from logging import WARNING
 from unittest.mock import Mock, patch
 
 import httpx
@@ -74,6 +75,46 @@ def test_retries_transient_http_failures(exception: Exception) -> None:
 
     assert _make_test_invoker().invoke(target) == "success"
     assert target.call_count == 2
+
+
+@pytest.mark.parametrize(
+    ("response", "reason"),
+    [
+        (
+            httpx.Response(502, text="<html>Bad Gateway</html>"),
+            "(HTTP 502 Bad Gateway)",
+        ),
+        (
+            httpx.Response(
+                503,
+                json=FlowerError(
+                    ApiErrorCode.LINKSTATE_NOT_INITIALIZED,
+                    "Internal diagnostic",
+                    public_details="Try again\nshortly.",
+                ).to_json("LinkState is not initialized."),
+            ),
+            "(HTTP 503 Service Unavailable) due to LinkState is not initialized. "
+            "Try again shortly.",
+        ),
+        (
+            httpx.Response(504, stream=httpx.ByteStream(b"")),
+            "(HTTP 504 Gateway Timeout)",
+        ),
+    ],
+)
+def test_logs_retry_status_and_public_details(
+    response: httpx.Response, reason: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Log the retry delay and status even without a usable response body."""
+    response.request = httpx.Request("POST", "http://api.example")
+    with pytest.raises(httpx.HTTPStatusError) as exc_info:
+        response.raise_for_status()
+    target = Mock(side_effect=[exc_info.value, "success"])
+
+    assert _make_test_invoker().invoke(target) == "success"
+
+    warnings = [rec.getMessage() for rec in caplog.records if rec.levelno == WARNING]
+    assert warnings == [f"Connection attempt failed {reason}, retrying in 1.00 seconds"]
 
 
 @pytest.mark.parametrize(

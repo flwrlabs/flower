@@ -187,9 +187,30 @@ message NotificationPreferences {
   map<string, bool> channels = 2;
 }
 
+// Each activity includes settings copy and the recipient's resolved
+// preferences. IDs remain the keys used by NotificationPreferences for partial
+// writes.
+message NotificationActivityInfo {
+  string id = 1;
+  string label = 2;
+  string description = 3;
+  map<string, bool> channels = 4;
+}
+message NotificationActivityGroup {
+  string id = 1;
+  string label = 2;
+  repeated NotificationActivityInfo activities = 3;
+}
+message NotificationChannelInfo {
+  string id = 1;
+  string label = 2;
+}
+
 message GetNotificationPreferencesRequest {}
 message GetNotificationPreferencesResponse {
-  repeated NotificationPreferences preferences = 1;
+  // Clients render groups, activities, and channels in response order.
+  repeated NotificationActivityGroup groups = 1;
+  repeated NotificationChannelInfo channels = 2;
 }
 message SetNotificationPreferencesRequest {
   repeated NotificationPreferences preferences = 1;

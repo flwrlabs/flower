@@ -385,7 +385,8 @@ class _AgentAppTaskLifecycle:  # pylint: disable=too-many-instance-attributes,pr
                 fab=fab_to_proto(fab),
                 override_config=user_config_to_proto(run.override_config),
                 override_federation_config=res.federation_config,
-                federation=run.federation_id,
+                # Follow-up requests use the legacy field for the owning Space.
+                federation=run.space_id,
                 series_id=run.series_id,
             ),
             events=self._agent_events,

@@ -34,6 +34,7 @@ from .utils import (
     humanize_bytes,
     humanize_duration,
     int64_to_uint64,
+    is_valid_name,
     mask_string,
     parse_app_spec,
     request_download_link,
@@ -44,7 +45,6 @@ from .utils import (
     strict_json_loads,
     strict_json_loads_object,
     uint64_to_int64,
-    validate_federation_name,
 )
 
 
@@ -525,7 +525,6 @@ def test_humanize_bytes(num_bytes: int, expected: str) -> None:
             "Can only contain letters, digits, and hyphens.",
         ),  # contains_space
         ("Testfederation", True, ""),  # uppercase allowed
-        ("fed２", False, "Can only contain ASCII letters, digits, and hyphens."),
         (
             "test_federation",
             False,
@@ -538,11 +537,9 @@ def test_humanize_bytes(num_bytes: int, expected: str) -> None:
         ),  # multiple_violations
     ]
 )
-def test_validate_federation_name(
-    name: str, expected_valid: bool, expected_message: str
-) -> None:
-    """Test federation name validator function."""
-    valid, message = validate_federation_name(name)
+def test_is_valid_name(name: str, expected_valid: bool, expected_message: str) -> None:
+    """Check app names independently of Space IDs."""
+    valid, message = is_valid_name(name)
 
     assert valid is expected_valid
     assert message == expected_message

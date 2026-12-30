@@ -102,6 +102,43 @@ from flwr.superlink.servicer.runtime import runtime_handlers
 # pylint: disable=broad-except,too-many-lines
 
 
+def test_connector_input_excludes_app_data() -> None:
+    """Keep the agent identity and App data out of the connector response."""
+    state = Mock(spec=LinkState)
+    state.get_node_id.return_value = SUPERLINK_NODE_ID
+    state.get_run.return_value = [Mock(agent_id=uuid4(), flwr_aid="alice")]
+    task = Task(task_id=123, run_id=42, type=TaskType.CONNECTOR)
+
+    response = runtime_handlers.pull_task_input(PullTaskInputRequest(), state, task)
+
+    expected = PullTaskInputResponse(task_id=123)
+    expected.run.run_id = 42
+    expected.context.node_id = SUPERLINK_NODE_ID
+    assert response == expected
+    state.activate_task.assert_called_once_with(123)
+    state.get_fab.assert_not_called()
+    state.get_run_series_context.assert_not_called()
+    state.get_federation_config.assert_not_called()
+
+
+@pytest.mark.parametrize("agent_available", [True, False])
+def test_connector_input_requires_live_agent_and_activation(
+    agent_available: bool,
+) -> None:
+    """Reject deleted agents and tasks that cannot be activated."""
+    state = Mock(spec=LinkState)
+    state.get_run.return_value = [Mock(agent_id=uuid4(), flwr_aid="alice")]
+    state.get_agent.return_value = Mock() if agent_available else None
+    state.activate_task.return_value = False
+    task = Task(task_id=123, run_id=42, type=TaskType.CONNECTOR)
+
+    with pytest.raises(FlowerError) as exc:
+        runtime_handlers.pull_task_input(PullTaskInputRequest(), state, task)
+
+    assert exc.value.code == ApiErrorCode.RUNTIME_TASK_START_FAILED
+    assert state.activate_task.called == agent_available
+
+
 def test_get_nodes_returns_metadata() -> None:
     """Return names and locations for available nodes."""
     state = Mock(spec=LinkState)
@@ -123,7 +160,7 @@ def test_get_nodes_returns_metadata() -> None:
 
 @pytest.mark.parametrize("backend", ["memory", "sqlite"])
 def test_space_run_input_and_output(backend: str, tmp_path: Path) -> None:
-    """Give Space tasks fresh contexts and discard their output contexts."""
+    """Persist output in the selected series and isolate independent series."""
     database = (
         FLWR_IN_MEMORY_DB_NAME if backend == "memory" else str(tmp_path / "state.db")
     )
@@ -139,12 +176,10 @@ def test_space_run_input_and_output(backend: str, tmp_path: Path) -> None:
             "1.0",
             fab_hash,
             {},
-            None,
+            space_id,
             None,
             "account",
             TaskType.AGENT_APP,
-            space_id=space_id,
-            user_prompt="Hello",
         )
         for _ in range(2)
     ]
@@ -155,21 +190,14 @@ def test_space_run_input_and_output(backend: str, tmp_path: Path) -> None:
     )
     assert acquired.task.run_id in run_ids
     run_id = acquired.task.run_id
-    with (
-        patch.object(state, "get_run_series_context", side_effect=AssertionError),
-        patch.object(state, "set_run_series_context", side_effect=AssertionError),
-        patch.object(state, "get_federation_config", side_effect=AssertionError),
-        patch.object(
-            state.federation_manager, "report_run_usage", side_effect=AssertionError
-        ),
-    ):
+    with patch.object(state.federation_manager, "report_run_usage") as report:
         response = runtime_handlers.pull_task_input(
             PullTaskInputRequest(),
             state,
             acquired.task,
         )
         assert response.run.run_id == run_id
-        assert response.context.run_id == run_id and response.context.series_id == 0
+        assert response.context.run_id == run_id and response.context.series_id != 0
         assert not context_from_proto(response.context).state
         assert response.fab.hash_str == fab_hash
         assert not response.HasField("federation_config")
@@ -180,7 +208,7 @@ def test_space_run_input_and_output(backend: str, tmp_path: Path) -> None:
             node_id=SUPERLINK_NODE_ID,
             node_config={},
             run_config={},
-            series_id=123,
+            series_id=response.context.series_id,
             state=RecordDict({"result": ConfigRecord({"answer": "Done"})}),
         )
         runtime_handlers.push_task_output(
@@ -194,6 +222,9 @@ def test_space_run_input_and_output(backend: str, tmp_path: Path) -> None:
     assert state.get_run_status({run_id})[run_id].sub_status == SubStatus.COMPLETED
     if backend == "sqlite":
         state = LinkStateFactory(database, NoOpFederationManager(), stores).state()
+    report.assert_called_once_with()
+    stored = state.get_run_series_context(response.context.series_id)
+    assert stored is not None and stored.state == output.state
     # A subsequent run gets fresh context even after output supplied state.
     acquired = core_runtime_handlers.acquire_task(
         AcquireTaskRequest(agentapp_fab_hashes=[fab_hash]),
@@ -204,9 +235,9 @@ def test_space_run_input_and_output(backend: str, tmp_path: Path) -> None:
         PullTaskInputRequest(), state, acquired.task
     )
     assert response.context.run_id == acquired.task.run_id
-    assert response.context.series_id == 0
+    assert response.context.series_id != 0
     assert not context_from_proto(response.context).state
-    assert state.get_run_series() == []
+    assert len(state.get_run_series()) == 2
 
 
 @pytest.mark.parametrize("backend", ["memory", "sqlite"])
@@ -238,11 +269,10 @@ def test_agent_task_input_includes_latest_identity(
         "1.0",
         fab_hash,
         {},
-        None,
+        space_id,
         None,
         None,
         TaskType.AGENT_APP,
-        space_id=space_id,
         agent_id=UUID(agent.id),
     )
     assert run_id
@@ -424,20 +454,6 @@ def test_get_space_events_uses_authenticated_task_space() -> None:
     )
 
 
-def test_get_space_events_rejects_non_space_run() -> None:
-    """A federation task cannot use the Space event endpoint."""
-    state = Mock(spec=LinkState)
-    state.get_run.return_value = [Mock(space_id=None)]
-
-    with pytest.raises(FlowerError) as error:
-        core_runtime_handlers.get_space_events(
-            GetSpaceEventsRequest(), state, Task(run_id=123)
-        )
-
-    assert error.value.code == ApiErrorCode.RUNTIME_ENDPOINT_UNAVAILABLE
-    state.get_task_events.assert_not_called()
-
-
 def test_get_space_events_rejects_unknown_run() -> None:
     """Reject requests whose authenticated run no longer exists."""
     state = Mock(spec=LinkState)
@@ -545,6 +561,7 @@ def _create_shared_runtime(
         Fab(hashlib.sha256(fab_content).hexdigest(), fab_content, {})
     )
 
+    state_0.create_space(space_id=NOOP_FEDERATION_ID, participants=[])
     run_id = state_0.create_run(
         "",
         "",
@@ -627,9 +644,7 @@ class TestGetConnector(unittest.TestCase):
             connector_ref="example",
             run_id=123,
         )
-        self.state.get_run.return_value = [
-            Mock(federation_id="@bob/fed-a", agent_id=None)
-        ]
+        self.state.get_run.return_value = [Mock(space_id="@bob/fed-a", agent_id=None)]
         self.state.get_run_connector_ids.return_value = [42]
         self.connector = Mock(
             connector_id=42,
@@ -759,11 +774,10 @@ def test_start_agent_automation_from_space_run(backend: str, tmp_path: Path) -> 
         "1.0",
         fab_hash,
         {},
-        None,
+        agent.default_space_id,
         None,
         None,
         TaskType.AGENT_APP,
-        space_id=agent.default_space_id,
         agent_id=UUID(agent.id),
     )
     assert run_id
@@ -864,6 +878,7 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
         )
         self.state.acknowledge_node_heartbeat(self.node_id, 1e3)
 
+        self.state.create_space(space_id=NOOP_FEDERATION_ID, participants=[])
         self._auth_run_id = self.state.create_run(
             "", "", "", {}, NOOP_FEDERATION_ID, None, "", TaskType.SERVER_APP
         )
@@ -1021,6 +1036,7 @@ class TestSuperLinkRuntimeHandlers(unittest.TestCase):  # pylint: disable=R0902,
         assert response.HasField("task_id")
         task = self.state.get_tasks(task_ids=[response.task_id])[0]
         assert task.run_id == self._auth_run_id
+        assert task.space_id == NOOP_FEDERATION_ID
         assert task.type == TaskType.SIMULATION
         assert task.fab_hash == "fab-hash"
 
