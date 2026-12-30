@@ -141,12 +141,12 @@ class FedXgbCyclic(FedAvg):
         return result_list
 
     def _make_sampling(
-        self, grid: Grid, server_round: int, configure_type: str
+        self, grid: Grid, server_round: int, configure_type: str, min_nodes: int
     ) -> list[int]:
         """Sample nodes using the Grid."""
-        # Sample nodes
-        num_nodes = int(len(list(grid.get_node_ids())) * self.fraction_train)
-        sample_size = max(num_nodes, self.min_train_nodes)
+        # Sample all nodes: the fraction is always 1.0 if a stage isn't skipped
+        num_nodes = len(list(grid.get_node_ids()))
+        sample_size = max(num_nodes, min_nodes)
         node_ids, _ = sample_nodes(grid, self.min_available_nodes, sample_size)
 
         # Re-order node_ids
@@ -168,8 +168,14 @@ class FedXgbCyclic(FedAvg):
         self, server_round: int, arrays: ArrayRecord, config: ConfigRecord, grid: Grid
     ) -> Iterable[Message]:
         """Configure the next round of federated training."""
+        # Do not configure federated train if fraction_train is 0.
+        if self.fraction_train == 0.0:
+            return []
+
         # Sample one node
-        sampled_node_id = self._make_sampling(grid, server_round, "configure_train")
+        sampled_node_id = self._make_sampling(
+            grid, server_round, "configure_train", self.min_train_nodes
+        )
 
         # Always inject current server round
         config["server-round"] = server_round
@@ -207,8 +213,14 @@ class FedXgbCyclic(FedAvg):
         self, server_round: int, arrays: ArrayRecord, config: ConfigRecord, grid: Grid
     ) -> Iterable[Message]:
         """Configure the next round of federated evaluation."""
+        # Do not configure federated evaluation if fraction_evaluate is 0.
+        if self.fraction_evaluate == 0.0:
+            return []
+
         # Sample one node
-        sampled_node_id = self._make_sampling(grid, server_round, "configure_evaluate")
+        sampled_node_id = self._make_sampling(
+            grid, server_round, "configure_evaluate", self.min_evaluate_nodes
+        )
 
         # Always inject current server round
         config["server-round"] = server_round
