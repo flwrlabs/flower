@@ -23,6 +23,7 @@ from flwr.supercore.typing import JSONObject
 
 from ..definition import ConnectorDefinition, ConnectorExecutionContext, build_executor
 from .brave import BraveWebSearchProvider
+from .context_dev import ContextWebSearchProvider
 from .exa import ExaWebSearchProvider
 from .provider import WebSearchProvider
 from .proxy import ProxyWebSearchProvider
@@ -34,6 +35,7 @@ _WEB_SEARCH_PROVIDER_ENV_VARS = (
     BraveWebSearchProvider.env,
     TavilyWebSearchProvider.env,
     ExaWebSearchProvider.env,
+    ContextWebSearchProvider.env,
 )
 
 
@@ -68,6 +70,9 @@ def search(query: str, *, context: ConnectorExecutionContext) -> JSONObject:
         provider = TavilyWebSearchProvider()
     elif os.getenv(ExaWebSearchProvider.env, "").strip():
         provider = ExaWebSearchProvider()
+    # Preserve every existing provider priority when an additional key is set.
+    elif os.getenv(ContextWebSearchProvider.env, "").strip():
+        provider = ContextWebSearchProvider()
     else:
         raise RuntimeError(
             "At least one web search provider environment variable is required: "

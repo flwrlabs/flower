@@ -2658,6 +2658,7 @@ def test_build_taskexecutor_pod_supports_explicit_env() -> None:
         "BRAVE_API_KEY",
         "TAVILY_API_KEY",
         "EXA_API_KEY",
+        "CONTEXT_DEV_API_KEY",
     ],
 )
 def test_kubernetes_executor_config_rejects_provider_key_env_names(
