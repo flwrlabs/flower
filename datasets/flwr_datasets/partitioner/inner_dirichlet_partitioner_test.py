@@ -74,6 +74,48 @@ class TestInnerDirichletPartitionerSuccess(unittest.TestCase):
         ]
         self.assertEqual(sorted(sizes_created), partition_sizes)
 
+    def test_labels_not_in_zero_to_num_classes(self) -> None:
+        """Test labels that are not the integers 0, ..., num_classes - 1."""
+        for labels in [[1, 2, 3], [3, 7, 11], ["bird", "cat", "dog"]]:
+            with self.subTest(labels=labels):
+                num_rows = 150
+                dataset = Dataset.from_dict(
+                    {
+                        "labels": [labels[i % 3] for i in range(num_rows)],
+                        "features": list(range(num_rows)),
+                    }
+                )
+                partitioner = InnerDirichletPartitioner(
+                    partition_sizes=[50, 50, 50], alpha=1.0, partition_by="labels"
+                )
+                partitioner.dataset = dataset
+
+                partitions = [partitioner.load_partition(i) for i in range(3)]
+
+                all_labels = [
+                    label for partition in partitions for label in partition["labels"]
+                ]
+                self.assertEqual(sorted(all_labels), sorted(dataset["labels"]))
+
+    def test_every_class_is_allocated_with_partial_partition_sizes(self) -> None:
+        """Test that no class is skipped when partition_sizes sum to less than N."""
+        num_rows = 300
+        dataset = Dataset.from_dict(
+            {
+                "labels": [1 + i % 3 for i in range(num_rows)],
+                "features": list(range(num_rows)),
+            }
+        )
+        partitioner = InnerDirichletPartitioner(
+            partition_sizes=[60, 60, 60], alpha=1000.0, partition_by="labels"
+        )
+        partitioner.dataset = dataset
+
+        all_labels = {
+            label for i in range(3) for label in partitioner.load_partition(i)["labels"]
+        }
+        self.assertEqual(all_labels, {1, 2, 3})
+
 
 class TestInnerDirichletPartitionerFailure(unittest.TestCase):
     """Test InnerDirichletPartitioner failures (exceptions) by incorrect usage."""
