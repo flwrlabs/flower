@@ -1599,7 +1599,7 @@ requires-dist = [
     { name = "mcp", specifier = ">=1.28.1,<2.0.0" },
     { name = "numpy", specifier = ">=1.26.0,<3.0.0" },
     { name = "packaging", specifier = ">=24.0,<27.0" },
-    { name = "pathspec", specifier = ">=1.0.4,<2.0.0" },
+    { name = "pathspec", specifier = ">=1.1.1,<2.0.0" },
     { name = "prompt-toolkit", specifier = ">=3.0.52,<4.0.0" },
     { name = "protobuf", specifier = ">=5.28.0,<7.0.0" },
     { name = "pycryptodome", specifier = ">=3.18.0,<4.0.0" },
