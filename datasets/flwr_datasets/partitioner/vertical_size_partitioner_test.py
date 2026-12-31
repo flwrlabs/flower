@@ -201,6 +201,26 @@ class TestVerticalSizePartitioner(unittest.TestCase):
         with self.assertRaises(ValueError):
             partitioner.load_partition(0)
 
+    def test_reusing_active_party_columns_list(self) -> None:
+        """Test that two partitioners can be created from the same column list."""
+        dataset = _create_dummy_dataset(["id", "f1", "f2", "label"])
+        active_party_columns = ["label"]
+
+        # Mimic using one list for the partitioners of the train and test splits
+        for _ in range(2):
+            partitioner = VerticalSizePartitioner(
+                partition_sizes=[1, 1],
+                active_party_columns=active_party_columns,
+                active_party_columns_mode="create_as_last",
+                shared_columns="id",
+                shuffle=False,
+            )
+            partitioner.dataset = dataset
+            partitions = [partitioner.load_partition(i).column_names for i in range(3)]
+
+            self.assertEqual(partitions, [["f1", "id"], ["f2", "id"], ["label", "id"]])
+            self.assertEqual(active_party_columns, ["label"])
+
 
 if __name__ == "__main__":
     unittest.main()
