@@ -315,6 +315,13 @@ def test_parse_config_args_merges_dotted_keys(
     assert parse_config_args(overrides, flatten=flatten) == expected
 
 
+def test_parse_config_args_keeps_quoted_dotted_key() -> None:
+    """Test that a quoted key with a dot isn't split when not flattening."""
+    overrides = ['"a.b"=1', "a.c=2"]
+
+    assert parse_config_args(overrides, flatten=False) == {"a.b": 1, "a": {"c": 2}}
+
+
 def test_parse_config_args_from_toml_file() -> None:
     """Test if a toml passed to --run-config it is loaded and fused correctly."""
     # Will be saved as a temp .toml file

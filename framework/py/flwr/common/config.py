@@ -200,6 +200,17 @@ def unflatten_dict(flat_dict: dict[str, Any]) -> dict[str, Any]:
     return unflattened_dict
 
 
+def _merge_tables(target: dict[str, Any], new: dict[str, Any]) -> None:
+    """Merge `new` into `target` in place, with `new` taking precedence."""
+    for key, value in new.items():
+        current = target.get(key)
+        # Merge tables key by key, so that setting `a.c` doesn't drop an earlier `a.b`
+        if isinstance(current, dict) and isinstance(value, dict):
+            _merge_tables(current, value)
+        else:
+            target[key] = value
+
+
 def parse_config_args(config: list[str] | None, flatten: bool = True) -> dict[str, Any]:
     """Parse separator separated list of key-value pairs separated by '='."""
     overrides: UserConfig = {}
@@ -216,7 +227,7 @@ def parse_config_args(config: list[str] | None, flatten: bool = True) -> dict[st
     # Regular expression to capture key-value pairs with possible quoted values
     pattern = re.compile(r"(\S+?)=(\'[^\']*\'|\"[^\"]*\"|\S+)")
 
-    flat_overrides: UserConfig = {}
+    flat_overrides = {}
     for config_line in config:
         if config_line:
             # .toml files aren't allowed alongside other configs
@@ -228,9 +239,8 @@ def parse_config_args(config: list[str] | None, flatten: bool = True) -> dict[st
             matches = pattern.findall(config_line)
             toml_str = "\n".join(f"{k} = {v}" for k, v in matches)
             try:
-                # Merge flat keys so that an option setting `a.c` doesn't drop the
-                # `a.b` set by an earlier option; a repeated key keeps its last value
-                flat_overrides.update(flatten_dict(tomli.loads(toml_str)))
+                _merge_tables(overrides, tomli.loads(toml_str))
+                flat_overrides = flatten_dict(overrides) if flatten else overrides
             except tomli.TOMLDecodeError as err:
                 raise click.ClickException(
                     "The provided configuration string is in an invalid format. "
@@ -240,7 +250,7 @@ def parse_config_args(config: list[str] | None, flatten: bool = True) -> dict[st
                     "space-separated key-value pairs."
                 ) from err
 
-    return flat_overrides if flatten else unflatten_dict(flat_overrides)
+    return flat_overrides
 
 
 def get_metadata_from_config(config: dict[str, Any]) -> tuple[str, str]:
