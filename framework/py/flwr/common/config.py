@@ -200,6 +200,17 @@ def unflatten_dict(flat_dict: dict[str, Any]) -> dict[str, Any]:
     return unflattened_dict
 
 
+def _merge_tables(target: dict[str, Any], new: dict[str, Any]) -> None:
+    """Merge `new` into `target` in place, with `new` taking precedence."""
+    for key, value in new.items():
+        current = target.get(key)
+        # Merge tables key by key, so that setting `a.c` doesn't drop an earlier `a.b`
+        if isinstance(current, dict) and isinstance(value, dict):
+            _merge_tables(current, value)
+        else:
+            target[key] = value
+
+
 def parse_config_args(config: list[str] | None, flatten: bool = True) -> dict[str, Any]:
     """Parse separator separated list of key-value pairs separated by '='."""
     overrides: UserConfig = {}
@@ -228,7 +239,7 @@ def parse_config_args(config: list[str] | None, flatten: bool = True) -> dict[st
             matches = pattern.findall(config_line)
             toml_str = "\n".join(f"{k} = {v}" for k, v in matches)
             try:
-                overrides.update(tomli.loads(toml_str))
+                _merge_tables(overrides, tomli.loads(toml_str))
                 flat_overrides = flatten_dict(overrides) if flatten else overrides
             except tomli.TOMLDecodeError as err:
                 raise click.ClickException(
