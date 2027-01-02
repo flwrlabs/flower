@@ -216,7 +216,7 @@ def parse_config_args(config: list[str] | None, flatten: bool = True) -> dict[st
     # Regular expression to capture key-value pairs with possible quoted values
     pattern = re.compile(r"(\S+?)=(\'[^\']*\'|\"[^\"]*\"|\S+)")
 
-    flat_overrides = {}
+    flat_overrides: UserConfig = {}
     for config_line in config:
         if config_line:
             # .toml files aren't allowed alongside other configs
@@ -228,8 +228,9 @@ def parse_config_args(config: list[str] | None, flatten: bool = True) -> dict[st
             matches = pattern.findall(config_line)
             toml_str = "\n".join(f"{k} = {v}" for k, v in matches)
             try:
-                overrides.update(tomli.loads(toml_str))
-                flat_overrides = flatten_dict(overrides) if flatten else overrides
+                # Merge flat keys so that an option setting `a.c` doesn't drop the
+                # `a.b` set by an earlier option; a repeated key keeps its last value
+                flat_overrides.update(flatten_dict(tomli.loads(toml_str)))
             except tomli.TOMLDecodeError as err:
                 raise click.ClickException(
                     "The provided configuration string is in an invalid format. "
@@ -239,7 +240,7 @@ def parse_config_args(config: list[str] | None, flatten: bool = True) -> dict[st
                     "space-separated key-value pairs."
                 ) from err
 
-    return flat_overrides
+    return flat_overrides if flatten else unflatten_dict(flat_overrides)
 
 
 def get_metadata_from_config(config: dict[str, Any]) -> tuple[str, str]:

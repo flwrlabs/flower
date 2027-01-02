@@ -299,6 +299,22 @@ def test_parse_config_args_overrides() -> None:
     }
 
 
+@pytest.mark.parametrize(
+    ("flatten", "expected"),
+    [
+        (True, {"params.eta": 0.3, "params.max-depth": 4, "rounds": 5}),
+        (False, {"params": {"eta": 0.3, "max-depth": 4}, "rounds": 5}),
+    ],
+)
+def test_parse_config_args_merges_dotted_keys(
+    flatten: bool, expected: dict[str, Any]
+) -> None:
+    """Test that separate overrides of the same table are all kept."""
+    overrides = ["params.eta=0.2 rounds=5", "params.max-depth=4", "params.eta=0.3"]
+
+    assert parse_config_args(overrides, flatten=flatten) == expected
+
+
 def test_parse_config_args_from_toml_file() -> None:
     """Test if a toml passed to --run-config it is loaded and fused correctly."""
     # Will be saved as a temp .toml file
