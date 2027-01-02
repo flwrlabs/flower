@@ -88,6 +88,7 @@ def train(net, trainloader, epochs, lr, device):
             loss.backward()
             optimizer.step()
             running_loss += loss.item()
+    # `running_loss` spans all epochs, so divide by the total number of batches.
     avg_trainloss = running_loss / (epochs * len(trainloader))
     return avg_trainloss
 
