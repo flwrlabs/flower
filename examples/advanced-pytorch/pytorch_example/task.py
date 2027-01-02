@@ -67,7 +67,7 @@ def train(net, trainloader, epochs, lr, device):
             optimizer.step()
             running_loss += loss.item()
 
-    avg_trainloss = running_loss / len(trainloader)
+    avg_trainloss = running_loss / (epochs * len(trainloader))
     return avg_trainloss
 
 
